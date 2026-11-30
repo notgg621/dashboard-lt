@@ -270,3 +270,38 @@ html.th-graf .dk-l{transition:opacity .18s var(--e),transform .18s var(--e)!impo
 @media (max-width:1280px){.rz-main{grid-template-columns:1fr}.rz-row3{grid-template-columns:1fr 1fr}.rz-row2{grid-template-columns:1fr}.rz-hero .astro{opacity:.35}}
 @media (max-width:860px){.rz-kpis{grid-template-columns:1fr 1fr}.kp:nth-child(3){border-left:0}.kp:nth-child(n+3){border-top:1px solid var(--hair)}.rz-row3{grid-template-columns:1fr}.x1-g{grid-template-columns:1fr 1fr}.x1-m{border-left:0!important;padding-left:0!important}.rz-hero .astro{display:none}.cr-r{grid-template-columns:80px minmax(0,1fr) 84px}.cr-x{display:none}.uf-r{grid-template-columns:30px 1fr 64px 52px}.uf-r .uf-n:nth-of-type(2){display:none}}
 .spk-x{height:30px;margin-top:12px}
+
+/* ===== F5 · outras telas no mesmo sistema ===== */
+/* largura e títulos padronizados */
+html.th-graf .wrap,html.th-graf .app>.wrap{max-width:1640px!important;margin:0 auto!important;padding-left:clamp(18px,2.2vw,40px)!important;padding-right:clamp(18px,2.2vw,40px)!important}
+body[data-screen="sec-criativos"] .wrap{max-width:none!important}
+html.th-graf .sec-h h2{font-size:30px;font-weight:600;letter-spacing:-.035em;color:#f2ede8}
+html.th-graf .sec-h .ter{font-size:13px;color:var(--ter)}
+html.th-graf .card,html.th-graf .ut,html.th-graf .modal-c{border-radius:20px!important;background:var(--pnbg)!important;border:1px solid var(--hair)!important}
+html.th-graf .card h3{font-size:14px;font-weight:600}
+/* tabelas: respiro e leitura */
+html.th-graf .ut-table,html.th-graf .ua,html.th-graf #days table,html.th-graf .tw table{font-size:13.5px!important}
+html.th-graf .cr-table th,html.th-graf .ua th,html.th-graf .tw th{font-size:11.5px!important;font-weight:500!important;letter-spacing:.04em;color:var(--ter)!important;padding:14px 16px!important;white-space:nowrap}
+html.th-graf .cr-table td,html.th-graf .ua td,html.th-graf .tw td{padding:13px 16px!important;border-color:var(--hair)!important}
+html.th-graf .cr-table tbody tr:hover td{background:rgba(247,243,239,.025)}
+html.th-graf #crTable{overflow-x:auto}
+html.th-graf .cr-table{width:max-content;min-width:100%}
+html.th-graf .ut-tabs button{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;color:var(--mut)}
+html.th-graf .ut-tabs button.on{color:#fff!important;box-shadow:inset 0 -2px 0 var(--sand)!important;background:transparent!important}
+html.th-graf .pill.pos-bg,html.th-graf .st-escalar{background:rgba(127,216,166,.12)!important;color:var(--pos)!important}
+/* formulários e modais */
+html.th-graf input,html.th-graf select,html.th-graf textarea{background:rgba(247,243,239,.04)!important;border:1px solid var(--hair2)!important;border-radius:11px!important;color:#f7f3ef!important;transition:border-color .2s,background .2s}
+html.th-graf input:focus,html.th-graf select:focus,html.th-graf textarea:focus{border-color:rgba(242,188,121,.55)!important;background:rgba(247,243,239,.06)!important;outline:none!important;box-shadow:0 0 0 3px rgba(242,188,121,.10)}
+html.th-graf .btn{border-radius:999px!important;background:linear-gradient(120deg,#F2BC79,#D9A171)!important;color:#1a0e07!important;font-weight:600}
+html.th-graf .btn.ghost{background:rgba(247,243,239,.05)!important;color:#f7f3ef!important}
+html.th-graf .ov{background:rgba(5,4,5,.62)!important;backdrop-filter:blur(14px)!important}
+html.th-graf .modal{background:rgba(16,12,10,.94)!important;border:1px solid var(--hair2)!important;border-radius:24px!important;padding:28px!important}
+html.th-graf .modal.mid{max-width:1100px!important;width:min(1100px,94vw)!important}
+html.th-graf .modal h4{font-size:13px;font-weight:600;color:#f7f3ef;margin:26px 0 12px;padding-top:20px;border-top:1px solid var(--hair)}
+html.th-graf .acc-row{grid-template-columns:90px minmax(120px,1fr) minmax(150px,1fr) minmax(170px,1.1fr) minmax(220px,1.4fr) auto auto!important;gap:12px!important;margin-bottom:14px!important}
+html.th-graf .acc-row input,html.th-graf .acc-row select{min-width:0;width:100%;height:40px}
+html.th-graf .modal .grid{gap:14px!important}
+html.th-graf .modal .f label{font-size:12px;color:var(--mut);margin-bottom:6px}
+html.th-graf .modal p,html.th-graf .modal .note{font-size:12.5px;color:var(--ter);line-height:1.55}
+html.th-graf .form{gap:16px!important;padding:22px 24px!important}
+@media (max-width:900px){html.th-graf .acc-row{grid-template-columns:1fr 1fr!important}}
