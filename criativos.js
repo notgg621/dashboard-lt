@@ -600,16 +600,20 @@ function compute(){
 /* ---------- classificação ---------- */
 const CLS = {cortar:['🔴','Cortar',0], fadiga:['🟠','Fadiga',1], escalar:['🟢','Escalar',2], observar:['🟡','Observar',3], aquecendo:['🔵','Aquecendo',4]};
 function classify(c){
-  const R = C.rules, m = c.m;
-  if (m.sp >= R.cortarGasto && m.sn===0) return ['cortar', `${M0(m.sp)} sem venda`];
+  /* decisão SEMPRE pela janela dos últimos 3 dias (independe do filtro de período):
+     evita "cortar" um criativo só porque o dia acabou de começar */
+  const R = C.rules, t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
+  const w = met(sumDays(c, addDays(end, -2), end)), m = c.m;
+  const cut = R.cortarGasto;
+  if (w.sp >= cut && w.sn === 0) return ['cortar', `${M0(w.sp)} em 3 dias sem venda`];
   if (ok(c.bf.roi) && c.bf.roi >= R.fadigaRoiBom){
     const a = c.l3, b = c.p3, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
     if (drop >= R.fadigaCtrQueda/100 && ok(m.freq) && m.freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(m.freq)}`];
     if (a.sp > 0 && (a.roi||0) < R.fadigaRoi3d) return ['fadiga', `ROI 3d ${X(a.roi||0)}`];
   }
-  if (ok(m.roi) && m.roi >= R.escalarRoi && m.sn >= R.escalarVendas) return ['escalar', `ROI ${X(m.roi)} · ${m.sn} vendas`];
-  if (m.sp < R.cortarGasto && m.sn===0) return ['aquecendo', `${M0(m.sp)} gastos`];
-  return ['observar', ok(m.roi) ? `ROI ${X(m.roi)}` : `${m.sn} venda(s)`];
+  if (ok(w.roi) && w.roi >= R.escalarRoi && w.sn >= R.escalarVendas) return ['escalar', `ROI 3d ${X(w.roi)} · ${w.sn} vendas`];
+  if (w.sp < cut && w.sn === 0) return ['aquecendo', `${M0(w.sp)} gastos em 3 dias`];
+  return ['observar', ok(w.roi) ? `ROI 3d ${X(w.roi)}` : `${w.sn} venda(s) em 3 dias`];
 }
 function grade(k, v){
   const L = C.limits[k]; if (!L || !ok(v)) return '';
@@ -863,8 +867,8 @@ function renderResumo(){
   box('rsTop').innerHTML = `<h3>Criativos que mais lucraram</h3><p class="rs-note">lucro rastreado no período</p>` +
     (top.length ? top.map(x => row(x, `<span class="rk-v"><b class="${sgn(x.m.lu)}">${M(x.m.lu)}</b><small>ROI ${X(x.m.roi)} · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhuma venda rastreada no período.</div>');
   const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => ADS[id]?.st === 'ACTIVE')).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
-  box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">ativos sem venda ou perdendo força (regras em Configurações)</p>` +
-    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.m.sp)}</b><small>gasto · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
+  box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">sinais dos últimos 3 dias, não só do período escolhido</p>` +
+    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.m.sp)}</b><small>gasto no período · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
 }
 
 /* ---------- tabela estilo gerenciador: nível, colunas escolhíveis, total ---------- */

@@ -452,3 +452,8 @@ body{background-image:linear-gradient(to right,rgba(255,255,255,.022) 1px,transp
 .x1c:hover{border-color:rgba(255,255,255,.12)}
 @media (max-width:1100px){.rs-grid2{grid-template-columns:1fr 1fr}.rs-grid2>:first-child{grid-column:span 2}}
 @media (max-width:760px){.rs-grid2{grid-template-columns:1fr}.rs-grid2>:first-child{grid-column:auto}}
+/* brilho do mouse em todo o sistema */
+.spot{position:relative}
+.spot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.045),transparent 45%);z-index:0}
+.spot:hover::after{opacity:1}
+.x1c.spot::after{background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(74,222,128,.07),transparent 50%)}
