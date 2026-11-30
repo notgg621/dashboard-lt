@@ -739,3 +739,10 @@ body:has(.ov.on) #dock{opacity:0!important;pointer-events:none!important;transfo
 .cfg-s .tokw button.paste{height:38px!important;padding:0 12px!important;font-size:12px!important;border-radius:10px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;font-weight:500!important}
 .cfg-s .acc-row>.t{height:38px}
 html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,1fr) minmax(0,.9fr) minmax(0,1.2fr) minmax(0,1.6fr) auto auto!important;gap:10px!important;margin-bottom:10px!important}
+
+/* grupos estreitos (3 colunas da grade) viram 2×2, igual Tráfego Meta */
+:has(>.gp){container-type:inline-size}
+@container (max-width:480px){
+  .gp{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:18px!important}
+  .gp-m:nth-child(2n+1){border-left:0!important}
+}
