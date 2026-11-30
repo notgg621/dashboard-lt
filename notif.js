@@ -46,7 +46,7 @@
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do Sistema</label></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
   }
-  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); if (on) renderPanel(); });
+  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
   document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target)) panel.classList.remove('on'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {

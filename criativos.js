@@ -1040,13 +1040,97 @@ function cellsFor(m, cols, r, isSub){
   return cols.map(col => {
     if (col.k==='r25') return `<td>${ok(m.r25) ? [m.r25,m.r50,m.r75,m.r100].map(v=>ok(v)?Math.round(v*100):'—').join(' / ') : NA}</td>`;
     if (col.k==='accs') return `<td>${r?.accs || NA}</td>`;
-    if (col.k==='bud'){ const b = r?.bud; return `<td class="bud">${b ? `${money0(b.v)}${b.kind ? `<small>${b.kind}</small>` : ''}` : NA}</td>`; }
+    if (col.k==='bud'){ const b = r?.bud, ed = WR.ok && !isSub && r?.kind === 'camp' && b && b.kind === 'Diário' && campOf(r)?.cb; return `<td class="bud ${ed ? 'bud-ed' : ''}" ${ed ? `data-wbud="${esc(r.key)}" title="Clique pra mudar o orçamento"` : ''}>${b ? `${money0(b.v)}${b.kind ? `<small>${b.kind}</small>` : ''}` : NA}</td>`; }
     if (col.k==='cl') return `<td>${m.cl ? I(m.cl) : (m.im ? '0' : NA)}</td>`;
     const v = col.k==='cpcl' ? (m.cl ? m.sp/m.cl : null) : (col.k==='cpv' && !(m.sp>0)) ? null : m[col.k];
     const cl = (col.cls && !isSub && ok(v) && Math.abs(v) >= 0.005) ? col.cls(v) : '';
     return `<td class="${cl}">${col.f(v)}</td>`;
   }).join('');
 }
+/* ---------- edição limitada na Meta (liga/desliga + orçamento diário) via /api/meta ---------- */
+const WR = {ok:false, info:null, err:''};
+const WLOG = 'painel-meta-log';
+async function metaW(method, body){
+  const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
+  const r = await fetch('/api/meta' + (method === 'GET' ? '?op=ping' : ''), {method, headers:h, body: body ? JSON.stringify(body) : undefined});
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.cfg = j.configured === false; throw e; } return j;
+}
+async function wPing(){
+  if (!SEC.panelKey){ WR.ok = false; WR.err = 'Sem chave do painel.'; return WR; }
+  try { const j = await metaW('GET'); WR.info = j; WR.ok = !!j.canWrite; WR.err = j.canWrite ? '' : 'O token não tem a permissão ads_management.'; }
+  catch(e){ WR.ok = false; WR.err = e.message; }
+  VIEW && renderTable(); return WR;
+}
+setTimeout(wPing, 2500);
+const campOf = r => { const id = r?.ids?.find(i => ADS[i]?.cid === r.key) || r?.ids?.[0]; return id ? ADS[id] : null; };
+const rowByKey = k => LASTL.find(r => r.key === k);
+const brl = v => M(v);
+const toBRL = cents => cents / 100 * (rateFor(tToday()) || 0) * iofF();
+const toUSDc = brlV => Math.round(brlV / ((rateFor(tToday()) || 0) * iofF()) * 100);
+function wConfirm(title, lines, okTxt, onOk){
+  let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true"><h3>${title}</h3><div class="wc-l">${lines}</div>
+    <p class="wc-n">A alteração vai direto pra Meta. Ela fica registrada em Configurações → Edição na Meta.</p>
+    <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="ok">${okTxt}</button></div></div>`;
+  m.classList.add('on');
+  m.onclick = async e => { const a = e.target.closest('[data-wc]')?.dataset.wc; if (e.target === m || a === 'x'){ m.classList.remove('on'); return; }
+    if (a === 'ok'){ const b = e.target; b.disabled = true; b.textContent = 'Enviando…'; try { await onOk(); } finally { m.classList.remove('on'); } } };
+}
+function wLog(j){ try { const L = JSON.parse(localStorage.getItem(WLOG) || '[]'); j.results.forEach(r => L.unshift({at:j.at, op:j.op, id:r.id, n:r.name, b:r.before, a:r.after, ok:r.ok && !r.skip, err:r.error || ''})); localStorage.setItem(WLOG, JSON.stringify(L.slice(0, 300))); } catch(_){} }
+function wTargets(keys, kind){
+  const lv = C.level || 'camp';
+  return keys.map(k => { const r = rowByKey(k); if (!r) return null;
+    if (lv === 'ad') return {id:k, name:r.name};
+    const a = campOf(r); return a?.cid ? {id:a.cid, name:r.name, cb:a.cb} : null; }).filter(Boolean);
+}
+async function wRun(op, items, value, labelOf){
+  let dry; try { dry = await metaW('POST', {op, items, value, dry:true}); } catch(e){ return toast('Meta: ' + e.message); }
+  const okR = dry.results.filter(r => r.ok && !r.skip), bad = dry.results.filter(r => !r.ok), same = dry.results.filter(r => r.skip);
+  const lines = okR.map(r => `<div class="wc-r"><span>${esc(r.name || r.id)}</span><b>${labelOf(r)}</b></div>`).join('')
+    + bad.map(r => `<div class="wc-r err"><span>${esc(r.name || r.id)}</span><b>${esc(r.error)}</b></div>`).join('')
+    + (same.length ? `<div class="wc-r mut"><span>${same.length} já ${same.length > 1 ? 'estão' : 'está'} assim</span><b>sem mudança</b></div>` : '');
+  if (!okR.length) return wConfirm('Nada pra alterar', lines || '<p class="wc-n">Nenhum item válido.</p>', 'Fechar', async () => {});
+  wConfirm(`Confirmar ${okR.length} alteraç${okR.length > 1 ? 'ões' : 'ão'}`, lines, 'Confirmar na Meta', async () => {
+    try {
+      const j = await metaW('POST', {op, items:items.filter(i => okR.some(r => r.id === String(i.id))), value});
+      wLog(j); const done = j.results.filter(r => r.ok && !r.skip);
+      done.forEach(r => { for (const id in ADS){ const a = ADS[id];
+        if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (id === r.id) a.st = r.after; }
+        else if (a.cid === r.id) a.cb = r.after; } });
+      try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
+      const fail = j.results.filter(r => !r.ok);
+      toast(fail.length ? `${done.length} alterada(s), ${fail.length} com erro` : `${done.length} alteraç${done.length > 1 ? 'ões feitas' : 'ão feita'} na Meta`);
+      VIEW && render();
+    } catch(e){ toast('Meta: ' + e.message); }
+  });
+}
+function wStatus(keys, value){
+  const t = wTargets(keys); if (!t.length) return toast('Nada selecionado que dê pra alterar.');
+  wRun('status', t.map(x => ({id:x.id})), value, r => r.after === 'ACTIVE' ? 'Ligar' : 'Pausar');
+}
+function wBudgetAsk(keys, anchor){
+  const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário de campanha nos itens.');
+  const cur = t.length === 1 ? toBRL(t[0].cb) : null;
+  let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
+  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true"><h3>Orçamento diário${t.length > 1 ? ` · ${t.length} campanhas` : ''}</h3>
+    ${t.length === 1 ? `<p class="wc-n">${esc(t[0].name)} · atual ${brl(cur)}</p>` : ''}
+    <div class="wc-in"><span>R$</span><input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="10,00"></div>
+    <p class="wc-n" id="wcU"></p>
+    <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="go">Revisar</button></div></div>`;
+  m.classList.add('on');
+  const inp = m.querySelector('#wcV'), upd = () => { const v = num(inp.value); m.querySelector('#wcU').textContent = v > 0 ? `≈ US$ ${(toUSDc(v) / 100).toFixed(2)} por dia na Meta (câmbio do dia + IOF)` : ''; };
+  inp.addEventListener('input', upd); upd(); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  const go = () => { const v = num(inp.value); if (!(v > 0)) return; const c = toUSDc(v); m.classList.remove('on'); wRun('budget', t.map(x => ({id:x.id, cents:c})), null, r => `${brl(toBRL(r.before))} → ${brl(toBRL(r.after))}`); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  m.onclick = e => { const a = e.target.closest('[data-wc]')?.dataset.wc; if (e.target === m || a === 'x') m.classList.remove('on'); if (a === 'go') go(); };
+}
+document.addEventListener('click', async e => {
+  if (e.target.closest('#wPingB')){ const b = e.target.closest('#wPingB'); b.textContent = 'Testando…'; await wPing(); const el = document.getElementById('wSt');
+    if (el) el.innerHTML = WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s)` : `<b>○ Não conectado</b> · ${esc(WR.err)}`; b.textContent = 'Testar conexão'; return; }
+  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); return wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE'); }
+  const b = e.target.closest('[data-wbud]'); if (b){ e.stopPropagation(); return wBudgetAsk([b.dataset.wbud]); }
+}, true);
+
 /* ---------- seleção múltipla ---------- */
 const SEL = new Set(); let LASTL = [], SEL_LV = null;
 function bulkBar(){
@@ -1056,6 +1140,7 @@ function bulkBar(){
   b.innerHTML = `<span class="bk-n"><b>${n}</b> selecionad${n > 1 ? 'os' : 'o'}</span><span class="bk-sep"></span>
     <button data-bk="tag"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>Marcar Tag</button>
     <button data-bk="untag">Tirar Tags</button>
+    ${WR.ok && (lv === 'camp' || lv === 'ad') ? `<span class="bk-sep"></span><button data-bk="on"><i class="bk-dot on"></i>Ligar</button><button data-bk="off"><i class="bk-dot"></i>Pausar</button>${lv === 'camp' ? '<button data-bk="bud">Orçamento</button>' : ''}` : ''}
     ${link ? `<a href="${link}" target="_blank" rel="noopener" class="bk-a"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Editar no Gerenciador</a>` : ''}
     <button data-bk="clr" class="bk-x" title="Limpar seleção">✕</button>`;
 }
@@ -1078,6 +1163,8 @@ document.addEventListener('click', e => {
   if (b.dataset.bk === 'clr'){ SEL.clear(); return VIEW && renderTable(); }
   if (b.dataset.bk === 'untag'){ [...SEL].forEach(k => delete (C.tags ||= {})[lv + ':' + k]); saveC(); return VIEW && renderTable(); }
   if (b.dataset.bk === 'tag'){ e.stopPropagation(); tagPop(b, [...SEL]); }
+  if (b.dataset.bk === 'on' || b.dataset.bk === 'off'){ e.stopPropagation(); wStatus([...SEL], b.dataset.bk === 'on' ? 'ACTIVE' : 'PAUSED'); }
+  if (b.dataset.bk === 'bud'){ e.stopPropagation(); wBudgetAsk([...SEL]); }
 }, true);
 
 /* ---------- tags locais (só no painel; não mexe na Meta) ---------- */
@@ -1191,7 +1278,7 @@ function renderTable(){
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
     const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
-    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
+    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : WR.ok && (lv === 'camp' || lv === 'ad') ? `<button class="wsw ${r.active?'on':''}" data-wst="${esc(r.key)}" title="${r.active?'Pausar':'Ligar'} na Meta"><i></i><span>${r.active?'Ativo':'Pausado'}</span></button>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
     let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
       <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind!=='camp' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${tagsOf(lv, r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}<span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
@@ -1490,6 +1577,19 @@ function openCfg(){
       <h4>Cores dos números (verde / amarelo / vermelho)</h4>
       <div class="grid">${pair('hook','Hook','%')}${pair('hold','Hold','%')}${pair('ctr','CTR link','%')}${pair('c2s','Conv→venda','%')}${pair('roi','ROI','x')}${pair('cpc','Custo/conversa','R$',1)}${pair('cpv','Custo/venda','R$',1)}</div>
 
+      <h4>Edição na Meta</h4>
+      <div class="note">Liga/desliga e orçamento diário direto pelo painel. O token de edição fica guardado só no servidor (Vercel), nunca neste navegador. Cada alteração mostra uma prévia e pede confirmação.</div>
+      <div class="w-st" id="wSt">${WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s) · limite R$ ${WR.info?.maxDaily} por dia (moeda da conta) e até ${WR.info?.maxStep}x por alteração` : `<b>○ Não conectado</b> · ${esc(WR.err || 'verificando…')}`}</div>
+      <button class="t" id="wPingB" type="button">Testar conexão</button>
+      <details class="w-how"><summary>Como conectar (uma vez só)</summary><ol>
+        <li>No Gerenciador de Negócios: Configurações do negócio → Usuários do sistema → crie um usuário Admin.</li>
+        <li>Atribua a ele as contas de anúncio (C2, C3) com <b>Gerenciar campanhas</b>.</li>
+        <li>Gerar token → escolha o seu app → marque <b>ads_management</b> e <b>ads_read</b> → validade: Nunca.</li>
+        <li>Na Vercel (projeto dashboard-lt → Settings → Environment Variables) crie <b>META_WRITE_TOKEN</b> com o token, <b>META_ACCOUNTS</b> com os IDs das contas separados por vírgula e, se ainda não tiver, <b>PAINEL_KEY</b> (a mesma Chave do painel da seção Leona). Depois, Redeploy.</li>
+      </ol></details>
+      <div class="w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
+        return L.length ? '<h5>Histórico</h5>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<p class="note">Nenhuma alteração feita pelo painel ainda.</p>'; })()}</div>
+
       <h4>Avançado</h4>
       <div class="grid">
         <div class="f"><label for="cfgVer">Versão da Graph API</label><input id="cfgVer" value="${esc(C.apiVersion)}"></div>
@@ -1501,7 +1601,7 @@ function openCfg(){
   cfgTabs($c('#crCfgBox'));
   $c('#crCfg').classList.add('on');
 }
-const CFG_IC = {'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
+const CFG_IC = {'Edição na Meta':'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', 'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
 let cfgSec = 0;
 function cfgTabs(box){
   const cfg = box.querySelector('.cfg'); if (!cfg) return;

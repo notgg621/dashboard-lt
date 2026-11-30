@@ -1,0 +1,84 @@
+/* Função Vercel: /api/meta — ESCRITA LIMITADA na Meta (opção 3: só liga/desliga e orçamento diário).
+   Segurança:
+     - O token de escrita fica SÓ na Vercel (variável META_WRITE_TOKEN). Nunca vai pro navegador.
+     - Toda chamada exige a chave do painel (PAINEL_KEY) no cabeçalho x-painel-key.
+     - Só aceita campanhas/conjuntos das contas listadas em META_ACCOUNTS (ids separados por vírgula).
+     - Só duas operações: status (ACTIVE/PAUSED) e daily_budget. Não cria, não exclui, não renomeia.
+     - Orçamento: mínimo 1,00 na moeda da conta, máximo META_MAX_DAILY (padrão 500,00) e no máximo
+       META_MAX_STEP vezes o valor atual por alteração (padrão 3x). Orçamento vitalício é recusado.
+     - "dry": true simula: valida tudo e devolve o antes/depois sem alterar nada.
+   GET  /api/meta?op=ping            → conexão, contas liberadas e permissões do token
+   POST /api/meta {op:'status', items:[{id}], value:'ACTIVE'|'PAUSED', dry}
+   POST /api/meta {op:'budget', items:[{id, cents}], dry} */
+const crypto = require('crypto');
+const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const V = process.env.META_API_VERSION || 'v21.0';
+const G = 'https://graph.facebook.com/' + V + '/';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function graph(path, token, opts = {}){
+  const url = new URL(G + path);
+  let body;
+  if (opts.post){ body = new URLSearchParams({...opts.post, access_token: token}); }
+  else { for (const [k, v] of Object.entries(opts.q || {})) url.searchParams.set(k, v); url.searchParams.set('access_token', token); }
+  const r = await fetch(url, body ? {method:'POST', body} : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error){ const e = new Error(j.error?.error_user_msg || j.error?.message || ('Meta HTTP ' + r.status)); e.status = 502; e.code = j.error?.code; throw e; }
+  return j;
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  const token = process.env.META_WRITE_TOKEN, key = process.env.PAINEL_KEY;
+  const allowed = String(process.env.META_ACCOUNTS || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
+  const MAX = Math.round(+(process.env.META_MAX_DAILY || 500) * 100), STEP = +(process.env.META_MAX_STEP || 3);
+  try {
+    if (!key) return res.status(503).json({ configured:false, error:'Falta PAINEL_KEY na Vercel.' });
+    if (!safeEq(req.headers['x-painel-key'], key)) return res.status(401).json({ error:'Chave do painel inválida.' });
+    if (!token || !allowed.length) return res.status(503).json({ configured:false, error:'Edição não configurada: faltam META_WRITE_TOKEN e/ou META_ACCOUNTS na Vercel.' });
+
+    if (req.method === 'GET'){
+      const [me, perms] = await Promise.all([graph('me', token, {q:{fields:'id,name'}}), graph('me/permissions', token)]);
+      const scopes = (perms.data || []).filter(p => p.status === 'granted').map(p => p.permission);
+      return res.status(200).json({ configured:true, name:me.name, scopes, canWrite:scopes.includes('ads_management'), accounts:allowed, maxDaily:MAX / 100, maxStep:STEP });
+    }
+    if (req.method !== 'POST') return res.status(405).json({ error:'Método não permitido.' });
+
+    const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const items = Array.isArray(b.items) ? b.items.slice(0, 50) : [];
+    if (!['status', 'budget'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
+    if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
+
+    const out = [];
+    for (const it of items){
+      const id = String(it.id || '').replace(/\D/g, '');
+      const row = { id, ok:false };
+      try {
+        if (!id) throw new Error('ID inválido.');
+        const o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget,account{currency}'}});
+        row.name = o.name; row.currency = o.account?.currency || '';
+        if (!allowed.includes(String(o.account_id))) throw new Error('Conta não liberada para edição.');
+        if (b.op === 'status'){
+          row.before = o.status; row.after = b.value;
+          if (o.status === b.value){ row.ok = true; row.skip = true; out.push(row); continue; }
+          if (!b.dry){ await graph(id, token, {post:{status:b.value}}); await sleep(250); }
+        } else {
+          const cur = +o.daily_budget || 0, nv = Math.round(+it.cents);
+          if (!cur) throw new Error(+o.lifetime_budget ? 'Orçamento vitalício: edite no Gerenciador.' : 'Sem orçamento diário neste nível (pode estar no conjunto).');
+          if (!(nv >= 100)) throw new Error('Mínimo 1,00 por dia.');
+          if (nv > MAX) throw new Error('Acima do limite de ' + (MAX / 100).toFixed(2) + ' por dia.');
+          if (nv > cur * STEP) throw new Error('Aumento maior que ' + STEP + 'x de uma vez.');
+          row.before = cur; row.after = nv;
+          if (nv === cur){ row.ok = true; row.skip = true; out.push(row); continue; }
+          if (!b.dry){ await graph(id, token, {post:{daily_budget:String(nv)}}); await sleep(250); }
+        }
+        row.ok = true; row.dry = !!b.dry;
+      } catch (e){ row.error = e.message; }
+      out.push(row);
+    }
+    res.status(200).json({ op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString() });
+  } catch (e){
+    res.status(e.status || 500).json({ error:e.message || 'Erro' });
+  }
+};
