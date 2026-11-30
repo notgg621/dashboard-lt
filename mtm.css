@@ -474,3 +474,7 @@ body.wg-editing .wg-bar-ed{transform:translate(-50%,0)}
 .att-r{display:flex!important;flex-direction:column;align-items:stretch!important;text-align:left!important}
 .att-r span{justify-content:flex-start;width:100%}
 .rz-hero .astro{right:170px!important;top:-4px!important;width:clamp(70px,5.5vw,96px)!important;opacity:.9}
+/* barra do widget em edição sobreposta (não empurra o conteúdo) */
+body.wg-editing .wg-tl{position:absolute;left:0;right:0;top:0;z-index:5;background:rgba(20,15,12,.88);backdrop-filter:blur(10px)}
+body.wg-editing .wg-body{padding-top:38px}
+body.wg-editing .wgi.plain .wg-body{padding-top:34px}
