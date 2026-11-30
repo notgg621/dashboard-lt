@@ -503,3 +503,4 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .wg-dev{color:var(--sand);font-weight:600}
 .wl-i.in{opacity:.45;cursor:default}.wl-i.in:hover{border-color:transparent;background:rgba(247,243,239,.025)}.wl-i.in>i{color:var(--pos)}
 .wp-ac{grid-template-columns:1fr!important}
+.gref-age{display:none!important}
