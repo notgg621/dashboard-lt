@@ -604,8 +604,13 @@ function classify(c){
      evita "cortar" um criativo só porque o dia acabou de começar */
   const R = C.rules, t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
   const w = met(sumDays(c, addDays(end, -2), end)), m = c.m;
+  c.w3 = w;
   const cut = R.cortarGasto;
-  if (w.sp >= cut && w.sn === 0) return ['cortar', `${M0(w.sp)} em 3 dias sem venda`];
+  // cortar só com evidência forte: 3 dias sem venda, gasto acima do limite E acima de 1,5 ticket médio,
+  // e sem estar dando lucro nos últimos 7 dias (um criativo que vendeu na semana não vira "cortar" por 2 dias fracos)
+  const w7 = met(sumDays(c, addDays(end, -6), end)), tk = w7.sn ? w7.sv / w7.sn : 0;
+  if (w.sp >= Math.max(cut, tk * 1.5) && w.sn === 0 && !(ok(w7.roi) && w7.roi >= 1)) return ['cortar', `${M0(w.sp)} em 3 dias sem venda`];
+  if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s)`];
   if (ok(c.bf.roi) && c.bf.roi >= R.fadigaRoiBom){
     const a = c.l3, b = c.p3, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
     if (drop >= R.fadigaCtrQueda/100 && ok(m.freq) && m.freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(m.freq)}`];
@@ -871,7 +876,7 @@ function renderResumo(){
     (top.length ? top.map(x => row(x, `<span class="rk-v"><b class="${sgn(x.m.lu)}">${M(x.m.lu)}</b><small>ROI ${X(x.m.roi)} · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhuma venda rastreada no período.</div>');
   const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => ADS[id]?.st === 'ACTIVE')).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
   box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">sinais dos últimos 3 dias, não só do período escolhido</p>` +
-    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.m.sp)}</b><small>gasto no período · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
+    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.w3.sp)}</b><small>gasto em 3 dias · ${x.w3.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
 }
 
 /* ---------- tabela estilo gerenciador: nível, colunas escolhíveis, total ---------- */

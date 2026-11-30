@@ -492,3 +492,8 @@ body{background-image:
 /* card Lucro sem efeito (pedido) */
 .kpi.hero,.kpi.hero.is-neg{animation:none!important;background:var(--glass)!important;border:1px solid var(--gl-line)!important;background-image:none!important}
 .kpi.hero::before,.kpi.hero::after{display:none!important}
+/* menu e chips: ativo limpo (sem brilho / sem limão) */
+.snav .ind{display:none!important}
+.snav a.on{background:rgba(255,255,255,.06)!important;color:var(--txt)!important;box-shadow:none!important}
+.snav a.on .si{color:var(--acc)}
+.chip.on{background:rgba(255,255,255,.08)!important;color:var(--txt)!important}
