@@ -692,7 +692,7 @@ async function refresh(force){
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
-  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1775,6 +1775,8 @@ window.CR = {
     const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
+  salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
+  async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await fetchSales({start:t, end:t}, true); return this.salesRecent(); },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){
     if (!b || typeof b!=='object') return;

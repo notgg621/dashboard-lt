@@ -1,0 +1,131 @@
+/* Notificações estilo macOS (canto superior direito) + central com sino.
+   Vendas novas (checagem leve só na Leona a cada 60s, sem mexer nos números da dash) e avisos importantes.
+   Guarda só o histórico de avisos neste navegador (painel-notif-v1). */
+(() => {
+  const KEY = 'painel-notif-v1', MAX = 150;
+  let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_){}
+  st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false}, st || {});
+  const save = () => { try { if (st.list.length > MAX) st.list.length = MAX; const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]); localStorage.setItem(KEY, JSON.stringify(st)); } catch(_){} };
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+  const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; const h = Math.round(m / 60); if (h < 24) return `há ${h}h`; const d = Math.round(h / 24); return d === 1 ? 'ontem' : `há ${d} dias`; };
+
+  /* ícones do app por tipo */
+  const ICON = {
+    sale:'<svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c-.8-1.4-2.4-2-4.5-2-2.6 0-4.5 1.3-4.5 3.2 0 4.6 9.3 2.3 9.3 6.8 0 2-2 3.3-4.8 3.3-2.2 0-3.9-.8-4.8-2.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    goal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
+    up:'<svg viewBox="0 0 24 24"><path d="M4 16l6-6 4 4 6-7M14 7h6v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    warn:'<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  };
+
+  /* ---------- interface ---------- */
+  const bell = document.createElement('button'); bell.id = 'ntBell'; bell.setAttribute('aria-label', 'Notificações');
+  bell.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><b></b>';
+  const stack = document.createElement('div'); stack.id = 'ntStack';
+  const panel = document.createElement('aside'); panel.id = 'ntPanel';
+  document.body.append(bell, stack, panel);
+
+  const unread = () => st.list.filter(n => !n.read).length;
+  const syncBell = () => { const n = unread(), b = bell.querySelector('b'); b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none'; bell.classList.toggle('has', !!n); };
+
+  const card = (n, banner) => `<div class="nt ${n.k} ${n.read ? '' : 'un'}" data-nid="${n.id}">
+    <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
+    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span></div><p>${n.body}</p>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</div>
+    <button class="nt-x" aria-label="Fechar">✕</button></div>`;
+
+  function renderPanel(){
+    const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
+    panel.innerHTML = `<div class="ntp-h"><h3>Notificações</h3><div>
+        <button data-a="read">Marcar Lidas</button><button data-a="clear">Limpar</button></div></div>
+      <div class="ntp-opts"><label><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}> Som</label>
+        <label><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}> Notificação do Sistema</label></div>
+      <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
+  }
+  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); if (on) renderPanel(); });
+  document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target)) panel.classList.remove('on'); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
+  panel.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'read'){ st.list.forEach(n => n.read = true); save(); syncBell(); renderPanel(); return; }
+    if (a === 'clear'){ st.list = []; save(); syncBell(); renderPanel(); return; }
+    const x = e.target.closest('.nt-x'); if (x){ const id = x.closest('.nt').dataset.nid; st.list = st.list.filter(n => n.id !== id); save(); syncBell(); renderPanel(); return; }
+    const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
+  });
+  panel.addEventListener('change', async e => {
+    const o = e.target.dataset.o; if (!o) return;
+    if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
+      const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
+    }
+    st[o] = e.target.checked; save();
+  });
+  stack.addEventListener('click', e => {
+    const b = e.target.closest('.nt'); if (!b) return;
+    if (e.target.closest('.nt-x')){ hide(b); return; }
+    panel.classList.add('on'); renderPanel(); hide(b);
+  });
+
+  /* som curto e discreto (WebAudio) */
+  let actx = null;
+  const ding = () => { if (!st.sound) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
+    [[880, 0], [1320, .09]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.08, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + .35); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .4); }); } catch(_){} };
+
+  function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
+  function banner(n){
+    const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');
+    stack.prepend(el); while (stack.children.length > 4) stack.lastElementChild.remove();
+    let tm = setTimeout(() => hide(el), n.k === 'sale' ? 7000 : 9000);
+    el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 3000); });
+  }
+  function push(n, {silent = false} = {}){
+    n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.ts = n.ts || Date.now(); n.read = false;
+    st.list.unshift(n); save(); syncBell();
+    if (panel.classList.contains('on')) renderPanel();
+    if (silent) return;
+    banner(n); ding();
+    if (st.native && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
+      try { new Notification(n.title, {body:n.plain || n.body.replace(/<[^>]+>/g, ''), tag:n.id, silent:!st.sound}); } catch(_){}
+    }
+  }
+  setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { const n = st.list.find(q => q.id === el.dataset.nid); if (n) el.querySelector('.nt-r1 span').textContent = ago(n.ts); }); }, 30e3);
+
+  /* ---------- vendas ---------- */
+  function sales(list){
+    if (!Array.isArray(list)) return;
+    const fresh = list.filter(s => !st.seen['s:' + s.id]);
+    fresh.forEach(s => st.seen['s:' + s.id] = 1);
+    if (!st.boot){ st.boot = true; save(); return; } /* primeira vez: só marca o que já existia */
+    if (!fresh.length){ save(); return; }
+    fresh.sort((a, b) => (a.d + String(a.h).padStart(2, '0')).localeCompare(b.d + String(b.h).padStart(2, '0')));
+    const today = new Date().toISOString().slice(0, 10);
+    fresh.forEach((s, i) => {
+      const ts = (() => { const d = new Date(s.d + 'T' + String(s.h).padStart(2, '0') + ':30:00-03:00'); return Math.min(Date.now(), +d || Date.now()); })();
+      const loud = i >= fresh.length - 3; /* banner só para as 3 mais recentes; o resto vai direto para a central */
+      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), ts, count:fresh.length}, {silent:!loud});
+    });
+  }
+
+  /* ---------- avisos importantes (uma vez por dia por assunto) ---------- */
+  const once = (key, n) => { const k = new Date().toLocaleDateString('sv-SE') + ':' + key; if (st.seen[k]) return; st.seen[k] = 1; push(n); };
+  function check(D){
+    const h = D?.ck?.hoje; if (!h) return;
+    const mv = h.meta?.v || 0, H = new Date().getHours();
+    if (mv > 0 && h.lu >= mv) once('meta', {k:'goal', title:'Meta do dia batida!', body:`Lucro de hoje: <b>${brl(h.lu)}</b>`, sub:`Meta ${brl(mv)}`});
+    if (h.inv > 0 && h.fat > h.inv) once('roi1', {k:'up', title:'Hoje virou lucro', body:`Faturamento <b>${brl(h.fat)}</b> passou o gasto de ${brl(h.inv)}`, plain:`Faturamento ${brl(h.fat)} passou o gasto de ${brl(h.inv)}`});
+    const cpa = D.A?.cac || 0;
+    if (H >= 10 && h.vendas === 0 && cpa && h.inv > 2 * cpa) once('semvenda', {k:'warn', title:'Gasto sem venda hoje', body:`<b>${brl(h.inv)}</b> investidos e nenhuma venda até agora`, plain:`${brl(h.inv)} investidos e nenhuma venda`, sub:`CPA médio do período ${brl(cpa)}`});
+    (D.ck.att || []).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
+    if (D.ck.esc3) once('esc:' + D.ck.esc3.key, {k:'up', title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3 dias <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> com ${D.ck.esc3.sn} vendas`, plain:`ROI 3 dias ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x`});
+  }
+  function errors(errs){
+    (errs || []).forEach(([src, msg]) => { if (/token|expir|OAuth|permiss/i.test(msg)) once('err:' + src, {k:'err', title:`${src}: precisa de atenção`, body:esc(msg).slice(0, 140)}); });
+  }
+
+  /* checagem leve de vendas: só Leona, a cada 60s; não redesenha a dash (números mudam no Atualizar) */
+  let polling = false;
+  setInterval(async () => { if (polling || !window.CR?.pollSales) return; polling = true; try { const l = await window.CR.pollSales(); if (l) sales(l); } catch(_){} finally { polling = false; } }, 60e3);
+
+  window.NT = {sales, check, errors, push};
+  syncBell();
+})();

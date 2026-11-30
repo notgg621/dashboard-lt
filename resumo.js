@@ -309,6 +309,7 @@
     const tag = document.getElementById('rzTag');
     if (tag) tag.innerHTML = `<i style="background:${D.offColor};box-shadow:0 0 8px ${D.offColor}"></i>${esc(D.offName)} · ${D.per}`;
     window.WG?.renderAll?.(D);
+    try { window.NT?.check(D); } catch(_){}
   }
   window.renderCockpit = render;
   setTimeout(render, 0);
