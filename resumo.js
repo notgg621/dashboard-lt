@@ -38,7 +38,7 @@
   };
   const PREV = {};
   const moneyBig = (v, key) => { if (v == null || !isFinite(v)) return '—'; const s = money(Math.abs(v)).replace(/^R\$\s?/, ''); const [i, c] = s.split(',');
-    const n = Math.trunc(Math.abs(v)), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
+    const n = parseInt(i.replace(/\./g, ''), 10), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
     return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i><span data-cnt="${n}" data-from="${from}">${i}</span><small>,${c}</small>`; };
 
   /* ---------- cabeçalho: frase BlurText por hora ---------- */
