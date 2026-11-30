@@ -827,3 +827,6 @@ html.th-graf #rsChart #chart{height:clamp(300px,46vh,520px)}
 html.th-graf #rsChart{padding:18px 20px!important}
 /* cabeçalho mais limpo: sem subtítulo longo */
 html.th-graf #rsSub{display:none}
+.ck-sc table{table-layout:fixed}
+.ck-sc th{width:96px}
+.ck-sc td.tot{width:96px}
