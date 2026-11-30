@@ -213,7 +213,9 @@
 
   W.placar = (el, D) => {
     const end = D.r.end, short = S.ui.period === 'today' || S.ui.period === 'yesterday';
-    const from = short ? addDays(end, -6) : (D.r.start < addDays(end, -9) ? addDays(end, -9) : D.r.start);
+    const w = el.clientWidth || 720, maxCols = w < 540 ? 5 : w < 680 ? 6 : w < 820 ? 7 : 9;
+    const minFrom = addDays(end, -(maxCols - 1));
+    const from = short ? addDays(end, -Math.min(6, maxCols - 1)) : (D.r.start < minFrom ? minFrom : D.r.start);
     const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
     const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
     const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + '<small class="rs">R$</small>' + s; };
@@ -247,8 +249,6 @@
     const id = el.dataset.id; let i = (STK[id]?.i || 0) % items.length;
     if (!el.querySelector('.stk')){
       el.innerHTML = `<div class="stk"><div class="stk-v"></div><div class="stk-d"></div></div>`;
-      const go = d => { const s = STK[id]; s.i = (s.i + d + s.n) % s.n; s.draw(true); };
-      el.addEventListener('wheel', e => { if (document.body.classList.contains('wg-editing')) return; e.preventDefault(); const s = STK[id]; if (s.lock) return; s.lock = 1; setTimeout(() => s.lock = 0, 450); go(e.deltaY > 0 ? 1 : -1); }, {passive:false});
       el.addEventListener('click', e => { const b = e.target.closest('[data-si]'); if (!b) return; STK[id].i = +b.dataset.si; STK[id].draw(true); });
       el.addEventListener('mouseenter', () => STK[id] && (STK[id].hov = 1)); el.addEventListener('mouseleave', () => STK[id] && (STK[id].hov = 0));
     }
@@ -309,8 +309,11 @@
     const over = () => { const b = body.getBoundingClientRect(); if (!b.height) return false; let o = false;
       for (const e of body.querySelectorAll('*')){ const r = e.getBoundingClientRect(); if (r.height && (r.bottom > b.bottom + 1 || r.right > b.right + 1)){ o = true; break; } } return o; };
     if (!over()) return;
-    for (const c of ['fit1', 'fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
+    body.classList.add('fit1'); if (!over()) return;
     let rows = [...body.querySelectorAll(ROWS)];
+    while (rows.length > 3 && over()){ rows.pop().remove(); }
+    if (!over()) return;
+    for (const c of ['fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
     while (rows.length > 1 && over()){ rows.pop().remove(); }
   }
   window.RZ = {fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};

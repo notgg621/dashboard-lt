@@ -483,7 +483,11 @@ body.wg-editing .grid-stack-item>.ui-resizable-handle{display:block!important}
 body.wg-editing .grid-stack-item>.ui-resizable-se{opacity:.55;transition:opacity .2s}
 body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .wg-body .pc td,.wg-body .pc th{padding-top:8px!important;padding-bottom:8px!important}
-.wg-body .pc{flex:1;min-height:0;overflow:auto}
+.wg-body .pc,.pc{flex:1;min-height:0;overflow:visible!important}
+.pc table{table-layout:auto!important;width:100%}
+.pc th{width:auto!important;padding-right:12px!important;white-space:nowrap}
+.pc td.tot{width:auto!important;padding-left:12px!important;white-space:nowrap}
+@media (max-width:700px){.wg-body .pc,.pc{overflow-x:auto!important}}
 .wg-body .uf-r{grid-template-columns:30px minmax(0,1fr) 44px 58px!important;height:34px}
 /* pilha (Smart Stack) */
 .stk{position:relative;flex:1;display:flex;min-height:0}
@@ -707,7 +711,7 @@ html.th-graf #crCfgBox{display:flex;flex-direction:column;padding:0!important;ov
 #crCfgBox .m-head{flex:none;display:flex;align-items:center;justify-content:space-between;padding:18px 22px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.07)}
 #crCfgBox .m-head h3{font-size:15px!important;margin:0!important;font-weight:600}
 #crCfgBox .m-x{width:30px;height:30px;border-radius:9px;border:0;background:transparent;color:rgba(255,255,255,.5);font-size:18px}#crCfgBox .m-x:hover{background:rgba(255,255,255,.07);color:#fff}
-.cfg.cfg2{flex:1;min-height:0;display:grid!important;grid-template-columns:210px 1fr;gap:0}
+.cfg.cfg2{flex:1;min-height:0;display:grid!important;grid-template-columns:210px 1fr;grid-template-rows:minmax(0,1fr);gap:0}
 .cfg-nav{display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-right:1px solid rgba(255,255,255,.06);overflow:auto}
 .cfg-nav button{display:flex;align-items:center;gap:10px;height:36px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:rgba(255,255,255,.55);font:inherit;font-size:13px;text-align:left;transition:background .2s,color .2s}
 .cfg-nav button svg{flex:none;opacity:.8}
@@ -997,14 +1001,15 @@ html.th-graf body,html.th-graf .app{min-height:calc(100vh / var(--z,1))!importan
 body.has-dock .wrap{padding-bottom:calc(92px / var(--z,1))!important}
 #sec-criativos{padding-bottom:0!important}
 #vCriativos .mgr-tw{min-height:0!important;max-height:calc(100vh / var(--z,1) - 400px)!important;overscroll-behavior:contain}
-.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
-html:has(.ov.on),body:has(.ov.on){overflow:hidden!important}
+.ov,.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
+html.th-graf:has(.ov.on),html.th-graf:has(.ov.on) body{overflow:hidden!important}
+.sec-b:not(#sec-resumo)>.sec-h{padding-top:18px!important;margin-bottom:18px!important}
 
 /* formulários e checkboxes sem distorção */
 html.th-graf .f input[type="checkbox"],html.th-graf .f input[type="radio"]{width:16px!important;height:16px!important;min-width:16px!important;padding:0!important;margin:0!important;flex:none;border-radius:4px!important;accent-color:#f4f4f5;box-shadow:none!important}
 .cfg-s .cr-tog{display:inline-flex!important;align-items:center!important;gap:10px!important;white-space:nowrap}
-html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,.95fr) minmax(130px,1.2fr) minmax(0,1.2fr) minmax(0,1.55fr) auto auto!important}
-.cfg-s select{white-space:nowrap;text-overflow:ellipsis}
+html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:60px minmax(0,.85fr) minmax(160px,1.4fr) minmax(0,1.15fr) minmax(0,1.45fr) auto auto!important}
+html.th-graf select{line-height:normal!important;white-space:nowrap;text-overflow:ellipsis}
 #vCriativos .ut-tool .ut-f.in{flex:0 1 auto!important;min-width:0!important;width:auto!important}
 #vCriativos .ut-f>span{padding-right:4px}
 #vCriativos .ut-f select{padding:0 24px 0 8px!important;max-width:170px;text-overflow:ellipsis}
@@ -1012,8 +1017,10 @@ html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,.95fr
 /* mobile / telas estreitas sem overflow horizontal */
 .wrap,.app,.sec-b,#vCriativos .ut,#vCriativos .ut-box,.form>*,.card{min-width:0;max-width:100%}
 @media (max-width:820px){
-  .seg,#vCriativos .ut-tabs{flex-wrap:wrap!important;justify-content:center!important;max-width:100%!important;width:auto!important}
+  .seg,#vCriativos .ut-tabs{flex-wrap:wrap!important;justify-content:center!important;max-width:100%!important;width:auto!important;gap:5px!important}
+  .seg button{flex:0 1 auto!important;padding:0 11px!important}
   #vCriativos .ut-tabs button{padding:0 11px!important}
+  .cr-pre{flex-wrap:wrap!important;max-width:100%!important}
   .perbar{max-width:100%;flex-wrap:wrap;justify-content:center}
   html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:1fr 1fr!important}
 }
