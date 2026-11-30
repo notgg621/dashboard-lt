@@ -732,3 +732,9 @@ html.th-graf .cr-pre button.on{background:rgba(255,255,255,.1)!important;color:#
 #vCriativos .ut-f input{width:200px!important}
 #vCriativos .mgr-tw{max-height:calc(100vh / var(--z,1) - 380px)!important}
 .cr-table td.nm{max-width:260px}
+body:has(.ov.on) #dock{opacity:0!important;pointer-events:none!important;transform:translate(-50%,20px)!important}
+#dock{transition:opacity .3s var(--e),transform .3s var(--e)}
+.cfg-s .acc-row{grid-template-columns:72px minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.7fr) auto auto!important}
+.cfg-s .acc-row .f{min-width:0}
+.cfg-s .tokw button.paste{height:38px!important;padding:0 12px!important;font-size:12px!important;border-radius:10px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;font-weight:500!important}
+.cfg-s .acc-row>.t{height:38px}

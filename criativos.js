@@ -1336,7 +1336,7 @@ function openCfg(){
       <div class="f"><label>BM</label><input data-af="bm" value="${esc(a.bm||'')}"></div>
       <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
       <div class="f"><label>ID da conta</label><input data-af="act" value="${esc(a.act||'')}" placeholder="act_123… ou só números"></div>
-      <div class="f"><label>Token (ads_read)</label><div class="tokw"><input data-af="token" type="password" autocomplete="off" placeholder="${t ? 'salvo ••••' + esc(t.slice(-4)) + ' — cole para trocar' : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">📋 Colar</button></div></div>
+      <div class="f"><label>Token (ads_read)</label><div class="tokw"><input data-af="token" type="password" autocomplete="off" placeholder="${t ? 'salvo ••••' + esc(t.slice(-4)) + ' — cole para trocar' : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
       <button class="t" data-acctest="${a.id}">Testar</button><button class="t rm" data-accrm="${a.id}" title="Remover conta">✕</button>
       <div class="acc-st" id="accst-${a.id}"></div></div>`;
   }).join('');
@@ -1357,7 +1357,7 @@ function openCfg(){
       <div class="note">A Leona não tem API REST pública; o acesso é pelo servidor MCP dela (Configurações → Credenciais MCP → token estático). Como ele não libera CORS, o painel passa por um proxy que só permite leitura. Local: <code>node leona-proxy.js</code>. Na Vercel: <code>/api/leona</code>.</div>
       <div class="grid">
         <div class="f" style="grid-column:span 2"><label for="cfgProxy">URL do proxy</label><input id="cfgProxy" value="${esc(C.leona.proxy)}" placeholder="${esc(proxyUrl())}"></div>
-        <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">📋 Colar</button></div></div>
+        <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
         <div class="f"><label for="cfgPKey">Chave do painel (só Vercel)</label><input id="cfgPKey" type="password" autocomplete="off" placeholder="${SEC.panelKey ? 'salva ••••' : 'opcional'}"></div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
