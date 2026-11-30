@@ -774,16 +774,17 @@
   if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
   const bg = document.createElement('div'); bg.id = 'cursor-background';
   const dot = document.createElement('div'); dot.id = 'cursor-dot';
-  document.body.append(bg, dot);
+  const pt = document.createElement('div'); pt.id = 'cursor-pt';
+  document.body.append(bg, dot, pt);
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cx = 0, cy = 0, dx = 0, dy = 0, tx = 0, ty = 0, raf = 0, on = false;
   const z = () => parseFloat(document.documentElement.style.zoom) || 1;
-  const tick = () => { cx += (tx - cx) * .025; cy += (ty - cy) * .025; dx += (tx - dx) * (RM ? 1 : .16); dy += (ty - dy) * (RM ? 1 : .16);
-    bg.style.transform = `translate(${cx - 200}px,${cy - 200}px)`; dot.style.transform = `translate(${dx - 11}px,${dy - 11}px)`; raf = requestAnimationFrame(tick); };
-  document.addEventListener('mousemove', e => { const k = z(); tx = e.clientX / k; ty = e.clientY / k;
-    if (!on){ on = true; cx = dx = tx; cy = dy = ty; bg.style.display = dot.style.display = 'block'; if (!raf) raf = requestAnimationFrame(tick); }
+  const tick = () => { cx += (tx - cx) * .025; cy += (ty - cy) * .025; dx += (tx - dx) * (RM ? 1 : .32); dy += (ty - dy) * (RM ? 1 : .32);
+    bg.style.transform = `translate(${cx - 200}px,${cy - 200}px)`; dot.style.transform = `translate(${dx}px,${dy}px)`; raf = requestAnimationFrame(tick); };
+  document.addEventListener('mousemove', e => { const k = z(); tx = e.clientX / k; ty = e.clientY / k; pt.style.transform = `translate(${tx}px,${ty}px)`;
+    if (!on){ on = true; cx = dx = tx; cy = dy = ty; bg.style.display = dot.style.display = pt.style.display = 'block'; if (!raf) raf = requestAnimationFrame(tick); }
     dot.classList.toggle('hov', !!e.target.closest?.('button,a,[data-fp],[data-rsgo],input,select,.chip,.dk-i')); }, {passive:true});
-  document.addEventListener('mouseleave', () => { on = false; bg.style.display = dot.style.display = 'none'; cancelAnimationFrame(raf); raf = 0; });
+  document.addEventListener('mouseleave', () => { on = false; bg.style.display = dot.style.display = pt.style.display = 'none'; cancelAnimationFrame(raf); raf = 0; });
   document.addEventListener('mousedown', () => dot.classList.add('down')); document.addEventListener('mouseup', () => dot.classList.remove('down'));
 })();
 

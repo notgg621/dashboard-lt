@@ -746,3 +746,13 @@ html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,1fr) 
   .gp{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:18px!important}
   .gp-m:nth-child(2n+1){border-left:0!important}
 }
+
+/* ---------- ponteiro: só o círculo (sem seta do sistema) ---------- */
+@media (hover:hover) and (pointer:fine){
+  html.th-graf,html.th-graf *,html.th-graf *::before,html.th-graf *::after{cursor:none!important}
+}
+#cursor-dot{width:18px!important;height:18px!important;margin:-9px 0 0 -9px!important;border:1px solid rgba(255,255,255,.7)!important;background:transparent!important;transition:width .28s var(--e),height .28s var(--e),margin .28s var(--e),border-color .25s,background .25s,opacity .2s!important;z-index:10000!important;mix-blend-mode:difference}
+#cursor-dot.hov{width:30px!important;height:30px!important;margin:-15px 0 0 -15px!important;border-color:rgba(255,255,255,.9)!important;background:rgba(255,255,255,.08)!important}
+#cursor-dot.down{width:12px!important;height:12px!important;margin:-6px 0 0 -6px!important}
+#cursor-pt{display:none;position:fixed;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;pointer-events:none;z-index:10001;will-change:transform;mix-blend-mode:difference}
+@media (hover:none){#cursor-pt{display:none!important}}
