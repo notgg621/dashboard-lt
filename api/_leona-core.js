@@ -88,6 +88,16 @@ async function handle(q, token) {
     // devolve só o necessário (nada de comprovantes/documentos)
     return { found: true, created_at: c.created_at, source_id: c.source_id || null, primeiro_anuncio: cf.primeiro_anuncio || null, ultimo_anuncio: cf.ultimo_anuncio || null };
   }
+  if (op === 'leads') {
+    // contatos novos, do mais recente para o mais antigo (ordem por id), só os campos necessários
+    const page = Math.max(1, parseInt(q.page || '1', 10));
+    const r = await callTool(token, 'list_customers', { limit: 100, page, compact: false, skip_total_count: true });
+    const leads = (r.customers || []).map(c => {
+      const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');
+      return { id: c.id, c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph.slice(-11) };
+    });
+    return { leads, has_more: !!r.pagination?.has_more, page };
+  }
   throw httpErr(400, 'op desconhecida');
 }
 

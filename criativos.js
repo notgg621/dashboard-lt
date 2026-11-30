@@ -14,7 +14,8 @@ const CK = 'painel-criativos-v1';          // configuração, regras, vínculos 
 const SK = 'painel-criativos-secrets-v1';  // tokens — fora do backup, salvo se marcar a opção
 const VK = 'painel-criativos-vendas-v1';   // vendas da Leona (API ou CSV), dedup por id
 const AK = 'painel-criativos-ads-v1';      // catálogo de anúncios vistos + status + miniatura
-const LK = 'painel-criativos-leads-v1';    // data de entrada do lead (cache)
+const LK = 'painel-criativos-leads-v1';
+const NLK = 'painel-criativos-novosleads-v1'; // contatos novos (X1): {by:{id:{d,h,s,a,p}}, from, max}    // data de entrada do lead (cache)
 const SS = 'painel-criativos-cache-v1';    // cache de respostas da sessão (sessionStorage)
 const TZ = 'America/Sao_Paulo';
 const CONV = 'onsite_conversion.messaging_conversation_started_7d';
@@ -73,6 +74,8 @@ let SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, jget(SK) || {});
 let SALES = jget(VK) || {};
 let ADS = jget(AK) || {};
 let LEADS = jget(LK) || {};
+let NL = jget(NLK) || {by:{}, from:null, max:0};
+const saveNL = () => { try { const lim = addDays(tToday(), -130); for (const k in NL.by) if (NL.by[k].d < lim) delete NL.by[k]; jset(NLK, NL); } catch(_){} };
 const saveC = () => jset(CK, C);
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => jset(AK, ADS);
@@ -638,6 +641,7 @@ async function refresh(force){
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (normalmente hoje e ontem) — Meta e Leona ao mesmo tempo
+    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
     const salesP = fetchSales(fr, force).catch(e => { errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
     const catFresh = a => Date.now() - ((C._catAt||{})[a.id] || 0) < 3*60e3;
     const catP = Promise.all(accs.map(a => loadAdMeta(a, null, force === true && !catFresh(a)).catch(()=>{})));
@@ -647,7 +651,7 @@ async function refresh(force){
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
-    await Promise.all([salesP, catP]);
+    await Promise.all([salesP, catP, leadsP]);
     saveAds();
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
@@ -783,8 +787,48 @@ function renderConc(){
       ${diff(V.allSv, V.pFat)}</div>`;
 }
 
+function prevStart(r){ const n = daysBetween(r.start, r.end) + 1; return addDays(r.start, -n); }
+/* ---------- Resumo: métricas do X1 (leads → vendas) ---------- */
+function renderX1(){
+  const el = document.getElementById('rsX1'); if (!el || !DATA) return;
+  const r = DATA.r, n = daysBetween(r.start, r.end) + 1, pr = {start:addDays(r.start, -n), end:addDays(r.start, -1)};
+  const off = panelOffer();
+  const spend = (a, b) => { let t = 0; const iof = iofF(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && accInOffer(x.acc)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; return t; };
+  const sum = (a, b) => { const L = leadsIn(a, b), S = salesIn(a, b), sp = spend(a, b), fat = S.reduce((t, x) => t + x.v, 0);
+    return {L:L.length, Lads:L.filter(l => l.s).length, S:S.length, fat, sp, cpl: L.length ? sp / L.length : null, conv: L.length ? S.length / L.length : null, tk: S.length ? fat / S.length : null, cac: S.length ? sp / S.length : null, roas: sp ? fat / sp : null}; };
+  const A = sum(r.start, r.end), hasPrev = pr.start >= (NL.from || '9999') || leadsIn(pr.start, pr.end).length > 0, B = hasPrev ? sum(pr.start, pr.end) : null;
+  const M = v => v == null ? '—' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const P = v => v == null ? '—' : (v * 100).toLocaleString('pt-BR', {maximumFractionDigits:1}) + '%';
+  const N = v => v == null ? '—' : v.toLocaleString('pt-BR');
+  const X = v => v == null ? '—' : v.toFixed(2).replace('.', ',') + 'x';
+  const dl = (a, b, good) => { if (!B || a == null || b == null || !b) return '<span class="ter">sem período anterior</span>'; const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
+    return `<span class="pill ${Math.abs(d) < .005 ? '' : ok ? 'pos-bg' : 'neg-bg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toLocaleString('pt-BR', {maximumFractionDigits:1})}%</span>`; };
+  const card = (t, v, sub, d, tip) => `<div class="card x1c" title="${esc(tip)}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
+  const loading = !NL.from && !A.L;
+  el.innerHTML = `<div class="x1-h"><h3>Funil do X1</h3><span class="ter">leads novos no WhatsApp (Leona) → vendas rastreadas${loading ? ' · carregando leads…' : ''}</span></div><div class="x1g">` +
+    card('Leads novos', N(A.L), `${N(A.Lads)} vieram de anúncio`, dl(A.L, B?.L, 'up'), 'Contatos criados na Leona no período') +
+    card('Custo por lead', M(A.cpl), `gasto Meta ${M(A.sp)}`, dl(A.cpl, B?.cpl, 'down'), 'Gasto da Meta da oferta ÷ leads novos') +
+    card('Vendas', N(A.S), `${M(A.fat)} rastreados`, dl(A.S, B?.S, 'up'), 'Vendas registradas na Leona no período') +
+    card('Conversão', P(A.conv), 'vendas ÷ leads novos', dl(A.conv, B?.conv, 'up'), 'Taxa de conversão do X1 no período') +
+    card('Ticket médio', M(A.tk), 'faturamento ÷ vendas', dl(A.tk, B?.tk, 'up'), 'Valor médio por venda') +
+    card('Custo por venda', M(A.cac), 'gasto ÷ vendas (CAC)', dl(A.cac, B?.cac, 'down'), 'Quanto custou cada venda') +
+    card('ROAS rastreado', X(A.roas), 'faturamento Leona ÷ gasto Meta', dl(A.roas, B?.roas, 'up'), 'Retorno só com vendas rastreadas') +
+    card('Leads por venda', A.S ? N(Math.round(A.L / A.S * 10) / 10) : '—', 'quantos leads para 1 venda', dl(A.S ? A.L / A.S : null, B?.S ? B.L / B.S : null, 'down'), 'Leads novos ÷ vendas') + `</div>`;
+  // estados (DDD): leads, vendas e conversão
+  const st = document.getElementById('rsUF');
+  if (st){
+    const m = {};
+    leadsIn(r.start, r.end).forEach(l => { const u = ufOf(l.p); if (!u) return; (m[u] ||= {L:0, S:0, v:0}).L++; });
+    salesIn(r.start, r.end).forEach(x => { const u = ufOf(x.ln); if (!u) return; const o = (m[u] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
+    const rows = Object.entries(m).sort((a, b) => b[1].L - a[1].L || b[1].S - a[1].S).slice(0, 8);
+    const mx = Math.max(1, ...rows.map(([, o]) => o.L));
+    st.innerHTML = `<h3>Estados</h3><p class="rs-note">pelo DDD do WhatsApp · leads, vendas e conversão</p>` + (rows.length ? rows.map(([u, o]) =>
+      `<div class="uf"><b>${u}</b><span class="uf-bar"><i style="width:${o.L / mx * 100}%"></i></span><span class="uf-n">${o.L} leads · ${o.S} venda${o.S === 1 ? '' : 's'}</span><span class="uf-c ${o.L && o.S / o.L >= (A.conv || 0) ? 'pos' : 'ter'}">${o.L ? P(o.S / o.L) : '—'}</span></div>`).join('') : '<p class="ter">sem leads no período</p>');
+  }
+}
 /* ---------- Resumo: blocos que dependem de Meta + Leona ---------- */
 function renderResumo(){
+  try { renderX1(); } catch(e){ console.warn('x1', e); }
   const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
   const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
   const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
@@ -1436,6 +1480,35 @@ async function hourly(date, offerId){
   return {inv, fat, n, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
 
+/* ---------- leads novos (contatos da Leona) ---------- */
+let nlBusy = false;
+async function fetchNewLeads(start){
+  if (nlBusy) return; nlBusy = true;
+  try {
+    const needOld = !NL.from || NL.from > start;
+    let maxSeen = NL.max || 0;
+    for (let page = 1; page <= 40; page++){
+      const r = await leona({op:'leads', page});
+      let oldest = null, allKnown = true;
+      for (const l of r.leads || []){
+        if (!l.c) continue;
+        const p = tzParts(new Date(l.c));
+        NL.by[l.id] = {d:p.date, h:p.hour, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
+        if (l.id > maxSeen) maxSeen = l.id;
+        if (!(l.id <= (NL.max || 0))) allKnown = false;
+        if (!oldest || p.date < oldest) oldest = p.date;
+      }
+      if (!r.has_more || !r.leads?.length) { NL.from = '2000-01-01'; break; }
+      if (oldest && oldest < start && (!needOld || true)) { if (needOld) NL.from = oldest; break; }
+      if (!needOld && allKnown) break;
+    }
+    NL.max = maxSeen; saveNL();
+  } finally { nlBusy = false; }
+}
+const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
+const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
+function leadsIn(a, b){ return Object.values(NL.by).filter(l => l.d >= a && l.d <= b); }
+
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
 function isPartial(e){
   if (!e) return false;
@@ -1534,7 +1607,10 @@ setInterval(async () => {
     const before = new Set(Object.keys(SALES));
     for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k];
     await fetchSales({start:t, end:t}, true);
+    const nl0 = Object.keys(NL.by).length; await fetchNewLeads(t).catch(()=>{});
+    const newLeads = Object.keys(NL.by).length !== nl0;
     const fresh = Object.values(SALES).filter(s => !before.has(s.id) && s.d === t);
+    if (newLeads && !fresh.length){ render(); }
     if (fresh.length){
       render(); try { window.renderMain?.(); } catch(_){}
       const tot = fresh.reduce((a, s) => a + s.v, 0);

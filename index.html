@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796033018">
+<link rel="stylesheet" href="criativos.css?v=1796033464">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -241,6 +241,17 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 .ch-acc{font-size:13.5px;font-weight:400;color:var(--mut);margin-left:10px}
 .ch-acc b{font-weight:600}
 .gref-age{font-size:13px;color:var(--ter);white-space:nowrap}
+.x1{padding:20px 22px;margin-bottom:16px}
+.x1-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}.x1-h h3{font-size:15px}
+.x1g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.x1c{padding:14px 16px;background:rgba(255,255,255,.02);border-radius:12px}
+.x1c small{font-size:13px;color:var(--mut);font-weight:500}.x1c .v{font-size:22px;font-weight:600;margin:6px 0 2px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.x1c .s{font-size:12.5px;color:var(--ter)}.x1c .d{margin-top:8px;font-size:12.5px}
+.pos-bg{background:rgba(74,222,128,.12);color:var(--green)}.neg-bg{background:rgba(248,113,113,.12);color:var(--red)}
+.uf{display:grid;grid-template-columns:34px 1fr auto 54px;align-items:center;gap:10px;font-size:13.5px;padding:5px 0}
+.uf-bar{height:6px;border-radius:6px;background:rgba(255,255,255,.05);overflow:hidden}.uf-bar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.uf-n{color:var(--ter);font-size:12.5px;white-space:nowrap}.uf-c{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:900px){.x1g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script>
 /* escala automática para telas grandes (sem zoom do navegador) */
@@ -278,6 +289,7 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
       <div id="vPainel">
   <div class="kpis" id="kpis"></div>
   <div class="stats" id="stats"></div>
+  <div class="card x1" id="rsX1"></div>
 
   <div class="card">
     <div class="ch-head">
@@ -290,10 +302,11 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
   <div class="rs-grid3">
     <div class="card rs-card" id="rsFunnel"></div>
     <div class="card rs-card" id="rsHours"></div>
-    <div class="card rs-card" id="rsHealth"></div>
+    <div class="card rs-card" id="rsUF"></div>
   </div>
   <div class="rs-grid2">
     <div class="card rs-card" id="rsTop"></div>
+    <div class="card rs-card" id="rsHealth"></div>
     <div class="card rs-card" id="rsCut"></div>
   </div>
   <div class="card sec" id="byOffer"></div>
@@ -980,6 +993,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796033018"></script>
+<script src="criativos.js?v=1796033464"></script>
 </body>
 </html>
