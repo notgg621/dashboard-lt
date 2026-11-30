@@ -546,3 +546,7 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .wgi.card .gp-l{font-size:11.5px}.wgi.card .gp-m>b{font-size:clamp(15px,1.15vw,19px)}
 .wgi.card .w-foot{font-size:11px}
 .wgi.card .mt-v{font-size:clamp(20px,1.6vw,28px)}
+.grid-stack>.grid-stack-item>.grid-stack-item-content{overflow:hidden!important}
+.wgi.plain .w-h{margin-bottom:4px}
+.wgi.plain .gp-m>b{margin:7px 0 4px}
+.wgi.plain .wg-body{padding-top:8px;padding-bottom:8px}

@@ -289,7 +289,7 @@
     graficos:{n:'Pilha · Gráficos', items:[{t:'horas'}, {t:'semana'}, {t:'funil'}], w:3, h:4},
   };
   const DEFAULT = [
-    {t:'hoje', x:0, y:0, w:3, h:5}, {t:'funil', x:0, y:5, w:3, h:5}, {t:'estados', x:0, y:10, w:3, h:5},
+    {t:'hoje', x:0, y:0, w:3, h:4}, {t:'funil', x:0, y:4, w:3, h:5}, {t:'estados', x:0, y:9, w:3, h:5},
     {t:'group', x:3, y:0, w:6, h:2, st:'plain', o:{p:'resultado'}},
     {t:'group', x:3, y:2, w:6, h:2, st:'plain', o:{p:'x1'}},
     {t:'chart', x:3, y:4, w:6, h:5, st:'plain'},
