@@ -53,7 +53,7 @@
   }
   function cols() {
     const vis = z => [...Z[z].children].some(w => !w.classList.contains('off'));
-    const ed = document.body.classList.contains('wg-edit');
+    const ed = document.body.classList.contains('wg-editing');
     root.classList.toggle('noL', !ed && !vis('L'));
     root.classList.toggle('noR', !ed && !vis('R'));
   }
@@ -69,15 +69,15 @@
 
   /* modo personalizar */
   function setEdit(on) {
-    document.body.classList.toggle('wg-edit', on);
+    document.body.classList.toggle('wg-editing', on);
     btnEdit.classList.toggle('on', on);
     btnEdit.querySelector('span').textContent = on ? 'Concluir' : 'Personalizar';
     btnReset.hidden = !on;
     cols();
     if (!on) redraw();
   }
-  btnEdit.addEventListener('click', () => setEdit(!document.body.classList.contains('wg-edit')));
-  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('wg-edit')) setEdit(false); });
+  btnEdit.addEventListener('click', () => setEdit(!document.body.classList.contains('wg-editing')));
+  addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('wg-editing')) setEdit(false); });
   btnReset.addEventListener('click', () => { L = JSON.parse(JSON.stringify(DEF)); save(); apply(); redraw(); });
 
   root.addEventListener('click', e => {
@@ -108,7 +108,7 @@
     return hit[0]?.[0];
   }
   root.addEventListener('pointerdown', e => {
-    if (!document.body.classList.contains('wg-edit')) return;
+    if (!document.body.classList.contains('wg-editing')) return;
     const bar = e.target.closest('.wg-bar'); if (!bar || e.target.closest('button')) return;
     e.preventDefault();
     drag = bar.closest('.wg'); drag.classList.add('drag');
