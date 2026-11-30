@@ -318,3 +318,6 @@ html.th-graf .greet{order:-1;max-width:none;font-size:15px!important;font-weight
 /* sem frases; tag centralizada */
 html.th-graf .greet{display:none!important}
 .rz-hero{align-items:center!important;text-align:center!important;padding:10px 0 0!important}
+/* fundo animado visível: o body não pode cobrir o canvas */
+html.th-graf body{background:transparent!important;background-color:transparent!important}
+#veil{opacity:.24}
