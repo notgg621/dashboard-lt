@@ -53,18 +53,18 @@
   };
 
   /* ---------- camada de dados ---------- */
-  function buildD(){
-    const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
+  function buildD(per){
+    const P = per || S.ui.period, r = range(P), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
     const pl = r.prev ? inRange(list, r.prev) : [], pa = pl.length ? agg(pl) : null;
     const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
-    const ck = window.CR?.ck?.() || null, X = ck?.x1 || null;
+    const ck = window.CR?.ck?.() || null, X = per && per !== S.ui.period ? (window.CR?.x1For?.(r.start, r.end) || null) : (ck?.x1 || null);
     const t = today(), m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
     const off = S.ui.offer === 'all' ? null : S.offers.find(o => o.id === S.ui.offer);
     return {
       r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta || null, Tb:X?.Tb || null, cpcL:X?.cpcL ?? null,
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
       proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
-      per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[S.ui.period] || `Últimos ${S.ui.period} Dias`),
+      per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
       offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#82B5BF',
     };
   }
@@ -116,7 +116,7 @@
     const val = m.txt ? m.txt(D) : big(v, m.f, o.m + el.dataset.id);
     const rows = (m.tip?.(D) || []).filter(Boolean);
     el.innerHTML = `<div class="mt-w" data-fp="${tip(m.l, rows, m.note || '')}">
-      <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : ''}</div>
+      <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : D.fixedPer ? `<em>${D.per}</em>` : ''}</div>
       <div class="mt-v ${cls}">${val}</div>
       <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? '<span class="dl">Sem Período Anterior</span>' : '')}</div>
       ${sz !== 'P' && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}
@@ -236,6 +236,28 @@
     nodes.forEach((n, i) => { const b = el.querySelector(`[data-pv="${i}"]`); if (b) b.textContent = n.v; });
   };
 
+  /* pilha (Smart Stack): vários widgets no mesmo espaço, troca com pontinhos/rolagem/sozinha */
+  const STK = {};
+  W.stack = (el, D, sz, o) => {
+    const items = (o.items || []).filter(x => CAT[x.t] && x.t !== 'stack'); if (!items.length){ el.innerHTML = '<p class="w-empty">Pilha vazia. Use ⋯ para adicionar widgets.</p>'; return; }
+    const id = el.dataset.id; let i = (STK[id]?.i || 0) % items.length;
+    if (!el.querySelector('.stk')){
+      el.innerHTML = `<div class="stk"><div class="stk-v"></div><div class="stk-d"></div></div>`;
+      const go = d => { const s = STK[id]; s.i = (s.i + d + s.n) % s.n; s.draw(true); };
+      el.addEventListener('wheel', e => { if (document.body.classList.contains('wg-editing')) return; e.preventDefault(); const s = STK[id]; if (s.lock) return; s.lock = 1; setTimeout(() => s.lock = 0, 450); go(e.deltaY > 0 ? 1 : -1); }, {passive:false});
+      el.addEventListener('click', e => { const b = e.target.closest('[data-si]'); if (!b) return; STK[id].i = +b.dataset.si; STK[id].draw(true); });
+      el.addEventListener('mouseenter', () => STK[id] && (STK[id].hov = 1)); el.addEventListener('mouseleave', () => STK[id] && (STK[id].hov = 0));
+    }
+    const s = STK[id] ||= {i, hov:0};
+    s.n = items.length; s.D = D; s.items = items; s.sz = sz;
+    s.draw = anim => { const v = el.querySelector('.stk-v'), it = s.items[s.i];
+      if (anim){ v.classList.remove('in'); void v.offsetWidth; v.classList.add('in'); }
+      CAT[it.t].render(v, s.D, s.sz, {...(it.o || {})});
+      el.querySelector('.stk-d').innerHTML = s.items.map((_, k) => `<button data-si="${k}" class="${k === s.i ? 'on' : ''}" aria-label="Item ${k + 1}"></button>`).join(''); };
+    s.draw(false);
+    clearInterval(s.t); s.t = setInterval(() => { if (!s.hov && !document.body.classList.contains('wg-editing') && document.body.contains(el)) { s.i = (s.i + 1) % s.n; s.draw(true); } else if (!document.body.contains(el)) clearInterval(s.t); }, 8000);
+  };
+
   /* ---------- catálogo (tipos, tamanhos permitidos em células 12 col × linha 84px) ---------- */
   const CAT = {
     metric:{n:'Métrica', sizes:[[3, 2], [6, 2], [3, 4], [6, 4]], render:W.metric},
@@ -252,6 +274,7 @@
     atencao:{n:'Pedindo Atenção', ic:'warn', g:'Criativos', sizes:[[3, 3], [3, 4], [6, 3]], render:W.atencao},
     vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 4], [3, 6], [6, 4]], render:W.vendas},
     placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4], [9, 4], [12, 4]], render:W.placar},
+    stack:{n:'Pilha', ic:'layers', sizes:[[3, 2], [3, 3], [3, 4], [6, 2], [6, 4]], render:W.stack},
   };
   const PACKS = {
     resultado:{n:'Resultado', ms:['lucro', 'fat', 'inv', 'roi'], t:'', big:true, spark:true, st:'plain', w:6, h:2},
@@ -259,6 +282,11 @@
     vendasX1:{n:'Vendas X1', ms:['vendas', 'ticket', 'convMin', 'leadsVenda'], t:'Vendas X1', st:'plain', w:6, h:2},
     trafego:{n:'Tráfego Meta', ms:['ctr', 'cpm', 'cpc', 'cpconv'], t:'Tráfego Meta', cols:2, st:'card', w:3, h:4},
     meta:{n:'Meta Avançado', ms:['hook', 'hold', 'freq', 'gasto'], t:'Criativos na Meta', cols:2, st:'card', w:3, h:4},
+  };
+  const STACKS = {
+    resultado:{n:'Pilha · Resultado', items:[{t:'metric', o:{m:'lucro'}}, {t:'metric', o:{m:'roi'}}, {t:'metric', o:{m:'margem'}}, {t:'metric', o:{m:'proj'}}]},
+    x1:{n:'Pilha · X1', items:[{t:'metric', o:{m:'leads'}}, {t:'metric', o:{m:'conv'}}, {t:'metric', o:{m:'cpa'}}, {t:'metric', o:{m:'ticket'}}]},
+    graficos:{n:'Pilha · Gráficos', items:[{t:'horas'}, {t:'semana'}, {t:'funil'}], w:3, h:4},
   };
   const DEFAULT = [
     {t:'hoje', x:0, y:0, w:3, h:5}, {t:'funil', x:0, y:5, w:3, h:5}, {t:'estados', x:0, y:10, w:3, h:5},
@@ -270,7 +298,7 @@
   ];
   const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
 
-  window.RZ = {buildD, W, M, CAT, PACKS, DEFAULT, sizeName, ic, esc};
+  window.RZ = {buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
   function render(){
     const D = buildD();

@@ -5,15 +5,17 @@
   const KEY = 'painel-grid-v1', CDN = 'https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/';
   const host = document.getElementById('gs'); if (!host) return;
   const RZ = () => window.RZ;
-  let grid = null, lastD = null, editing = false, snap = null, hist = [], hi = -1, seq = 0;
+  let grid = null, lastD = null, perCache = {}, editing = false, snap = null, hist = [], hi = -1, seq = 0;
 
-  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return v.items; } catch(_){} return null; };
-  const store = items => { try { localStorage.setItem(KEY, JSON.stringify({v:1, items})); } catch(_){} };
+  const dev = () => innerWidth < 820 ? 'mobile' : 'desktop';
+  const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
+  const load = () => { const v = readAll(); return v[dev()] || v.desktop || null; };
+  const store = items => { try { const v = readAll(); v[dev()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const uid = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
 
   /* opções resolvidas (pacote → métricas) */
   const optsOf = it => { const o = {...(it.o || {})}; if (o.p && RZ().PACKS[o.p]){ const P = RZ().PACKS[o.p]; return {...P, ...o, ms:o.ms || P.ms}; } return o; };
-  const titleOf = it => { const C = RZ().CAT[it.t]; if (it.t === 'metric') return RZ().M[it.o?.m]?.l || 'Métrica'; if (it.t === 'group'){ const o = optsOf(it); return o.t || o.n || 'Grupo'; } return C?.n || it.t; };
+  const titleOf = it => { const C = RZ().CAT[it.t]; if (it.t === 'stack') return 'Pilha'; if (it.t === 'metric') return RZ().M[it.o?.m]?.l || 'Métrica'; if (it.t === 'group'){ const o = optsOf(it); return o.t || o.n || 'Grupo'; } return C?.n || it.t; };
 
   /* ---------- montar ---------- */
   function itemEl(it){
@@ -45,12 +47,13 @@
   function renderOne(el, D){
     if (!D) return;
     const it = el._it, n = el.gridstackNode, C = RZ().CAT[it.t]; if (!C) return;
-    const body = el.querySelector('.wg-body'), sz = RZ().sizeName(n?.w || it.w, n?.h || it.h);
+    const body = el.querySelector('.wg-body'), sz = RZ().sizeName(n?.w || it.w, n?.h || it.h), o = optsOf(it);
     body.className = 'wg-body sz-' + sz;
-    try { C.render(body, D, sz, optsOf(it)); } catch(e){ console.warn('widget', it.t, e); body.innerHTML = '<p class="w-empty">Erro ao montar este widget.</p>'; }
+    const DD = o.per && o.per !== S.ui.period ? (perCache[o.per] ||= RZ().buildD(o.per)) : D;
+    try { C.render(body, DD, sz, o); } catch(e){ console.warn('widget', it.t, e); body.innerHTML = '<p class="w-empty">Erro ao montar este widget.</p>'; }
   }
   function renderAll(D){
-    if (D) lastD = D; if (!grid || !lastD) return;
+    if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
     grid.getGridItems().forEach(el => renderOne(el, lastD));
     window.mtmCount?.(host);
   }
@@ -68,7 +71,7 @@
 
   /* ---------- barra de edição + biblioteca ---------- */
   const bar = document.createElement('div'); bar.className = 'wg-bar-ed';
-  bar.innerHTML = `<span class="wg-bt"><i></i>Editando o Resumo</span><div class="wg-ba">
+  bar.innerHTML = `<span class="wg-bt"><i></i>Editando o Resumo · <b class="wg-dev"></b></span><div class="wg-ba">
     <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button>
     <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button>
     <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Salvar</button></div>`;
@@ -82,8 +85,9 @@
     const groups = {};
     for (const k in M) if (ok(M[k].l)) (groups[M[k].g] ||= []).push({t:'metric', o:{m:k}, n:M[k].l, ic:M[k].ic, d:'Métrica'});
     for (const k in PACKS) if (ok(PACKS[k].n)) (groups['Grupos Prontos'] ||= []).push({t:'group', o:{p:k}, n:PACKS[k].n, ic:'layers', d:PACKS[k].ms.map(m => M[m]?.l).join(' · '), st:PACKS[k].st, w:PACKS[k].w, h:PACKS[k].h});
+    for (const k in (RZ().STACKS || {})){ const P = RZ().STACKS[k]; if (ok(P.n)) (groups['Pilhas'] ||= []).push({t:'stack', o:{items:P.items}, n:P.n, ic:'layers', d:P.items.map(x => x.t === 'metric' ? M[x.o.m]?.l : CAT[x.t]?.n).join(' · '), w:P.w || 3, h:P.h || 2}); }
     for (const k in CAT) if (CAT[k].g && ok(CAT[k].n)) (groups[CAT[k].g] ||= []).push({t:k, n:CAT[k].n, ic:CAT[k].ic, d:CAT[k].sizes.map(s => s.join('×')).join(' · ')});
-    const order = ['Grupos Prontos', 'Resultado', 'X1 WhatsApp', 'Tráfego Meta', 'Gráficos', 'Criativos', 'Operação'];
+    const order = ['Grupos Prontos', 'Pilhas', 'Resultado', 'X1 WhatsApp', 'Tráfego Meta', 'Gráficos', 'Criativos', 'Operação'];
     return `<div class="wl-h"><h3>Widgets</h3><button data-a="close" title="Fechar">✕</button></div><input class="wl-q" placeholder="Buscar métrica ou widget" value="${esc(q)}">
       <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => `<button class="wl-i" data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span><i>+</i></button>`).join('')}`).join('')}</div>`;
   }
@@ -107,9 +111,14 @@
     const SN = {P:'Pequeno', M:'Médio', G:'Grande', XG:'Faixa'};
     let h = `<h4>Tamanho</h4><div class="wp-sz">${C.sizes.map(([w, hh]) => `<button data-sz="${w},${hh}" class="${n.w === w && n.h === hh ? 'on' : ''}"><i style="--w:${w};--h:${hh}"></i>${SN[RZ().sizeName(w, hh)]} <small>${w}×${hh}</small></button>`).join('')}</div>
       <h4>Estilo</h4><div class="wp-st"><button data-st="card" class="${it.st !== 'plain' ? 'on' : ''}">Card</button><button data-st="plain" class="${it.st === 'plain' ? 'on' : ''}">Sem Moldura</button></div>`;
+    const PERS = [['', 'Seguir o Filtro'], ['today', 'Hoje'], ['yesterday', 'Ontem'], ['7', '7 Dias'], ['30', '30 Dias']];
+    if (['metric', 'group', 'stack'].includes(it.t)) h += `<h4>Período</h4><div class="wp-pe">${PERS.map(([v, l]) => `<button data-pe="${v}" class="${(o.per || '') === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (it.t === 'stack'){ const nm = x => x.t === 'metric' ? M[x.o?.m]?.l : CAT[x.t]?.n;
+      h += `<h4>Itens da Pilha</h4><div class="wp-si">${(o.items || []).map((x, k) => `<div><span>${esc(nm(x) || x.t)}</span><button data-sx="${k}" title="Tirar da pilha">✕</button></div>`).join('')}</div>
+        <select class="wp-sa"><option value="">+ Adicionar à Pilha…</option>${Object.entries(M).map(([k, m]) => `<option value="m:${k}">${esc(m.l)}</option>`).join('')}${Object.entries(CAT).filter(([k, C2]) => C2.g && !C2.uniq).map(([k, C2]) => `<option value="t:${k}">${esc(C2.n)}</option>`).join('')}</select>`; }
     if (it.t === 'metric') h += `<h4>Métrica</h4><select class="wp-m">${Object.entries(M).map(([k, m]) => `<option value="${k}" ${o.m === k ? 'selected' : ''}>${m.g} · ${esc(m.l)}</option>`).join('')}</select>`;
     if (it.t === 'group') h += `<h4>Métricas do Grupo <small>(até 6)</small></h4><div class="wp-ms">${Object.entries(M).map(([k, m]) => `<label><input type="checkbox" value="${k}" ${o.ms?.includes(k) ? 'checked' : ''}>${esc(m.l)}</label>`).join('')}</div>`;
-    h += `<div class="wp-ac"><button data-x="dup">Duplicar</button><button data-x="del" class="neg">Remover</button></div>`;
+    h += `<div class="wp-ac">${it.t !== 'stack' && !C.uniq && it.t !== 'group' ? '<button data-x="stk">Transformar em Pilha</button>' : ''}<button data-x="dup">Duplicar</button><button data-x="del" class="neg">Remover</button></div>`;
     menu.innerHTML = h; menu.classList.add('on');
     const r = btn.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1;
     let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 10) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
@@ -120,12 +129,16 @@
     const el = menuEl; if (!el) return; const it = el._it;
     const sz = e.target.closest('[data-sz]'); if (sz){ const [w, h] = sz.dataset.sz.split(',').map(Number); grid.update(el, {w, h}); renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     const st = e.target.closest('[data-st]'); if (st){ it.st = st.dataset.st; const c = el.querySelector('.wgi'); c.classList.toggle('plain', it.st === 'plain'); c.classList.toggle('card', it.st !== 'plain'); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const pe = e.target.closest('[data-pe]'); if (pe){ it.o = {...(it.o || {}), per:pe.dataset.pe || undefined}; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const sx = e.target.closest('[data-sx]'); if (sx){ const items = [...(optsOf(it).items || [])]; items.splice(+sx.dataset.sx, 1); it.o = {...it.o, items}; el.querySelector('.wg-body').innerHTML = ''; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     const x = e.target.closest('[data-x]'); if (!x) return;
+    if (x.dataset.x === 'stk'){ const self = {t:it.t, o:JSON.parse(JSON.stringify(it.o || {}))}; it.t = 'stack'; it.o = {items:[self]}; el.querySelector('.wgi').dataset.t = 'stack'; el.querySelector('.wg-tl b').textContent = 'Pilha'; const n = el.gridstackNode, sz2 = RZ().CAT.stack.sizes; if (!sz2.some(q => q[0] === n.w && q[1] === n.h)) grid.update(el, {w:3, h:2}); el.querySelector('.wg-body').innerHTML = ''; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     if (x.dataset.x === 'del'){ grid.removeWidget(el); closeMenu(); pushHist(); }
     if (x.dataset.x === 'dup'){ if (RZ().CAT[it.t].uniq) return window.toast?.('Esse widget só pode aparecer uma vez'); const n = el.gridstackNode, c = itemEl({...it, id:uid(), o:JSON.parse(JSON.stringify(it.o || {})), w:n.w, h:n.h, auto:true}); host.appendChild(c); grid.makeWidget(c); renderOne(c, lastD); closeMenu(); pushHist(); }
   });
   menu.addEventListener('change', e => {
     const el = menuEl; if (!el) return; const it = el._it;
+    if (e.target.classList.contains('wp-sa') && e.target.value){ const [k, v] = e.target.value.split(':'), add = k === 'm' ? {t:'metric', o:{m:v}} : {t:v}; it.o = {...it.o, items:[...(optsOf(it).items || []), add]}; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     if (e.target.classList.contains('wp-m')){ it.o = {...it.o, m:e.target.value}; el.querySelector('.wg-tl b').textContent = titleOf(it); renderOne(el, lastD); pushHist(); }
     if (e.target.closest('.wp-ms')){ const ms = [...menu.querySelectorAll('.wp-ms input:checked')].map(i => i.value).slice(0, 6); const P = optsOf(it); it.o = {...it.o, ms, cols:P.cols && ms.length > 2 ? P.cols : undefined}; renderOne(el, lastD); pushHist(); }
   });
@@ -136,7 +149,7 @@
     editing = on; document.body.classList.toggle('wg-editing', on);
     window.applyZoom?.(); /* a grade arrasta/redimensiona errado com zoom de CSS: edita em 100% */
     grid.setStatic(!on);
-    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); }
+    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); bar.querySelector('.wg-dev').textContent = dev() === 'mobile' ? 'Celular' : 'Computador'; }
     else { drawer.classList.remove('on'); closeMenu(); }
     renderAll();
   }

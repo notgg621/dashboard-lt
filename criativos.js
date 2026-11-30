@@ -1718,6 +1718,16 @@ window.CR = {
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
     return {r, hours:hrs, uf, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
+  x1For(a, b){
+    if (!DATA) return null;
+    const off = panelOffer(), iof = iofF(), f0 = DATA.fr.start; let sp = 0;
+    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) sp += e.inv; });
+    const L = leadsIn(a, b), Sv = salesIn(a, b), fat = Sv.reduce((t, x) => t + x.v, 0);
+    const A = {L:L.length, S:Sv.length, fat, sp, cpl:L.length ? sp / L.length : null, conv:L.length ? Sv.length / L.length : null, tk:Sv.length ? fat / Sv.length : null, cac:Sv.length ? sp / Sv.length : null, roas:sp ? fat / sp : null};
+    const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); const Ta = met(t);
+    return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
+  },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){
     if (!b || typeof b!=='object') return;
