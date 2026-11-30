@@ -739,3 +739,11 @@ html.th-graf .hl b{font-size:15px!important;font-weight:500}
 html.th-graf .hl .ter{font-size:10.5px!important}
 html.th-graf .uf-bar{height:4px}.uf-bar i{background:linear-gradient(90deg,#fff,#76767d)!important}
 html.th-graf .mt span .dl,html.th-graf .mt span>span{font-size:10.5px}
+/* v15c · lista de criativos sem estourar nas laterais */
+html.th-graf .rk{grid-template-columns:28px minmax(0,1fr) auto;align-items:start}
+html.th-graf .rk-n{min-width:0}
+html.th-graf .rk-n small{display:block!important;white-space:normal!important;line-height:1.45;margin-top:3px}
+html.th-graf .rk-n .pill{font-size:10px!important;height:18px;padding:0 7px;line-height:18px;margin-right:4px;vertical-align:1px}
+html.th-graf .rk-v{max-width:96px;min-width:0}
+html.th-graf .rk-v b{white-space:nowrap}
+html.th-graf .rk-v small{display:block;line-height:1.35}
