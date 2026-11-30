@@ -521,3 +521,28 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .dk-i[data-act="#gRef"] .dk-bars{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:2px}
 .dk-i[data-act="#gRef"].busy .dk-bars{display:flex}
 .dk-bars i{width:3px;height:12px;border-radius:2px;background:var(--sand);animation:bar .9s ease-in-out infinite}.dk-bars i:nth-child(2){animation-delay:.15s}.dk-bars i:nth-child(3){animation-delay:.3s}
+/* hierarquia: centro maior, laterais mais compactas */
+.wgi.plain .gp-l{font-size:14px}
+.wgi.plain .gp-l .ic{width:15px;height:15px}
+.wgi.plain .gp-m>b{font-size:clamp(30px,2.7vw,48px);margin:10px 0 6px}
+.wgi.plain .gp-d .dl{font-size:13px}
+.wgi.plain .w-h h3{font-size:15px!important}
+.wgi.card .wg-body{padding:16px 18px}
+.wgi.card .w-h{margin-bottom:10px}
+.wgi.card .w-h h3{font-size:12.5px!important}
+.wgi.card .w-h small{font-size:11px}
+.wgi.card .hj-v{font-size:clamp(22px,1.7vw,30px)}
+.wgi.card .hj-v p{font-size:11.5px;margin-top:6px}
+.wgi.card .hj-ring{width:64px;height:64px}.wgi.card .hj-ring svg{width:64px;height:64px}
+.wgi.card .hj-ring b{font-size:13px;padding-bottom:8px}.wgi.card .hj-ring span{top:38px;font-size:9px}
+.wgi.card .hj-s{gap:10px 14px;margin-top:14px;padding-top:12px}
+.wgi.card .hj-s span{font-size:11px}.wgi.card .hj-s b{font-size:13px}
+.wgi.card .fn{gap:8px}
+.wgi.card .fn-t span{font-size:12px}.wgi.card .fn-t b{font-size:13.5px}
+.wgi.card .fn-bar{height:4px;margin:6px 0 3px}.wgi.card .fn-r small{font-size:10.5px}
+.wgi.card .cr-r{height:30px;font-size:12px}.wgi.card .cr-n{font-size:12px}.wgi.card .cr-r>b{font-size:12px}
+.wgi.card .uf-r{height:28px;font-size:12px}
+.wgi.card .att-r span{font-size:12px}.wgi.card .att-r small,.wgi.card .att-r b{font-size:11px}
+.wgi.card .gp-l{font-size:11.5px}.wgi.card .gp-m>b{font-size:clamp(15px,1.15vw,19px)}
+.wgi.card .w-foot{font-size:11px}
+.wgi.card .mt-v{font-size:clamp(20px,1.6vw,28px)}
