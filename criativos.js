@@ -1611,34 +1611,63 @@ async function hourly(date, offerId){
 
 /* ---------- leads novos (contatos da Leona) ---------- */
 let nlP = null;
+/* leads da Leona: (1) novos do topo, rápido e aguardado; (2) antigos em segundo plano, retomando de onde parou,
+   com pausa entre páginas e nova tentativa quando a Leona limita requisições (só leitura). */
+async function leonaRetry(params){
+  for (let k = 0; ; k++){
+    try { return await leona(params); }
+    catch(e){ if (k >= 4) throw e; await sleep(2500 * 2 ** k); }
+  }
+}
+function addLeads(list){
+  let oldest = null, allKnown = true;
+  for (const l of list || []){
+    if (!l.c) continue;
+    const p = tzParts(new Date(l.c));
+    NL.by[l.id] = {d:p.date, h:p.hour, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
+    if (!(l.id <= (NL.max || 0))) allKnown = false;
+    NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
+    if (!oldest || p.date < oldest) oldest = p.date;
+  }
+  return {oldest, allKnown};
+}
 async function fetchNewLeads(start){
   while (nlP) { try { await nlP; } catch(_){} }
   let done; nlP = new Promise(r => done = r);
   try {
-    const needOld = !NL.from || NL.from > start;
-    let maxSeen = NL.max || 0;
-    let deepest = null;
-    for (let page = 1; page <= 400; page++){
-      if (page > 1) await sleep(needOld ? 60 : 0);
-      const r = await leona({op:'leads', page});
-      let oldest = null, allKnown = true;
-      for (const l of r.leads || []){
-        if (!l.c) continue;
-        const p = tzParts(new Date(l.c));
-        NL.by[l.id] = {d:p.date, h:p.hour, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
-        if (l.id > maxSeen) maxSeen = l.id;
-        if (!(l.id <= (NL.max || 0))) allKnown = false;
-        if (!oldest || p.date < oldest) oldest = p.date;
-      }
-      if (oldest && (!deepest || oldest < deepest)) deepest = oldest;
-      if (!r.has_more || !r.leads?.length) { NL.from = '2000-01-01'; break; }
-      if (oldest && oldest < start) { if (needOld) NL.from = addDays(oldest, 1); break; }
-      if (!needOld && allKnown) break;
-      if (needOld && deepest && page % 20 === 0){ const f = addDays(deepest, 1); if (!NL.from || f < NL.from) NL.from = f; NL.max = Math.max(NL.max || 0, maxSeen); saveNL(); window.renderCockpit?.(); }
+    for (let page = 1; page <= 60; page++){
+      const r = await leonaRetry({op:'leads', page});
+      const {oldest, allKnown} = addLeads(r.leads);
+      if (!NL.from && oldest) NL.from = oldest;
+      if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
+      if (allKnown && NL.max) break;
+      if (!NL.max && oldest && oldest < start){ NL.from = addDays(oldest, 1); NL.dp = page; break; }
+      if (!NL.max) NL.dp = page;
     }
-    if (needOld && deepest && NL.from > start){ const f = addDays(deepest, 1); if (!NL.from || f < NL.from) NL.from = f; }
-    NL.max = maxSeen; saveNL();
+    NL.max = Math.max(NL.max || 0, NL.maxSeen || 0); saveNL();
   } finally { const d0 = done; nlP = null; d0(); }
+  if (NL.from > start) backfillLeads(start);
+}
+let blP = null;
+function backfillLeads(start){
+  if (blP) { blP.start = start < blP.start ? start : blP.start; return; }
+  blP = {start};
+  (async () => {
+    try {
+      let page = Math.max(1, (NL.dp || Math.floor(Object.keys(NL.by).length / 100)) - 2), n = 0;
+      while (NL.from > blP.start && n++ < 400){
+        await sleep(300);
+        const r = await leonaRetry({op:'leads', page});
+        const {oldest} = addLeads(r.leads);
+        NL.dp = page;
+        if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
+        if (oldest){ const f = addDays(oldest, 1); if (f < NL.from) NL.from = f; }
+        if (n % 10 === 0){ saveNL(); window.renderCockpit?.(); }
+        page++;
+      }
+    } catch(e){ console.warn('leads antigos', e.message); }
+    finally { saveNL(); blP = null; window.renderCockpit?.(); }
+  })();
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
 const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
