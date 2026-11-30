@@ -68,7 +68,7 @@
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
       proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
       per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
-      offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#82B5BF',
+      offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#D4D4D8',
     };
   }
 
@@ -216,10 +216,10 @@
     const from = short ? addDays(end, -6) : (D.r.start < addDays(end, -9) ? addDays(end, -9) : D.r.start);
     const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
     const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
-    const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + s; };
+    const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + '<small class="rs">R$</small>' + s; };
     const cell = (d, f) => bd[d] ? f(bd[d]) : '<span class="mut">—</span>';
     const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${cell(d, f)}</td>`).join('')}<td class="tot">${tot}</td></tr>`;
-    el.innerHTML = head('Placar', `${cols.length} Dias · Valores em R$`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${D.per}</td></tr>
+    el.innerHTML = head('Placar', `${cols.length} Dias`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${D.per}</td></tr>
       ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}${row('Lucro', v => `<b class="${sg(v.l)}">${n(v.l)}</b>`, `<b class="${sg(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fX(v.roi), fX(a.roi))}</table></div>`;
   };
 

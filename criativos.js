@@ -758,7 +758,7 @@ function render(){
   $c('#crProdSel').innerHTML = optHTML([['', 'Qualquer'], ...prods.map(p=>[p,p])], C.product || '');
   if (document.activeElement !== $c('#crQ')) $c('#crQ').value = C.q || '';
   $c('#crCs').value = C.custom.start || ''; $c('#crCe').value = C.custom.end || '';
-  const dotc = ['#60a5fa','#4ade80','#fbbf24','#f472b6','#a78bfa'];
+  const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
   $c('#crAccChips').innerHTML = `<button class="chip ${C.account==='all'?'on':''}" data-a="all">Todas as contas</button>` +
     C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   $c('#crStaSel').innerHTML = optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status);
@@ -1298,9 +1298,9 @@ function openDetail(key, keep){
   const box = $c('#crDetailBox'); box.innerHTML = html;
   if (!keep) $c('#crDetail').classList.add('on');
   setTimeout(() => {
-    chartBars($c('#dBars'), pts, [{k:'sp', c:'#3b82f6'}, {k:'sv', c:'#16a34a'}], {tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow('Gasto', M(p.m.sp)) + ttRow('Faturamento', M(p.m.sv)) + ttRow('Lucro', `<span class="${sgn(p.m.lu)}">${M(p.m.lu)}</span>`) + ttRow('Vendas', I(p.m.sn)) + ttRow('ROI', X(p.m.sp?p.m.roi:null))});
+    chartBars($c('#dBars'), pts, [{k:'sp', c:'#d4d4d8'}, {k:'sv', c:'#16a34a'}], {tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow('Gasto', M(p.m.sp)) + ttRow('Faturamento', M(p.m.sv)) + ttRow('Lucro', `<span class="${sgn(p.m.lu)}">${M(p.m.lu)}</span>`) + ttRow('Vendas', I(p.m.sn)) + ttRow('ROI', X(p.m.sp?p.m.roi:null))});
     chartLine($c('#dRoi'), pts, 'roi', '#a1a1aa', {ref:1, refLabel:'1,0x', fmtAxis:v=>v.toFixed(1).replace('.',',')+'x', tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow('ROI', X(p.v.roi))});
-    [['hook',P,'#60a5fa'],['hold',P,'#60a5fa'],['ctr',v=>P(v,2),'#60a5fa'],['cpm',M,'#60a5fa']].forEach(([k,f,col]) =>
+    [['hook',P,'#e4e4e7'],['hold',P,'#e4e4e7'],['ctr',v=>P(v,2),'#e4e4e7'],['cpm',M,'#e4e4e7']].forEach(([k,f,col]) =>
       chartLine($c('#dm-'+k), pts, k, col, {noX:false, fmtAxis:k==='cpm'?shortN:v=>(v*100).toFixed(v<.1?1:0).replace('.',',')+'%', tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow(k.toUpperCase(), f(p.v[k])) + ttRow('Impressões', I(p.m.im))}));
     chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#16a34a'}], {tip:p => `<div class="tt-h"><b>${p.i}h–${p.i+1}h</b></div>` + ttRow('Vendas', p.v.n)});
   });
