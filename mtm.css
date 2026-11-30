@@ -504,3 +504,10 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .wl-i.in{opacity:.45;cursor:default}.wl-i.in:hover{border-color:transparent;background:rgba(247,243,239,.025)}.wl-i.in>i{color:var(--pos)}
 .wp-ac{grid-template-columns:1fr!important}
 .gref-age{display:none!important}
+/* grupos de métricas centralizados */
+.gp-m{text-align:center;padding:2px 12px!important}
+.gp-m:first-child{padding-left:12px!important}
+.gp-l{justify-content:center}
+.gp-m>b{display:flex;align-items:baseline;justify-content:center}
+.gp-m .spk{margin-left:auto;margin-right:auto}
+.wgi.plain .w-h{justify-content:center}
