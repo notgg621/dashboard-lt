@@ -1,10 +1,11 @@
-/* Notificações estilo macOS (canto superior direito) + central com sino.
+/* Notificações estilo macOS (canto superior direito) + central permanente com sino.
    Vendas novas (checagem leve só na Leona a cada 60s, sem mexer nos números da dash) e avisos importantes.
-   Guarda só o histórico de avisos neste navegador (painel-notif-v1). */
+   Guarda o histórico permanente de avisos neste navegador (painel-notif-v1). */
 (() => {
-  const KEY = 'painel-notif-v1', MAX = 150;
+  const KEY = 'painel-notif-v1', MAX = 500;
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_){}
-  st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false}, st || {});
+  st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false, vol:0.85}, st || {});
+  let optsOpen = false;
   const save = () => { try { if (st.list.length > MAX) st.list.length = MAX; const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]); localStorage.setItem(KEY, JSON.stringify(st)); } catch(_){} };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -21,6 +22,8 @@
     warn:'<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   };
+  const IC_SLIDERS = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>';
+  const IC_PLAY = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M7 5.5v13l11-6.5z"/></svg>';
 
   /* ---------- interface ---------- */
   const bell = document.createElement('button'); bell.id = 'ntBell'; bell.setAttribute('aria-label', 'Notificações');
@@ -35,35 +38,43 @@
   const card = (n, banner) => `<div class="nt ${n.k} ${n.read ? '' : 'un'}" data-nid="${n.id}">
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
     <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span></div><p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p></div>
-    <button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    ${banner ? '<button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>`;
 
   function renderPanel(){
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
-    const unread = st.list.filter(n => !n.read).length;
-    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${unread ? unread + (unread > 1 ? ' não lidas' : ' não lida') : 'Tudo em dia'}</small></div><div class="ntp-act">
-        <button data-a="demo" data-tip="Testar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
-        <button data-a="read" data-tip="Marcar Lidas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/></svg></button>
-        <button data-a="clear" data-tip="Limpar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div></div>
-      <div class="ntp-opts"><label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som</label>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de Venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">▶</button></div>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Outros Avisos</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">▶</button></div>
-        <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do Sistema</label></div>
-      <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
+    const nTot = st.list.length;
+    const volPct = Math.round((st.vol ?? 0.85) * 100);
+    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · histórico fixo` : 'Tudo em dia'}</small></div><div class="ntp-act">
+        <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+        <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
+      <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
+        <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd-vol ${st.sound ? '' : 'off'}"><span>Volume</span><input type="range" min="10" max="100" step="5" value="${volPct}" data-vol><em>${volPct}%</em></div>
+        <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
+      </div></div>
+      <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n, false)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes ficam registrados aqui.</p>'}</div>`;
   }
-  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
+  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); if (on) optsOpen = false; panel.classList.toggle('on', on); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
   document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target)) panel.classList.remove('on'); });
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
-    if (a === 'read'){ st.list.forEach(n => n.read = true); save(); syncBell(); renderPanel(); return; }
-    if (a === 'clear'){ st.list = []; save(); syncBell(); renderPanel(); return; }
-    const x = e.target.closest('.nt-x'); if (x){ const id = x.closest('.nt').dataset.nid; st.list = st.list.filter(n => n.id !== id); save(); syncBell(); renderPanel(); return; }
+    if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
     const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
   });
+  panel.addEventListener('input', e => {
+    if (!e.target.hasAttribute('data-vol')) return;
+    const v = Math.max(10, Math.min(100, +e.target.value || 85));
+    st.vol = v / 100; save();
+    const em = e.target.parentElement?.querySelector('em'); if (em) em.textContent = v + '%';
+  });
   panel.addEventListener('change', async e => {
+    if (e.target.hasAttribute('data-vol')){ play('other', st.sOther); return; }
     const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
@@ -74,42 +85,208 @@
   stack.addEventListener('click', e => {
     const b = e.target.closest('.nt'); if (!b) return;
     if (e.target.closest('.nt-x')){ hide(b); return; }
-    panel.classList.add('on'); renderPanel(); hide(b);
+    optsOpen = false; panel.classList.add('on'); renderPanel(); hide(b);
   });
 
-  /* ---------- sons (WebAudio, sintetizados: sem arquivos externos) ---------- */
-  let actx = null;
+  /* ---------- motor de áudio de estúdio (WebAudio com reverb + compressor + síntese harmônica) ---------- */
+  let actx = null, bus = null;
   const AC = () => (actx ||= new (window.AudioContext || window.webkitAudioContext)());
-  const out = vol => { const g = AC().createGain(); g.gain.value = vol; g.connect(AC().destination); return g; };
-  const tone = (o, at, f, vol, dec, type = 'sine', glide) => { const c = AC(), x = c.createOscillator(), g = c.createGain(); x.type = type; x.frequency.setValueAtTime(f, at); if (glide) x.frequency.exponentialRampToValueAtTime(glide, at + dec * .6);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .006); g.gain.exponentialRampToValueAtTime(.0001, at + dec); x.connect(g).connect(o); x.start(at); x.stop(at + dec + .05); };
-  const bel = (o, at, f, vol, dec) => [[1, 1], [2.76, .5], [5.4, .25], [8.93, .12]].forEach(([m, a]) => tone(o, at, f * m, vol * a, dec / m ** .3));
-  const noise = (o, at, dur, f, q, vol) => { const c = AC(), b = c.createBuffer(1, Math.max(1, c.sampleRate * dur | 0), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = vol; src.connect(bp).connect(g).connect(o); src.start(at); };
-  const coin = (o, at, vol = .2) => { tone(o, at, 1975, vol, .09, 'square'); tone(o, at + .08, 2637, vol, .5, 'square'); };
+  function makeIR(c, sec = 1.05, decay = 3.2){
+    const len = Math.floor(c.sampleRate * sec), buf = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++){
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++){
+        const t = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay) * (1 - Math.exp(-i / (c.sampleRate * .012)));
+      }
+    }
+    return buf;
+  }
+  function masterBus(){
+    const c = AC();
+    if (bus && bus.ctx === c) return bus;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .18;
+    const dry = c.createGain(), wet = c.createGain(), rev = c.createConvolver(), lp = c.createBiquadFilter();
+    rev.buffer = makeIR(c, 1.15, 3.4);
+    lp.type = 'lowpass'; lp.frequency.value = 5400;
+    dry.gain.value = .88; wet.gain.value = .32;
+    const inN = c.createGain();
+    inN.connect(dry); dry.connect(comp);
+    inN.connect(rev); rev.connect(lp); lp.connect(wet); wet.connect(comp);
+    comp.connect(c.destination);
+    return (bus = {ctx:c, in:inN, dry});
+  }
+  const out = (vol = .7, wet = true) => {
+    const b = masterBus(), c = b.ctx, g = c.createGain();
+    g.gain.value = vol * (st.vol ?? 0.85);
+    g.connect(wet ? b.in : b.dry);
+    return g;
+  };
+  const panNode = (dst, pan = 0) => {
+    const c = AC();
+    if (!c.createStereoPanner) return dst;
+    const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan));
+    p.connect(dst); return p;
+  };
+  /* nota acústica suave (fundamental + harmônicos sutis, envelope musical sem cliques) */
+  const note = (dst, at, f, {v = .22, d = .55, a = .008, type = 'sine', det = 0, glide = 0, pan = 0, h2 = .18, h3 = .04} = {}) => {
+    const c = AC(), p = pan ? panNode(dst, pan) : dst;
+    const g = c.createGain();
+    g.gain.setValueAtTime(.0001, at);
+    g.gain.linearRampToValueAtTime(v, at + a);
+    g.gain.exponentialRampToValueAtTime(.0001, at + d);
+    g.connect(p);
+    const addOsc = (mult, amp, tp) => {
+      if (amp <= 0) return;
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = tp; o.frequency.setValueAtTime(f * mult, at);
+      if (det) o.detune.setValueAtTime(det, at);
+      if (glide) o.frequency.exponentialRampToValueAtTime(glide * mult, at + Math.min(.09, d * .45));
+      og.gain.value = amp;
+      o.connect(og).connect(g);
+      o.start(at); o.stop(at + d + .06);
+    };
+    addOsc(1, 1, type);
+    addOsc(2, h2, 'sine');
+    addOsc(3, h3, 'sine');
+  };
+  /* percussão metálica filtrada (moeda/gaveta/cristal sem chiado seco) */
+  const metallic = (dst, at, freqs, {v = .18, d = .38, q = 18, pan = 0} = {}) => {
+    const c = AC(), p = pan ? panNode(dst, pan) : dst;
+    freqs.forEach((f, idx) => {
+      const o = c.createOscillator(), bp = c.createBiquadFilter(), g = c.createGain();
+      o.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(f, at);
+      bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+      const amp = v / Math.sqrt(idx + 1);
+      g.gain.setValueAtTime(.0001, at);
+      g.gain.linearRampToValueAtTime(amp, at + .003);
+      g.gain.exponentialRampToValueAtTime(.0001, at + d / (1 + idx * .25));
+      o.connect(bp).connect(g).connect(p);
+      o.start(at); o.stop(at + d + .05);
+    });
+  };
+  /* impacto curto percussivo (latch da caixa / marimba / tap) */
+  const tap = (dst, at, f0, f1, {v = .22, d = .05, pan = 0} = {}) => {
+    const c = AC(), p = pan ? panNode(dst, pan) : dst;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, at);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, f1), at + d);
+    g.gain.setValueAtTime(.0001, at);
+    g.gain.linearRampToValueAtTime(v, at + .002);
+    g.gain.exponentialRampToValueAtTime(.0001, at + d);
+    o.connect(g).connect(p); o.start(at); o.stop(at + d + .02);
+  };
+  /* bell harmônico com detune estéreo (Apple Pay / Stripe / Caixa) */
+  const chime = (dst, at, f, {v = .22, d = 1.1, pan = 0} = {}) => {
+    note(dst, at, f, {v, d, a:.005, det:-3, pan, h2:.22, h3:.06});
+    note(dst, at, f * 2, {v:v * .32, d:d * .72, a:.004, det:4, pan:-pan * .5, h2:.1, h3:0});
+  };
+
   const SND = {
     sale: {
-      caixa:   ['Caixa Registradora', () => { const o = out(.55), t = AC().currentTime; noise(o, t, .06, 2200, 1.2, .9); noise(o, t + .03, .12, 900, .8, .5); bel(o, t + .09, 1568, .22, 1.1); bel(o, t + .17, 2093, .2, 1.3); [.22, .27, .33].forEach((d, i) => noise(o, t + d, .05, 5200 + i * 700, 6, .25)); }],
-      gaveta:  ['Gaveta + Moedas', () => { const o = out(.55), t = AC().currentTime; noise(o, t, .14, 600, .7, .8); noise(o, t + .1, .05, 2600, 2, .6); [.18, .24, .29, .36, .41, .5].forEach((d, i) => { noise(o, t + d, .05, 4800 + (i % 3) * 900, 7, .35); tone(o, t + d, 3200 + i * 180, .05, .25); }); }],
-      chaching:['Cha-Ching Duplo', () => { const o = out(.5), t = AC().currentTime; [0, .32].forEach(d => { noise(o, t + d, .05, 2600, 1.4, .8); bel(o, t + d + .06, 1760, .2, .9); bel(o, t + d + .12, 2349, .18, 1.1); }); }],
-      moeda:   ['Moeda de Videogame', () => { const o = out(.35), t = AC().currentTime; coin(o, t); }],
-      moedas:  ['Chuva de Moedas', () => { const o = out(.3), t = AC().currentTime; [0, .11, .2, .27, .33].forEach((d, i) => coin(o, t + d, .16 - i * .02)); }],
-      sino:    ['Sino de Balcão', () => { const o = out(.6), t = AC().currentTime; noise(o, t, .02, 3000, 3, .5); bel(o, t + .005, 2489, .3, 2.2); }],
-      vitoria: ['Venda Aprovada (fanfarra)', () => { const o = out(.4), t = AC().currentTime; [[523, 0], [659, .1], [784, .2], [1047, .32]].forEach(([f, d]) => { tone(o, t + d, f, .14, .5, 'triangle'); tone(o, t + d, f * 2, .04, .4); }); bel(o, t + .44, 2093, .12, 1.2); }],
-      pix:     ['Pix Recebido', () => { const o = out(.45), t = AC().currentTime; tone(o, t, 1175, .16, .25); tone(o, t + .12, 1568, .18, .6); tone(o, t + .12, 2349, .05, .5); }],
-      nenhum:  ['Sem Som', () => {}],
+      applepay: ['Pagamento Aprovado (Apple Pay)', () => {
+        const o = out(.85), t = AC().currentTime;
+        tap(o, t, 280, 120, {v:.12, d:.035});
+        chime(o, t, 880, {v:.22, d:.75, pan:-.15});
+        chime(o, t + .105, 1318.51, {v:.26, d:1.25, pan:.18});
+        note(o, t + .105, 659.25, {v:.11, d:1.1, a:.01, h2:.08, h3:0});
+      }],
+      stripe: ['Checkout Brilho (Stripe)', () => {
+        const o = out(.85), t = AC().currentTime;
+        chime(o, t, 783.99, {v:.2, d:.65, pan:-.2});
+        chime(o, t + .085, 987.77, {v:.21, d:.75, pan:0});
+        chime(o, t + .17, 1567.98, {v:.25, d:1.35, pan:.22});
+        note(o, t + .17, 392.0, {v:.12, d:1.2, a:.012, h2:.05, h3:0});
+      }],
+      chaching: ['Ka-Ching! (Estúdio)', () => {
+        const o = out(.9), t = AC().currentTime;
+        tap(o, t, 460, 140, {v:.24, d:.04, pan:-.15});
+        metallic(o, t + .018, [2450, 3680, 5120], {v:.14, d:.11, q:10, pan:-.1});
+        metallic(o, t + .095, [2093, 3136, 4186, 5587], {v:.25, d:1.25, q:24, pan:.15});
+        chime(o, t + .105, 2093.0, {v:.22, d:1.35, pan:.12});
+        chime(o, t + .18, 2637.02, {v:.18, d:1.4, pan:-.12});
+      }],
+      caixa: ['Caixa Registradora Premium', () => {
+        const o = out(.88), t = AC().currentTime;
+        tap(o, t, 320, 95, {v:.26, d:.045});
+        metallic(o, t + .04, [1850, 2900, 4200], {v:.12, d:.14, q:12});
+        chime(o, t + .11, 1567.98, {v:.24, d:1.1, pan:-.14});
+        chime(o, t + .19, 2349.32, {v:.24, d:1.35, pan:.16});
+        [0, .06, .13].forEach((d, i) => metallic(o, t + .24 + d, [3950 + i * 420, 6100 + i * 350], {v:.09 - i * .018, d:.22, q:28, pan:(i - 1) * .25}));
+      }],
+      pix: ['Pix na Conta (Cristal)', () => {
+        const o = out(.85), t = AC().currentTime;
+        tap(o, t, 520, 190, {v:.14, d:.03});
+        note(o, t, 587.33, {v:.2, d:.45, a:.006, pan:-.18, h2:.25, h3:.05});
+        chime(o, t + .09, 1174.66, {v:.24, d:1.05, pan:0});
+        chime(o, t + .18, 1760.0, {v:.22, d:1.25, pan:.2});
+      }],
+      moedas: ['Chuva de Moedas', () => {
+        const o = out(.85), t = AC().currentTime;
+        [[0, 3520, -.3], [.07, 4186, .2], [.13, 3951, -.15], [.2, 4698, .28], [.28, 5274, 0]].forEach(([d, f, p], i) => {
+          metallic(o, t + d, [f, f * 1.49, f * 2.04], {v:.18 - i * .018, d:.42, q:30, pan:p});
+        });
+      }],
+      sino: ['Sino de Cristal (Balcão)', () => {
+        const o = out(.85), t = AC().currentTime;
+        tap(o, t, 780, 280, {v:.1, d:.02});
+        metallic(o, t, [1975.5, 3951, 5440, 7250], {v:.24, d:1.6, q:34});
+        chime(o, t, 1975.53, {v:.2, d:1.55});
+      }],
+      vitoria: ['Venda VIP (Acorde Dourado)', () => {
+        const o = out(.85), t = AC().currentTime;
+        [[523.25, 0, -.25], [659.25, .075, -.08], [783.99, .15, .08], [987.77, .225, .2], [1318.51, .31, .3]].forEach(([f, d, p]) => {
+          chime(o, t + d, f, {v:.18, d:1.2, pan:p});
+        });
+        note(o, t + .15, 261.63, {v:.12, d:1.25, a:.015, h2:.1, h3:0});
+      }],
+      nenhum: ['Sem Som', () => {}],
     },
     other: {
-      ding:    ['Ding', () => { const o = out(1), t = AC().currentTime; [[880, 0], [1320, .09]].forEach(([f, d]) => tone(o, t + d, f, .08, .35)); }],
-      pop:     ['Pop', () => { const o = out(.6), t = AC().currentTime; tone(o, t, 420, .25, .12, 'sine', 900); }],
-      cristal: ['Cristal', () => { const o = out(.5), t = AC().currentTime; bel(o, t, 1760, .14, 1); bel(o, t + .12, 2637, .1, 1.2); }],
-      suave:   ['Suave', () => { const o = out(.6), t = AC().currentTime; tone(o, t, 660, .09, .6); tone(o, t + .15, 990, .07, .8); }],
-      alerta:  ['Alerta', () => { const o = out(.5), t = AC().currentTime; [0, .16].forEach(d => tone(o, t + d, 1046, .12, .14, 'triangle')); }],
-      nenhum:  ['Sem Som', () => {}],
+      glass: ['Vidro macOS (Glass)', () => {
+        const o = out(.78), t = AC().currentTime;
+        chime(o, t, 1174.66, {v:.18, d:.5, pan:-.1});
+        chime(o, t + .075, 1760.0, {v:.2, d:.85, pan:.14});
+      }],
+      ding: ['Celesta (Suave)', () => {
+        const o = out(.78), t = AC().currentTime;
+        note(o, t, 880, {v:.18, d:.55, a:.006, h2:.2, h3:.03, pan:-.1});
+        note(o, t + .08, 1318.5, {v:.19, d:.85, a:.006, h2:.16, h3:.02, pan:.12});
+      }],
+      suave: ['Marimba Aérea', () => {
+        const o = out(.8), t = AC().currentTime;
+        tap(o, t, 523, 240, {v:.12, d:.035});
+        note(o, t, 523.25, {v:.2, d:.6, a:.005, h2:.14, h3:0, pan:-.12});
+        note(o, t + .12, 783.99, {v:.18, d:.9, a:.006, h2:.12, h3:0, pan:.12});
+      }],
+      pop: ['Bolha Moderna (UI Pop)', () => {
+        const o = out(.78, false), t = AC().currentTime;
+        note(o, t, 360, {v:.24, d:.14, a:.004, glide:740, h2:.08, h3:0});
+        note(o, t + .055, 740, {v:.12, d:.22, a:.004, h2:.05, h3:0});
+      }],
+      cristal: ['Gota de Cristal', () => {
+        const o = out(.78), t = AC().currentTime;
+        chime(o, t, 1567.98, {v:.18, d:.85, pan:-.1});
+        chime(o, t + .1, 2093.0, {v:.15, d:1.0, pan:.15});
+      }],
+      alerta: ['Aviso Calmo (Marimba)', () => {
+        const o = out(.8), t = AC().currentTime;
+        note(o, t, 659.25, {v:.2, d:.35, a:.005, h2:.16, h3:.02});
+        note(o, t + .14, 523.25, {v:.18, d:.55, a:.005, h2:.14, h3:0});
+      }],
+      nenhum: ['Sem Som', () => {}],
     }
   };
-  st.sSale ||= 'caixa'; st.sOther ||= 'ding';
-  const play = (k, id) => { try { (SND[k][id] || SND[k][k === 'sale' ? 'caixa' : 'ding'])[1](); } catch(_){} };
+  if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 'applepay';
+  if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
+  const play = (k, id) => {
+    try {
+      const c = AC(); if (c.state === 'suspended') c.resume?.();
+      (SND[k][id] || SND[k][k === 'sale' ? 'applepay' : 'glass'])[1]();
+    } catch(_){}
+  };
   const chaChing = () => { if (st.sound) play('sale', st.sSale); };
   const ding = () => { if (st.sound) play('other', st.sOther); };
   function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
