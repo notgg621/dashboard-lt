@@ -761,12 +761,13 @@ function shell(){
     <div class="ut-box">
       <div class="ut-tool">
         <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
-        <span class="ut-badge" id="crUnBadge"></span><div class="tgf" id="crTagF"></div>
+        <span class="ut-badge" id="crUnBadge"></span>
         <div class="cx-sp"></div>
-        <label class="ut-f in"><span id="crQLbl">Nome</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
+        <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
         <label class="ut-f in"><span id="crStaLbl">Status</span><select id="crStaSel"></select></label>
         <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
       </div>
+      <div class="tgf ut-tagbar" id="crTagF"></div>
       <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
       <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span><span class="cx-sp"></span><span><i class="sdot escalar"></i>escalar</span><span><i class="sdot observar"></i>observar</span><span><i class="sdot fadiga"></i>fadiga</span><span><i class="sdot cortar"></i>cortar</span><span><i class="sdot aquecendo"></i>aquecendo</span></div>
@@ -1387,8 +1388,8 @@ function renderTable(){
   const nm = {cre:'criativo', camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {cre:'CRIATIVO', camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
   $c('#crCount').textContent = `${L.length} ${nm}${L.length===1?'':'s'}`;
   $c('#crAdjNote').textContent = C.adjust && VIEW.adjDays ? '· valores ajustados à planilha nos dias fechados (estimativa)' : '· valores rastreados (Meta + Leona) · o total real está no Resumo';
-  $c('#crQLbl').textContent = {cre:'Nome do Criativo', camp:'Nome da Campanha', set:'Nome do Conjunto', ad:'Nome do Anúncio'}[lv];
-  $c('#crStaLbl').textContent = {cre:'Status do Criativo', camp:'Status da Campanha', set:'Status do Conjunto', ad:'Status do Anúncio'}[lv];
+  $c('#crQLbl').textContent = 'Buscar';
+  $c('#crStaLbl').textContent = 'Status';
   { const used = {}; Object.entries(C.tags || {}).forEach(([k, ts]) => { if (k.startsWith(lv + ':')) ts.forEach(t => used[t] = (used[t] || 0) + 1); });
     if (C.tagF && !used[C.tagF]) C.tagF = '';
     $c('#crTagF').innerHTML = Object.keys(used).length ? `<span class="tgf-l">Tags</span>` + Object.entries(used).map(([t, n]) => `<button data-tgf="${esc(t)}" class="tg t-${tagCls(t)} ${C.tagF===t?'on':''}">${esc(t)} <i>${n}</i></button>`).join('') + (C.tagF ? `<button class="tgf-x" data-tgf="">Limpar</button>` : '') : ''; }
