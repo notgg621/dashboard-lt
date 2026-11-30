@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796034714">
+<link rel="stylesheet" href="criativos.css?v=1796034758">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -259,7 +259,7 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 #fp svg{fill:#cdf26b;stroke:#cdf26b;transform:rotate(-70deg) translate(-2px,-2px);flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #fp .fp-b{margin-top:14px;max-width:320px;padding:9px 13px;border-radius:14px;background:rgba(18,24,19,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);color:var(--txt);font-size:13px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #fp .fp-b b{color:#cdf26b;font-weight:600}
-[data-fp]{cursor:help}
+[data-fp],[data-fp] *{cursor:none!important}
 @media (prefers-reduced-motion:reduce){#fp{transition:none}}
 
 /* ----- dock ----- */
@@ -1048,7 +1048,7 @@ render();
   document.body.appendChild(el);
   const body = el.querySelector('.fp-b'); let cur = null, raf = 0, mx = 0, my = 0;
   const place = () => { raf = 0; const z = parseFloat(document.documentElement.style.zoom) || 1, w = el.offsetWidth, h = el.offsetHeight;
-    let x = mx / z + 2, y = my / z + 2; if (x + w > innerWidth / z - 8) x = mx / z - w - 6; if (y + h > innerHeight / z - 8) y = my / z - h - 6;
+    let x = mx / z - 4, y = my / z - 3; if (x + w > innerWidth / z - 8) x = mx / z - w - 6; if (y + h > innerHeight / z - 8) y = my / z - h - 6;
     el.style.transform = `translate(${x}px,${y}px)`; };
   document.addEventListener('pointermove', e => {
     const t = e.target.closest?.('[data-fp]'); mx = e.clientX; my = e.clientY;
@@ -1134,6 +1134,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796034714"></script>
+<script src="criativos.js?v=1796034758"></script>
 </body>
 </html>
