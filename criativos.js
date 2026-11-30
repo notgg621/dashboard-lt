@@ -337,7 +337,7 @@ function chunks(days){
   return out;
 }
 let histNoVideo = false;
-async function loadAccount(acc, fr, r, force, offline){
+async function loadAccount(acc, fr, r, force, offline, progCb){
   const token = SEC.tokens[acc.id], act = actId(acc);
   const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
   const keys = days.map(d => act + '|' + d);
@@ -355,7 +355,8 @@ async function loadAccount(acc, fr, r, force, offline){
   const parts = chunks(need);
   for (let i = 0; i < parts.length; i++){
     const c = parts[i];
-    setLoad(`${acc.label}: baixando ${br(c.start)} a ${br(c.end)} (${i+1}/${parts.length})${parts.length > 1 ? ' — histórico fica salvo, só baixa uma vez' : ''}…`);
+    progCb?.((i + 1) / (parts.length + 1));
+    setLoad(true);
     const p = {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(histNoVideo ? [] : F_VID)].join(',')};
     let daily;
     try { daily = await gall(G(act+'/insights', p, token), acc.label); }
@@ -383,18 +384,19 @@ async function loadAccount(acc, fr, r, force, offline){
       reach = Object.fromEntries(tot.map(t=>[t.ad_id, +t.reach||0])); MEM[rk] = {at:Date.now(), reach}; saveMem();
     } catch(e){ warns.push(`${acc.label}: alcance/frequência indisponível agora (${e.message}).`); }
   }
+  progCb?.(1); setLoad(true);
   return {at:Date.now(), rows, reach};
 }
 /* status atual + miniatura: lote de 50 ids por chamada */
 /* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
 const CAT_TTL = 30*60e3;
-async function loadAdMeta(acc, ids, force){
+async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 2){ C._catAt = {}; C._catV = 2; }
-  if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL) return;
+  if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
-    setLoad(`${acc.label}: lendo anúncios (nome, status, miniatura)…`);
+    setLoad(true);
     const list = await gall(G(act + '/ads', {fields:'id,name,effective_status,campaign{id,name,objective,effective_status,daily_budget,lifetime_budget},adset{id,name,effective_status,daily_budget,lifetime_budget},creative{thumbnail_url,image_url}', limit:200}, token), acc.label);
     for (const o of list){
       const k = ckey(o.name);
@@ -405,6 +407,7 @@ async function loadAdMeta(acc, ids, force){
     }
     C._catAt[acc.id] = now; saveC();
   } catch(e){ warns.push(`${acc.label}: não deu pra ler status/miniaturas (${e.message}).`); }
+  progCb?.(1); setLoad(true);
 }
 /* source_id de venda que não está em nenhum catálogo: marca como desconhecido (sem chamadas extras à Meta) */
 async function resolveUnknown(accs){
@@ -441,18 +444,20 @@ function normSale(x, origin){
 }
 const SDK = 'painel-criativos-sdone-v1';
 let SDONE = jget(SDK) || {};
-async function fetchSales(fr, force){
+async function fetchSales(fr, force, progCb){
   const t = tToday(), recentFrom = addDays(t, -1), forceFrom = addDays(t, -7);
   const key = `leona|${fr.start}|${fr.end}`;
-  if (!force && MEM[key] && Date.now() - MEM[key].at < RECENT_TTL) return;
+  if (!force && MEM[key] && Date.now() - MEM[key].at < RECENT_TTL){ progCb?.(1); return; }
   const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || (force && d >= forceFrom) || !SDONE[d]);
-  if (!miss.length) return;
+  if (!miss.length){ progCb?.(1); return; }
   const rs = miss[0], re = miss[miss.length-1];
   const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
   const all = [];
   for (let page=1; page<=200; page++){
     const j = await leona({op:'sales', ...q, page});
-    all.push(...j.sales); setLoad(`Leona: ${all.length} vendas…`);
+    all.push(...j.sales);
+    progCb?.(j.has_more ? Math.min(.92, 1 - Math.pow(.72, page)) : 1);
+    setLoad(true);
     if (!j.has_more) break;
   }
   for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.o==='api') delete SALES[id]; }
@@ -468,7 +473,7 @@ async function loadLeads(sales){
       const n = todo[i++];
       try { const r = await leona({op:'lead', number:n}); LEADS[n] = r.found ? {c:r.created_at, a:r.primeiro_anuncio, u:r.ultimo_anuncio, s:r.source_id} : {none:1}; }
       catch(e){ fail = e; if (/token|proxy/i.test(e.message)) { i = todo.length; } }
-      setLoad(`Leona: contatos ${++done}/${todo.length}…`);
+      done++; if (!busy) setLoad(true, done / Math.max(1, todo.length));
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
@@ -658,16 +663,19 @@ function grade(k, v){
 
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
-let loadOn = false, SILENT = false;
+let loadOn = false, SILENT = false, loadProg = null;
 function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} refresh(false); }
-function setLoad(t){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
+function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
   if (!window.NT?.status) return;
-  if (t){ loadOn = true; window.NT.status('sync', 'Atualizando dados', t, {loading:true}); }
-  else if (loadOn){
-    loadOn = false;
+  if (t){
+    loadOn = true;
+    const p = pct != null ? pct : (loadProg ? loadProg.pct() : .08);
+    window.NT.status('sync', 'Atualizando dados', '', {loading:true, progress:p});
+  } else if (loadOn){
+    loadOn = false; loadProg = null;
     const hard = errs.length > 0 && !DATA?.rows?.length && !Object.keys(SALES).length;
     const sub = errs.length ? errs.map(([s]) => s).join(', ') + ' com aviso' : 'Meta e Leona em dia';
-    window.NT.status('sync', hard ? 'Falha ao atualizar' : 'Dados atualizados', sub, {err:hard});
+    window.NT.status('sync', hard ? 'Falha ao atualizar' : 'Dados atualizados', sub, {err:hard, progress:1});
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
@@ -675,24 +683,36 @@ async function refresh(force){
   if (busy){ pendingRefresh = pendingRefresh || force || 'p'; return; } busy = true; warns = []; errs = []; const t0 = performance.now();
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
+  const nAcc = Math.max(1, accs.length);
+  const prog = { fx: 0, sales: 0, cat: Array(nAcc).fill(0), meta: Array(nAcc).fill(0), max: .08,
+    pct(){
+      const c = this.cat.reduce((a, b) => a + b, 0) / nAcc;
+      const m = this.meta.reduce((a, b) => a + b, 0) / nAcc;
+      const v = .08 + .07 * this.fx + .35 * this.sales + .15 * c + .35 * m;
+      return this.max = Math.min(.98, Math.max(this.max, v));
+    }
+  };
+  loadProg = prog;
   // 1) mostra na hora o que já está salvo
   try {
     const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
     const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
     if (rows.length || salesIn(fr.start, fr.end).length){ DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true}; render(); }
   } catch(_) {}
-  setLoad('Atualizando…'); renderAlert();
+  setLoad(true); renderAlert();
   try {
     await fetchFx(false); await fetchFxDaily(fr.start, fr.end);
+    prog.fx = 1; setLoad(true);
     if (!accs.length) errs.push(['Meta', 'nenhuma conta com ID e token — abra Configurações']);
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (normalmente hoje e ontem) — Meta e Leona ao mesmo tempo
     const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
-    const salesP = fetchSales(fr, force).catch(e => { errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
+    const salesP = fetchSales(fr, force, p => { prog.sales = p; })
+      .catch(e => { prog.sales = 1; setLoad(true); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
     const catFresh = a => Date.now() - ((C._catAt||{})[a.id] || 0) < 3*60e3;
-    const catP = Promise.all(accs.map(a => loadAdMeta(a, null, force === true && !catFresh(a)).catch(()=>{})));
-    const res = await Promise.allSettled(accs.map(a => loadAccount(a, fr, r, force)));
+    const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, force === true && !catFresh(a), p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
+    const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);

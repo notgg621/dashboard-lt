@@ -194,18 +194,20 @@
     removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
   };
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
-  /* status do sistema (carregando / pronto) e avisos rápidos: banner único sem piscar */
+  /* status do sistema (carregando / pronto) e avisos rápidos: banner único com barra de progresso real */
   const live = {};
-  function status(id, title, body, {loading = false, err = false, hold} = {}){
+  function status(id, title, body, {loading = false, err = false, hold, progress = null} = {}){
     let el = live[id] && document.body.contains(live[id].el) ? live[id].el : null;
     const k = err ? 'err' : loading ? 'load' : 'ok';
-    const htmlBody = esc(body || '');
+    const pct = progress != null ? Math.max(4, Math.min(100, Math.round(progress * 100))) : null;
+    const isBar = loading && pct != null;
+    const htmlBody = isBar ? `<span class="nt-bar"><i style="width:${pct}%"></i></span>` : esc(body || '');
     const n = {id:'s-' + id, k, title, body:htmlBody, ts:Date.now(), read:true};
     if (!el){
       const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild;
       el.classList.add('in', 'sys'); el.dataset.k = k; stack.prepend(el);
       while (stack.children.length > 5) stack.lastElementChild.remove();
-      live[id] = {el, k, title, body:htmlBody};
+      live[id] = {el, k, title, body:htmlBody, isBar};
     } else {
       const prev = live[id];
       if (prev.k !== k){
@@ -223,9 +225,13 @@
         el.querySelector('.nt-r1 b').textContent = title;
         prev.title = title;
       }
-      if (prev.body !== htmlBody){
+      if (isBar && prev.isBar){
+        const bar = el.querySelector('.nt-bar > i');
+        if (bar) bar.style.width = pct + '%';
+      } else if (prev.body !== htmlBody || prev.isBar !== isBar){
         el.querySelector('.nt-tx p').innerHTML = htmlBody;
         prev.body = htmlBody;
+        prev.isBar = isBar;
       }
       el.querySelector('.nt-r1 span').textContent = 'agora';
     }
