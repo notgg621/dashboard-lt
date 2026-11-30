@@ -128,4 +128,5 @@
 
   window.NT = {sales, check, errors, push};
   syncBell();
+  setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
 })();
