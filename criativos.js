@@ -835,7 +835,7 @@ function renderX1(){
     return t; };
   const sum = (a, b) => { const L = leadsIn(a, b), S = salesIn(a, b), sp = spend(a, b), fat = S.reduce((t, x) => t + x.v, 0);
     return {L:L.length, Lads:L.filter(l => l.s).length, S:S.length, fat, sp, cpl: L.length ? sp / L.length : null, conv: L.length ? S.length / L.length : null, tk: S.length ? fat / S.length : null, cac: S.length ? sp / S.length : null, roas: sp ? fat / sp : null}; };
-  const A = sum(r.start, r.end), hasPrev = pr.start >= (NL.from || '9999') || leadsIn(pr.start, pr.end).length > 0, B = hasPrev ? sum(pr.start, pr.end) : null;
+  const A = sum(r.start, r.end), hasPrev = pr.start >= (NL.from || '9999'), B = hasPrev ? sum(pr.start, pr.end) : null;
   const M = v => v == null ? '—' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
   const P = v => v == null ? '—' : (v * 100).toLocaleString('pt-BR', {maximumFractionDigits:1}) + '%';
   const N = v => v == null ? '—' : v.toLocaleString('pt-BR');

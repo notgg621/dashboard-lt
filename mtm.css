@@ -131,7 +131,7 @@ html.th-graf #chart path[fill="#f87171"]{fill:url(#mtmBarN)}
 html.th-graf #chLeg i[style*="--green"]{background:var(--sand)!important}
 
 /* Pulso (energy flow) */
-.pl{position:relative;height:340px;overflow:visible}
+.pl{position:relative;height:340px;margin-top:26px;overflow:visible}
 .pl-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-glow{fill:none;stroke:rgba(242,188,121,.18);stroke-width:7;stroke-linecap:round;filter:blur(3px);opacity:0;transition:opacity .8s var(--e)}
 .pl-line{fill:none;stroke:url(#mtmFlow);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.1s var(--e);transition-delay:var(--d)}
@@ -164,7 +164,7 @@ html.th-graf #chLeg i[style*="--green"]{background:var(--sand)!important}
 @keyframes ping{75%,100%{transform:scale(1.6);opacity:0}}
 .pl-idle,.pl-live{position:absolute;left:0;right:0;text-align:center;font-size:13px;transition:all .9s var(--e);pointer-events:none}
 .pl-idle{top:46%;color:var(--ter)}.pl.on .pl-idle{opacity:0;filter:blur(8px);transform:translateY(12px)}
-.pl-live{top:-4px;color:var(--mut);opacity:0;transform:translateY(-10px);transition-delay:.4s}.pl-live b{color:var(--sand);font-weight:600}
+.pl-live{top:-30px;color:var(--mut);opacity:0;transform:translateY(-10px);transition-delay:.4s}.pl-live b{color:var(--sand);font-weight:600}
 .pl.on .pl-live{opacity:1;transform:none}
 
 /* linha de 3 */

@@ -75,11 +75,11 @@
     const el = $('rzPulse'); if (!el) return;
     const A = X?.A, T = X?.Ta;
     const nodes = [
-      {k:'click', l:'CPC', v:fmtM(X?.cpcL), g:{x:12, y:42}, o:{x:22, y:70}},
-      {k:'tag', l:'CPA', v:fmtM(A?.cac), g:{x:30, y:24}, o:{x:26, y:22}},
-      {k:'cart', l:'Vendas', v:fmtN(A?.S), g:{x:50, y:14}, o:{x:60, y:16}},
-      {k:'user', l:'Leads', v:fmtN(A?.L), g:{x:70, y:24}, o:{x:58, y:74}},
-      {k:'bolt', l:'ROAS', v:fmtX(A?.roas), g:{x:88, y:42}, o:{x:82, y:58}},
+      {k:'click', l:'CPC', v:fmtM(X?.cpcL), g:{x:12, y:50}, o:{x:22, y:70}},
+      {k:'tag', l:'CPA', v:fmtM(A?.cac), g:{x:30, y:34}, o:{x:26, y:22}},
+      {k:'cart', l:'Vendas', v:fmtN(A?.S), g:{x:50, y:22}, o:{x:60, y:16}},
+      {k:'user', l:'Leads', v:fmtN(A?.L), g:{x:70, y:34}, o:{x:58, y:74}},
+      {k:'bolt', l:'ROAS', v:fmtX(A?.roas), g:{x:88, y:50}, o:{x:82, y:58}},
     ];
     const paths = ['M200 300 C200 230 48 250 48 168', 'M200 300 C200 230 120 220 120 112', 'M200 300 C200 220 200 180 200 72', 'M200 300 C200 230 280 220 280 112', 'M200 300 C200 230 352 250 352 168'];
     if (!el.dataset.built){
