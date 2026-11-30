@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="pt-BR" class="th-graf">
 <head>
+<script>/* migração única do endereço antigo -> novo (só aceita a origem antiga) */
+if (/[?&]migrar=1/.test(location.search)) addEventListener('message', e => {
+  if (e.origin !== 'https://dashboard-lt-six.vercel.app' || !e.data || e.data.t !== 'migrar') return;
+  try { const d = e.data.d; Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); localStorage.setItem('painel-migrado', String(Date.now())); e.source.postMessage({t:'ok', n:Object.keys(d).length}, e.origin); } catch(err){ e.source.postMessage({t:'erro', m:String(err)}, e.origin); return; }
+  setTimeout(() => location.replace('/'), 400);
+});
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DASHBOARD</title>
