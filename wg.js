@@ -58,7 +58,6 @@
   function renderAll(D){
     if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
     grid.getGridItems().forEach(el => renderOne(el, lastD));
-    window.mtmCount?.(host);
   }
 
   /* ---------- tamanho com encaixe (estilo iPhone) ---------- */

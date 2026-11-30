@@ -1811,26 +1811,5 @@ document.addEventListener('change', e => {
   const vis = visCols().map(c=>c.k), k = cb.dataset.colk;
   C.cols = cb.checked ? [...vis.filter(x=>x!==k), k] : vis.filter(x=>x!==k); saveC(); openCols(true); VIEW && renderTable();
 });
-/* atualização automática: a cada 15 min com a aba aberta (só os dias recentes; o histórico já está salvo) */
-setInterval(() => { try { if (document.visibilityState === 'visible' && DATA && !busy && crRange().end >= tToday()) refresh('auto'); } catch(_) {} }, 5*60e3);
-/* vendas quase em tempo real: só Leona, a cada 60s (não usa cota da Meta) */
-let salesPolling = false;
-setInterval(async () => {
-  if (salesPolling || busy || document.visibilityState !== 'visible' || !DATA) return;
-  const t = tToday(); salesPolling = true;
-  try {
-    const before = new Set(Object.keys(SALES));
-    for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k];
-    await fetchSales({start:t, end:t}, true);
-    const nl0 = Object.keys(NL.by).length; await fetchNewLeads(t).catch(()=>{});
-    const newLeads = Object.keys(NL.by).length !== nl0;
-    const fresh = Object.values(SALES).filter(s => !before.has(s.id) && s.d === t);
-    if (newLeads && !fresh.length){ render(); }
-    if (fresh.length){
-      render(); try { window.renderMain?.(); } catch(_){}
-      const tot = fresh.reduce((a, s) => a + s.v, 0);
-      try { window.toast?.(`${fresh.length > 1 ? fresh.length + ' novas vendas' : 'Nova venda'}: R$ ${tot.toFixed(2).replace('.', ',')}`); } catch(_){}
-    }
-  } catch(_) {} finally { salesPolling = false; }
-}, 60e3);
+/* sem atualização automática: os dados só são buscados ao abrir a dash e no botão Atualizar */
 })();
