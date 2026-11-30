@@ -835,3 +835,9 @@ html.th-graf #chart path[fill="#4ade80"]{fill:url(#grafBar)}
 html.th-graf #chart path[fill="#f87171"]{fill:url(#grafBarN)}
 html.th-graf #chLeg i[style*="--green"]{background:#f4f4f5!important}
 html.th-graf #chLeg i[style*="--red"]{background:#f07373!important}
+/* v16b · topo centralizado no Resumo */
+body[data-screen="sec-resumo"] .hdr{justify-content:center!important}
+body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
+#sec-resumo .sec-h{position:relative;justify-content:center;text-align:center}
+#sec-resumo .sec-h .wg-tools{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
+#sec-resumo .perbar{justify-content:center;flex-wrap:wrap}
