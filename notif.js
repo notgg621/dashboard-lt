@@ -12,6 +12,9 @@
 
   /* ícones do app por tipo */
   const ICON = {
+    info:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5M12 8h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    load:'<svg viewBox="0 0 24 24" class="nt-spin"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.4"/><path d="M20 12a8 8 0 0 0-8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
     sale:'<svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.5c-.8-1.4-2.4-2-4.5-2-2.6 0-4.5 1.3-4.5 3.2 0 4.6 9.3 2.3 9.3 6.8 0 2-2 3.3-4.8 3.3-2.2 0-3.9-.8-4.8-2.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     goal:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>',
     up:'<svg viewBox="0 0 24 24"><path d="M4 16l6-6 4 4 6-7M14 7h6v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
@@ -189,7 +192,19 @@
     removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
   };
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
-  window.NT = {sales, check, errors, push, demo};
+  /* status do sistema (carregando / pronto) e avisos rápidos: banner no mesmo estilo, sem entrar no histórico */
+  const live = {};
+  function status(id, title, body, {loading = false, err = false, hold} = {}){
+    let el = live[id] && document.body.contains(live[id].el) ? live[id].el : null;
+    const n = {id:'s-' + id, k:err ? 'err' : loading ? 'load' : 'ok', title, body:esc(body || ''), ts:Date.now(), read:true};
+    if (!el){ const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild; el.classList.add('in', 'sys'); stack.prepend(el); while (stack.children.length > 5) stack.lastElementChild.remove(); live[id] = {el}; }
+    else { el.querySelector('.nt-ic').className = 'nt-ic k-' + n.k; el.querySelector('.nt-ic').innerHTML = ICON[n.k]; el.querySelector('.nt-r1 b').textContent = title; el.querySelector('.nt-tx p').innerHTML = n.body; el.querySelector('.nt-r1 span').textContent = 'agora'; }
+    clearTimeout(live[id].tm);
+    if (!loading) live[id].tm = setTimeout(() => { hide(el); delete live[id]; }, hold || (err ? 9000 : 3200));
+  }
+  const info = (msg, k = 'info') => status('i' + Date.now(), k === 'ok' ? 'Feito' : 'Aviso', msg, {hold:4000});
+  window.toast = m => info(m);
+  window.NT = {sales, check, errors, push, demo, status, info};
   syncBell();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
 })();
