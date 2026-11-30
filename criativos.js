@@ -1772,6 +1772,18 @@ function liveDay(offerId, d){
 }
 /* ---------- backup (chamado pelo index.html) ---------- */
 window.CR = {
+  /* marca (só no painel) as campanhas que gastaram nas datas dadas: todas = "Testando"; as pausadas também = "Religar" */
+  tagByDays(days){
+    const cids = {};
+    for (const x of DATA?.rows || []) if (days.includes(x.d) && x.sp > 0 && accInOffer(x.acc)){ const cid = x.cid || ADS[x.ad]?.cid; if (cid) (cids[cid] ||= {n:x.camp, ads:new Set()}).ads.add(x.ad); }
+    C.tags ||= {}; const out = [];
+    for (const [cid, o] of Object.entries(cids)){
+      const on = [...o.ads].some(id => (ADS[id]?.cst || ADS[id]?.st) === 'ACTIVE'), k = 'camp:' + cid, ts = new Set(C.tags[k] || []);
+      ts.add('Testando'); if (!on) ts.add('Religar'); C.tags[k] = [...ts]; out.push({n:o.n, on});
+    }
+    saveC(); VIEW && renderTable(); return out;
+  },
+  range(){ return DATA?.fr; },
   backup(){
     const b = {config:C, sales:SALES};
     if (C.backupTokens) b.secrets = SEC;
