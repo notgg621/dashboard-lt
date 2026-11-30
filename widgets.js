@@ -134,14 +134,3 @@
   window.WG = { reset: () => btnReset.click() };
 })();
 
-/* tema: verde (padrão) ⇄ grafite */
-(() => {
-  const b = document.getElementById('thBtn'); if (!b) return;
-  const lab = () => { b.querySelector('span').textContent = document.documentElement.classList.contains('th-graf') ? 'Grafite' : 'Verde'; };
-  b.addEventListener('click', () => {
-    const on = document.documentElement.classList.toggle('th-graf');
-    try { localStorage.setItem('painel-tema', on ? 'graf' : 'verde'); } catch (_) {}
-    lab(); try { window.renderMain?.(); } catch (_) {}
-  });
-  lab();
-})();
