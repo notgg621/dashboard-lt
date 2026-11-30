@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796034360">
+<link rel="stylesheet" href="criativos.css?v=1796034465">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -254,6 +254,13 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 @media (max-width:900px){.x1g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #rsDays h3{margin-bottom:12px}#rsDays tr.tot td{font-weight:600;border-top:1px solid var(--line)}
 .live-tag{margin-left:8px;font-size:11.5px;padding:2px 7px;border-radius:999px;background:rgba(205,242,107,.12);color:var(--acc,#cdf26b)}
+#fp{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;opacity:0;transform:translate(-999px,-999px);transition:opacity .15s;display:flex;align-items:flex-start;gap:2px}
+#fp.on{opacity:1}
+#fp svg{fill:#cdf26b;stroke:#cdf26b;transform:rotate(-70deg) translate(-2px,-2px);flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#fp .fp-b{margin-top:14px;max-width:320px;padding:9px 13px;border-radius:14px;background:rgba(18,24,19,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);color:var(--txt);font-size:13px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#fp .fp-b b{color:#cdf26b;font-weight:600}
+[data-fp]{cursor:help}
+@media (prefers-reduced-motion:reduce){#fp{transition:none}}
 </style>
 <script>
 /* escala automática para telas grandes (sem zoom do navegador) */
@@ -556,6 +563,10 @@ function renderSparks(list, r){
     const html = vals.map((v, i) => `<i class="${i === vals.length - 1 ? 'last' : t === 'Lucro' ? (v >= 0 ? 'pos' : 'neg') : ''}" style="height:${Math.max(8, Math.abs(v) / mx * 100)}%" title="${days[i].split('-').reverse().slice(0,2).join('/')}"></i>`).join('');
     let sp = card.querySelector('.spark'); if (!sp){ sp = document.createElement('div'); sp.className = 'spark'; card.appendChild(sp); }
     sp.innerHTML = html;
+    const A = byDay(list.filter(e => e.date >= r.start && e.date <= r.end)).reduce((o, d) => (o.inv += d.inv, o.fat += d.fat, o.live = o.live || d.entries.some(e => e.live || e.date === today()), o), {inv:0, fat:0, live:false});
+    const fonte = A.live ? 'planilha + Meta/Leona ao vivo nos dias em andamento' : 'seus lançamentos (planilha)';
+    const txt = {Lucro:`Faturamento ${money(A.fat)} − Investido ${money(A.inv)}`, Faturamento:'Soma do faturamento do período', Investido:'Soma do gasto em anúncios do período', ROI:`Faturamento ÷ Investido = ${A.inv ? (A.fat / A.inv).toFixed(2).replace('.', ',') + 'x' : '—'}`}[t];
+    card.dataset.fp = `<b>${t}</b> · ${txt}<br>fonte: ${fonte} · comparação com o período anterior de mesmo tamanho`;
   });
 }
 
@@ -995,6 +1006,24 @@ render();
   });
 })();
 
+
+/* ponteiro que revela informação ao passar o mouse ([data-fp]) */
+(function followPointer(){
+  const el = document.createElement('div'); el.id = 'fp';
+  el.innerHTML = '<svg viewBox="0 0 16 16" width="18" height="18"><path d="M14.082 2.182a.5.5 0 0 1 .103.557L8.528 15.467a.5.5 0 0 1-.917-.007L5.57 10.694.803 8.652a.5.5 0 0 1-.006-.916l12.728-5.657a.5.5 0 0 1 .556.103z"/></svg><div class="fp-b"></div>';
+  document.body.appendChild(el);
+  const body = el.querySelector('.fp-b'); let cur = null, raf = 0, mx = 0, my = 0;
+  const place = () => { raf = 0; const z = parseFloat(document.documentElement.style.zoom) || 1, w = el.offsetWidth, h = el.offsetHeight;
+    let x = mx / z + 2, y = my / z + 2; if (x + w > innerWidth / z - 8) x = mx / z - w - 6; if (y + h > innerHeight / z - 8) y = my / z - h - 6;
+    el.style.transform = `translate(${x}px,${y}px)`; };
+  document.addEventListener('pointermove', e => {
+    const t = e.target.closest?.('[data-fp]'); mx = e.clientX; my = e.clientY;
+    if (t !== cur){ cur = t; if (t){ body.innerHTML = t.dataset.fp; el.classList.add('on'); } else el.classList.remove('on'); }
+    if (cur && !raf) raf = requestAnimationFrame(place);
+  }, {passive:true});
+  document.addEventListener('scroll', () => { cur = null; el.classList.remove('on'); }, {passive:true, capture:true});
+})();
+
 /* entrada em stagger */
 (function sideNav(){
   const links = [...document.querySelectorAll('#snav a')];
@@ -1029,6 +1058,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796034360"></script>
+<script src="criativos.js?v=1796034465"></script>
 </body>
 </html>

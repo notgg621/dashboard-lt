@@ -815,7 +815,7 @@ function renderX1(){
   const X = v => v == null ? '—' : v.toFixed(2).replace('.', ',') + 'x';
   const dl = (a, b, good) => { if (!B || a == null || b == null || !b) return '<span class="ter">sem período anterior</span>'; const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
     return `<span class="pill ${Math.abs(d) < .005 ? '' : ok ? 'pos-bg' : 'neg-bg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toLocaleString('pt-BR', {maximumFractionDigits:1})}%</span>`; };
-  const card = (t, v, sub, d, tip) => `<div class="card x1c" title="${esc(tip)}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
+  const card = (t, v, sub, d, tip) => `<div class="card x1c" data-fp="${esc('<b>' + t + '</b> · ' + tip)}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
   const loading = !NL.from && !A.L;
   el.innerHTML = `<div class="x1-h"><h3>Funil do X1</h3><span class="ter">leads novos no WhatsApp (Leona) → vendas rastreadas${loading ? ' · carregando leads…' : ''}</span></div><div class="x1g">` +
     card('Leads novos', N(A.L), `${N(A.Lads)} vieram de anúncio`, dl(A.L, B?.L, 'up'), 'Contatos criados na Leona no período') +
@@ -978,13 +978,14 @@ function renderTable(){
     $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
     return;
   }
-  const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
+  const info = c => c.h ? `<i class="ut-i" data-fp="${esc(c.h)}">i</i>` : '';
   const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
   const th = `<th class="stc" data-csort="st">STATUS${arrow('st')}</th><th class="nm" data-csort="name">${NMU}${arrow('name')}</th>` +
     cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t.toUpperCase()}${info(c)}${arrow(c.k)}</th>`).join('');
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
-    const st = r.cls ? `<span class="pill ${r.cls[0]}" title="${esc(r.cls[1])}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
+    const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
+    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
     let h = `<tr class="cr-row" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="stc">${st}</td>
       <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind!=='camp' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
