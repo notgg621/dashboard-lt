@@ -832,3 +832,23 @@ html.th-graf .ov{backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blu
 .cr-bulk button:hover,.cr-bulk .bk-a:hover{background:rgba(255,255,255,.09)}
 .cr-bulk .bk-a{background:#f4f4f5;color:#0a0a0a;border-color:transparent}.cr-bulk .bk-a:hover{background:#fff}
 .cr-bulk .bk-x{margin-left:auto;width:32px;padding:0;justify-content:center;border:0;background:transparent;color:rgba(255,255,255,.5)}
+
+/* =================== padrão de página: cabeçalho centralizado =================== */
+.sec-b:not(#sec-resumo){position:relative}
+.sec-b:not(#sec-resumo)>.sec-h{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center;text-align:center;gap:6px!important;padding:26px 0 0!important;margin:0 0 26px!important}
+.sec-b:not(#sec-resumo)>.sec-h h2{font-size:26px!important;font-weight:600!important;letter-spacing:-.025em!important;line-height:1.15;margin:0!important}
+.sec-b:not(#sec-resumo)>.sec-h .ter{font-size:12.5px!important;color:rgba(255,255,255,.45)!important}
+/* Criativos: contas, período e níveis centralizados; Configurações no mesmo lugar do Personalizar */
+#vCriativos .top{flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:14px!important;margin:0 0 22px!important;position:static!important}
+#vCriativos .top>.chips,#vCriativos .top-r{justify-content:center!important;position:static!important}
+#vCriativos .top-r{display:flex;align-items:center;gap:10px}
+#crRefresh{display:none!important}
+#vCriativos .cr-cfg-b{position:absolute!important;right:56px;top:36px;width:auto!important;display:inline-flex!important;align-items:center;gap:8px;height:32px!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--hair2)!important;background:rgba(245,245,245,.035)!important;color:var(--mut)!important;font:inherit;font-size:12.5px!important}
+#vCriativos .cr-cfg-b:hover{color:#fff!important;border-color:rgba(255,255,255,.22)!important}
+#vCriativos .ut{display:flex;flex-direction:column}
+#vCriativos .ut-tabs{align-self:center}
+#vCriativos .cr-custom.on{justify-content:center}
+/* espaçamento padrão entre blocos */
+.sec-b:not(#sec-resumo)>*+*:not(.sec-h){margin-top:0}
+#sec-lanc .card,#sec-conf .card{border-radius:20px!important}
+@media (max-width:820px){#vCriativos .cr-cfg-b,.wg-edit-btn{position:static!important;margin:0 auto}}
