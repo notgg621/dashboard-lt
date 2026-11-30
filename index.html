@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796034465">
+<link rel="stylesheet" href="criativos.css?v=1796034611">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -563,10 +563,21 @@ function renderSparks(list, r){
     const html = vals.map((v, i) => `<i class="${i === vals.length - 1 ? 'last' : t === 'Lucro' ? (v >= 0 ? 'pos' : 'neg') : ''}" style="height:${Math.max(8, Math.abs(v) / mx * 100)}%" title="${days[i].split('-').reverse().slice(0,2).join('/')}"></i>`).join('');
     let sp = card.querySelector('.spark'); if (!sp){ sp = document.createElement('div'); sp.className = 'spark'; card.appendChild(sp); }
     sp.innerHTML = html;
-    const A = byDay(list.filter(e => e.date >= r.start && e.date <= r.end)).reduce((o, d) => (o.inv += d.inv, o.fat += d.fat, o.live = o.live || d.entries.some(e => e.live || e.date === today()), o), {inv:0, fat:0, live:false});
-    const fonte = A.live ? 'planilha + Meta/Leona ao vivo nos dias em andamento' : 'seus lançamentos (planilha)';
-    const txt = {Lucro:`Faturamento ${money(A.fat)} − Investido ${money(A.inv)}`, Faturamento:'Soma do faturamento do período', Investido:'Soma do gasto em anúncios do período', ROI:`Faturamento ÷ Investido = ${A.inv ? (A.fat / A.inv).toFixed(2).replace('.', ',') + 'x' : '—'}`}[t];
-    card.dataset.fp = `<b>${t}</b> · ${txt}<br>fonte: ${fonte} · comparação com o período anterior de mesmo tamanho`;
+    const D = byDay(list.filter(e => e.date >= r.start && e.date <= r.end)).sort((a, b) => a.date < b.date ? -1 : 1);
+    const P = r.prev ? agg(inRange(list, r.prev)) : null, A = agg(D.flatMap(d => d.entries)), n = D.length || 1;
+    const pct = (a, b) => b ? ((a - b) / Math.abs(b) * 100).toFixed(1).replace('.', ',') + '%' : '—';
+    const sgn = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
+    const best = k => D.reduce((m, d) => !m || d[k] > m[k] ? d : m, null), worst = k => D.reduce((m, d) => !m || d[k] < m[k] ? d : m, null);
+    const bd = k => { const d = best(k); return d ? `${brShort(d.date)} ${k === 'roi' ? x(d.roi) : money(d[k])}` : '—'; };
+    const wd = k => { const d = worst(k); return d ? `${brShort(d.date)} ${k === 'roi' ? x(d.roi) : money(d[k])}` : '—'; };
+    const vs = (a, b) => P ? `vs anterior: ${sgn(a - b)} (${pct(a, b)})` : 'sem período anterior';
+    const rows = {
+      Lucro: [`margem <b>${A.fat ? (A.l / A.fat * 100).toFixed(1).replace('.', ',') + '%' : '—'}</b> · média/dia <b>${money(A.l / n)}</b>`, `melhor dia ${bd('l')} · pior ${wd('l')}`, vs(A.l, P?.l)],
+      Faturamento: [`média/dia <b>${money(A.fat / n)}</b>`, `melhor dia ${bd('fat')} · pior ${wd('fat')}`, vs(A.fat, P?.fat)],
+      Investido: [`média/dia <b>${money(A.inv / n)}</b> · <b>${A.fat ? (A.inv / A.fat * 100).toFixed(0) + '%' : '—'}</b> do faturamento`, `maior gasto ${bd('inv')}`, vs(A.inv, P?.inv)],
+      ROI: [`folga até o empate: <b>${money(A.fat - A.inv)}</b> a mais de gasto zera o lucro`, `melhor dia ${bd('roi')} · pior ${wd('roi')}`, P ? `anterior ${x(P.roi)}` : 'sem período anterior'],
+    }[t] || [];
+    card.dataset.fp = rows.join('<br>');
   });
 }
 
@@ -1058,6 +1069,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796034465"></script>
+<script src="criativos.js?v=1796034611"></script>
 </body>
 </html>

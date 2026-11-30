@@ -815,7 +815,23 @@ function renderX1(){
   const X = v => v == null ? '—' : v.toFixed(2).replace('.', ',') + 'x';
   const dl = (a, b, good) => { if (!B || a == null || b == null || !b) return '<span class="ter">sem período anterior</span>'; const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
     return `<span class="pill ${Math.abs(d) < .005 ? '' : ok ? 'pos-bg' : 'neg-bg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toLocaleString('pt-BR', {maximumFractionDigits:1})}%</span>`; };
-  const card = (t, v, sub, d, tip) => `<div class="card x1c" data-fp="${esc('<b>' + t + '</b> · ' + tip)}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
+  const days = []; for (let d = r.start; d <= r.end; d = addDays(d, 1)) days.push(d);
+  const perDay = days.map(d => ({d, ...sum(d, d)}));
+  const ext = (k, fmt, lowBad) => { const v = perDay.filter(x => x[k] != null && (k !== 'cpl' || x.L) && (k !== 'conv' || x.L)); if (!v.length) return '—';
+    const hi = v.reduce((m, x) => x[k] > m[k] ? x : m), lo = v.reduce((m, x) => x[k] < m[k] ? x : m);
+    return `maior ${brShort(hi.d)} <b>${fmt(hi[k])}</b> · menor ${brShort(lo.d)} <b>${fmt(lo[k])}</b>`; };
+  const nd = days.length, be = A.tk && A.cpl ? A.cpl / A.tk : null;
+  const TIP = {
+    'Leads novos': [`média/dia <b>${N(Math.round(A.L / nd))}</b> · ${P(A.L ? A.Lads / A.L : null)} de anúncio`, ext('L', N), B ? `anterior <b>${N(B.L)}</b>` : ''],
+    'Custo por lead': [ext('cpl', M), A.tk ? `lead pode custar até <b>${M(A.tk * (A.conv || 0))}</b> no empate (ticket × conversão)` : '', B ? `anterior <b>${M(B.cpl)}</b>` : ''],
+    'Vendas': [`média/dia <b>${N(Math.round(A.S / nd * 10) / 10)}</b>`, ext('S', N), B ? `anterior <b>${N(B.S)}</b>` : ''],
+    'Conversão': [ext('conv', P), be != null ? `conversão mínima p/ empatar: <b>${P(be)}</b> (custo por lead ÷ ticket)` : '', B ? `anterior <b>${P(B.conv)}</b>` : ''],
+    'Ticket médio': [A.S ? `maior venda <b>${M(Math.max(...salesIn(r.start, r.end).map(x => x.v)))}</b>` : '', B ? `anterior <b>${M(B.tk)}</b>` : ''],
+    'Custo por venda': [A.tk && A.cac ? `sobra por venda: <b>${M(A.tk - A.cac)}</b> (ticket − custo)` : '', ext('cac', M), B ? `anterior <b>${M(B.cac)}</b>` : ''],
+    'ROAS rastreado': [`lucro rastreado <b>${M(A.fat - A.sp)}</b>`, ext('roas', X), B ? `anterior <b>${X(B.roas)}</b>` : ''],
+    'Leads por venda': [A.tk && A.cpl ? `máximo tolerável: <b>${N(Math.floor(A.tk / A.cpl * 10) / 10)}</b> leads por venda (ticket ÷ custo por lead)` : '', B && B.S ? `anterior <b>${N(Math.round(B.L / B.S * 10) / 10)}</b>` : ''],
+  };
+  const card = (t, v, sub, d, tip) => `<div class="card x1c" data-fp="${esc((TIP[t] || []).filter(Boolean).join('<br>'))}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
   const loading = !NL.from && !A.L;
   el.innerHTML = `<div class="x1-h"><h3>Funil do X1</h3><span class="ter">leads novos no WhatsApp (Leona) → vendas rastreadas${loading ? ' · carregando leads…' : ''}</span></div><div class="x1g">` +
     card('Leads novos', N(A.L), `${N(A.Lads)} vieram de anúncio`, dl(A.L, B?.L, 'up'), 'Contatos criados na Leona no período') +
@@ -978,7 +994,7 @@ function renderTable(){
     $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
     return;
   }
-  const info = c => c.h ? `<i class="ut-i" data-fp="${esc(c.h)}">i</i>` : '';
+  const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
   const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
   const th = `<th class="stc" data-csort="st">STATUS${arrow('st')}</th><th class="nm" data-csort="name">${NMU}${arrow('name')}</th>` +
     cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t.toUpperCase()}${info(c)}${arrow(c.k)}</th>`).join('');
