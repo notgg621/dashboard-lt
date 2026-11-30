@@ -86,7 +86,7 @@
     hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['coin', 'Gasto', fM(D.ck.hoje.inv)], ['cart', 'Faturamento', fM(D.ck.hoje.fat)], ['tag', 'Vendas', fN(D.ck.hoje.vendas)]] : []},
     proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), tip:() => [], note:'Lucro médio por dia do mês × dias do mês.'},
     dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
-    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.best?.l, cls:() => 'pos', sub:D => D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
+    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.best?.l, cls:D => sg(D.best?.l), sub:D => D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
     pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.worst?.l, cls:D => sg(D.worst?.l), sub:D => D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
     leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', 'Período Anterior', fN(D.B.L)]]},
     conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Clique → Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : '—']]},
