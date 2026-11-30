@@ -511,3 +511,13 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .gp-m>b{display:flex;align-items:baseline;justify-content:center}
 .gp-m .spk{margin-left:auto;margin-right:auto}
 .wgi.plain .w-h{justify-content:center}
+/* Atualizar só no dock */
+#gRef{display:none!important}
+.dk-i[data-act="#gRef"]{overflow:hidden;isolation:isolate}
+.dk-i[data-act="#gRef"]::after{content:"";position:absolute;inset:-60%;z-index:-2;background:conic-gradient(from 0deg,transparent 0 150deg,#8C4434 245deg,#D9A171 270deg,#fff 290deg,#F2BC79 315deg,#82B5BF 340deg,transparent 360deg);opacity:0;transition:opacity .3s}
+.dk-i[data-act="#gRef"].busy::after{opacity:1;animation:sbtnBeam 1.4s linear infinite}
+.dk-i[data-act="#gRef"].busy::before{content:"";position:absolute;inset:1.5px;z-index:-1;border-radius:inherit;background:#120d0a;opacity:1;width:auto;height:auto;left:1.5px;bottom:1.5px;transform:none}
+.dk-i[data-act="#gRef"].busy svg{animation:none!important;opacity:0}
+.dk-i[data-act="#gRef"] .dk-bars{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:2px}
+.dk-i[data-act="#gRef"].busy .dk-bars{display:flex}
+.dk-bars i{width:3px;height:12px;border-radius:2px;background:var(--sand);animation:bar .9s ease-in-out infinite}.dk-bars i:nth-child(2){animation-delay:.15s}.dk-bars i:nth-child(3){animation-delay:.3s}

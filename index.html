@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="criativos.css?v=1796047736">
-<link rel="stylesheet" href="mtm.css?v=1796049827">
+<link rel="stylesheet" href="mtm.css?v=1796049878">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -1122,10 +1122,10 @@ render();
     imp:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
   };
   const items = [
-    {k:'sec-resumo', i:'home', t:'Resumo'}, {k:'sec-criativos', i:'cr', t:'Criativos e campanhas'},
+    {c:'#gRef', i:'ref', t:'Atualizar'}, {sep:1},
+    {k:'sec-resumo', i:'home', t:'Resumo'}, {k:'sec-criativos', i:'cr', t:'Criativos e Campanhas'},
     {k:'sec-lanc', i:'lan', t:'Lançamentos'}, {k:'sec-conf', i:'conf', t:'Conferência'}, {sep:1},
-    {c:'#gRef', i:'ref', t:'Atualizar'}, {c:'#sCfg', i:'cfg', t:'Configurações'}, {c:'#bPaste', i:'paste', t:'Colar da planilha'},
-    {c:'#bExport', i:'exp', t:'Exportar backup'}, {c:'#bImport', i:'imp', t:'Importar backup'},
+    {c:'#sCfg', i:'cfg', t:'Configurações'},
   ];
   const d = document.createElement('nav'); d.id = 'dock'; d.setAttribute('aria-label', 'Menu');
   d.innerHTML = '<div class="dk-p">' + items.map(x => x.sep ? '<span class="dk-sep"></span>' :
@@ -1154,6 +1154,7 @@ render();
   }
   // Atualizar girando no dock enquanto busca
   const g = document.getElementById('gRef'), rb = d.querySelector('[data-act="#gRef"]');
+  if (rb) rb.insertAdjacentHTML('beforeend', '<span class="dk-bars"><i></i><i></i><i></i></span>');
   if (g && rb) new MutationObserver(() => rb.classList.toggle('busy', g.classList.contains('busy'))).observe(g, {attributes:true, attributeFilter:['class']});
 })();
 
