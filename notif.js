@@ -50,7 +50,7 @@
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
         <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd snd-fixed ${st.sound ? '' : 'off'}"><span>Som de venda</span><small>som_de_venda.mp3</small><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
         <div class="snd-vol ${st.sound ? '' : 'off'}"><span>Volume</span><input type="range" min="10" max="100" step="5" value="${volPct}" data-vol><em>${volPct}%</em></div>
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
@@ -62,7 +62,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
+    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? null : st.sOther); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
     const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
@@ -75,7 +75,7 @@
   });
   panel.addEventListener('change', async e => {
     if (e.target.hasAttribute('data-vol')){ play('other', st.sOther); return; }
-    const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
+    const sk = e.target.dataset.snd; if (sk === 'other'){ st.sOther = e.target.value; save(); play('other', e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
       const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
@@ -184,66 +184,40 @@
     note(dst, at, f * 2, {v:v * .32, d:d * .72, a:.004, det:4, pan:-pan * .5, h2:.1, h3:0});
   };
 
+  /* som de venda exclusivo: arquivo som_de_venda.mp3 pré-carregado no buffer de áudio */
+  const SALE_URL = 'som_de_venda.mp3?v=202611308';
+  let saleBuf = null, saleLoading = null;
+  async function loadSaleBuf(){
+    if (saleBuf) return saleBuf;
+    if (saleLoading) return saleLoading;
+    saleLoading = (async () => {
+      try {
+        const r = await fetch(SALE_URL);
+        if (!r.ok) return null;
+        saleBuf = await AC().decodeAudioData(await r.arrayBuffer());
+        return saleBuf;
+      } catch(_){ return null; }
+      finally { saleLoading = null; }
+    })();
+    return saleLoading;
+  }
+  async function playSale(){
+    const vol = Math.max(0, Math.min(1, st.vol ?? 0.85));
+    try {
+      const c = AC(); if (c.state === 'suspended') await c.resume?.();
+      const buf = await loadSaleBuf();
+      if (buf){
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = buf; g.gain.value = vol;
+        src.connect(g).connect(c.destination);
+        src.start();
+        return;
+      }
+    } catch(_){}
+    try { const a = new Audio(SALE_URL); a.volume = vol; a.play().catch(()=>{}); } catch(_){}
+  }
+
   const SND = {
-    sale: {
-      applepay: ['Pagamento Aprovado (Apple Pay)', () => {
-        const o = out(.85), t = AC().currentTime;
-        tap(o, t, 280, 120, {v:.12, d:.035});
-        chime(o, t, 880, {v:.22, d:.75, pan:-.15});
-        chime(o, t + .105, 1318.51, {v:.26, d:1.25, pan:.18});
-        note(o, t + .105, 659.25, {v:.11, d:1.1, a:.01, h2:.08, h3:0});
-      }],
-      stripe: ['Checkout Brilho (Stripe)', () => {
-        const o = out(.85), t = AC().currentTime;
-        chime(o, t, 783.99, {v:.2, d:.65, pan:-.2});
-        chime(o, t + .085, 987.77, {v:.21, d:.75, pan:0});
-        chime(o, t + .17, 1567.98, {v:.25, d:1.35, pan:.22});
-        note(o, t + .17, 392.0, {v:.12, d:1.2, a:.012, h2:.05, h3:0});
-      }],
-      chaching: ['Ka-Ching! (Estúdio)', () => {
-        const o = out(.9), t = AC().currentTime;
-        tap(o, t, 460, 140, {v:.24, d:.04, pan:-.15});
-        metallic(o, t + .018, [2450, 3680, 5120], {v:.14, d:.11, q:10, pan:-.1});
-        metallic(o, t + .095, [2093, 3136, 4186, 5587], {v:.25, d:1.25, q:24, pan:.15});
-        chime(o, t + .105, 2093.0, {v:.22, d:1.35, pan:.12});
-        chime(o, t + .18, 2637.02, {v:.18, d:1.4, pan:-.12});
-      }],
-      caixa: ['Caixa Registradora Premium', () => {
-        const o = out(.88), t = AC().currentTime;
-        tap(o, t, 320, 95, {v:.26, d:.045});
-        metallic(o, t + .04, [1850, 2900, 4200], {v:.12, d:.14, q:12});
-        chime(o, t + .11, 1567.98, {v:.24, d:1.1, pan:-.14});
-        chime(o, t + .19, 2349.32, {v:.24, d:1.35, pan:.16});
-        [0, .06, .13].forEach((d, i) => metallic(o, t + .24 + d, [3950 + i * 420, 6100 + i * 350], {v:.09 - i * .018, d:.22, q:28, pan:(i - 1) * .25}));
-      }],
-      pix: ['Pix na Conta (Cristal)', () => {
-        const o = out(.85), t = AC().currentTime;
-        tap(o, t, 520, 190, {v:.14, d:.03});
-        note(o, t, 587.33, {v:.2, d:.45, a:.006, pan:-.18, h2:.25, h3:.05});
-        chime(o, t + .09, 1174.66, {v:.24, d:1.05, pan:0});
-        chime(o, t + .18, 1760.0, {v:.22, d:1.25, pan:.2});
-      }],
-      moedas: ['Chuva de Moedas', () => {
-        const o = out(.85), t = AC().currentTime;
-        [[0, 3520, -.3], [.07, 4186, .2], [.13, 3951, -.15], [.2, 4698, .28], [.28, 5274, 0]].forEach(([d, f, p], i) => {
-          metallic(o, t + d, [f, f * 1.49, f * 2.04], {v:.18 - i * .018, d:.42, q:30, pan:p});
-        });
-      }],
-      sino: ['Sino de Cristal (Balcão)', () => {
-        const o = out(.85), t = AC().currentTime;
-        tap(o, t, 780, 280, {v:.1, d:.02});
-        metallic(o, t, [1975.5, 3951, 5440, 7250], {v:.24, d:1.6, q:34});
-        chime(o, t, 1975.53, {v:.2, d:1.55});
-      }],
-      vitoria: ['Venda VIP (Acorde Dourado)', () => {
-        const o = out(.85), t = AC().currentTime;
-        [[523.25, 0, -.25], [659.25, .075, -.08], [783.99, .15, .08], [987.77, .225, .2], [1318.51, .31, .3]].forEach(([f, d, p]) => {
-          chime(o, t + d, f, {v:.18, d:1.2, pan:p});
-        });
-        note(o, t + .15, 261.63, {v:.12, d:1.25, a:.015, h2:.1, h3:0});
-      }],
-      nenhum: ['Sem Som', () => {}],
-    },
     other: {
       glass: ['Vidro macOS (Glass)', () => {
         const o = out(.78), t = AC().currentTime;
@@ -279,15 +253,15 @@
       nenhum: ['Sem Som', () => {}],
     }
   };
-  if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 'applepay';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
   const play = (k, id) => {
+    if (k === 'sale') return playSale();
     try {
       const c = AC(); if (c.state === 'suspended') c.resume?.();
-      (SND[k][id] || SND[k][k === 'sale' ? 'applepay' : 'glass'])[1]();
+      (SND.other[id] || SND.other.glass)[1]();
     } catch(_){}
   };
-  const chaChing = () => { if (st.sound) play('sale', st.sSale); };
+  const chaChing = () => { if (st.sound) playSale(); };
   const ding = () => { if (st.sound) play('other', st.sOther); };
   function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
   function banner(n){
@@ -365,7 +339,7 @@
   askPerm();
   const firstTouch = () => {
     askPerm();
-    try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch(_){}
+    try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); loadSaleBuf(); } catch(_){}
     removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
   };
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
