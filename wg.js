@@ -182,7 +182,7 @@
     build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
     const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
   }
-  window.WG = {renderAll, edit:() => setEdit(true)};
+  window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true)};
 
   if (window.GridStack) init();
   else {

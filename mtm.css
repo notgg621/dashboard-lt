@@ -965,3 +965,8 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .nt-spin{animation:ntSpin .9s linear infinite;transform-origin:50% 50%}
 @keyframes ntSpin{to{transform:rotate(360deg)}}
 .nt.sys .nt-x{display:none}
+/* pilha: pontos discretos embaixo, só no hover (não parecem barra de rolagem) */
+.stk-d{right:auto!important;left:50%!important;top:auto!important;bottom:-2px!important;transform:translateX(-50%)!important;flex-direction:row!important;gap:6px!important;opacity:0;transition:opacity .25s}
+.wgi:hover .stk-d{opacity:1}
+.stk-d button{width:5px!important;height:5px!important}
+.stk-d button.on{width:14px!important;height:5px!important;background:rgba(255,255,255,.85)!important}
