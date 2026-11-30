@@ -1256,17 +1256,88 @@ const lvKey = (lv, adId, acc, camp, set) => { const A = ADS[adId] || {};
 const lvName = (lv, A, n, camp, set) => lv === 'ad' ? n : lv === 'set' ? (A?.sn2 || set || '(sem conjunto)') : (camp || '(sem campanha)');
 const lvOn = (lv, A) => !A ? false : lv === 'ad' ? A.st === 'ACTIVE' : lv === 'set' ? ((A.sst || A.st) === 'ACTIVE') : ((A.cst || A.st) === 'ACTIVE');
 const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad' ? [A?.c, A?.sn2].filter(Boolean).join(' · ') : '';
-function creGallery(L){
+
+/* ---------- análise individual do criativo ---------- */
+const CMP = new Set();
+const CRE_SORTS = [['lu','Lucro'],['roi','ROI'],['sp','Gasto'],['sn','Vendas'],['cpv','CPA'],['hook','Hook'],['hold','Hold'],['ctr','CTR']];
+function diagCreative(c){
+  const m = c.m, L = C.limits, cl = c.cls?.[0] || 'observar';
+  const a = c.l3 || {}, b = c.p3 || {};
+  const ctrD = b.ctr && ok(a.ctr) ? (a.ctr - b.ctr) / b.ctr : null;
+  let trend = null;
+  if (ok(ctrD) && Math.abs(ctrD) >= .08){
+    trend = {lbl:`CTR ${ctrD > 0 ? '+' : '−'}${Math.round(Math.abs(ctrD) * 100)}% 3d`, cls:ctrD > 0 ? 'pos' : 'neg'};
+  } else if (ok(m.freq) && m.freq >= C.rules.fadigaFreq){
+    trend = {lbl:`Freq ${D2(m.freq)}`, cls:'warn'};
+  } else if (ok(a.roi) && a.sp > 0){
+    trend = {lbl:`ROI 3d ${X(a.roi)}`, cls:a.roi >= 1 ? 'pos' : 'neg'};
+  }
+  let bottleneck = c.cls?.[1] || 'Em observação no período';
+  if (!m.im && !m.sp) bottleneck = 'Sem veiculação suficiente no período';
+  else if (cl === 'escalar') bottleneck = `Hook ${P(m.hook,0)}, conversão ${P(m.c2s,0)} — pronto para escalar`;
+  else if (cl === 'fadiga') bottleneck = 'Sinal de fadiga nos últimos 3 dias — preparar variação';
+  else if (cl === 'cortar') bottleneck = 'Gasto acima do limite sem retorno em 3 dias — pausar';
+  else if (ok(m.hook) && m.hook * 100 < L.hook[1]) bottleneck = 'Gancho fraco nos primeiros 3s — testar nova abertura';
+  else if (ok(m.hold) && m.hold * 100 < L.hold[1]) bottleneck = 'Retenção cai antes do meio — melhorar ritmo do vídeo';
+  else if (ok(m.ctr) && m.ctr * 100 < L.ctr[1]) bottleneck = 'Retém atenção, mas clique baixo — fortalecer CTA';
+  else if (ok(m.c2s) && m.c2s * 100 < L.c2s[1]) bottleneck = 'Gera conversas, mas baixa conversão — revisar funil X1';
+  else if (ok(m.roi) && m.roi >= 1) bottleneck = 'Operando no lucro — acompanhar volume para escalar';
+  return {trend, bottleneck};
+}
+function creSummaryBar(L){
+  const T = zero(); L.forEach(r => addT(T, r.c.t));
+  const m = met(T, VIEW.fs, VIEW.fv);
+  const st = (l, v, c='') => `<span><small>${l}</small><b class="${c}">${v}</b></span>`;
+  return `<div class="cg-sum">
+    ${st('Criativos', I(L.length))}
+    ${st('Gasto', M(m.sp))}
+    ${st('Faturamento', M(m.sv))}
+    ${st('Lucro', M(m.lu), sgn(m.lu))}
+    ${st('ROI', X(m.roi), grade('roi', m.roi))}
+    ${st('Vendas', I(m.sn))}
+    ${st('Hook médio', P(m.hook), grade('hook', m.hook))}
+    ${st('CTR médio', P(m.ctr, 2), grade('ctr', m.ctr))}
+  </div>`;
+}
+function creGallery(L, allCre){
+  const counts = {all: allCre.length};
+  Object.keys(CLS).forEach(k => counts[k] = 0);
+  allCre.forEach(r => { const k = r.cls?.[0]; if (k) counts[k] = (counts[k] || 0) + 1; });
+  const curCls = C.creCls || 'all', curSort = C.creSort || {k:'lu', dir:-1};
+  const pills = [['all','Todos'], ['escalar','Escalar'], ['fadiga','Fadiga'], ['observar','Observar'], ['aquecendo','Aquecendo'], ['cortar','Cortar']]
+    .map(([k, l]) => `<button type="button" data-crecls="${k}" class="cg-pill ${k} ${curCls===k?'on':''}"><i></i>${l} <em>${counts[k]||0}</em></button>`).join('');
+  const toolbar = `<div class="cg-bar"><div class="cg-pills">${pills}</div><div class="cg-sort"><span>Ordenar</span><select id="crCreSort">${CRE_SORTS.map(([k, l]) => `<option value="${k}" ${curSort.k===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="crCreDir" title="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button></div></div>`;
+  const sum = creSummaryBar(L);
+  if (!L.length) return toolbar + sum + `<div class="empty">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div>`;
   const f = (k, v) => { const c = COLS.find(x => x.k === k); return c?.f ? c.f(v) : (ok(v) ? v : NA); };
-  return `<div class="cg">${L.map(r => { const m = r.m, c = r.c, ads = Object.values(c.ads), camps = new Set(ads.map(a => a.cid || a.camp)).size;
-    const cls = r.cls ? `<span class="pill ${r.cls[0]}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
+  const cards = L.map(r => {
+    const m = r.m, c = r.c, ads = Object.values(c.ads);
+    const dg = diagCreative(c), cl = r.cls?.[0] || 'observar';
+    const cls = r.cls ? `<span class="pill ${cl}">${CLS[cl][1]}</span>` : '';
+    const actB = `<span class="cg-st ${r.active?'on':'off'}"><i></i>${r.active?'Ativo':'Pausado'}</span>`;
     const st = (k, l, extra = '') => `<div class="cg-m"><span>${l}</span><b class="${extra}">${f(k, m[k])}</b></div>`;
-    return `<article class="cg-c" data-cdet="${esc(r.key)}">
-      <div class="cg-t" style="${r.thumb ? `background-image:url('${esc(r.thumb)}')` : ''}">${cls}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
-      <div class="cg-b"><div class="cg-h"><h4>${esc(r.name)}</h4><small>${camps} campanha${camps > 1 ? 's' : ''} · ${ads.length} anúncio${ads.length > 1 ? 's' : ''}${r.accs ? ' · ' + esc(r.accs) : ''}</small></div>
-        <div class="cg-g">${st('sp', 'Gasto')}${st('sn', 'Vendas')}${st('lu', 'Lucro', sgn(m.lu))}${st('roi', 'ROI')}${st('cpv', 'CPA')}${st('ctr', 'CTR')}</div>
-        <div class="cg-f">${st('hook', 'Hook')}${st('hold', 'Hold')}${st('cpc', 'Custo/Conversa')}</div>
-        ${r.cls?.[1] ? `<p class="cg-v">${esc(r.cls[1])}</p>` : ''}</div></article>`; }).join('')}</div>`;
+    const retSteps = [['3s', m.hook], ['25%', m.r25], ['50%', m.r50], ['75%', m.r75], ['100%', m.r100]];
+    const hasVid = ok(m.hook) || ok(m.r25);
+    const retHTML = hasVid
+      ? `<div class="cg-ret"><div class="cg-reth"><span>Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val]) => `<div class="cg-rs" title="${lb}: ${P(val)}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
+      : `<div class="cg-ret empty"><span>Imagem estática ou sem dados de vídeo</span></div>`;
+    const isCmp = CMP.has(r.key);
+    const bgStyle = r.thumb ? `style="--th:url('${esc(r.thumb)}')"` : '';
+    return `<article class="cg-c is-${cl} ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
+      <div class="cg-t ${r.thumb?'has-th':''}" ${bgStyle}>
+        ${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="cg-noth">Sem prévia</span>'}
+        <div class="cg-top">${cls}${actB}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
+        <div class="cg-qa"><button type="button" class="cg-qab ${isCmp?'on':''}" data-cmp="${esc(r.key)}" title="Comparar criativo">${isCmp?'✓ Comparar':'+ Comparar'}</button><button type="button" class="cg-qab" data-tgadd="${esc(r.key)}" title="Marcar tag">#</button></div>
+      </div>
+      <div class="cg-b">
+        <div class="cg-h"><div class="cg-ht"><h4>${esc(r.name)}</h4>${dg.trend ? `<span class="cg-tr ${dg.trend.cls}">${dg.trend.lbl}</span>` : ''}</div><small>${ads.length} anúncio${ads.length > 1 ? 's' : ''}${r.accs ? ' · ' + esc(r.accs) : ''}${ok(m.freq) ? ' · Freq ' + D2(m.freq) : ''}</small></div>
+        <div class="cg-g">${st('sp', 'Gasto')}${st('sn', 'Vendas')}${st('lu', 'Lucro', sgn(m.lu))}${st('roi', 'ROI', grade('roi', m.roi))}${st('cpv', 'CPA', grade('cpv', m.cpv))}${st('tk', 'Ticket')}</div>
+        <div class="cg-f">${st('hook', 'Hook 3s', grade('hook', m.hook))}${st('hold', 'Hold', grade('hold', m.hold))}${st('ctr', 'CTR', grade('ctr', m.ctr))}${st('cpc', 'Custo/Conv.', grade('cpc', m.cpc))}</div>
+        ${retHTML}
+        <p class="cg-v">${esc(dg.bottleneck)}</p>
+      </div></article>`;
+  }).join('');
+  return toolbar + sum + `<div class="cg">${cards}</div>`;
 }
 function levelRows(){
   const {fs, fv} = VIEW, lv = C.level || 'camp';
@@ -1304,8 +1375,10 @@ function levelRows(){
 function renderTable(){
   const lv = C.level || 'camp', cols = visCols();
   if (!C.sort || (!COLS.some(c=>c.k===C.sort.k) && !['name','st'].includes(C.sort.k))) C.sort = {k:'lu', dir:-1};
-  const {k, dir} = C.sort;
-  const L = levelRows();
+  const {k, dir} = lv === 'cre' ? (C.creSort || {k:'lu', dir:-1}) : C.sort;
+  const allL = levelRows();
+  let L = allL;
+  if (lv === 'cre' && C.creCls && C.creCls !== 'all') L = allL.filter(r => r.cls?.[0] === C.creCls);
   const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.cls ? CLS[r.cls[0]][2] : (r.active?0:1)) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
   L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
   const nm = {cre:'criativo', camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {cre:'CRIATIVO', camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
@@ -1319,6 +1392,9 @@ function renderTable(){
   $c('#crPreset').innerHTML = PRESETS.map(([v,t]) => `<button data-cpre="${v}" class="${(C.preset||'cus')===v?'on':''}">${t}</button>`).join('');
   $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('') + `<span class="lv-sep"></span><button data-clevel="cre" class="lv-cre ${lv==='cre'?'on':''}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Análise de Criativos</button>`;
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
+  $c('#vCriativos .ut-box')?.classList.toggle('is-cre', lv === 'cre');
+  if (lv === 'cre'){ $c('#crTable').innerHTML = creGallery(L, allL); renderCmpBar(); return; }
+  renderCmpBar(true);
   if (!L.length){
     $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
     return;
@@ -1341,8 +1417,6 @@ function renderTable(){
   const tb = L.reduce((a,r)=> r.bud ? a + r.bud.v : a, 0);
   const foot = `<tr class="tot"><td class="ck"></td><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', set:'Conjunto', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
   LASTL = L; for (const k of [...SEL]) if (!L.some(r => r.key === k)) SEL.delete(k); bulkBar();
-  $c('#vCriativos .ut-box')?.classList.toggle('is-cre', lv === 'cre');
-  if (lv === 'cre'){ $c('#crTable').innerHTML = creGallery(L); return; }
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
 }
 function openCols(keep){
@@ -1489,6 +1563,50 @@ function hoverTip(el, pts, rowsFn){
 const ttRow = (k, v) => `<div class="tt-r"><span>${k}</span><span>${v}</span></div>`;
 
 /* ---------- detalhe do criativo ---------- */
+/* ---------- comparador lado a lado + detalhe do criativo ---------- */
+function renderCmpBar(hide){
+  let bar = document.getElementById('crCmpBar');
+  if (hide || !CMP.size || C.level !== 'cre'){ if (bar) bar.classList.remove('on'); return; }
+  if (!bar){
+    bar = document.createElement('div'); bar.id = 'crCmpBar'; bar.className = 'cg-cmpbar';
+    document.body.appendChild(bar);
+    bar.addEventListener('click', e => {
+      const rm = e.target.closest('[data-cmprm]'); if (rm){ CMP.delete(rm.dataset.cmprm); renderTable(); return; }
+      if (e.target.closest('[data-cmpclr]')){ CMP.clear(); renderTable(); return; }
+      if (e.target.closest('[data-cmpgo]')){ openCompare(); }
+    });
+  }
+  const items = [...CMP].map(k => VIEW?.list?.find(x => x.key === k)).filter(Boolean);
+  if (!items.length){ CMP.clear(); bar.classList.remove('on'); return; }
+  bar.innerHTML = `<span class="cmp-n"><b>${items.length}</b>/3</span>` +
+    items.map(c => `<span class="cmp-ch">${esc(c.label)}<button type="button" data-cmprm="${esc(c.key)}" aria-label="Remover">×</button></span>`).join('') +
+    `<button type="button" class="cmp-go" data-cmpgo ${items.length < 2 ? 'disabled' : ''}>Comparar</button>` +
+    `<button type="button" class="cmp-clr" data-cmpclr>Limpar</button>`;
+  bar.classList.add('on');
+}
+function openCompare(){
+  const list = [...CMP].map(k => VIEW?.list?.find(x => x.key === k)).filter(Boolean);
+  if (list.length < 2) return toast('Selecione pelo menos 2 criativos para comparar');
+  const rows = [
+    ['Gasto', c => c.m.sp, M, 'low'], ['Vendas', c => c.m.sn, I, 'high'], ['Faturamento', c => c.m.sv, M, 'high'],
+    ['Lucro', c => c.m.lu, M, 'high'], ['ROI', c => c.m.roi, X, 'high'], ['CPA', c => c.m.cpv, M, 'low'],
+    ['Ticket Médio', c => c.m.tk, M, 'high'], ['Hook 3s', c => c.m.hook, P, 'high'], ['Hold (ThruPlay)', c => c.m.hold, P, 'high'],
+    ['Retenção 25%', c => c.m.r25, P, 'high'], ['Retenção 50%', c => c.m.r50, P, 'high'], ['Retenção 100%', c => c.m.r100, P, 'high'],
+    ['Tempo Médio', c => c.m.avgT, SECS, 'high'], ['CTR Link', c => c.m.ctr, v => P(v, 2), 'high'],
+    ['Conversas', c => c.m.cv, I, 'high'], ['Custo / Conversa', c => c.m.cpc, M, 'low'],
+    ['Conv → Venda', c => c.m.c2s, P, 'high'], ['Frequência', c => c.m.freq, D2, 'low'],
+  ];
+  const trs = rows.map(([lb, fn, fmt, dir]) => {
+    const vals = list.map(c => fn(c)), valid = vals.filter(ok);
+    const best = valid.length >= 2 ? (dir === 'low' ? Math.min(...valid) : Math.max(...valid)) : null;
+    return `<tr><th>${lb}</th>${vals.map(v => `<td class="${best != null && ok(v) && v === best ? 'best' : ''}">${fmt(v)}</td>`).join('')}</tr>`;
+  }).join('');
+  $c('#crCmpBox').innerHTML = `
+    <div class="m-head"><h3>Comparativo de Criativos (${list.length})</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="tw"><table class="cmp-t"><thead><tr><th>Métrica</th>${list.map(c => `<th><div class="cmp-hd"><span class="thumb" style="${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span><div><b>${esc(c.label)}</b><span class="pill ${c.cls[0]}">${CLS[c.cls[0]][1]}</span></div></div></th>`).join('')}</tr></thead><tbody>${trs}</tbody></table></div>`;
+  $c('#crCmp').classList.add('on');
+}
+
 function openDetail(key, keep){
   const c = VIEW.list.find(x=>x.key===key); if (!c) return;
   detailKey = key;
@@ -1500,11 +1618,36 @@ function openDetail(key, keep){
     const m = met(c.days[d] || zero(), fs, fv), wd = WDN[parseISO(d).getDay()];
     pts.push({x:brShort(d), tt:`${br(d)} · ${wd}`, ctx:d<ctxFrom, v:{sp:m.sp, sv:m.sv, roi:m.sp?m.roi:null, hook:m.hook, hold:m.hold, ctr:m.ctr, cpm:m.cpm}, m});
   }
-  const m = c.m, [cl, why] = c.cls;
+  const m = c.m, [cl, why] = c.cls, dg = diagCreative(c), a3 = c.l3 || {}, p3 = c.p3 || {};
   const g = groupByAcc(c);
   const accRows = Object.entries(g).map(([a,t]) => { const x = met(t,fs,fv); return `<tr><td>${esc(accLabel(a))}</td><td>${M(x.sp)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="blue">${M(x.sv)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
   const adRows = Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).map(a => { const x = met(a.t,fs,fv), st = ADS[a.ad]?.st || '';
     return `<tr><td title="${esc(a.ad)}">${esc(a.n)}<span class="st-dot" style="background:${st==='ACTIVE'?'var(--green)':'var(--ter)'}" title="${esc(st)}"></span><small class="ter" style="display:block">${esc(accLabel(a.acc))} · ${esc(a.camp||'')}</small></td><td>${M(x.sp)}</td><td class="${grade('hook',x.hook)}">${P(x.hook)}</td><td class="${grade('ctr',x.ctr)}">${P(x.ctr,2)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
+  // funil individual do criativo
+  const fSteps = [['Impressões', m.im], ['Views 3s', m.v3], ['Cliques no link', m.cl], ['Conversas', m.cv], ['Vendas', m.sn]];
+  const fMx = Math.max(1, m.im);
+  const fHTML = fSteps.map(([lb, val], i) => {
+    const prev = i ? fSteps[i-1][1] : 0, rate = i && prev ? P(val / prev, i === 2 ? 2 : 1) : '';
+    return `<div class="df-r"><div class="df-t"><span>${lb}</span><b>${I(val)}</b></div><div class="df-b"><i style="width:${val ? Math.max(4, Math.sqrt(val / fMx) * 100) : 0}%"></i></div><small>${i ? (rate ? rate + ' da etapa anterior' : '—') : `CPM ${M(m.cpm)}`}</small></div>`;
+  }).join('');
+  // curva de retenção do vídeo
+  const rSteps = [['Hook (3s)', m.hook], ['25% vídeo', m.r25], ['50% vídeo', m.r50], ['75% vídeo', m.r75], ['100% vídeo', m.r100]];
+  const rHTML = ok(m.hook) || ok(m.r25)
+    ? rSteps.map(([lb, v]) => `<div class="hb"><span>${lb}</span><div class="bar"><i style="width:${ok(v)?Math.min(100, v*100):0}%;background:linear-gradient(90deg,#71717a,#f4f4f5)"></i></div><span>${P(v)}</span></div>`).join('') + `<div class="ter" style="font-size:12.5px;margin-top:8px">Tempo médio assistido: <b>${SECS(m.avgT)}</b> · Frequência: <b>${D2(m.freq)}</b></div>`
+    : '<div class="ter">Sem dados de retenção de vídeo para este criativo no período.</div>';
+  // tendência 3d vs 3d anteriores
+  const dlt = (v1, v0, fmt, lower) => {
+    if (!ok(v1) || !ok(v0) || !v0) return '<span class="ter">—</span>';
+    const d = (v1 - v0) / Math.abs(v0), good = lower ? d <= 0 : d >= 0;
+    return `<span class="${Math.abs(d)<.03?'ter':good?'pos':'neg'}">${d>=0?'+':''}${Math.round(d*100)}%</span>`;
+  };
+  const trRows = [
+    ['Gasto 3d', M(a3.sp), M(p3.sp), dlt(a3.sp, p3.sp, M, true)],
+    ['Vendas 3d', I(a3.sn), I(p3.sn), dlt(a3.sn, p3.sn, I)],
+    ['ROI 3d', X(a3.roi), X(p3.roi), dlt(a3.roi, p3.roi, X)],
+    ['Hook 3d', P(a3.hook), P(p3.hook), dlt(a3.hook, p3.hook, P)],
+    ['CTR 3d', P(a3.ctr, 2), P(p3.ctr, 2), dlt(a3.ctr, p3.ctr, P)],
+  ].map(([lb, cur, prv, dl]) => `<tr><td>${lb}</td><td><b>${cur}</b></td><td class="ter">${prv}</td><td>${dl}</td></tr>`).join('');
   // distribuição de valores
   const B = [['R$ 10',10],['R$ 20',20],['R$ 25',25],['R$ 29,90',29.9],['R$ 40',40]], bc = {}; let oth = 0;
   c.sales.forEach(s => { const b = B.find(([,v]) => Math.abs(s.v - v) < .01); b ? bc[b[0]] = (bc[b[0]]||0) + 1 : oth++; });
@@ -1513,12 +1656,21 @@ function openDetail(key, keep){
   const st = c.sales.length ? leadStats(c.sales) : null;
   const html = `
     <div class="m-head"><div class="cr-name"><span class="thumb" style="width:54px;height:54px;${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span>
-      <span><h3>${esc(c.label)}</h3><span class="tag ${cl}"><i></i>${CLS[cl][1]}</span> <span class="ter" style="font-size:14px">${esc(why)} · ${br(r.start)} a ${br(r.end)} · ${[...c.accs].map(accLabel).join(', ')}</span></span></div>
+      <span><h3>${esc(c.label)}</h3><span class="tag ${cl}"><i></i>${CLS[cl][1]}</span> <span class="ter" style="font-size:13.5px">${esc(why)} · ${br(r.start)} a ${br(r.end)} · ${[...c.accs].map(accLabel).join(', ')}</span></span></div>
       <button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="det-diag"><b>Diagnóstico:</b> ${esc(dg.bottleneck)}${dg.trend ? `<span class="cg-tr ${dg.trend.cls}">${dg.trend.lbl}</span>` : ''}</div>
+    <div class="det-pillars">
+      <div class="d-pil"><span>Atenção</span><div><b>${P(m.hook)}</b><small>Hook 3s</small></div><div><b>${P(m.hold)}</b><small>Hold</small></div><div><b>${SECS(m.avgT)}</b><small>Tempo médio</small></div></div>
+      <div class="d-pil"><span>Tráfego</span><div><b>${P(m.ctr,2)}</b><small>CTR</small></div><div><b>${M(m.cpc)}</b><small>Custo/Conv.</small></div><div><b>${M(m.cpm)}</b><small>CPM</small></div></div>
+      <div class="d-pil"><span>Caixa</span><div><b>${I(m.sn)}</b><small>Vendas</small></div><div><b>${M(m.cpv)}</b><small>CPA</small></div><div><b class="${grade('roi',m.roi)}">${X(m.roi)}</b><small>ROI</small></div></div>
+    </div>
     <div class="cr-kpis" style="grid-template-columns:repeat(6,1fr)">${[
       ['Gasto', M(m.sp), ''], ['Faturamento', M(m.sv), 'blue'], ['Lucro', M(m.lu), sgn(m.lu)], ['ROI', X(m.roi), grade('roi',m.roi)], ['Vendas', I(m.sn), ''], ['Custo/venda', M(m.cpv), grade('cpv',m.cpv)]
     ].map(([t,v,cl]) => `<div class="card stat"><small>${t}</small><div class="v ${cl}">${v}</div></div>`).join('')}</div>
     <div class="d-grid">
+      <div class="d-box"><h4>Funil do criativo</h4>${fHTML}</div>
+      <div class="d-box"><h4>Retenção do vídeo</h4>${rHTML}</div>
+      <div class="d-box full"><h4>Tendência recente <span>últimos 3 dias × 3 dias anteriores</span></h4><div class="tw"><table class="tr-t"><tr><th>Métrica</th><th>Últimos 3d</th><th>3d anteriores</th><th>Variação</th></tr>${trRows}</table></div></div>
       <div class="d-box full"><h4>Gasto × faturamento por dia <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-spend);margin-right:6px"></i>Gasto &nbsp; <i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-rev);margin-right:6px"></i>Faturamento</span></h4><div class="cr-chart" id="dBars"></div></div>
       <div class="d-box full"><h4>ROI por dia <span>linha tracejada = 1,0x (empate)</span></h4><div class="cr-chart sm" id="dRoi"></div></div>
       <div class="d-box full"><h4>Fadiga — evolução diária <span>hook · hold · CTR · CPM</span></h4><div class="mini4">
@@ -1526,7 +1678,7 @@ function openDetail(key, keep){
       <div class="d-box"><h4>Por conta</h4><div class="tw"><table><tr><th>Conta</th><th>Gasto</th><th>Conv.</th><th>Vendas</th><th>Fat.</th><th>Lucro</th><th>ROI</th></tr>${accRows || '<tr><td colspan="7" class="ter">—</td></tr>'}</table></div></div>
       <div class="d-box"><h4>Valores das vendas <span>${c.sales.length} venda(s) · ticket ${M(m.tk)}</span></h4>
         ${dist.map(([l,n]) => `<div class="hb"><span>${l}</span><div class="bar"><i style="width:${n/dmax*100}%;background:var(--c-rev)"></i></div><span>${n} · ${c.sales.length?P(n/c.sales.length,0):'—'}</span></div>`).join('')}</div>
-      <div class="d-box full"><h4>Por anúncio / campanha</h4><div class="tw"><table><tr><th>Anúncio</th><th>Gasto</th><th>Hook</th><th>CTR</th><th>Conv.</th><th>Vendas</th><th>Lucro</th><th>ROI</th></tr>${adRows || '<tr><td colspan="8" class="ter">—</td></tr>'}</table></div></div>
+      <div class="d-box full"><h4>Anúncios com este criativo</h4><div class="tw"><table><tr><th>Anúncio</th><th>Gasto</th><th>Hook</th><th>CTR</th><th>Conv.</th><th>Vendas</th><th>Lucro</th><th>ROI</th></tr>${adRows || '<tr><td colspan="8" class="ter">—</td></tr>'}</table></div></div>
       <div class="d-box"><h4>Vendas por hora do dia</h4><div class="cr-chart sm" id="dHours"></div></div>
       <div class="d-box"><h4>Tempo do lead até a venda</h4><div id="dLead">${leadHTML(st, c.sales.length)}</div></div>
     </div>`;
@@ -1704,7 +1856,7 @@ function readCfg(){
 function wire(){
   const v = $c('#vCriativos');
   v.addEventListener('click', e => {
-    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCfgBtn,#crLeadSug');
+    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-crecls],[data-cmp],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCreDir,#crCfgBtn,#crLeadSug');
     if (!t) return;
     const d = t.dataset;
     if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return quickPeriod(); }
@@ -1712,6 +1864,9 @@ function wire(){
     if (d.cobj){ C.objective = d.cobj; saveC(); return render(); }
     if (d.csta){ C.status = d.csta; saveC(); return render(); }
     if (d.csort){ C.sort = C.sort.k===d.csort ? {k:d.csort, dir:-C.sort.dir} : {k:d.csort, dir:['name','cls'].includes(d.csort)?1:-1}; saveC(); return renderTable(); }
+    if (d.crecls){ C.creCls = d.crecls; saveC(); return renderTable(); }
+    if (t.id === 'crCreDir'){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderTable(); }
+    if (d.cmp){ e.stopPropagation(); if (CMP.has(d.cmp)) CMP.delete(d.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(d.cmp); return renderTable(); }
     if (d.cexp){ e.stopPropagation(); expanded.has(d.cexp) ? expanded.delete(d.cexp) : expanded.add(d.cexp); return renderTable(); }
     if (d.cdet){ if (e.target.closest('select,button')) return; return openDetail(d.cdet); }
     if (d.cunlink){ delete C.links.sale[d.cunlink]; const s = SALES[d.cunlink]; if (s?.sid && C.links.source[s.sid] && !C.links.sale[d.cunlink]) delete C.links.source[s.sid]; saveC(); toast('Vínculo removido'); return render(); }
@@ -1721,6 +1876,7 @@ function wire(){
   });
   v.addEventListener('change', e => {
     const t = e.target;
+    if (t.id==='crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderTable(); }
     if (t.dataset.clink && t.value){ const opt = t.options[t.selectedIndex]; return link(t.dataset.clink, t.value, opt.textContent); }
     if (t.id==='crAdj'){ C.adjust = t.checked; saveC(); return render(); }
     if (t.id==='crCs' || t.id==='crCe'){ C.custom = {start:$c('#crCs').value, end:$c('#crCe').value}; saveC(); if (C.custom.start && C.custom.end) loadCached(); }
@@ -1735,8 +1891,9 @@ function link(saleId, k, l){
 function wireModals(){
   document.body.insertAdjacentHTML('beforeend', `
     <div class="ov" id="crDetail"><div class="card modal wide" id="crDetailBox" role="dialog" aria-modal="true" aria-label="Detalhe do criativo"></div></div>
+    <div class="ov" id="crCmp"><div class="card modal wide" id="crCmpBox" role="dialog" aria-modal="true" aria-label="Comparativo de criativos"></div></div>
     <div class="ov" id="crCfg"><div class="card modal mid" id="crCfgBox" role="dialog" aria-modal="true" aria-label="Configurações dos criativos"></div></div>`);
-  ['#crDetail','#crCfg'].forEach(s => $c(s).addEventListener('mousedown', e => { if (e.target===$c(s)) $c(s).classList.remove('on'); }));
+  ['#crDetail','#crCmp','#crCfg'].forEach(s => $c(s).addEventListener('mousedown', e => { if (e.target===$c(s)) $c(s).classList.remove('on'); }));
   $c('#crDetailBox').addEventListener('click', e => {
     if (!e.target.closest('[data-clead]')) return;
     const c = VIEW.list.find(x=>x.key===detailKey); if (!c) return;
@@ -1978,7 +2135,7 @@ window.CR = {
     if (C.backupTokens) b.secrets = SEC;
     return b;
   },
-  onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); },
+  onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); else renderCmpBar(true); },
   setPeriod(p){ if (C.period === p) return; C.period = p; saveC();
     /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
     quickPeriod(); },
