@@ -1131,7 +1131,7 @@ render();
   d.innerHTML = '<div class="dk-p">' + items.map(x => x.sep ? '<span class="dk-sep"></span>' :
     `<button class="dk-i" ${x.k ? `data-scr="${x.k}"` : `data-act="${x.c}"`} aria-label="${x.t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[x.i]}</svg><span class="dk-l">${x.t}</span><i class="dk-dot"></i></button>`).join('') + '</div>';
   document.body.appendChild(d); document.body.classList.add('has-dock');
-  const btns = [...d.querySelectorAll('.dk-i')], BASE = 46, MAG = 62, DIST = 130;
+  const btns = [...d.querySelectorAll('.dk-i')], BASE = 46, MAG = 52, DIST = 110;
   const sync = () => btns.forEach(b => b.classList.toggle('on', b.dataset.scr === document.body.dataset.screen));
   new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:['data-screen']}); sync();
   d.addEventListener('click', e => { const b = e.target.closest('.dk-i'); if (!b) return;
@@ -1144,7 +1144,7 @@ render();
     const measure = () => btns.forEach((b, i) => { const r = b.getBoundingClientRect(); ctr[i] = r.left + r.width / 2; });
     const step = () => { let moving = false; const z = parseFloat(document.documentElement.style.zoom) || 1;
       btns.forEach((b, i) => { tgt[i] = mx == null ? BASE : BASE + (MAG - BASE) * Math.max(0, Math.cos(Math.min(Math.PI / 2, Math.abs(mx - ctr[i]) / z / DIST * Math.PI / 2))) ** 2;
-        cur[i] += (tgt[i] - cur[i]) * .22; if (Math.abs(tgt[i] - cur[i]) > .1) moving = true; else cur[i] = tgt[i];
+        cur[i] += (tgt[i] - cur[i]) * .18; if (Math.abs(tgt[i] - cur[i]) > .1) moving = true; else cur[i] = tgt[i];
         b.style.width = b.style.height = cur[i].toFixed(2) + 'px'; });
       raf = moving ? requestAnimationFrame(step) : 0; };
     const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
