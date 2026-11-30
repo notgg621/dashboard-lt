@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796035069">
+<link rel="stylesheet" href="criativos.css?v=1796035194">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -283,6 +283,44 @@ body.has-dock .wrap{padding-bottom:130px!important}
 @media (max-width:700px){.dk-p{gap:4px;height:56px;padding:6px 8px}.dk-i{width:38px!important;height:38px!important}.dk-sep{margin-bottom:8px}}
 /* topo sem faixa escura */
 .hdr{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:0!important;position:static!important}
+
+.now{padding:20px 24px!important}
+.now-h,.mx-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}.now-h h3,.mx-h h3{font-size:15px}
+.now-g{display:grid;grid-template-columns:1fr auto;gap:24px;align-items:center}
+.nbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nb{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05)}
+.nb small{display:block;font-size:12.5px;color:var(--mut)}.nb b{display:block;font-size:19px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+.rings{display:flex;gap:18px}
+.ring{position:relative;width:118px;text-align:center}.ring svg{width:76px;height:76px;transform:rotate(-90deg)}
+.ring .rg-bg{fill:none;stroke:rgba(255,255,255,.07);stroke-width:5}.ring .rg-fg{fill:none;stroke:var(--acc,#cdf26b);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .6s}
+.ring.bad .rg-fg{stroke:#f87171}.ring.ok .rg-fg{stroke:#4ade80}
+.ring b{position:absolute;top:24px;left:0;right:0;font-size:15px}.ring span{display:block;font-size:12.5px;margin-top:4px}.ring small{display:block;font-size:11.5px;color:var(--ter);line-height:1.35}
+.cps{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.06)}.cps small{display:block;margin-bottom:8px;font-size:12px}
+.cpr{display:flex;flex-wrap:wrap;gap:6px}
+.cp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);color:var(--txt);font-size:13px;transition:background .2s,border-color .2s}
+.cp:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.15)}
+.cp i{width:7px;height:7px;border-radius:50%;background:#71717a}.cp.escalar i{background:#4ade80}.cp.cortar i{background:#f87171}.cp.fadiga i{background:#fbbf24}.cp.observar i{background:#fbbf24}.cp.aquecendo i{background:#60a5fa}
+.cp span{color:var(--mut);font-size:12px}
+.mx{padding:20px 24px!important}
+.mx-bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.05);gap:2px}
+.mx-bar i{display:block;height:100%}.mx-bar .g,.mx-l .g{background:#4ade80}.mx-bar .y,.mx-l .y{background:#fbbf24}.mx-bar .r,.mx-l .r{background:#f87171}
+.mx-l{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:12px;font-size:13px;color:var(--mut)}.mx-l i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}.mx-l b{color:var(--txt)}
+.mx-r{display:flex;flex-direction:column;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:13.5px}
+.rc.pos b{color:#4ade80}.rc.neg b{color:#f87171}.rc.warn b{color:#fbbf24}
+.hr.now{outline:0!important}.hr.now i{background:var(--acc,#cdf26b)!important}.hr.now{background:rgba(205,242,107,.10)!important}
+@media (max-width:1000px){.now-g{grid-template-columns:1fr}.rings{justify-content:space-between}}
+@media (max-width:600px){.nbs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* métricas principais: 2 linhas de leitura rápida */
+#stats{display:none!important}
+.mtg{display:flex;flex-direction:column;gap:10px}
+.mt-row{display:grid;grid-template-columns:92px repeat(6,minmax(0,1fr));gap:10px;align-items:stretch}
+.mt-cat{align-self:center;font-size:12.5px;color:var(--ter);font-weight:500}
+.mt{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);min-width:0}
+.mt small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.mt b{display:block;font-size:20px;font-weight:600;margin:4px 0 6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.mt span{display:block;font-size:12px;min-height:20px}.mt span .ter{font-size:11.5px}
+@media (max-width:1100px){.mt-row{grid-template-columns:repeat(3,minmax(0,1fr))}.mt-cat{grid-column:1/-1}}
 </style>
 <script>
 /* escala automática para telas grandes (sem zoom do navegador) */
@@ -318,9 +356,11 @@ body.has-dock .wrap{padding-bottom:130px!important}
     <section class="sec-b" id="sec-resumo">
       <div class="sec-h"><h2>Resumo</h2><span class="ter" id="rsSub"></span></div>
       <div id="vPainel">
+  <div class="card now" id="rsNow"></div>
   <div class="kpis" id="kpis"></div>
   <div class="stats" id="stats"></div>
   <div class="card x1" id="rsX1"></div>
+  <div class="card mx" id="rsMix"></div>
 
   <div class="card">
     <div class="ch-head">
@@ -757,7 +797,10 @@ function renderChart(list, r, still){
   const ma = pts.map(p=>{ const v=[]; for (let k=0;k<7;k++){ const d=m[addDays(p.date,-k)]; if (d) v.push(d.l); } return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; });
   const inR = pts.map((p,i)=>i).filter(i=>pts[i].date>=r.start);
   const accR = inR.reduce((s,i)=>s+pts[i].l,0);
-  const ah = document.getElementById('chAcc'); if (ah) ah.innerHTML = `acumulado no período <b class="${sign(accR)}">${money(accR)}</b>`;
+  const ah = document.getElementById('chAcc');
+  if (ah){ const t0 = today(), closed = inR.map(i => pts[i]).filter(p => !p.empty && p.date !== t0), av = closed.length ? closed.reduce((a, p) => a + p.l, 0) / closed.length : null, td = pts.find(p => p.date === t0);
+    const trend = td && av != null ? ` · hoje <b class="${sign(td.l)}">${money(td.l)}</b> vs média <b>${money(av)}</b>/dia ${td.l >= av ? '<span class="pos">acima da média</span>' : '<span class="neg">abaixo da média</span>'}` : (av != null ? ` · média <b>${money(av)}</b>/dia` : '');
+    ah.innerHTML = `acumulado no período <b class="${sign(accR)}">${money(accR)}</b>${trend}`; }
   const vals = pts.map(p=>p.l).concat(ma.filter(v=>v!=null));
   let max = Math.max(0,...vals), min = Math.min(0,...vals);
   if (max===min) max = 1;
@@ -1134,6 +1177,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796035069"></script>
+<script src="criativos.js?v=1796035194"></script>
 </body>
 </html>

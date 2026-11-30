@@ -833,15 +833,28 @@ function renderX1(){
   };
   const card = (t, v, sub, d, tip) => `<div class="card x1c" data-fp="${esc((TIP[t] || []).filter(Boolean).join('<br>'))}"><small>${t}</small><div class="v">${v}</div><div class="s">${sub}</div><div class="d">${d}</div></div>`;
   const loading = !NL.from && !A.L;
-  el.innerHTML = `<div class="x1-h"><h3>Funil do X1</h3><span class="ter">leads novos no WhatsApp (Leona) → vendas rastreadas${loading ? ' · carregando leads…' : ''}</span></div><div class="x1g">` +
-    card('Leads novos', N(A.L), `${N(A.Lads)} vieram de anúncio`, dl(A.L, B?.L, 'up'), 'Contatos criados na Leona no período') +
-    card('Custo por lead', M(A.cpl), `gasto Meta ${M(A.sp)}`, dl(A.cpl, B?.cpl, 'down'), 'Gasto da Meta da oferta ÷ leads novos') +
-    card('Vendas', N(A.S), `${M(A.fat)} rastreados`, dl(A.S, B?.S, 'up'), 'Vendas registradas na Leona no período') +
-    card('Conversão', P(A.conv), 'vendas ÷ leads novos', dl(A.conv, B?.conv, 'up'), 'Taxa de conversão do X1 no período') +
-    card('Ticket médio', M(A.tk), 'faturamento ÷ vendas', dl(A.tk, B?.tk, 'up'), 'Valor médio por venda') +
-    card('Custo por venda', M(A.cac), 'gasto ÷ vendas (CAC)', dl(A.cac, B?.cac, 'down'), 'Quanto custou cada venda') +
-    card('ROAS rastreado', X(A.roas), 'faturamento Leona ÷ gasto Meta', dl(A.roas, B?.roas, 'up'), 'Retorno só com vendas rastreadas') +
-    card('Leads por venda', A.S ? N(Math.round(A.L / A.S * 10) / 10) : '—', 'quantos leads para 1 venda', dl(A.S ? A.L / A.S : null, B?.S ? B.L / B.S : null, 'down'), 'Leads novos ÷ vendas') + `</div>`;
+  // tráfego (Meta) do período e do anterior, a partir dos dias de cada criativo
+  const tsum = (a, b) => { const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); return t; };
+  const Ta = met(tsum(r.start, r.end)), Tb = pr.start >= DATA.fr.start ? met(tsum(pr.start, pr.end)) : null;
+  const cpcL = t => t && t.cl ? t.sp / t.cl : null;
+  const tile = (t, v, d, fp) => `<div class="mt" data-fp="${esc(fp || '')}"><small>${t}</small><b>${v}</b><span>${d}</span></div>`;
+  const dT = (a, b, g) => !Tb ? '' : dl(a, b, g);
+  el.innerHTML = `<div class="x1-h"><h3>Métricas principais</h3><span class="ter">${loading ? 'carregando leads…' : 'variação vs período anterior'}</span></div>
+  <div class="mtg"><div class="mt-row"><span class="mt-cat">Tráfego</span>` +
+    tile('CTR', P(Ta.ctr, 2), dT(Ta.ctr, Tb?.ctr, 'up'), `cliques no link ${N(Ta.cl)} de ${N(Ta.im)} impressões`) +
+    tile('CPM', M(Ta.cpm), dT(Ta.cpm, Tb?.cpm, 'down'), `gasto ${M(Ta.sp)}`) +
+    tile('CPC', M(cpcL(Ta)), dT(cpcL(Ta), cpcL(Tb), 'down'), `${N(Ta.cl)} cliques no link`) +
+    tile('Custo/conversa', M(Ta.cpc), dT(Ta.cpc, Tb?.cpc, 'down'), `${N(Ta.cv)} conversas iniciadas`) +
+    tile('Conversas', N(Ta.cv), dT(Ta.cv, Tb?.cv, 'up'), `${Ta.cl ? P(Ta.cv / Ta.cl) : '—'} dos cliques viraram conversa`) +
+    tile('Hook', P(Ta.hook), dT(Ta.hook, Tb?.hook, 'up'), 'views de 3s ÷ impressões') +
+  `</div><div class="mt-row"><span class="mt-cat">Vendas X1</span>` +
+    tile('Leads', N(A.L), dl(A.L, B?.L, 'up'), (TIP['Leads novos'] || []).filter(Boolean).join('<br>')) +
+    tile('Custo/lead', M(A.cpl), dl(A.cpl, B?.cpl, 'down'), (TIP['Custo por lead'] || []).filter(Boolean).join('<br>')) +
+    tile('Vendas', N(A.S), dl(A.S, B?.S, 'up'), (TIP['Vendas'] || []).filter(Boolean).join('<br>')) +
+    tile('Conversão', P(A.conv), dl(A.conv, B?.conv, 'up'), (TIP['Conversão'] || []).filter(Boolean).join('<br>')) +
+    tile('CPA', M(A.cac), dl(A.cac, B?.cac, 'down'), (TIP['Custo por venda'] || []).filter(Boolean).join('<br>')) +
+    tile('Ticket', M(A.tk), dl(A.tk, B?.tk, 'up'), (TIP['Ticket médio'] || []).filter(Boolean).join('<br>')) +
+  `</div></div>`;
   // estados (DDD): leads, vendas e conversão
   const st = document.getElementById('rsUF');
   if (st){
@@ -854,9 +867,64 @@ function renderX1(){
       `<div class="uf"><b>${u}</b><span class="uf-bar"><i style="width:${o.L / mx * 100}%"></i></span><span class="uf-n">${o.L} leads · ${o.S} venda${o.S === 1 ? '' : 's'}</span><span class="uf-c ${o.L && o.S / o.L >= (A.conv || 0) ? 'pos' : 'ter'}">${o.L ? P(o.S / o.L) : '—'}</span></div>`).join('') : '<p class="ter">sem leads no período</p>');
   }
 }
+/* ---------- Resumo: card "Agora" (sempre hoje) + composição do dinheiro ---------- */
+const N = v => v == null ? '—' : Number(v).toLocaleString('pt-BR');
+function metaDia(){
+  if (+C.metaDia > 0) return {v:+C.metaDia, auto:false};
+  const off = panelOffer(), t = tToday(), a = addDays(t, -14);
+  const E = off ? S.entries.filter(e => e.offerId === off.id && e.date >= a && e.date < t) : [];
+  const v = E.length ? E.reduce((x, e) => x + e.fat - e.inv, 0) / E.length : 0;
+  return {v:Math.max(0, Math.round(v)), auto:true};
+}
+function ring(pct, label, sub, tone){
+  const p = Math.max(0, Math.min(1, pct || 0)), R = 22, C2 = 2 * Math.PI * R;
+  return `<div class="ring ${tone || ''}"><svg viewBox="0 0 56 56"><circle cx="28" cy="28" r="${R}" class="rg-bg"/><circle cx="28" cy="28" r="${R}" class="rg-fg" stroke-dasharray="${C2}" stroke-dashoffset="${C2 * (1 - p)}"/></svg><b>${pct == null ? '—' : Math.round(pct * 100) + '%'}</b><span>${label}</span><small>${sub}</small></div>`;
+}
+function renderNow(){
+  const el = document.getElementById('rsNow'); if (!el || !DATA) return;
+  const t = tToday(), off = panelOffer(), lv = off ? liveDay(off.id, t) : null;
+  const e = off ? S.entries.find(x => x.offerId === off.id && x.date === t) : null;
+  const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0), lu = fat - inv;
+  const L = leadsIn(t, t).length, Sv = salesIn(t, t), nS = Sv.length, cpl = L ? inv / L : null, conv = L ? nS / L : null;
+  const tk7 = (() => { const S7 = salesIn(addDays(t, -7), addDays(t, -1)); return S7.length ? S7.reduce((a, x) => a + x.v, 0) / S7.length : null; })();
+  const convMin = cpl && tk7 ? cpl / tk7 : null, md = metaDia(), hh = tzParts(new Date()).hour;
+  const box = (k, v, cls) => `<div class="nb"><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
+  const pills = (VIEW?.list || []).filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
+    .sort((a, b) => ((b.w3?.roi) || 0) - ((a.w3?.roi) || 0)).slice(0, 14)
+    .map(c => `<button class="cp ${c.cls?.[0] || ''}" data-rsgo="${esc(c.key)}" data-fp="${esc(`<b>${c.label}</b> · ${CLS[c.cls?.[0]]?.[1] || ''}<br>3 dias: gasto ${M(c.w3?.sp || 0)} · ${c.w3?.sn || 0} venda(s)${c.w3?.sn ? ' · ROI ' + X(c.w3.roi || 0) : ''}`)}"><i></i>${esc(c.label)}${c.w3?.sn ? `<span>${X(c.w3.roi || 0)}</span>` : ''}</button>`).join('');
+  el.innerHTML = `<div class="now-h"><h3>Agora</h3><span class="ter">hoje até ${String(hh).padStart(2, '0')}h · ao vivo (Meta + Leona + lançado)</span></div>
+    <div class="now-g"><div class="nbs">
+      ${box('Lucro hoje', M(lu), lu >= 0 ? 'pos' : 'neg')}${box('Gasto', M(inv))}${box('Faturamento', M(fat))}
+      ${box('Vendas', N(nS))}${box('Leads', N(L))}${box('Custo por lead', cpl == null ? '—' : M(cpl))}
+    </div><div class="rings">
+      ${ring(md.v ? lu / md.v : null, 'meta do dia', `${M(lu)} de ${M(md.v)}${md.auto ? ' (média 14d)' : ''}`, lu >= md.v && md.v ? 'ok' : '')}
+      ${ring(convMin && conv != null ? conv / convMin / 2 : null, 'conversão', conv == null ? 'sem leads' : `${P(conv)} · mínima ${convMin ? P(convMin) : '—'}`, conv != null && convMin && conv >= convMin ? 'ok' : 'bad')}
+      ${ring(inv ? fat / inv / 2 : null, 'ROAS hoje', inv ? `${X(fat / inv)} · empate 1,00x` : 'sem gasto', inv && fat >= inv ? 'ok' : 'bad')}
+    </div></div>
+    ${pills ? `<div class="cps"><small class="ter">criativos ativos · ROI 3 dias</small><div class="cpr">${pills}</div></div>` : ''}`;
+}
+function renderMix(){
+  const el = document.getElementById('rsMix'); if (!el || !VIEW) return;
+  let ok = 0, bad = 0, none = 0, sv = 0;
+  VIEW.list.forEach(c => { const sp = c.t.sp; sv += c.t.sv; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
+  const tot = ok + bad + none || 1, seg = (v, cl) => v > 0 ? `<i class="${cl}" style="width:${v / tot * 100}%"></i>` : '';
+  const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'));
+  const esc3 = act.filter(c => c.cls?.[0] === 'escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
+  const cut = act.filter(c => c.cls?.[0] === 'cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
+  const fad = act.filter(c => c.cls?.[0] === 'fadiga')[0];
+  const rec = [esc3 ? `<span class="rc pos">↑ Escalar <b>${esc(esc3.label)}</b>: ROI 3d ${X(esc3.w3.roi || 0)} com ${esc3.w3.sn} vendas</span>` : '',
+    fad ? `<span class="rc warn">↘ Perdendo força: <b>${esc(fad.label)}</b> (${esc(fad.cls[1])})</span>` : '',
+    cut ? `<span class="rc neg">✕ Cortar <b>${esc(cut.label)}</b>: ${esc(cut.cls[1])}</span>` : ''].filter(Boolean).join('');
+  el.innerHTML = `<div class="mx-h"><h3>Para onde foi o dinheiro</h3><span class="ter">gasto do período por resultado do criativo · lucro rastreado <b class="${sv - tot >= 0 ? 'pos' : 'neg'}">${M(sv - (ok + bad + none))}</b></span></div>
+    <div class="mx-bar">${seg(ok, 'g')}${seg(bad, 'y')}${seg(none, 'r')}</div>
+    <div class="mx-l"><span><i class="g"></i>em criativos no lucro <b>${M(ok)}</b> · ${P(ok / tot)}</span><span><i class="y"></i>vendendo no prejuízo <b>${M(bad)}</b> · ${P(bad / tot)}</span><span><i class="r"></i>sem nenhuma venda <b>${M(none)}</b> · ${P(none / tot)}</span></div>
+    ${rec ? `<div class="mx-r">${rec}</div>` : ''}`;
+}
 /* ---------- Resumo: blocos que dependem de Meta + Leona ---------- */
 function renderResumo(){
   try { renderX1(); } catch(e){ console.warn('x1', e); }
+  try { renderNow(); } catch(e){ console.warn('now', e); }
+  try { renderMix(); } catch(e){ console.warn('mix', e); }
   const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
   const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
   const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
