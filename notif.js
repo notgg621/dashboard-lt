@@ -38,7 +38,7 @@
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
     panel.innerHTML = `<div class="ntp-h"><h3>Notificações</h3><div>
-        <button data-a="read">Marcar Lidas</button><button data-a="clear">Limpar</button></div></div>
+        <button data-a="demo">Testar</button><button data-a="read">Marcar Lidas</button><button data-a="clear">Limpar</button></div></div>
       <div class="ntp-opts"><label><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}> Som</label>
         <label><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}> Notificação do Sistema</label></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
@@ -48,6 +48,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'read'){ st.list.forEach(n => n.read = true); save(); syncBell(); renderPanel(); return; }
     if (a === 'clear'){ st.list = []; save(); syncBell(); renderPanel(); return; }
     const x = e.target.closest('.nt-x'); if (x){ const id = x.closest('.nt').dataset.nid; st.list = st.list.filter(n => n.id !== id); save(); syncBell(); renderPanel(); return; }
@@ -90,9 +91,9 @@
     let tm = setTimeout(() => hide(el), n.k === 'sale' ? 7000 : 9000);
     el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 3000); });
   }
-  function push(n, {silent = false} = {}){
+  function push(n, {silent = false, test = false} = {}){
     n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.ts = n.ts || Date.now(); n.read = false;
-    st.list.unshift(n); save(); syncBell();
+    if (!test){ st.list.unshift(n); save(); syncBell(); }
     if (panel.classList.contains('on')) renderPanel();
     if (silent) return;
     banner(n); (n.k === 'sale' ? chaChing : ding)();
@@ -138,7 +139,19 @@
   let polling = false;
   setInterval(async () => { if (polling || !window.CR?.pollSales) return; polling = true; try { const l = await window.CR.pollSales(); if (l) sales(l); } catch(_){} finally { polling = false; } }, 60e3);
 
-  window.NT = {sales, check, errors, push};
+  /* demonstração: não entra no histórico */
+  function demo(){
+    const L = [
+      {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 20,00</b>', sub:'Maria · ctv 41'},
+      {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 15,00</b>', sub:'Joana · ctv 62', count:2},
+      {k:'up', title:'Hoje virou lucro', body:'Faturamento <b>R$ 210,00</b> passou o gasto de R$ 196,40'},
+      {k:'goal', title:'Meta do dia batida!', body:'Lucro de hoje: <b>R$ 318,20</b>', sub:'Meta R$ 316,00'},
+      {k:'warn', title:'Cortar ctv 54?', body:'3 dias sem venda', sub:'R$ 15,46 em 3 dias · 0 vendas'},
+      {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 40,00</b>', sub:'Cláudia · ctv 71'},
+    ];
+    L.forEach((n, i) => setTimeout(() => push({...n}, {test:true}), i * 1600));
+  }
+  window.NT = {sales, check, errors, push, demo};
   syncBell();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
 })();
