@@ -686,7 +686,8 @@ async function refresh(force){
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
-    await Promise.all([salesP, catP, leadsP]);
+    await Promise.all([salesP, catP]);
+    leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
@@ -1613,10 +1614,10 @@ async function hourly(date, offerId){
 let nlP = null;
 /* leads da Leona: (1) novos do topo, rápido e aguardado; (2) antigos em segundo plano, retomando de onde parou,
    com pausa entre páginas e nova tentativa quando a Leona limita requisições (só leitura). */
-async function leonaRetry(params){
+async function leonaRetry(params, tries = 4){
   for (let k = 0; ; k++){
     try { return await leona(params); }
-    catch(e){ if (k >= 4) throw e; await sleep(2500 * 2 ** k); }
+    catch(e){ if (k >= tries) throw e; await sleep(2500 * 2 ** k); }
   }
 }
 function addLeads(list){
@@ -1636,7 +1637,7 @@ async function fetchNewLeads(start){
   let done; nlP = new Promise(r => done = r);
   try {
     for (let page = 1; page <= 60; page++){
-      const r = await leonaRetry({op:'leads', page});
+      const r = await leonaRetry({op:'leads', page}, 1);
       const {oldest, allKnown} = addLeads(r.leads);
       if (!NL.from && oldest) NL.from = oldest;
       if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
@@ -1656,7 +1657,7 @@ function backfillLeads(start){
     try {
       let page = Math.max(1, (NL.dp || Math.floor(Object.keys(NL.by).length / 100)) - 2), n = 0;
       while (NL.from > blP.start && n++ < 400){
-        await sleep(300);
+        await sleep(900); while (busy || nlP) await sleep(1500); /* cede a vez para a atualização e para as vendas */
         const r = await leonaRetry({op:'leads', page});
         const {oldest} = addLeads(r.leads);
         NL.dp = page;
