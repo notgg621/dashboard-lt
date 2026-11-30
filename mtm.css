@@ -654,3 +654,4 @@ html.th-graf .hdr{padding-top:22px!important;margin-bottom:0!important}
 .rz-hero .greet-sub b{font-weight:500;color:rgba(255,255,255,.88)}
 .hs-sep{width:1px!important;height:12px!important;border-radius:0!important;background:rgba(255,255,255,.14)!important}
 #sec-resumo .perbar{margin:22px 0 40px!important}
+body:has(#ntPanel.on) #ntStack{right:376px!important;transition:right .45s var(--e)}
