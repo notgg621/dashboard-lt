@@ -1668,7 +1668,11 @@ window.CR = {
     return b;
   },
   onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); },
-  setPeriod(p){ if (C.period === p) return; C.period = p; saveC(); refresh(false); },
+  setPeriod(p){ if (C.period === p) return; C.period = p; saveC();
+    /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
+    try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); } } catch(e){ console.warn('quick', e); }
+    refresh(false); },
+  cov(){ return {leads:NL.from || '9999', meta:DATA?.fr?.start || '9999', metaEnd:DATA?.fr?.end || ''}; },
   openCfg(){ openCfg(); },
   autoFor(d, o){ return autoFor(d, o); },
   hourly(d, o){ return hourly(d, o); },
@@ -1692,7 +1696,7 @@ window.CR = {
   },
   async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await refresh(true); },
   updText(){ return $c('#crUpd')?.textContent || ''; },
-  ck(){
+  ck(rr){
     if (!DATA || !VIEW) return null;
     const t = tToday(), off = panelOffer();
     const lv = off ? liveDay(off.id, t) : null, e = off ? S.entries.find(x => x.offerId === off.id && x.date === t) : null;
@@ -1706,7 +1710,7 @@ window.CR = {
     const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
       .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
       .sort((a, b) => b.lu - a.lu);
-    const r = DATA.r, SL = salesIn(r.start, r.end), hrs = Array.from({length:24}, () => ({n:0, v:0}));
+    const r = rr || DATA.r, SL = salesIn(r.start, r.end), hrs = Array.from({length:24}, () => ({n:0, v:0}));
     SL.forEach(x => { hrs[x.h].n++; hrs[x.h].v += x.v; });
     const ufm = {}; leadsIn(r.start, r.end).forEach(l => { const u = ufOf(l.p); if (u) (ufm[u] ||= {L:0, S:0, v:0}).L++; });
     SL.forEach(x => { const u = ufOf(x.ln); if (!u) return; const o = (ufm[u] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });

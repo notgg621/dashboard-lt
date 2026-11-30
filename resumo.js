@@ -57,11 +57,14 @@
     const P = per || S.ui.period, r = range(P), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
     const pl = r.prev ? inRange(list, r.prev) : [], pa = pl.length ? agg(pl) : null;
     const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
-    const ck = window.CR?.ck?.() || null, X = per && per !== S.ui.period ? (window.CR?.x1For?.(r.start, r.end) || null) : (ck?.x1 || null);
+    const CRx = window.CR, ck = CRx?.ck?.(r) || null, cov = CRx?.cov?.() || {leads:'9999', meta:'9999'};
+    /* X1 e tráfego calculados na hora para o período pedido (não espera a busca da Meta) */
+    let X = CRx?.x1For?.(r.start, r.end) || null;
+    if (X && r.prev && !per){ const pb = r.prev.start >= cov.leads ? CRx.x1For(r.prev.start, r.prev.end) : null; X = {...X, B:pb ? pb.A : null, Tb:r.prev.start >= cov.meta && pb ? pb.Ta : null}; }
     const t = today(), m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
     const off = S.ui.offer === 'all' ? null : S.offers.find(o => o.id === S.ui.offer);
     return {
-      r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta || null, Tb:X?.Tb || null, cpcL:X?.cpcL ?? null,
+      r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta && X.Ta.im ? X.Ta : null, Tb:X?.Tb && X.Tb.im ? X.Tb : null, cpcL:X?.cpcL ?? null,
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
       proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
       per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
