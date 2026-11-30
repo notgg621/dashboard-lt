@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796029298">
+<link rel="stylesheet" href="criativos.css?v=1796033018">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -461,10 +461,20 @@ function range(p){
 const scoped = () => S.ui.offer==='all' ? S.entries : S.entries.filter(e=>e.offerId===S.ui.offer);
 /* hoje = dia em andamento: usa o maior entre o lançado e o vivo (Meta/Leona); dias fechados = só planilha */
 function scopedLive(){
+  /* dia em andamento ou lançamento parcial (salvo antes do dia acabar): usa o maior entre lançado e Meta/Leona */
   const t = today(), base = scoped(), offs = S.ui.offer==='all' ? S.offers : S.offers.filter(o=>o.id===S.ui.offer);
-  const out = base.filter(e => e.date !== t);
+  const CRx = window.CR, partial = e => e && CRx?.isPartial ? CRx.isPartial(e) : (e && e.date === t);
+  const out = [];
+  for (const e of base){
+    if (e.date === t) continue;
+    if (!partial(e)){ out.push(e); continue; }
+    const lv = CRx?.liveDay?.(e.offerId, e.date);
+    if (!lv || !lv.rows){ out.push(e); continue; }
+    const inv = Math.max(e.inv, lv.inv), fat = Math.max(e.fat, lv.fat);
+    out.push({...e, inv, fat, live: inv !== e.inv || fat !== e.fat});
+  }
   for (const o of offs){
-    const e = base.find(x => x.offerId===o.id && x.date===t), lv = window.CR?.liveToday?.(o.id);
+    const e = base.find(x => x.offerId===o.id && x.date===t), lv = CRx?.liveDay?.(o.id, t);
     if (!e && !lv) continue;
     const inv = Math.max(e?.inv||0, lv?.inv||0), fat = Math.max(e?.fat||0, lv?.fat||0);
     if (!e && !inv && !fat) continue;
@@ -731,7 +741,7 @@ function renderDays(days){
 /* ---------- ações ---------- */
 function upsert(offerId,date,inv,fat){
   const ex = S.entries.find(e=>e.offerId===offerId && e.date===date);
-  if (ex){ ex.inv=inv; ex.fat=fat; } else S.entries.push({id:uid(),offerId,date,inv,fat});
+  if (ex){ ex.inv=inv; ex.fat=fat; ex.savedAt=Date.now(); } else S.entries.push({id:uid(),offerId,date,inv,fat,savedAt:Date.now()});
 }
 $('#form').onsubmit = e => {
   e.preventDefault();
@@ -741,7 +751,7 @@ $('#form').onsubmit = e => {
   if (!date || isNaN(inv) || isNaN(fat)) return toast('Confira os valores');
   if (editingId){
     S.entries = S.entries.filter(x=>x.id===editingId || !(x.offerId===offerId && x.date===date));
-    const en = S.entries.find(x=>x.id===editingId); Object.assign(en,{offerId,date,inv,fat});
+    const en = S.entries.find(x=>x.id===editingId); Object.assign(en,{offerId,date,inv,fat,savedAt:Date.now()});
   } else upsert(offerId,date,inv,fat);
   save(); stopEdit(); $('#fInv').value=''; $('#fFat').value=''; $('#fDate').value=today();
   flashDate = date;
@@ -970,6 +980,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796029298"></script>
+<script src="criativos.js?v=1796033018"></script>
 </body>
 </html>

@@ -575,7 +575,7 @@ function compute(){
   let realInv = 0, realFat = 0, daysPlan = 0, daysAuto = 0;
   for (let d = r.start; d <= r.end; d = addDays(d, 1)){
     const e = entD[d], aInv = spD[d] || 0, aFat = salesIn(d, d).reduce((a, s) => a + s.v, 0);
-    if (e && d === today0){ realInv += Math.max(e.inv, aInv); realFat += Math.max(e.fat, aFat); daysPlan++; }
+    if (e && (d === today0 || isPartial(e))){ realInv += Math.max(e.inv, aInv); realFat += Math.max(e.fat, aFat); daysPlan++; }
     else if (e){ realInv += e.inv; realFat += e.fat; daysPlan++; }
     else { realInv += aInv; realFat += aFat; daysAuto++; }
   }
@@ -622,7 +622,7 @@ function setLoad(t){ const el = $c('#crLoad'); if (!el) return; el.classList.tog
 function note(t){ warns.push(t); renderAlert(); }
 
 async function refresh(force){
-  if (busy) return; busy = true; warns = []; errs = []; const t0 = performance.now();
+  if (busy){ pendingRefresh = pendingRefresh || force || 'p'; return; } busy = true; warns = []; errs = []; const t0 = performance.now();
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   // 1) mostra na hora o que já está salvo
@@ -653,7 +653,10 @@ async function refresh(force){
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
+  const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
+let pendingRefresh = false;
 
 /* ---------- render ---------- */
 function shell(){
@@ -1433,6 +1436,27 @@ async function hourly(date, offerId){
   return {inv, fat, n, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
 
+/* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
+function isPartial(e){
+  if (!e) return false;
+  if (e.savedAt) return e.savedAt < Date.parse(e.date + 'T23:59:59-03:00');
+  return e.date >= addDays(tToday(), -1); // lançamentos antigos sem horário: hoje e ontem contam como parciais
+}
+function liveDay(offerId, d){
+  if (!DATA || !DATA.fr || DATA.fr.end < d || DATA.fr.start > d) return null;
+  const off = S.offers.find(o => o.id === offerId); if (!off) return null;
+  const accs = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
+  if (!accs.size) return null;
+  const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF();
+  let inv = 0, fat = 0, rows = 0;
+  for (const x of DATA.rows) if (x.d === d && accs.has(x.acc)){ rows++; inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
+  for (const sl of Object.values(SALES)){
+    if (sl.d !== d || C.excludedProducts.includes(sl.pr)) continue;
+    const at = attrib(sl), acc = at && at.acc;
+    if (acc ? accs.has(acc) : isPanel) fat += sl.v;
+  }
+  return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, rows};
+}
 /* ---------- backup (chamado pelo index.html) ---------- */
 window.CR = {
   backup(){
@@ -1445,7 +1469,10 @@ window.CR = {
   openCfg(){ openCfg(); },
   autoFor(d, o){ return autoFor(d, o); },
   hourly(d, o){ return hourly(d, o); },
-  liveToday(offerId){
+  isPartial(e){ return isPartial(e); },
+  liveDay(offerId, d){ return liveDay(offerId, d); },
+  liveToday(offerId){ return liveDay(offerId, tToday()); },
+  _liveTodayOld(offerId){
     const t = tToday(); if (!DATA || !DATA.fr || DATA.fr.end < t || DATA.fr.start > t) return null;
     const off = S.offers.find(o => o.id === offerId); if (!off) return null;
     const accs = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
