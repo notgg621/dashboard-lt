@@ -645,3 +645,4 @@ body[data-screen="sec-resumo"] .app>.wrap,body[data-screen="sec-resumo"] .wrap{m
 }
 @media (max-width:1380px){#vPainel.wgs,#vPainel.wgs.noL,#vPainel.wgs.noR{grid-template-columns:1fr 1fr}}
 @media (max-width:760px){#vPainel.wgs,#vPainel.wgs.noL,#vPainel.wgs.noR{grid-template-columns:1fr}}
+.wg-reset[hidden]{display:none!important}
