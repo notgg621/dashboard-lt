@@ -223,6 +223,7 @@
     $('rzX1').innerHTML = `<div class="x1-h"><h3>Métricas X1</h3><small>${PER()} · Leads → Vendas no WhatsApp</small></div>
       <div class="x1-g">${M.map(([k, l, v, d, fp]) => `<div class="x1-m" data-fp="${fp}"><span class="x1-l">${ic(k, 15)}${l}</span><b>${v}</b><span class="x1-d">${d || '&nbsp;'}</span></div>`).join('')}</div>`;
 
+    try { renderChart(list, r, true); } catch(_){}
     pulse(X); funnel(T, A); hours(D); hoje(D); criativos(D); estados(D, A); placar(list, r, a);
   }
   window.renderCockpit = render;

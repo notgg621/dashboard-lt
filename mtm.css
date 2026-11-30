@@ -134,11 +134,11 @@ html.th-graf #chLeg i[style*="--green"]{background:var(--sand)!important}
 .pl{position:relative;height:340px;margin-top:26px;overflow:visible}
 .pl-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-glow{fill:none;stroke:rgba(242,188,121,.18);stroke-width:7;stroke-linecap:round;filter:blur(3px);opacity:0;transition:opacity .8s var(--e)}
-.pl-line{fill:none;stroke:url(#mtmFlow);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.1s var(--e);transition-delay:var(--d)}
+.pl-line{fill:none;opacity:0;stroke:url(#mtmFlow);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.1s var(--e);transition-delay:var(--d)}
 .pl-dot{fill:#fff;opacity:0;visibility:hidden;offset-rotate:auto}
 .pl.on .pl-dot{visibility:visible}
 .pl.on .pl-glow{opacity:1;transition-delay:var(--d)}
-.pl.on .pl-line{stroke-dashoffset:0}
+.pl.on .pl-line{stroke-dashoffset:0;opacity:1}
 .pl.on .pl-dot{animation:plDot 2.4s linear infinite}
 @keyframes plDot{0%{offset-distance:0%;opacity:0}15%{opacity:1}85%{opacity:1}100%{offset-distance:100%;opacity:0}}
 .pl-n{position:absolute;left:var(--ox);top:var(--oy);transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;transition:left 1.4s var(--e),top 1.4s var(--e);transition-delay:var(--dl);z-index:2}
