@@ -860,3 +860,4 @@ html.th-graf .cr-table td.ck input:checked,html.th-graf .cr-table th.ck input:ch
 .cr-table tfoot td{text-transform:none!important;letter-spacing:0!important}
 #vCriativos .mgr-tw{max-height:calc(100vh / var(--z,1) - 430px)!important;min-height:320px}
 #sec-criativos{padding-bottom:110px}
+#vCriativos #crPerSeg{flex:0 0 auto!important;width:auto!important;margin:0 auto!important;justify-content:center!important}
