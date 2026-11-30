@@ -897,3 +897,4 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .w-how summary{color:#fff;font-weight:500}.w-how ol{margin:10px 0 0 18px;display:flex;flex-direction:column;gap:6px;line-height:1.5}
 .w-log h5{font-size:12px;color:rgba(255,255,255,.45);font-weight:500;margin:18px 0 8px}
 .wl-r{display:grid;grid-template-columns:110px 1fr auto;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;color:rgba(255,255,255,.7)}.wl-r b{color:#fff;font-weight:500}.wl-r.err b{color:#f19a9a}
+.ntp-act [data-a="read"],.ntp-act [data-a="clear"]{display:none!important}
