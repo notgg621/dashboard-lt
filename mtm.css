@@ -985,3 +985,9 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .wg-body.fit3 .gp-l{font-size:11px!important}
 .wg-body.fit3 .fn-bar{height:4px!important}
 #vCriativos .cr-cfg-b{display:none!important}
+/* Criativos: botão Atualizar à direita (no lugar de Configurações) */
+#vCriativos #crRefresh{display:inline-flex!important;position:absolute!important;right:56px;top:36px;align-items:center;gap:8px;height:32px!important;width:auto!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--hair2)!important;background:rgba(245,245,245,.035)!important;color:var(--mut)!important;font:inherit;font-size:12.5px!important}
+#vCriativos #crRefresh:hover{color:#fff!important;border-color:rgba(255,255,255,.22)!important}
+#vCriativos #crRefresh .rf{font-size:14px;line-height:1}
+#vCriativos #crRefresh #crUpd{font-size:12px}
+#vCriativos #crRefresh #crUpd:empty::before{content:"Atualizar"}

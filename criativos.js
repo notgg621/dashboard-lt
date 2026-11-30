@@ -656,8 +656,9 @@ function grade(k, v){
 
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
-let loadOn = false;
-function setLoad(t){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); }
+let loadOn = false, SILENT = false;
+function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} refresh(false); }
+function setLoad(t){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
   if (!window.NT?.status) return;
   if (t){ loadOn = true; window.NT.status('sync', 'Atualizando dados', t, {loading:true}); }
   else if (loadOn){ loadOn = false; window.NT.status('sync', 'Dados atualizados', 'Meta e Leona em dia'); } }
@@ -710,7 +711,7 @@ function shell(){
     <div class="chips" id="crAccChips"></div>
     <div class="top-r">
       <div class="seg" id="crPerSeg"></div>
-      <button class="ico-b" id="crRefresh" title="Atualizar agora"><span class="rf">⟳</span><span id="crUpd"></span></button>
+      <button class="ico-b" id="crRefresh" title="Atualizar agora"><span class="rf"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></span><span id="crUpd"></span></button>
       <button class="ico-b cr-cfg-b" id="crCfgBtn" title="Contas, Leona, câmbio e regras"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Configurações</button>
     </div>
   </div>
@@ -745,7 +746,7 @@ function shell(){
   wire();
   const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); render(); });
   ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
-  $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); refresh(false); });
+  $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); quickPeriod(); });
   $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; C.account = b.dataset.a; saveC(); render(); });
   let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
   $c('#crUnBadge').addEventListener('click', () => { const d = $c('#crUnW'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); });
@@ -768,7 +769,7 @@ function render(){
     C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   $c('#crStaSel').innerHTML = optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status);
   $c('#crAdj').checked = !!C.adjust;
-  $c('#crUpd').textContent = DATA ? ago(DATA.at) : '';
+  $c('#crUpd').textContent = 'Atualizar'; $c('#crRefresh').title = DATA ? 'Atualizado ' + ago(DATA.at) : 'Atualizar';
   C.objective = 'all';
   $c('#crRefresh').title = 'Atualizar agora' + (C.fx.rate ? ` · câmbio do dia US$ 1 = R$ ${D2(rateFor(tToday()))}${+C.fx.iof ? ' + ' + D2(+C.fx.iof) + '% IOF' : ''}` : '');
   renderAlert();
@@ -1672,7 +1673,7 @@ function wire(){
     const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crRefresh,#crCfgBtn,#crLeadSug');
     if (!t) return;
     const d = t.dataset;
-    if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return refresh(false); }
+    if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return quickPeriod(); }
     if (d.cacc){ C.account = d.cacc; saveC(); return render(); }
     if (d.cobj){ C.objective = d.cobj; saveC(); return render(); }
     if (d.csta){ C.status = d.csta; saveC(); return render(); }
@@ -1947,8 +1948,7 @@ window.CR = {
   onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); },
   setPeriod(p){ if (C.period === p) return; C.period = p; saveC();
     /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
-    try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); } } catch(e){ console.warn('quick', e); }
-    refresh(false); },
+    quickPeriod(); },
   cov(){ return {leads:NL.from || '9999', meta:DATA?.fr?.start || '9999', metaEnd:DATA?.fr?.end || ''}; },
   openCfg(){ openCfg(); },
   autoFor(d, o){ return autoFor(d, o); },
@@ -2018,7 +2018,7 @@ window.CR = {
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
   salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
-  async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await fetchSales({start:t, end:t}, true); return this.salesRecent(); },
+  async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){
     if (!b || typeof b!=='object') return;
