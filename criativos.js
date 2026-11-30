@@ -797,7 +797,10 @@ function renderX1(){
   const el = document.getElementById('rsX1'); if (!el || !DATA) return;
   const r = DATA.r, n = daysBetween(r.start, r.end) + 1, pr = {start:addDays(r.start, -n), end:addDays(r.start, -1)};
   const off = panelOffer();
-  const spend = (a, b) => { let t = 0; const iof = iofF(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && accInOffer(x.acc)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; return t; };
+  const spend = (a, b) => { let t = 0; const iof = iofF(), f0 = DATA.fr.start;
+    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) t += e.inv; }); // dias fora do cache da Meta: usa o lançado
+    return t; };
   const sum = (a, b) => { const L = leadsIn(a, b), S = salesIn(a, b), sp = spend(a, b), fat = S.reduce((t, x) => t + x.v, 0);
     return {L:L.length, Lads:L.filter(l => l.s).length, S:S.length, fat, sp, cpl: L.length ? sp / L.length : null, conv: L.length ? S.length / L.length : null, tk: S.length ? fat / S.length : null, cac: S.length ? sp / S.length : null, roas: sp ? fat / sp : null}; };
   const A = sum(r.start, r.end), hasPrev = pr.start >= (NL.from || '9999') || leadsIn(pr.start, pr.end).length > 0, B = hasPrev ? sum(pr.start, pr.end) : null;
