@@ -1,0 +1,97 @@
+/* Núcleo do proxy Leona (somente leitura).
+   A Leona não tem API REST pública; o acesso externo oficial é o servidor MCP
+   (https://apiaws.leonasolutions.io/mcp, token estático "Bearer" criado em
+   Configurações → Credenciais MCP). O MCP não libera CORS, por isso o painel
+   fala com este proxy, que chama o MCP no servidor.
+
+   SEGURANÇA: só ferramentas de LEITURA passam (lista abaixo). Qualquer outra
+   coisa (update_sale, delete_sale, create_*…) é recusada aqui, mesmo que o
+   token tenha permissão. Usado por api/leona.js (Vercel) e leona-proxy.js (local). */
+
+const MCP_URL = process.env.LEONA_MCP_URL || 'https://apiaws.leonasolutions.io/mcp';
+const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account']);
+const sessions = new Map(); // token -> {sid, proto}
+
+async function rpc(token, body, sess) {
+  const h = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json, text/event-stream',
+    'Authorization': 'Bearer ' + token,
+  };
+  if (sess?.sid) h['Mcp-Session-Id'] = sess.sid;
+  if (sess?.proto) h['MCP-Protocol-Version'] = sess.proto;
+  const r = await fetch(MCP_URL, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  const ct = r.headers.get('content-type') || '';
+  const text = await r.text();
+  let msg = null;
+  if (ct.includes('text/event-stream')) {
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith('data:')) continue;
+      try { const j = JSON.parse(line.slice(5).trim()); if (j.id === body.id || j.result || j.error) msg = j; } catch (_) {}
+    }
+  } else if (text) { try { msg = JSON.parse(text); } catch (_) {} }
+  return { status: r.status, sid: r.headers.get('mcp-session-id'), msg, text };
+}
+
+async function openSession(token) {
+  const init = await rpc(token, {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'painel-criativos', version: '1.0' } },
+  });
+  if (init.status === 401 || init.status === 403) throw httpErr(401, 'Token da Leona inválido ou revogado (Credenciais MCP).');
+  if (init.status >= 400 || init.msg?.error) throw httpErr(502, 'Leona MCP recusou a conexão: ' + (init.msg?.error?.message || init.status));
+  const sess = { sid: init.sid, proto: init.msg?.result?.protocolVersion || '2025-06-18' };
+  await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' }, sess);
+  sessions.set(token, sess);
+  return sess;
+}
+
+async function callTool(token, name, args) {
+  if (!READ_ONLY.has(name)) throw httpErr(403, 'Ferramenta bloqueada (proxy é somente leitura): ' + name);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const sess = sessions.get(token) || await openSession(token);
+    const r = await rpc(token, { jsonrpc: '2.0', id: 2 + attempt, method: 'tools/call', params: { name, arguments: args } }, sess);
+    if (r.status === 404 || r.status === 400 && /session/i.test(r.text)) { sessions.delete(token); continue; } // sessão expirou
+    if (r.status === 401 || r.status === 403) { sessions.delete(token); throw httpErr(401, 'Token da Leona inválido ou revogado.'); }
+    if (r.status === 429 || r.status >= 500) { await sleep(1500 * 2 ** attempt); continue; }
+    if (r.msg?.error) throw httpErr(502, 'Leona: ' + r.msg.error.message);
+    const res = r.msg?.result;
+    if (!res) throw httpErr(502, 'Resposta inesperada da Leona (status ' + r.status + ')');
+    if (res.structuredContent) return res.structuredContent;
+    const txt = (res.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    if (res.isError) throw httpErr(502, 'Leona: ' + txt.slice(0, 300));
+    try { return JSON.parse(txt); } catch (_) { throw httpErr(502, 'Leona devolveu texto não-JSON: ' + txt.slice(0, 200)); }
+  }
+  throw httpErr(503, 'Leona indisponível ou limitando requisições. Tente de novo em instantes.');
+}
+
+/* Operações expostas ao painel */
+async function handle(q, token) {
+  const op = q.op;
+  if (op === 'ping') {
+    const a = await callTool(token, 'get_active_account', {});
+    return { ok: true, account: a?.name || a?.account?.name || null };
+  }
+  if (op === 'sales') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(q.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(q.end || '')) throw httpErr(400, 'start/end inválidos');
+    const page = Math.max(1, parseInt(q.page || '1', 10));
+    const r = await callTool(token, 'list_sales_history', { start_date: q.start, end_date: q.end, limit: 100, page, skip_total_count: true });
+    return { sales: r.sales || [], has_more: !!r.pagination?.has_more, page };
+  }
+  if (op === 'lead') {
+    const n = String(q.number || '').replace(/\D/g, '');
+    if (n.length < 8) throw httpErr(400, 'número inválido');
+    const r = await callTool(token, 'list_customers', { search: n, limit: 3, compact: false });
+    const c = (r.customers || []).find(x => String(x.phone_number || '').replace(/\D/g, '').endsWith(n.slice(-8))) || (r.customers || [])[0];
+    if (!c) return { found: false };
+    const cf = c.custom_fields || {};
+    // devolve só o necessário (nada de comprovantes/documentos)
+    return { found: true, created_at: c.created_at, source_id: c.source_id || null, primeiro_anuncio: cf.primeiro_anuncio || null, ultimo_anuncio: cf.ultimo_anuncio || null };
+  }
+  throw httpErr(400, 'op desconhecida');
+}
+
+function httpErr(status, message) { const e = new Error(message); e.status = status; return e; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+module.exports = { handle, httpErr };

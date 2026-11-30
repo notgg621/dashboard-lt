@@ -1,0 +1,1518 @@
+/* ============================================================
+   Aba CRIATIVOS — gasto/métricas da Meta × vendas reais da Leona
+   SOMENTE LEITURA: só faz GET na Meta (ads_read) e só chama
+   ferramentas de leitura da Leona (via proxy). Nada é criado,
+   editado, pausado ou excluído em nenhuma das duas.
+   Depende de globais do index.html: S, money, esc, toast, num,
+   br, brShort, addDays, parseISO, daysBetween, barPath, RM, uid.
+   ============================================================ */
+(() => {
+'use strict';
+
+/* ---------- chaves de armazenamento ---------- */
+const CK = 'painel-criativos-v1';          // configuração, regras, vínculos (vai no backup)
+const SK = 'painel-criativos-secrets-v1';  // tokens — fora do backup, salvo se marcar a opção
+const VK = 'painel-criativos-vendas-v1';   // vendas da Leona (API ou CSV), dedup por id
+const AK = 'painel-criativos-ads-v1';      // catálogo de anúncios vistos + status + miniatura
+const LK = 'painel-criativos-leads-v1';    // data de entrada do lead (cache)
+const SS = 'painel-criativos-cache-v1';    // cache de respostas da sessão (sessionStorage)
+const TZ = 'America/Sao_Paulo';
+const CONV = 'onsite_conversion.messaging_conversation_started_7d';
+
+const PER = [['today','Hoje'],['yesterday','Ontem'],['2','2d'],['3','3d'],['7','7d'],['14','14d'],['30','30d'],['60','60d'],['90','90d'],['all','Tudo'],['custom','Período']];
+const OBJ = [['all','Todos'],['conv','Conversas'],['sales','Compras por msg'],['other','Outros']];
+const STA = [['all','Todos'],['active','Ativos']];
+
+/* Fontes de venda por oferta. Hoje só a Leona (X1 CRO).
+   Futuro: DIRECT CRO LATAM via Cakto → adicionar { cakto: fetchCakto } e mapear a oferta. */
+const SALES_SOURCES = { leona: true, cakto: null };
+
+const DEF = () => ({
+  apiVersion: 'v26.0',
+  accounts: [
+    {id:'c2', label:'C2', bm:'BM Secundária', act:'1995157254477940', offer:'X1 CRO'},
+    {id:'c3', label:'C3', bm:'BM 3', act:'1441961457798893', offer:'X1 CRO'},
+    {id:'c4', label:'C4', bm:'BM 3', act:'2333141714146471', offer:'DIRECT CRO LATAM'},
+  ],
+  fx: {rate: null, auto: true, iof: 0, fetchedAt: 0, src: '', daily: {}},
+  period: '7', custom: {start:'', end:''}, account: 'all', objective: 'all', status: 'all',
+  sort: {k:'lu', dir:-1}, adjust: false,
+  leona: {proxy: ''},
+  offer: {panelName: 'X1 CRO', source: 'leona', campInclude: '', campExclude: ''},
+  excludedProducts: [],
+  rules: {cortarGasto:15, escalarRoi:1.5, escalarVendas:2, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1},
+  limits: {hook:[30,20], hold:[10,5], ctr:[1.5,0.8], c2s:[15,8], roi:[1.5,1], cpc:[3,6], cpv:[20,30]},
+  links: {sale:{}, source:{}},
+  backupTokens: false,
+});
+
+/* ---------- armazenamento ---------- */
+const jget = (k, st=localStorage) => { try { return JSON.parse(st.getItem(k)); } catch(e){ return null; } };
+const jset = (k, v, st=localStorage) => { try { st.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
+function merge(d, v){
+  if (!v || typeof v!=='object' || Array.isArray(v)) return v===undefined ? d : v;
+  const o = {...d};
+  for (const k in v) o[k] = (d && typeof d[k]==='object' && d[k] && !Array.isArray(d[k])) ? merge(d[k], v[k]) : v[k];
+  return o;
+}
+let C = merge(DEF(), jget(CK) || {});
+/* migração única: IDs reais das contas (C2 Dolar new / C3 / C4 NOVA) e BM correta */
+(() => {
+  const real = {c2:['1995157254477940','BM Secundária'], c3:['1441961457798893','BM 3'], c4:['2333141714146471','BM 3']};
+  let ch = false;
+  for (const a of C.accounts || []) { const r = real[a.id]; if (!r) continue;
+    if (!String(a.act||'').trim()) { a.act = r[0]; ch = true; }
+    if (C._migBm !== 1) { a.bm = r[1]; ch = true; } }
+  if (C._migBm !== 1) { C._migBm = 1; ch = true; }
+  if (ch) try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {}
+})();
+if (C._mig4 !== 1){ C.cols = null; C.level = 'camp'; C._mig4 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
+if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
+if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
+let SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, jget(SK) || {});
+let SALES = jget(VK) || {};
+let ADS = jget(AK) || {};
+let LEADS = jget(LK) || {};
+const saveC = () => jset(CK, C);
+const saveSec = () => jset(SK, SEC);
+const saveAds = () => jset(AK, ADS);
+const saveLeads = () => jset(LK, LEADS);
+function saveSales(){
+  if (jset(VK, SALES)) return;
+  // cheio: descarta vendas com mais de 400 dias e tenta de novo
+  const lim = addDays(tToday(), -400);
+  for (const id in SALES) if (SALES[id].d < lim) delete SALES[id];
+  if (!jset(VK, SALES)) note('Armazenamento do navegador cheio — vendas antigas não foram salvas.');
+}
+const MEM = jget(SS, sessionStorage) || {};   // {key: {at, ...payload}}
+const saveMem = () => { if (!jset(SS, MEM, sessionStorage)) { for (const k in MEM) delete MEM[k]; } };
+
+/* ---------- datas no fuso America/Sao_Paulo ---------- */
+const _fd = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', hourCycle:'h23', weekday:'short'});
+const _WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function tzParts(d){
+  const p = {}; _fd.formatToParts(d).forEach(x => p[x.type] = x.value);
+  return {date:`${p.year}-${p.month}-${p.day}`, hour:(+p.hour)%24, wd:_WD.indexOf(p.weekday)};
+}
+const tToday = () => tzParts(new Date()).date;
+const WDN = ['dom','seg','ter','qua','qui','sex','sáb'];
+const hhmm = d => d.toLocaleTimeString('pt-BR', {timeZone:TZ, hour:'2-digit', minute:'2-digit'});
+
+/* ---------- formatos ---------- */
+const ok = v => v!=null && isFinite(v);
+const M = v => ok(v) ? money(v) : '—';
+const M0 = v => ok(v) ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : '—';
+const I = v => ok(v) ? Math.round(v).toLocaleString('pt-BR') : '—';
+const P = (v, d=1) => ok(v) ? (v*100).toFixed(d).replace('.',',') + '%' : '—';
+const X = v => ok(v) ? v.toFixed(2).replace('.',',') + 'x' : '—';
+const D2 = v => ok(v) ? v.toFixed(2).replace('.',',') : '—';
+const SECS = v => ok(v) ? v.toFixed(1).replace('.',',') + 's' : '—';
+const sgn = v => !ok(v) ? 'mut' : v>0 ? 'pos' : v<0 ? 'neg' : 'mut';
+const $c = s => document.querySelector(s);
+
+/* ---------- criativo a partir do nome do anúncio ---------- */
+const STOPW = new Set(['de','da','do','em','na','no','ou','um','se','ao','as','os','co','cp']);
+function ckey(name){
+  const s = String(name || '');
+  const m = /\bctv\s*[-_#.]?\s*(\d+)(?:[\s_-]+([a-z]{2})(?![a-z0-9]))?/i.exec(s);
+  if (m){
+    let suf = (m[2] || '').toLowerCase(); if (STOPW.has(suf)) suf = '';
+    const k = 'ctv ' + (+m[1]) + (suf ? ' ' + suf : '');
+    return {k, l:k};
+  }
+  const n = s.trim() || '(sem nome)';
+  return {k:'n:' + n.toLowerCase(), l:n};
+}
+function objCat(o){
+  o = String(o || '').toUpperCase();
+  if (o==='MESSAGES' || o==='OUTCOME_ENGAGEMENT') return 'conv';
+  if (o==='OUTCOME_SALES' || o==='CONVERSIONS' || o==='PRODUCT_CATALOG_SALES') return 'sales';
+  return 'other';
+}
+const passObj = o => C.objective==='all' || objCat(o)===C.objective;
+function passCamp(name){
+  const n = String(name || '').toLowerCase();
+  const inc = C.offer.campInclude.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  const exc = C.offer.campExclude.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
+  if (inc.length && !inc.some(t=>n.includes(t))) return false;
+  return !exc.some(t=>n.includes(t));
+}
+const accById = id => C.accounts.find(a=>a.id===id);
+/* oferta de cada conta (C4 = LATAM por padrão em configs antigas sem o campo) */
+const accOffer = a => a ? (a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO')) : '';
+const sameOffer = (a, b) => String(a||'').trim().toUpperCase() === String(b||'').trim().toUpperCase();
+/* conta pertence à oferta do painel? (campo vazio = todas as ofertas) */
+const accInOffer = id => { const a = accById(id); const o = accOffer(a); return !o || sameOffer(o, C.offer.panelName); };
+const accLabel = id => accById(id)?.label || '—';
+const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWith('act_') ? s : 'act_' + s.replace(/\D/g,'')) : ''; };
+
+/* ---------- período ---------- */
+function crRange(){
+  const t = tToday(), p = C.period;
+  if (p==='today') return {start:t, end:t};
+  if (p==='yesterday'){ const y = addDays(t,-1); return {start:y, end:y}; }
+  if (p==='month') return {start:t.slice(0,8)+'01', end:t};
+  if (p==='custom' && C.custom.start && C.custom.end){
+    const [a,b] = [C.custom.start, C.custom.end].sort(); return {start:a, end:b>t?t:b};
+  }
+  if (p==='all'){
+    const off = panelOffer();
+    const ds = S.entries.filter(e=>!off || e.offerId===off.id).map(e=>e.date).sort();
+    let s = ds[0] || addDays(t,-89); const min = addDays(t,-36*30); if (s<min) s = min;
+    return {start:s, end:t};
+  }
+  const n = +p || 7; return {start:addDays(t,-(n-1)), end:t};
+}
+/* busca ao menos 6 dias para a regra de fadiga (3d × 3d anteriores) */
+const fetchRange = r => ({start: r.start < addDays(r.end,-5) ? r.start : addDays(r.end,-5), end:r.end});
+const panelOffer = () => S.offers.find(o=>o.name.trim().toUpperCase()===String(C.offer.panelName||'').trim().toUpperCase());
+
+/* ---------- câmbio ---------- */
+const iofF = () => 1 + (+C.fx.iof || 0)/100;
+const brlFactor = () => (+C.fx.rate || 0) * iofF();
+/* cotação do dia d (YYYY-MM-DD): cotação manual vale pra tudo; senão a do dia,
+   ou a do último dia útil anterior, ou a última cotação salva */
+function rateFor(d){
+  if (!C.fx.auto && C.fx.rate) return +C.fx.rate;
+  const D = C.fx.daily || {};
+  if (D[d]) return D[d];
+  const prev = Object.keys(D).filter(x => x < d).sort().pop();
+  return prev ? D[prev] : (+C.fx.rate || 0);
+}
+const ymd = s => s.replace(/-/g,'');
+async function fetchFxDaily(start, end){
+  if (!C.fx.auto && C.fx.rate) return;
+  C.fx.daily ||= {};
+  // começa 7 dias antes para cobrir fim de semana/feriado no início do período
+  const s0 = addDays(start, -7), t = tToday();
+  const need = []; for (let d = s0; d <= end; d = addDays(d, 1)) if (!C.fx.daily[d] && d < t) need.push(d);
+  if (!need.length && C.fx.daily[t]) return;
+  // fins de semana/feriados nunca têm cotação: não repetir a busca do mesmo intervalo por 6h
+  const fk = 'crFxTry|' + s0 + '|' + end;
+  try { if (Date.now() - (+sessionStorage.getItem(fk) || 0) < 6*3600e3) return; sessionStorage.setItem(fk, Date.now()); } catch(_) {}
+  try {
+    const n = Math.min(400, need.length + 10);
+    const u = `https://economia.awesomeapi.com.br/json/daily/USD-BRL/${n}?start_date=${ymd(need[0] || t)}&end_date=${ymd(end)}`;
+    const arr = await (await fetch(u)).json();
+    if (Array.isArray(arr)) for (const q of arr){
+      const v = parseFloat(q.bid), ts = +q.timestamp;
+      if (!(v > 0) || !ts) continue;
+      const d = new Date(ts*1000).toLocaleDateString('sv-SE', {timeZone: TZ});
+      if (!C.fx.daily[d]) C.fx.daily[d] = +v.toFixed(4); // 1ª cotação do dia que aparecer (lista vem da mais nova p/ mais antiga → fica a última do dia)
+    }
+    // guarda só ~2 anos
+    const keep = addDays(t, -730); for (const d in C.fx.daily) if (d < keep) delete C.fx.daily[d];
+    saveC();
+  } catch(e){ warns.push('Cotação diária indisponível — usando a última cotação salva nos dias sem dado.'); }
+}
+async function fetchFx(force){
+  if (!C.fx.auto && C.fx.rate) return;
+  if (!force && C.fx.rate && Date.now() - (C.fx.fetchedAt||0) < 6*3600e3) return;
+  try {
+    const j = await (await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')).json();
+    const v = parseFloat(j.USDBRL.bid);
+    if (v>0){ C.fx.rate = +v.toFixed(4); C.fx.fetchedAt = Date.now(); C.fx.src = j.USDBRL.create_date || ''; saveC(); }
+  } catch(e){ warns.push('Cotação automática indisponível — usando a última salva. Dá pra editar em Configurações.'); }
+}
+
+/* ---------- Meta Graph API (somente GET) ---------- */
+const sleep = ms => new Promise(r=>setTimeout(r, ms));
+const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
+const G = (path, params, token) => `https://graph.facebook.com/${C.apiVersion}/${path}?` + new URLSearchParams({...params, access_token:token});
+/* lê o uso da cota que a Meta devolve no cabeçalho e desacelera antes de tomar bloqueio */
+function metaUsage(r){
+  let top = 0, regain = 0;
+  for (const h of ['x-business-use-case-usage','x-ad-account-usage','x-app-usage']){
+    const v = r.headers.get(h); if (!v) continue;
+    try {
+      const j = JSON.parse(v);
+      const walk = o => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o==='object') for (const k in o){
+        const x = o[k];
+        if (typeof x==='number'){ if (/regain/.test(k)) regain = Math.max(regain, x); else if (/call_count|cputime|total_time|acc_id_util_pct|call_volume|cpu_time/.test(k)) top = Math.max(top, x); }
+        else walk(x); } };
+      walk(j);
+    } catch(_) {}
+  }
+  return {top, regain};
+}
+async function gget(url, label){
+  for (let a=0; a<8; a++){
+    let r, j;
+    try { r = await fetch(url); j = await r.json(); }
+    catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
+    const u = metaUsage(r);
+    if (!j.error){
+      if (u.top >= 85){ setLoad(`Cota da Meta em ${Math.round(u.top)}% (${label}) — pausando 60s para não bloquear…`); await sleep(60000); }
+      else if (u.top >= 65) await sleep(8000);
+      return j;
+    }
+    const e = j.error;
+    try { (window.__metaErrs ||= []).push({url:url.replace(/access_token=[^&]+/,'access_token=***').slice(0,160), code:e.code, sub:e.error_subcode, msg:e.message, user:e.error_user_msg, bu:r.headers.get('x-business-use-case-usage'), ac:r.headers.get('x-ad-account-usage'), app:r.headers.get('x-app-usage'), at:new Date().toISOString()}); } catch(_) {}
+    if (RL.has(e.code) || e.is_transient || r.status>=500){
+      const s = u.regain > 0 ? Math.min(600, u.regain*60) : Math.min(300, Math.round(20*1.6**a));
+      for (let k = s; k > 0; k -= 5){ setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await sleep(5000); }
+      continue;
+    }
+    const msg = e.code===190 ? 'token inválido ou expirado'
+      : (e.code===10 || e.code===200 || e.code===294) ? 'sem permissão — o token precisa de ads_read e da conta atribuída ao usuário do sistema'
+      : e.code===803 || e.code===100 && /does not exist|nonexist/i.test(e.message) ? 'ID da conta não encontrado' : e.message;
+    const err = new Error(msg); err.code = e.code; err.raw = e.message; throw err;
+  }
+  throw new Error('a Meta continua limitando — tente "Atualizar" daqui a alguns minutos');
+}
+async function gall(url, label){
+  const out = []; let u = url, n = 0;
+  while (u && n++ < 300){ const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null; }
+  return out;
+}
+const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','inline_link_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
+const F_VID = ['video_thruplay_watched_actions','video_p25_watched_actions','video_p50_watched_actions','video_p75_watched_actions','video_p100_watched_actions','video_avg_time_watched_actions'];
+const av = (arr, t) => { const x = (arr||[]).find(a=>a.action_type===t); return x ? +x.value || 0 : 0; };
+const avSum = arr => (arr||[]).reduce((s,a)=>s+(+a.value||0), 0);
+function normRow(x, acc){
+  return {ad:x.ad_id, n:x.ad_name, acc:acc.id, camp:x.campaign_name, cid:x.campaign_id, set:x.adset_name, obj:x.objective,
+    cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0, cl:+x.inline_link_clicks||0,
+    cv:av(x.actions,CONV), v3:av(x.actions,'video_view'), th:avSum(x.video_thruplay_watched_actions),
+    p25:avSum(x.video_p25_watched_actions), p50:avSum(x.video_p50_watched_actions), p75:avSum(x.video_p75_watched_actions),
+    p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions)};
+}
+/* ---------- histórico salvo (IndexedDB): 1 registro por conta+dia ---------- */
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp ||= new Promise((res, rej) => {
+    const q = indexedDB.open('painel-criativos-hist', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('days');
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => {
+    const t = db.transaction('days', mode), st = t.objectStore('days'); const out = fn(st);
+    t.oncomplete = () => res(out && 'result' in out ? out.result : out); t.onerror = () => rej(t.error); }); };
+  return {
+    getMany: async keys => { const db = await open(); return new Promise((res, rej) => {
+      const t = db.transaction('days'), st = t.objectStore('days'), out = {};
+      keys.forEach(k => { const g = st.get(k); g.onsuccess = () => { if (g.result) out[k] = g.result; }; });
+      t.oncomplete = () => res(out); t.onerror = () => rej(t.error); }); },
+    putMany: obj => tx('readwrite', st => { for (const k in obj) st.put(obj[k], k); }),
+    clear: () => tx('readwrite', st => st.clear()),
+  };
+})();
+const RECENT_DAYS = 2;          // últimos dias sempre rebuscados (a Meta ainda ajusta os números)
+const RECENT_TTL = 20*60e3;     // e no máximo a cada 20 min
+function dayList(a, b){ const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; }
+function chunks(days){
+  const out = []; let cur = null;
+  for (const d of days){
+    if (cur && d === addDays(cur.end, 1) && daysBetween(cur.start, d) < 30) cur.end = d;
+    else { cur = {start:d, end:d}; out.push(cur); }
+  }
+  return out;
+}
+let histNoVideo = false;
+async function loadAccount(acc, fr, r, force, offline){
+  const token = SEC.tokens[acc.id], act = actId(acc);
+  const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
+  const keys = days.map(d => act + '|' + d);
+  const have = await IDB.getMany(keys).catch(() => ({}));
+  const need = days.filter(d => { const h = have[act + '|' + d];
+    if (!h) return true;
+    if (d === t) return force || Date.now() - h.at > RECENT_TTL;
+    if (d >= recentFrom) return Date.now() - h.at > RECENT_TTL;
+    return false; });
+  if (offline){
+    const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
+    const rk = `reach|${act}|${r.start}|${r.end}`;
+    return {at:Date.now(), rows, reach: MEM[rk]?.reach || {}, cached:true};
+  }
+  const parts = chunks(need);
+  for (let i = 0; i < parts.length; i++){
+    const c = parts[i];
+    setLoad(`${acc.label}: baixando ${br(c.start)} a ${br(c.end)} (${i+1}/${parts.length})${parts.length > 1 ? ' — histórico fica salvo, só baixa uma vez' : ''}…`);
+    const p = {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(histNoVideo ? [] : F_VID)].join(',')};
+    let daily;
+    try { daily = await gall(G(act+'/insights', p, token), acc.label); }
+    catch(e){
+      if (e.code!==100 || histNoVideo) throw e;
+      histNoVideo = true;
+      warns.push(`${acc.label}: a Meta recusou campos de vídeo (${e.raw}) — carregado sem retenção.`);
+      p.fields = F_BASE.join(','); daily = await gall(G(act+'/insights', p, token), acc.label);
+    }
+    const put = {}; const now = Date.now();
+    for (const d of dayList(c.start, c.end)) put[act + '|' + d] = {at:now, rows:[]};
+    for (const x of daily){ const row = normRow(x, acc); (put[act + '|' + row.d] ||= {at:now, rows:[]}).rows.push(row); }
+    await IDB.putMany(put).catch(() => note('Não deu pra salvar o histórico neste navegador — vai baixar de novo na próxima vez.'));
+    Object.assign(have, put);
+  }
+  const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
+  // alcance não soma entre dias → pedido separado do período, só para até 92 dias (e guardado na sessão)
+  let reach = {};
+  if (daysBetween(r.start, r.end) <= 92){
+    const rk = `reach|${act}|${r.start}|${r.end}`;
+    const fresh = MEM[rk] && (r.end < recentFrom || Date.now() - MEM[rk].at < RECENT_TTL);
+    if (fresh) reach = MEM[rk].reach;
+    else try {
+      const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:r.start, until:r.end}), limit:200, fields:'ad_id,reach'}, token), acc.label);
+      reach = Object.fromEntries(tot.map(t=>[t.ad_id, +t.reach||0])); MEM[rk] = {at:Date.now(), reach}; saveMem();
+    } catch(e){ warns.push(`${acc.label}: alcance/frequência indisponível agora (${e.message}).`); }
+  }
+  return {at:Date.now(), rows, reach};
+}
+/* status atual + miniatura: lote de 50 ids por chamada */
+/* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
+   no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
+const CAT_TTL = 30*60e3;
+async function loadAdMeta(acc, ids, force){
+  C._catAt ||= {}; if (C._catV !== 2){ C._catAt = {}; C._catV = 2; }
+  if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL) return;
+  const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
+  try {
+    setLoad(`${acc.label}: lendo anúncios (nome, status, miniatura)…`);
+    const list = await gall(G(act + '/ads', {fields:'id,name,effective_status,campaign{id,name,objective,effective_status,daily_budget,lifetime_budget},adset{id,daily_budget,lifetime_budget},creative{thumbnail_url,image_url}', limit:200}, token), acc.label);
+    for (const o of list){
+      const k = ckey(o.name);
+      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:o.campaign?.name || ADS[o.id]?.c || '', o:o.campaign?.objective || ADS[o.id]?.o || '',
+        st:o.effective_status, th:o.creative?.thumbnail_url || o.creative?.image_url || ADS[o.id]?.th || '', ts:now, miss:false,
+        cid:o.campaign?.id, cst:o.campaign?.effective_status, cb:+o.campaign?.daily_budget||0, cbl:+o.campaign?.lifetime_budget||0,
+        sid2:o.adset?.id, ab:+o.adset?.daily_budget||0, abl:+o.adset?.lifetime_budget||0};
+    }
+    C._catAt[acc.id] = now; saveC();
+  } catch(e){ warns.push(`${acc.label}: não deu pra ler status/miniaturas (${e.message}).`); }
+}
+/* source_id de venda que não está em nenhum catálogo: marca como desconhecido (sem chamadas extras à Meta) */
+async function resolveUnknown(accs){
+  const fr = DATA.fr, now = Date.now();
+  const sids = [...new Set(Object.values(SALES).filter(s=>s.d>=fr.start && s.d<=fr.end && s.sid).map(s=>s.sid))];
+  sids.filter(id => !ADS[id]).forEach(id => ADS[id] = {miss:true, ts:now});
+  saveAds();
+}
+
+/* ---------- Leona (via proxy somente leitura) ---------- */
+function proxyUrl(){
+  if (C.leona.proxy) return C.leona.proxy.replace(/\/$/,'');
+  const h = location.hostname;
+  return (h==='127.0.0.1' || h==='localhost' || location.protocol==='file:') ? 'http://127.0.0.1:8787/api/leona' : '/api/leona';
+}
+async function leona(params, ov){
+  const h = {}, tk = ov?.token ?? SEC.leona, pk = ov?.key ?? SEC.panelKey;
+  if (tk) h['x-leona-token'] = tk;
+  if (pk) h['x-painel-key'] = pk;
+  let r;
+  try { r = await fetch((ov?.url || proxyUrl()) + '?' + new URLSearchParams(params), {headers:h}); }
+  catch(e){ throw new Error('o proxy da Leona não respondeu — rode "node leona-proxy.js" na pasta do painel (ou use Importar vendas)'); }
+  const j = await r.json().catch(()=>({error:'resposta inválida do proxy'}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+function normSale(x, origin){
+  const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
+  const p = tzParts(dt);
+  return {id:String(x.id), v:+x.amount||0, cur:x.currency||'BRL', at, d:p.date, h:p.hour, w:p.wd, src:x.source||'',
+    sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api'};
+}
+const SDK = 'painel-criativos-sdone-v1';
+let SDONE = jget(SDK) || {};
+async function fetchSales(fr, force){
+  const t = tToday(), recentFrom = addDays(t, -1);
+  const key = `leona|${fr.start}|${fr.end}`;
+  if (!force && MEM[key] && Date.now() - MEM[key].at < RECENT_TTL) return;
+  const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || !SDONE[d]);
+  if (!miss.length) return;
+  const rs = miss[0], re = miss[miss.length-1];
+  const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
+  const all = [];
+  for (let page=1; page<=200; page++){
+    const j = await leona({op:'sales', ...q, page});
+    all.push(...j.sales); setLoad(`Leona: ${all.length} vendas…`);
+    if (!j.has_more) break;
+  }
+  for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.src==='api') delete SALES[id]; }
+  all.forEach(x => { const s = normSale(x,'api'); if (s && s.d>=rs && s.d<=re) SALES[s.id] = s; });
+  saveSales(); MEM[key] = {at:Date.now()}; saveMem();
+  for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
+}
+async function loadLeads(sales){
+  const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && !LEADS[n]))];
+  let i = 0, done = 0, fail = null;
+  const worker = async () => {
+    while (i < todo.length){
+      const n = todo[i++];
+      try { const r = await leona({op:'lead', number:n}); LEADS[n] = r.found ? {c:r.created_at, a:r.primeiro_anuncio, u:r.ultimo_anuncio, s:r.source_id} : {none:1}; }
+      catch(e){ fail = e; if (/token|proxy/i.test(e.message)) { i = todo.length; } }
+      setLoad(`Leona: contatos ${++done}/${todo.length}…`);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  saveLeads(); setLoad('');
+  if (fail && done < todo.length) throw fail;
+}
+
+/* ---------- importação CSV/JSON da Leona (plano C) ---------- */
+function parseCSV(txt){
+  const d = (txt.split('\n')[0].match(/;/g)||[]).length > (txt.split('\n')[0].match(/,/g)||[]).length ? ';' : ',';
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i=0; i<txt.length; i++){
+    const ch = txt[i];
+    if (q){ if (ch==='"'){ if (txt[i+1]==='"'){ cur+='"'; i++; } else q = false; } else cur += ch; }
+    else if (ch==='"') q = true;
+    else if (ch===d){ row.push(cur); cur=''; }
+    else if (ch==='\n' || ch==='\r'){ if (ch==='\r' && txt[i+1]==='\n') i++; row.push(cur); rows.push(row); row=[]; cur=''; }
+    else cur += ch;
+  }
+  if (cur || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r=>r.some(c=>c.trim()));
+}
+function parseDateBR(s){
+  s = String(s||'').trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return /[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : s.replace(' ','T') + (s.length>10?'':'T12:00') + '-03:00';
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ ,T]+(\d{1,2}):(\d{2}))?/.exec(s); if (!m) return null;
+  const y = m[3].length===2 ? '20'+m[3] : m[3];
+  return `${y}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}T${String(m[4]||'12').padStart(2,'0')}:${m[5]||'00'}:00-03:00`;
+}
+function importSales(text, filename){
+  let list = [];
+  if (/^\s*[\[{]/.test(text)){
+    const j = JSON.parse(text); list = Array.isArray(j) ? j : (j.sales || j.data || []);
+  } else {
+    const rows = parseCSV(text); const H = rows.shift().map(h=>h.trim().toLowerCase());
+    const col = re => H.findIndex(h=>re.test(h));
+    const ix = {id:col(/^(id|id da venda|sale.?id|venda id)$/), v:col(/^(amount|valor|valor total|total|preço|preco)/), at:col(/sold_?at|data|date|vendid/),
+      sid:col(/source_?id|an[uú]ncio|ad.?id|id do an/), src:col(/^(source|origem|fonte)$/), ln:col(/lead|telefone|whats|n[uú]mero|phone/), nm:col(/cliente|customer|nome/), pr:col(/produto|product/), cur:col(/currency|moeda/)};
+    if (ix.v<0 || ix.at<0) throw new Error('não encontrei as colunas de valor e data no arquivo');
+    list = rows.map(r => ({id:ix.id>=0?r[ix.id]:'', amount:num(r[ix.v]), sold_at:parseDateBR(r[ix.at]), source_id:ix.sid>=0?r[ix.sid]:'', source:ix.src>=0?r[ix.src]:'', lead_number:ix.ln>=0?r[ix.ln]:'', customer_name:ix.nm>=0?r[ix.nm]:'', product_name:ix.pr>=0?r[ix.pr]:'', currency:ix.cur>=0?r[ix.cur]:'BRL'}));
+  }
+  let add = 0, upd = 0;
+  list.forEach(x => {
+    if (!x.id) x.id = 'csv-' + [x.sold_at, x.lead_number, x.amount].join('|');
+    const s = normSale(x, 'csv'); if (!s || !(s.v>0)) return;
+    SALES[s.id] ? upd++ : add++; SALES[s.id] = s;
+  });
+  saveSales();
+  return {add, upd};
+}
+
+/* ---------- agregação ---------- */
+const zero = () => ({sp:0, im:0, cl:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
+function addM(t, x, brl){
+  t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
+  t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3;
+}
+const addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; };
+function met(t0, fs=1, fv=1){
+  const t = {...t0, sp:t0.sp*fs, sv:t0.sv*fv};
+  return {...t, cpm:t.im?t.sp/t.im*1000:null, ctr:t.im?t.cl/t.im:null, hook:t.im&&t.v3?t.v3/t.im:null, hold:t.im&&t.th?t.th/t.im:null,
+    r25:t.v3?t.p25/t.v3:null, r50:t.v3?t.p50/t.v3:null, r75:t.v3?t.p75/t.v3:null, r100:t.v3?t.p100/t.v3:null,
+    avgT:t.v3?t.atW/t.v3:null, freq:t.rc?t.im/t.rc:null, cpc:t.cv?t.sp/t.cv:null, c2s:t.cv?t.sn/t.cv:null,
+    tk:t.sn?t.sv/t.sn:null, lu:t.sv-t.sp, roi:t.sp?t.sv/t.sp:null, cpv:t.sn?t.sp/t.sn:null};
+}
+function attrib(s){
+  const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]);
+  if (lk) return {k:lk.k, l:lk.l, acc:null, ad:null, manual:true};
+  const a = ADS[s.sid];
+  if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:s.sid};
+  return null;
+}
+const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && (!C.product || s.pr===C.product));
+function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
+
+function compute(){
+  const {r, fr} = DATA; const iof = iofF();
+  const toBrl = x => x.cur==='BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+  const cr = {};
+  const getC = (key, label) => cr[key] ||= {key, label, ads:{}, days:{}, t:zero(), sales:[], accs:new Set()};
+  const rows = DATA.rows.filter(x => accInOffer(x.acc) && passCamp(x.camp));
+  // totais sem filtro de conta/objetivo (conciliação e ajuste)
+  let allSp = 0; rows.forEach(x => { if (x.d>=r.start && x.d<=r.end) allSp += toBrl(x); });
+  // ---- fatores por dia para bater com a planilha (lançamentos do painel = verdade) ----
+  const off0 = panelOffer(), entD = {};
+  if (off0) S.entries.forEach(e => { if (e.offerId===off0.id && e.date>=fr.start && e.date<=fr.end) entD[e.date] = e; });
+  const spD = {}, svD = {};
+  rows.forEach(x => { spD[x.d] = (spD[x.d]||0) + toBrl(x); });
+  salesIn(fr.start, fr.end).forEach(s => { if (attrib(s)) svD[s.d] = (svD[s.d]||0) + s.v; });
+  const fsD = {}, fvD = {};
+  const today0 = tToday();
+  if (C.adjust) for (const d in entD){
+    if (d === today0) continue; // dia em andamento: lançamento parcial
+    const e = entD[d];
+    if (spD[d] > 0 && e.inv > 0) fsD[d] = e.inv / spD[d];
+    if (svD[d] > 0 && e.fat > 0) fvD[d] = e.fat / svD[d];
+  }
+  const kS = d => fsD[d] || 1, kV = d => fvD[d] || 1;
+  for (const x of rows){
+    if (C.account!=='all' && x.acc!==C.account) continue;
+    if (!passObj(x.obj)) continue;
+    const kk = ckey(x.n), brl = toBrl(x) * kS(x.d), c = getC(kk.k, kk.l);
+    addM(c.days[x.d] ||= zero(), x, brl);
+    if (x.d>=r.start && x.d<=r.end){
+      addM(c.t, x, brl); c.accs.add(x.acc);
+      const a = c.ads[x.ad] ||= {ad:x.ad, n:x.n, acc:x.acc, camp:x.camp, cid:x.cid, obj:x.obj, t:zero(), sales:[]};
+      addM(a.t, x, brl);
+    }
+  }
+  for (const c of Object.values(cr)) for (const a of Object.values(c.ads)){ const rc = DATA.reach[a.ad] || 0; a.t.rc = rc; c.t.rc += rc; }
+  // vendas
+  const allSales = salesIn(fr.start, fr.end); const un = [], man = [];
+  let allSv = 0;
+  for (const s of allSales){
+    const inP = s.d>=r.start && s.d<=r.end; if (inP) allSv += s.v;
+    const at = attrib(s);
+    if (!at){ if (inP) un.push(s); continue; }
+    if (at.manual && inP) man.push(s);
+    if (C.account!=='all' && at.acc!==C.account) continue;
+    if (at.ad && ADS[at.ad] && (!passObj(ADS[at.ad].o) || ADS[at.ad].c && !passCamp(ADS[at.ad].c))) continue;
+    const sv = s.v * kV(s.d);
+    const c = getC(at.k, at.l), dd = c.days[s.d] ||= zero(); dd.sn++; dd.sv += sv;
+    if (!inP) continue;
+    c.t.sn++; c.t.sv += sv; c.sales.push(s);
+    if (at.ad){
+      const a = c.ads[at.ad] ||= {ad:at.ad, n:ADS[at.ad]?.n||at.ad, acc:at.acc, camp:ADS[at.ad]?.c||'', obj:ADS[at.ad]?.o, t:zero(), sales:[]};
+      a.t.sn++; a.t.sv += sv; a.sales.push(s); if (at.acc) c.accs.add(at.acc);
+    }
+  }
+  // ajuste aos valores lançados (opcional)
+  const off = panelOffer(), ent = off ? S.entries.filter(e=>e.offerId===off.id && e.date>=r.start && e.date<=r.end) : [];
+  const pInv = ent.reduce((s,e)=>s+e.inv,0), pFat = ent.reduce((s,e)=>s+e.fat,0);
+  const fs = 1, fv = 1; // o ajuste agora é feito dia a dia (fsD/fvD) acima
+  // totais "reais" do período: planilha nos dias lançados, Meta/Leona nos dias sem lançamento
+  let realInv = 0, realFat = 0, daysPlan = 0, daysAuto = 0;
+  for (let d = r.start; d <= r.end; d = addDays(d, 1)){
+    const e = entD[d], aInv = spD[d] || 0, aFat = salesIn(d, d).reduce((a, s) => a + s.v, 0);
+    if (e && d === today0){ realInv += Math.max(e.inv, aInv); realFat += Math.max(e.fat, aFat); daysPlan++; }
+    else if (e){ realInv += e.inv; realFat += e.fat; daysPlan++; }
+    else { realInv += aInv; realFat += aFat; daysAuto++; }
+  }
+  // lista final
+  let list = Object.values(cr).filter(c => c.t.im>0 || c.t.sp>0 || c.t.sn>0);
+  if (C.status==='active') list = list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st==='ACTIVE'));
+  if (C.status==='paused') list = list.filter(c => !Object.keys(c.ads).some(id => ADS[id]?.st==='ACTIVE'));
+  list.forEach(c => {
+    c.m = met(c.t, fs, fv);
+    c.l3 = met(sumDays(c, addDays(r.end,-2), r.end), fs, fv);
+    c.p3 = met(sumDays(c, addDays(r.end,-5), addDays(r.end,-3)), fs, fv);
+    c.bf = met(sumDays(c, fr.start, addDays(r.end,-3)), fs, fv);
+    c.cls = classify(c);
+    c.thumb = Object.keys(c.ads).map(id=>ADS[id]?.th).find(Boolean) || '';
+  });
+  return {list, un, man, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
+}
+
+/* ---------- classificação ---------- */
+const CLS = {cortar:['🔴','Cortar',0], fadiga:['🟠','Fadiga',1], escalar:['🟢','Escalar',2], observar:['🟡','Observar',3], aquecendo:['🔵','Aquecendo',4]};
+function classify(c){
+  const R = C.rules, m = c.m;
+  if (m.sp >= R.cortarGasto && m.sn===0) return ['cortar', `${M0(m.sp)} sem venda`];
+  if (ok(c.bf.roi) && c.bf.roi >= R.fadigaRoiBom){
+    const a = c.l3, b = c.p3, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
+    if (drop >= R.fadigaCtrQueda/100 && ok(m.freq) && m.freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(m.freq)}`];
+    if (a.sp > 0 && (a.roi||0) < R.fadigaRoi3d) return ['fadiga', `ROI 3d ${X(a.roi||0)}`];
+  }
+  if (ok(m.roi) && m.roi >= R.escalarRoi && m.sn >= R.escalarVendas) return ['escalar', `ROI ${X(m.roi)} · ${m.sn} vendas`];
+  if (m.sp < R.cortarGasto && m.sn===0) return ['aquecendo', `${M0(m.sp)} gastos`];
+  return ['observar', ok(m.roi) ? `ROI ${X(m.roi)}` : `${m.sn} venda(s)`];
+}
+function grade(k, v){
+  const L = C.limits[k]; if (!L || !ok(v)) return '';
+  const pc = ['hook','hold','ctr','c2s'].includes(k), lower = ['cpc','cpv'].includes(k);
+  const val = pc ? v*100 : v;
+  if (lower) return val<=L[0] ? 'g-good' : val<=L[1] ? 'g-ok' : 'g-bad';
+  return val>=L[0] ? 'g-good' : val>=L[1] ? 'g-ok' : 'g-bad';
+}
+
+/* ---------- estado de tela ---------- */
+let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
+function setLoad(t){ const el = $c('#crLoad'); if (!el) return; el.classList.toggle('on', !!t); el.querySelector('span').textContent = t || ''; }
+function note(t){ warns.push(t); renderAlert(); }
+
+async function refresh(force){
+  if (busy) return; busy = true; warns = []; errs = []; const t0 = performance.now();
+  const r = crRange(), fr = fetchRange(r);
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
+  // 1) mostra na hora o que já está salvo
+  try {
+    const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
+    const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
+    if (rows.length || salesIn(fr.start, fr.end).length){ DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true}; render(); }
+  } catch(_) {}
+  setLoad('Atualizando…'); renderAlert();
+  try {
+    await fetchFx(false); await fetchFxDaily(fr.start, fr.end);
+    if (!accs.length) errs.push(['Meta', 'nenhuma conta com ID e token — abra Configurações']);
+    else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
+    const rows = [], reach = {};
+    // 2) busca só o que falta (normalmente hoje e ontem) — Meta e Leona ao mesmo tempo
+    const salesP = fetchSales(fr, force).catch(e => { errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
+    const catFresh = a => Date.now() - ((C._catAt||{})[a.id] || 0) < 3*60e3;
+    const catP = Promise.all(accs.map(a => loadAdMeta(a, null, force === true && !catFresh(a)).catch(()=>{})));
+    const res = await Promise.allSettled(accs.map(a => loadAccount(a, fr, r, force)));
+    res.forEach((x,i) => {
+      if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
+      else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
+    });
+    rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
+    await Promise.all([salesP, catP]);
+    saveAds();
+    DATA = {rows, reach, r, fr, at:Date.now()};
+    await resolveUnknown(accs).catch(()=>{});
+  } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
+  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+}
+
+/* ---------- render ---------- */
+function shell(){
+  const v = $c('#vCriativos');
+  v.innerHTML = `
+  <div class="top">
+    <div class="chips" id="crAccChips"></div>
+    <div class="top-r">
+      <div class="seg" id="crPerSeg"></div>
+      <button class="ico-b" id="crRefresh" title="Atualizar agora"><span class="rf">⟳</span><span id="crUpd"></span></button>
+      <button class="ico-b" id="crCfgBtn" title="Configurações (tokens, câmbio, regras)">⚙</button>
+    </div>
+  </div>
+  <div class="cr-custom" id="crCustom"><input type="date" id="crCs" aria-label="Início"><span class="ter">→</span><input type="date" id="crCe" aria-label="Fim"></div>
+  <div class="cr-load" id="crLoad"><i class="spin"></i><span></span></div>
+  <div class="cr-alert" id="crAlert"></div>
+  <div class="kpis" id="crKpis"></div>
+  <div class="stats" id="crStrip"></div>
+  <div class="ut">
+    <div class="ut-tabs" id="crLevel"></div>
+    <div class="ut-box">
+      <div class="ut-tool">
+        <div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas">⚙</button><div class="cols-box" id="crColsBox"></div></div>
+        <span class="ut-badge" id="crUnBadge"></span>
+        <div class="cx-sp"></div>
+        <label class="ut-f in"><span id="crQLbl">Nome</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
+        <label class="ut-f in"><span id="crStaLbl">Status</span><select id="crStaSel"></select></label>
+        <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
+      </div>
+      <div class="mgr-tw" id="crTable"></div>
+      <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span><span class="cx-sp"></span><span><i class="sdot escalar"></i>escalar</span><span><i class="sdot observar"></i>observar</span><span><i class="sdot fadiga"></i>fadiga</span><span><i class="sdot cortar"></i>cortar</span><span><i class="sdot aquecendo"></i>aquecendo</span></div>
+    </div>
+  </div>
+  <details class="card cx-more" id="crConcW"><summary><span>Conferência com a planilha</span><span class="ter" id="crConcSum"></span></summary>
+    <div class="conc" id="crConc"></div>
+    <label class="cr-tog" style="margin-top:10px" title="Distribui o gasto e o faturamento lançados na planilha entre os criativos, dia a dia, proporcional ao que foi rastreado"><input type="checkbox" id="crAdj"> Ajustar tabela à planilha (dias já fechados)</label></details>
+  <details class="card cx-more" id="crUnW"><summary><span>Vendas não trackeadas</span><span class="ter" id="crUnSum"></span></summary><div id="crUn"></div></details>
+  <details class="card cx-more" id="crHeatW"><summary><span>Vendas por dia da semana × hora</span></summary><div id="crHeat"></div></details>`;
+  const conf = document.getElementById('vConf');
+  if (conf) ['#crConcW', '#crUnW', '#crHeatW'].forEach(id => { const el = $c(id); if (el) conf.appendChild(el); });
+  wire();
+  const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); render(); });
+  ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
+  $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); refresh(false); });
+  $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; C.account = b.dataset.a; saveC(); render(); });
+  let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
+  $c('#crUnBadge').addEventListener('click', () => { const d = $c('#crUnW'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); });
+  ['#crConcW', '#crUnW'].forEach(id => { const d = $c(id); if (d) d.open = true; });
+}
+const optHTML = (items, cur, pre) => items.map(([k,l]) => `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(pre && k==='all' ? pre : l)}</option>`).join('');
+const ago = t => { const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : hhmm(new Date(t)); };
+function segHTML(items, cur, attr){ return items.map(([k,l]) => `<button class="${cur===k?'on':''}" data-${attr}="${k}">${esc(l)}</button>`).join(''); }
+
+function render(){
+  if (!$c('#crKpis')) shell();
+  $c('#crPerSeg').innerHTML = PER.map(([k,l]) => `<button data-p="${k}" class="${C.period===k?'on':''}">${esc(l)}</button>`).join('');
+  $c('#crCustom').classList.toggle('on', C.period==='custom');
+  const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
+  $c('#crProdSel').innerHTML = optHTML([['', 'Qualquer'], ...prods.map(p=>[p,p])], C.product || '');
+  if (document.activeElement !== $c('#crQ')) $c('#crQ').value = C.q || '';
+  $c('#crCs').value = C.custom.start || ''; $c('#crCe').value = C.custom.end || '';
+  const dotc = ['#60a5fa','#4ade80','#fbbf24','#f472b6','#a78bfa'];
+  $c('#crAccChips').innerHTML = `<button class="chip ${C.account==='all'?'on':''}" data-a="all">Todas as contas</button>` +
+    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
+  $c('#crStaSel').innerHTML = optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status);
+  $c('#crAdj').checked = !!C.adjust;
+  $c('#crUpd').textContent = DATA ? ago(DATA.at) : '';
+  C.objective = 'all';
+  $c('#crRefresh').title = 'Atualizar agora' + (C.fx.rate ? ` · câmbio do dia US$ 1 = R$ ${D2(rateFor(tToday()))}${+C.fx.iof ? ' + ' + D2(+C.fx.iof) + '% IOF' : ''}` : '');
+  renderAlert();
+  if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
+  VIEW = compute();
+  renderKpis(); renderConc(); renderTable(); renderUn(); renderHeat(); renderResumo();
+  if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
+}
+function renderAlert(){
+  const el = $c('#crAlert'); if (!el) return;
+  const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
+  const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
+  el.innerHTML = e + w; el.className = 'cr-alert' + (e||w ? ' on' : '') + (e ? ' err' : '');
+}
+function renderKpis(){
+  const L = VIEW.list, T = L.reduce((t,c)=>addT(t, {...c.m, sp:c.m.sp, sv:c.m.sv}), zero());
+  const tm = met({...T, sp:T.sp, sv:T.sv});
+  const unV = VIEW.un.reduce((s,x)=>s+x.v,0);
+  const noFilter = C.account==='all' && C.objective==='all' && C.status==='all' && !C.product && !(C.q||'').trim();
+  const V = VIEW, inv = noFilter ? V.realInv : tm.sp, fat = noFilter ? V.realFat : tm.sv, lu = fat - inv, roi = inv ? fat/inv : null;
+  const onlyToday = DATA.r.start === tToday() && DATA.r.end === tToday();
+  const src = !noFilter ? 'só o filtrado' : onlyToday ? 'ao vivo (Meta + Leona)' : V.daysAuto === 0 ? 'planilha' : V.daysPlan === 0 ? 'automático (sem lançamento)' : `planilha + ${V.daysAuto} dia(s) automático`;
+  const cur = v => { const t = M(v); return t.replace(/^(-?)R\$\s?/, '$1<span class="cur">R$</span> '); };
+  const K = [
+    ['Lucro', cur(lu), sgn(lu), `<span class="ter">${src}</span>`, 'hero ' + (lu >= 0 ? 'is-pos' : 'is-neg')],
+    ['Faturamento', cur(fat), '', `<span class="ter">${I(tm.sn)} vendas rastreadas</span>`, ''],
+    ['Gasto', cur(inv), '', `<span class="ter">Meta Ads</span>`, ''],
+    ['ROI', ok(roi) ? roi.toFixed(2).replace('.',',') + 'x' : '—', roi>=1?'pos':ok(roi)?'neg':'', `<span class="ter">CPA ${M(tm.cpv)}</span>`, ''],
+  ];
+  $c('#crKpis').innerHTML = K.map(([t,v,c,d,k]) => `<div class="card kpi ${k}"><small>${t}</small><div class="v ${c}">${v}</div><div class="d">${d}</div></div>`).join('');
+  const S2 = [['Conversas', I(tm.cv), 'iniciadas no WhatsApp'], ['Custo / conversa', M(tm.cpc), ''], ['Conversa → venda', P(tm.c2s), ''],
+    ['Hook', P(tm.hook), 'views 3s ÷ impressões'], ['CTR', P(tm.ctr,2), 'cliques no link'], ['CPM', M(tm.cpm), '']];
+  $c('#crStrip').innerHTML = S2.map(([t,v,s]) => `<div class="card stat"><small>${t}</small><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+}
+function renderConc(){
+  const V = VIEW, off = panelOffer(), nm = esc(off?.name || C.offer.panelName);
+  const row = (a,b) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
+  const diff = (meta, lanc) => {
+    if (!V.ent) return `<div class="row diff"><span>Diferença</span><span class="ter">sem lançamento no período</span></div>`;
+    const d = meta - lanc, p = lanc ? d/lanc : null;
+    const cl = Math.abs(p||0) <= .03 ? 'pos' : Math.abs(p||0) <= .1 ? 'g-ok' : 'neg';
+    return `<div class="row diff"><span>Diferença (fonte − lançado)</span><span class="${cl}">${d>=0?'+':''}${M(d)} · ${p==null?'—':(p>=0?'+':'')+P(p)}</span></div>`;
+  };
+  const unV = V.un.reduce((s,x)=>s+x.v,0);
+  const pc = (a, b) => b ? ((a-b)/b) : null;
+  const di = pc(V.allSp, V.pInv), df = pc(V.allSv, V.pFat);
+  $c('#crConcSum').textContent = V.ent ? `gasto ${di==null?'—':(di>=0?'+':'')+P(di)} · faturamento ${df==null?'—':(df>=0?'+':'')+P(df)} vs. lançado` : 'sem lançamento no período';
+  $c('#crConc').innerHTML = `
+    <div class="card"><h4>Conciliação · Investido (${nm})</h4>
+      ${row('Lançado no painel <span class="ter">(referência)</span>', M(V.pInv))}
+      ${row(`Gasto Meta convertido <span class="ter">(todas as contas${C.offer.campInclude||C.offer.campExclude?', filtro de campanha':''})</span>`, M(V.allSp))}
+      ${diff(V.allSp, V.pInv)}</div>
+    <div class="card"><h4>Conciliação · Faturamento (${nm})</h4>
+      ${row('Lançado no painel <span class="ter">(referência)</span>', M(V.pFat))}
+      ${row('Leona — todas as vendas do período', M(V.allSv))}
+      ${row('<span class="ter">· atribuídas / sem atribuição</span>', `${M(V.allSv-unV)} / ${M(unV)}`)}
+      ${diff(V.allSv, V.pFat)}</div>`;
+}
+
+/* ---------- Resumo: blocos que dependem de Meta + Leona ---------- */
+function renderResumo(){
+  const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
+  const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
+  const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
+  if (box('rsSub')) box('rsSub').textContent = `${per} · totais da planilha; funil e criativos da oferta X1 CRO (Meta + Leona)`;
+  // funil
+  const steps = [['Impressões', T.im], ['Cliques no link', T.cl], ['Conversas no WhatsApp', T.cv], ['Vendas rastreadas', T.sn]];
+  const mx = Math.max(1, T.im);
+  const rate = (a, b) => a ? P(b / a, a > 1000 ? 2 : 1) : '—';
+  box('rsFunnel').innerHTML = `<h3>Funil do período</h3><p class="rs-note">onde a venda se perde: anúncio, conversa ou pagamento</p>
+    <div class="fun">${steps.map(([l,v],i) => `<div class="fun-r"><div class="fun-l"><span>${l}</span><b>${I(v)}</b></div>
+      <div class="fun-b"><i style="width:${Math.max(2, Math.sqrt(v / mx) * 100)}%"></i></div>
+      ${i ? `<small>${rate(steps[i-1][1], v)} da etapa anterior</small>` : `<small>CPM ${M(m.cpm)}</small>`}</div>`).join('')}</div>
+    <div class="rs-kv"><span>Custo por conversa</span><b>${M(m.cpc)}</b><span>Custo por venda</span><b>${M(m.cpv)}</b></div>`;
+  // vendas por hora
+  const list = salesIn(r.start, r.end), hrs = Array(24).fill(0), hv = Array(24).fill(0);
+  list.forEach(s => { hrs[s.h]++; hv[s.h] += s.v; });
+  const hm = Math.max(1, ...hrs), best = hrs.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]).map(x=>`${x[1]}h`);
+  const nowH = tzParts(new Date()).hour, isToday = r.end === tToday();
+  box('rsHours').innerHTML = `<h3>Vendas por hora</h3><p class="rs-note">${list.length ? `picos: ${best.join(', ')}` : 'sem vendas no período'}</p>
+    <div class="hrs">${hrs.map((v,i) => `<div class="hr${isToday && i===nowH ? ' now' : ''}" title="${i}h: ${v} venda(s) · ${M(hv[i])}"><i style="height:${v ? Math.max(6, v / hm * 100) : 0}%"></i></div>`).join('')}</div>
+    <div class="hrs-x"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>`;
+  // saúde do rastreio
+  const pf = VIEW.pFat, ps = VIEW.pInv, cov = pf ? VIEW.allSv / pf : null, sp = ps ? VIEW.allSp / ps : null;
+  const tone = v => !ok(v) ? '' : v >= .95 ? 'pos' : v >= .85 ? 'g-ok' : 'neg';
+  box('rsHealth').innerHTML = `<h3>Confiabilidade dos números</h3><p class="rs-note">quanto do lançado a Meta e a Leona conseguem explicar</p>
+    <div class="hl"><div><small>Faturamento rastreado pela Leona</small><b class="${tone(cov)}">${ok(cov) ? P(Math.min(cov, 9.99), 0) : '—'}</b><span class="ter">${M(VIEW.allSv)} de ${M(pf)} lançados</span></div>
+    <div><small>Gasto da Meta × lançado</small><b class="${sp && Math.abs(sp-1) <= .05 ? 'pos' : 'g-ok'}">${ok(sp) ? P(sp, 0) : '—'}</b><span class="ter">${M(VIEW.allSp)} na Meta · ${M(ps)} lançados</span></div>
+    <div><small>Vendas sem criativo</small><b class="${VIEW.un.length ? 'neg' : 'pos'}">${VIEW.un.length}</b><span class="ter">${VIEW.un.length ? M(VIEW.un.reduce((s,x)=>s+x.v,0)) + ' a conferir' : 'tudo ligado a um anúncio'}</span></div></div>`;
+  // melhores criativos e pedidos de corte
+  const top = [...VIEW.list].filter(x => x.m.sn > 0).sort((a,b) => b.m.lu - a.m.lu).slice(0, 5);
+  const row = (x, right) => `<button class="rk" data-rsgo="${esc(x.key)}"><span class="thumb" style="${x.thumb?`background-image:url('${esc(x.thumb)}')`:''}"></span><span class="rk-n"><b>${esc(x.label)}</b><small><span class="pill ${x.cls[0]}">${CLS[x.cls[0]][1]}</span> ${esc(x.cls[1])}</small></span>${right}</button>`;
+  box('rsTop').innerHTML = `<h3>Criativos que mais lucraram</h3><p class="rs-note">lucro rastreado no período</p>` +
+    (top.length ? top.map(x => row(x, `<span class="rk-v"><b class="${sgn(x.m.lu)}">${M(x.m.lu)}</b><small>ROI ${X(x.m.roi)} · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhuma venda rastreada no período.</div>');
+  const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => ADS[id]?.st === 'ACTIVE')).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
+  box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">ativos sem venda ou perdendo força (regras em Configurações)</p>` +
+    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.m.sp)}</b><small>gasto · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
+}
+
+/* ---------- tabela estilo gerenciador: nível, colunas escolhíveis, total ---------- */
+const NA = '<span class="na">N/A</span>';
+const nz = f => v => ok(v) ? f(v) : NA;
+const COLS = [
+  {k:'bud', t:'Orçamento', h:'orçamento da campanha (CBO) ou soma dos conjuntos, convertido para R$ pela cotação de hoje'},
+  {k:'sp', t:'Gastos', f:nz(M)},
+  {k:'sn', t:'Vendas', f:nz(I)},
+  {k:'sv', t:'Faturamento', f:nz(M), h:'vendas ligadas ao anúncio'},
+  {k:'lu', t:'Lucro', f:nz(M), cls:sgn, h:'faturamento − gastos'},
+  {k:'roi', t:'ROI', f:v=>ok(v)?v.toFixed(2).replace('.',','):NA, h:'faturamento ÷ gastos'},
+  {k:'cpv', t:'CPA', f:nz(M), h:'custo por venda'},
+  {k:'cl', t:'Cliques', h:'cliques no link'},
+  {k:'cpcl', t:'CPC', f:nz(M), h:'gastos ÷ cliques no link'},
+  {k:'ctr', t:'CTR', f:nz(v=>P(v,2)), h:'cliques no link ÷ impressões'},
+  {k:'cpc', t:'Custo / Conversa', f:nz(M), h:'gastos ÷ conversas iniciadas'},
+  {k:'cpm', t:'CPM', f:nz(M), h:'custo por mil impressões'},
+  {k:'hook', t:'Hook', f:nz(v=>P(v,2)), h:'views de 3s ÷ impressões'},
+  {k:'cv', t:'Conversas', f:nz(I), h:'conversas iniciadas no WhatsApp'},
+  {k:'c2s', t:'Conversa → Venda', f:nz(P)},
+  {k:'hold', t:'Hold', f:nz(v=>P(v,2)), h:'ThruPlay ÷ impressões'},
+  {k:'tk', t:'Ticket Médio', f:nz(M)},
+  {k:'im', t:'Impressões', f:nz(I)},
+  {k:'freq', t:'Frequência', f:nz(D2), h:'impressões ÷ alcance do período'},
+  {k:'avgT', t:'Tempo Médio Vídeo', f:nz(SECS)},
+  {k:'r25', t:'Retenção 25/50/75/100', h:'% das views de 3s que chegaram a 25/50/75/100% do vídeo'},
+  {k:'accs', t:'Conta'},
+];
+const DEF_COLS = ['bud','sp','sn','sv','lu','roi','cpv','cl','cpcl','ctr','cpc','cpm','hook'];
+const LEVELS = [['cre','Criativos'],['camp','Campanhas'],['ad','Anúncios']];
+const visCols = () => { const ks = (C.cols && C.cols.length ? C.cols : DEF_COLS).filter(k => COLS.some(c=>c.k===k)); return ks.map(k => COLS.find(c=>c.k===k)); };
+const money0 = v => M(v/100 * (rateFor(tToday()) || 0) * iofF()); // orçamento vem em centavos de dólar → R$ do dia
+function budgetOf(adIds){
+  const camp = {}, sets = {};
+  const anyAct = adIds.some(id => ADS[id]?.cst === 'ACTIVE');
+  for (const id of adIds){ const a = ADS[id]; if (!a) continue; if (anyAct && a.cst !== 'ACTIVE') continue;
+    if (a.cid && (a.cb || a.cbl)) camp[a.cid] = a.cb ? [a.cb,'Diário'] : [a.cbl,'Total'];
+    else if (a.sid2 && (a.ab || a.abl)) sets[a.sid2] = a.ab ? [a.ab,'Diário'] : [a.abl,'Total']; }
+  const all = [...Object.values(camp), ...Object.values(sets)]; if (!all.length) return null;
+  const v = all.reduce((s,[x])=>s+x, 0), kind = all.every(([,k])=>k==='Diário') ? 'Diário' : all.every(([,k])=>k==='Total') ? 'Total' : 'Misto';
+  return {v, kind};
+}
+function cellsFor(m, cols, r, isSub){
+  return cols.map(col => {
+    if (col.k==='r25') return `<td>${ok(m.r25) ? [m.r25,m.r50,m.r75,m.r100].map(v=>ok(v)?Math.round(v*100):'—').join(' / ') : NA}</td>`;
+    if (col.k==='accs') return `<td>${r?.accs || NA}</td>`;
+    if (col.k==='bud'){ const b = r?.bud; return `<td class="bud">${b ? `${money0(b.v)}${b.kind ? `<small>${b.kind}</small>` : ''}` : NA}</td>`; }
+    if (col.k==='cl') return `<td>${m.cl ? I(m.cl) : (m.im ? '0' : NA)}</td>`;
+    const v = col.k==='cpcl' ? (m.cl ? m.sp/m.cl : null) : (col.k==='cpv' && !(m.sp>0)) ? null : m[col.k];
+    const cl = (col.cls && !isSub && ok(v) && Math.abs(v) >= 0.005) ? col.cls(v) : '';
+    return `<td class="${cl}">${col.f(v)}</td>`;
+  }).join('');
+}
+function levelRows(){
+  const {fs, fv} = VIEW, lv = C.level || 'camp';
+  let out;
+  if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
+    active:Object.keys(c.ads).some(id=>ADS[id]?.st==='ACTIVE'), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c}));
+  else {
+    const g = {};
+    for (const c of VIEW.list) for (const a of Object.values(c.ads)){
+      const key = lv === 'ad' ? a.ad : (ADS[a.ad]?.cid || a.cid || ((a.acc||'') + '|' + (a.camp || '(sem campanha)')));
+      const o = g[key] ||= {key, kind:lv, name: lv==='ad' ? a.n : (a.camp || '(sem campanha)'), thumb:ADS[a.ad]?.th||'', t:zero(), accs:new Set(), act:false, ids:[]};
+      addT(o.t, a.t); if (a.acc) o.accs.add(accLabel(a.acc)); o.ids.push(a.ad);
+      if (lv==='ad' ? ADS[a.ad]?.st==='ACTIVE' : (ADS[a.ad]?.cst ? ADS[a.ad].cst==='ACTIVE' : ADS[a.ad]?.st==='ACTIVE')) o.act = true;
+      if (!o.thumb) o.thumb = ADS[a.ad]?.th || '';
+    }
+    for (const id in ADS){
+      const a = ADS[id]; if (!a || a.miss || !(lv==='ad' ? a.st==='ACTIVE' : a.cst==='ACTIVE') || !a.a || !accInOffer(a.a)) continue;
+      if (C.account !== 'all' && a.a !== C.account) continue;
+      const key = lv === 'ad' ? id : (a.cid || (a.a + '|' + (a.c || '(sem campanha)')));
+      if (!g[key]) g[key] = {key, kind:lv, name: lv==='ad' ? a.n : (a.c || '(sem campanha)'), thumb:a.th||'', t:zero(), accs:new Set([accLabel(a.a)]), act:true, ids:[id], idle:true};
+      else if (!g[key].ids.includes(id)) g[key].ids.push(id);
+    }
+    out = Object.values(g).filter(o => o.t.sp>0 || o.t.sn>0 || o.idle).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:budgetOf(o.ids)}));
+    if (C.status==='active') out = out.filter(o => o.active);
+    if (C.status==='paused') out = out.filter(o => !o.active);
+  }
+  const q = (C.q||'').trim().toLowerCase();
+  if (q) out = out.filter(o => o.name.toLowerCase().includes(q));
+  return out;
+}
+function renderTable(){
+  const lv = C.level || 'camp', cols = visCols();
+  if (!C.sort || (!COLS.some(c=>c.k===C.sort.k) && !['name','st'].includes(C.sort.k))) C.sort = {k:'lu', dir:-1};
+  const {k, dir} = C.sort;
+  const L = levelRows();
+  const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.cls ? CLS[r.cls[0]][2] : (r.active?0:1)) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
+  L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
+  const nm = {cre:'criativo', camp:'campanha', ad:'anúncio'}[lv], NMU = {cre:'CRIATIVO', camp:'CAMPANHA', ad:'ANÚNCIO'}[lv];
+  $c('#crCount').textContent = `${L.length} ${nm}${L.length===1?'':'s'}`;
+  $c('#crAdjNote').textContent = C.adjust && VIEW.adjDays ? '· valores ajustados à planilha nos dias fechados (estimativa)' : '· valores rastreados (Meta + Leona) · o total real está no Resumo';
+  $c('#crQLbl').textContent = {cre:'Nome do Criativo', camp:'Nome da Campanha', ad:'Nome do Anúncio'}[lv];
+  $c('#crStaLbl').textContent = {cre:'Status do Criativo', camp:'Status da Campanha', ad:'Status do Anúncio'}[lv];
+  $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('');
+  const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
+  if (!L.length){
+    $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
+    return;
+  }
+  const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
+  const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
+  const th = `<th class="stc" data-csort="st">STATUS${arrow('st')}</th><th class="nm" data-csort="name">${NMU}${arrow('name')}</th>` +
+    cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t.toUpperCase()}${info(c)}${arrow(c.k)}</th>`).join('');
+  const body = L.map(r => {
+    const ex = r.kind==='cre' && expanded.has(r.key);
+    const st = r.cls ? `<span class="pill ${r.cls[0]}" title="${esc(r.cls[1])}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
+    let h = `<tr class="cr-row" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
+      <td class="stc">${st}</td>
+      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind!=='camp' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
+    if (ex) h += subRows(r.c, cols);
+    return h;
+  }).join('');
+  const T = zero(); L.forEach(r => addT(T, r.kind==='cre' ? r.c.t : r.t));
+  const tb = L.reduce((a,r)=> r.bud ? a + r.bud.v : a, 0);
+  const foot = `<tr class="tot"><td class="stc">N/A</td><td class="nm">${L.length} ${NMU}${L.length===1?'':'S'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
+  $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+}
+function openCols(keep){
+  const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);
+  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r"><label class="cr-tog"><input type="checkbox" data-colk="${k}" ${on?'checked':''}> ${c.t}</label>${on ? `<span class="col-mv"><button data-colmv="${k}|-1" title="subir">▲</button><button data-colmv="${k}|1" title="descer">▼</button></span>` : ''}</div>`; };
+  $c('#crColsBox').innerHTML = `<div class="cols-h"><b>Personalizar colunas</b><button class="lnk" data-coldef>padrão</button></div>` +
+    vis.map(k => row(k, true)).join('') + (rest.length ? `<div class="cols-sep">Ocultas</div>` + rest.map(k => row(k, false)).join('') : '');
+  if (!keep) $c('#crColsBox').classList.toggle('on');
+}
+function groupByAcc(c){
+  const g = {};
+  Object.values(c.ads).forEach(a => { const k = a.acc || '—'; addT(g[k] ||= zero(), a.t); });
+  return g;
+}
+function subRows(c, cols){
+  const {fs, fv} = VIEW; let h = '';
+  const g = groupByAcc(c);
+  Object.entries(g).sort().forEach(([acc, t]) => {
+    h += `<tr class="sub"><td class="stc"></td><td class="nm"><b>${esc(accLabel(acc))}</b> · conta</td>${cellsFor(met(t,fs,fv), cols, {accs:accLabel(acc)}, true)}</tr>`;
+  });
+  Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).forEach(a => {
+    const st = ADS[a.ad]?.st;
+    h += `<tr class="sub"><td class="stc"><span class="pill ${st==='ACTIVE'?'on':'off'}">${st==='ACTIVE'?'Ativo':'Pausado'}</span></td><td class="nm" title="${esc(a.camp)}">${esc(a.n)}<small class="ter" style="display:block">${esc(a.camp||'')}</small></td>${cellsFor(met(a.t,fs,fv), cols, {accs:accLabel(a.acc), bud:budgetOf([a.ad])}, true)}</tr>`;
+  });
+  const man = c.sales.filter(s=>attrib(s)?.manual);
+  if (man.length) h += `<tr class="sub"><td class="stc"></td><td class="nm">vínculo manual</td><td colspan="${cols.length}" style="text-align:left">${man.length} venda(s) · ${M(man.reduce((s,x)=>s+x.v,0))}</td></tr>`;
+  return h;
+}
+
+/* sem atribuição */
+function creativeOptions(){
+  const m = {};
+  Object.values(ADS).forEach(a => { if (a.k) m[a.k] = a.l; });
+  VIEW.list.forEach(c => m[c.key] = c.label);
+  return Object.entries(m).sort((a,b)=>a[1].localeCompare(b[1], 'pt-BR', {numeric:true}));
+}
+function renderUn(){
+  const U = [...VIEW.un].sort((a,b)=>a.at<b.at?1:-1), MAN = [...VIEW.man].sort((a,b)=>a.at<b.at?1:-1);
+  const box = $c('#crUn');
+  $c('#crUnSum').textContent = U.length ? `${U.length} venda(s) · ${M0(U.reduce((s,x)=>s+x.v,0))}` : 'nenhuma';
+  if (!U.length && !MAN.length){ box.innerHTML = `<h3>Sem atribuição</h3><div class="empty" style="padding:20px">Todas as vendas do período estão ligadas a um criativo.</div>`; return; }
+  const opts = creativeOptions().map(([k,l]) => `<option value="${esc(k)}">${esc(l)}</option>`).join('');
+  const sug = s => {
+    const L = LEADS[s.ln]; if (!L || L.none) return '';
+    const id = [L.u, L.a, L.s].find(x => x && x!==s.sid && ADS[x]?.k);
+    return id ? `<span class="sug" data-csug="${esc(s.id)}" data-k="${esc(ADS[id].k)}" data-l="${esc(ADS[id].l)}" title="Anúncio registrado no contato da Leona">usar ${esc(ADS[id].l)}?</span>` : '';
+  };
+  const row = (s, linked) => `<tr><td>${brShort(s.d)} <span class="ter">${String(s.h).padStart(2,'0')}h</span></td><td>${M(s.v)}</td><td style="text-align:left">${esc(s.nm||'—')}</td><td><code class="ter">${esc(s.sid||'—')}</code></td><td class="ter">${esc(s.src)}</td>
+    <td>${linked ? `${esc(attrib(s).l)} <button class="lnk" data-cunlink="${esc(s.id)}">desvincular</button>`
+      : `${sug(s)} <select data-clink="${esc(s.id)}" aria-label="Vincular a um criativo"><option value="">vincular a…</option>${opts}</select>`}</td></tr>`;
+  const unV = U.reduce((t,x)=>t+x.v,0);
+  box.innerHTML = `<div class="ch-head"><h3>Sem atribuição <span class="ter" style="font-weight:400">· ${U.length} venda(s) · ${M(unV)}</span></h3>
+      <div class="r" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <label class="cr-tog"><input type="checkbox" id="crLinkSrc"> aplicar a todas com o mesmo source_id</label>
+        ${U.length ? `<button class="lnk" id="crLeadSug">buscar anúncio no contato da Leona</button>` : ''}</div></div>
+    <div class="tw"><table class="ua"><tr><th>Data</th><th>Valor</th><th style="text-align:left">Cliente</th><th>source_id</th><th>Origem</th><th>Criativo</th></tr>
+    ${U.map(s=>row(s,false)).join('')}${MAN.length ? `<tr><td colspan="6" class="ter" style="text-align:left;padding-top:18px">Vinculadas à mão (${MAN.length})</td></tr>` + MAN.map(s=>row(s,true)).join('') : ''}</table></div>`;
+}
+
+/* mapa de calor dia da semana × hora */
+function renderHeat(){
+  const {r} = DATA, list = salesIn(r.start, r.end), g = Array.from({length:7}, () => Array(24).fill(0));
+  const gv = Array.from({length:7}, () => Array(24).fill(0));
+  list.forEach(s => { g[s.w][s.h]++; gv[s.w][s.h] += s.v; });
+  const max = Math.max(1, ...g.flat()), order = [1,2,3,4,5,6,0];
+  let h = `<span></span>` + Array.from({length:24}, (_,i)=>`<span class="h">${i%3===0?i:''}</span>`).join('');
+  order.forEach(w => {
+    h += `<span class="d">${WDN[w]}</span>`;
+    for (let i=0; i<24; i++){
+      const n = g[w][i], a = n ? .12 + .88*(n/max) : 0;
+      h += `<span class="c" style="${n?`background:rgba(74,222,128,${a.toFixed(3)})`:''}" data-tt="${WDN[w]} · ${i}h–${i+1}h|${n} venda(s)|${M(gv[w][i])}"></span>`;
+    }
+  });
+  $c('#crHeat').innerHTML = `<div class="ch-head"><h3>Vendas por dia da semana × hora</h3><span class="ter" style="font-size:14px">${list.length} vendas no período · fuso de São Paulo</span></div>
+    <div style="position:relative" id="crHm"><div class="hm">${h}</div><div class="tip"></div></div>
+    <div class="hm-scale">menos ${[.12,.34,.56,.78,1].map(a=>`<i style="background:rgba(74,222,128,${a})"></i>`).join('')} mais <span style="margin-left:8px">máx. ${max} venda(s) numa célula</span></div>`;
+  const box = $c('#crHm'), tip = box.querySelector('.tip');
+  box.onmousemove = e => {
+    const t = e.target.dataset?.tt; if (!t){ tip.style.opacity = 0; return; }
+    const [a,b,c] = t.split('|');
+    tip.innerHTML = `<div class="tt-h"><b>${a}</b></div><div class="tt-r"><span>Vendas</span><span>${b.split(' ')[0]}</span></div><div class="tt-r"><span>Faturamento</span><span>${c}</span></div>`;
+    placeTip(box, tip, e);
+  };
+  box.onmouseleave = () => tip.style.opacity = 0;
+}
+function placeTip(box, tip, e){
+  const b0 = box.getBoundingClientRect(), k = (b0.width / box.offsetWidth) || 1, b = {width:b0.width/k, height:b0.height/k}, tw = tip.offsetWidth, th = tip.offsetHeight;
+  const mx = (e.clientX - b0.left)/k, my = (e.clientY - b0.top)/k;
+  let lx = mx + 14; if (lx + tw > b.width) lx = mx - tw - 14; lx = Math.max(0, lx);
+  const ty = Math.max(-8, Math.min(b.height - th + 8, my - th/2));
+  tip.style.left = lx + 'px'; tip.style.top = ty + 'px'; tip.style.opacity = 1;
+}
+
+/* ---------- gráficos (SVG, mesmo estilo do painel; um eixo por gráfico) ---------- */
+const shortN = v => { const a = Math.abs(v); return (v<0?'-':'') + (a>=1000 ? (a/1000).toFixed(1).replace('.',',')+'k' : a>=10 || a===0 ? a.toFixed(0) : a.toFixed(1).replace('.',',')); };
+function frame(el){ const W = Math.max(220, Math.round(el.clientWidth || 460)), H = Math.max(90, Math.round(el.clientHeight || 190)); return {W, H}; }
+function chartBars(el, pts, series, o={}){
+  const {W, H} = frame(el), pl = 40, pr = 4, pt = 8, pb = o.noX ? 6 : 20, iw = W-pl-pr, ih = H-pt-pb;
+  let max = 0, min = 0; pts.forEach(p => series.forEach(s => { const v = p.v[s.k]||0; max = Math.max(max, v); min = Math.min(min, v); }));
+  if (max===min) max = 1; max *= 1.08;
+  const y = v => pt + (max-v)/(max-min)*ih, z = y(0), n = pts.length, bw = iw/n, gap = Math.min(6, bw*.3), sw = (bw-gap)/series.length;
+  const fa = o.fmtAxis || shortN, step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw/48))));
+  let g = '';
+  [max, max/2].forEach(v => g += `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.035)"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${fa(v)}</text>`);
+  g += `<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.09)"/>`;
+  pts.forEach((p,i) => {
+    series.forEach((s,j) => {
+      const v = p.v[s.k]||0; if (!v) return;
+      const x0 = pl + i*bw + gap/2 + j*sw, w = Math.max(1, sw - (series.length>1 ? 2 : 0)), h = Math.max(1, Math.abs(y(v)-z));
+      g += `<path d="${barPath(x0, v>=0 ? z-h : z, w, h, v>=0)}" fill="${s.c}" opacity="${p.ctx ? .35 : .92}"/>`;
+    });
+    if (!o.noX && i%step===0) g += `<text x="${pl+i*bw+bw/2}" y="${H-4}" text-anchor="middle">${p.x}</text>`;
+  });
+  pts.forEach((p,i) => g += `<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg><div class="tip"></div>`;
+  hoverTip(el, pts, o.tip);
+}
+function chartLine(el, pts, k, color, o={}){
+  const {W, H} = frame(el), pl = 40, pr = 6, pt = 8, pb = o.noX ? 6 : 20, iw = W-pl-pr, ih = H-pt-pb;
+  const vals = pts.map(p => p.v[k]).filter(ok);
+  let max = Math.max(o.ref ?? -Infinity, ...vals, 0), min = 0; if (max===min) max = 1; max *= 1.1;
+  const n = pts.length, cx = i => pl + (n===1 ? iw/2 : i*iw/(n-1)), y = v => pt + (max-v)/(max-min)*ih;
+  const fa = o.fmtAxis || shortN, step = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw/48))));
+  let g = '';
+  [max, max/2, 0].forEach(v => g += `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,${v?'.035':'.09'})"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${fa(v)}</text>`);
+  if (o.ref!=null) g += `<line x1="${pl}" x2="${W-pr}" y1="${y(o.ref)}" y2="${y(o.ref)}" stroke="rgba(255,255,255,.25)" stroke-dasharray="3 4"/><text x="${W-pr}" y="${y(o.ref)-5}" text-anchor="end">${o.refLabel||''}</text>`;
+  let d = '', pen = false;
+  pts.forEach((p,i) => { const v = p.v[k]; if (!ok(v)){ pen = false; return; } d += `${pen?'L':'M'}${cx(i)},${y(v)}`; pen = true; });
+  g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  pts.forEach((p,i) => { const v = p.v[k]; if (ok(v) && (n<=20 || i===n-1)) g += `<circle cx="${cx(i)}" cy="${y(v)}" r="${n<=20?2.5:3.5}" fill="${color}" stroke="#111113" stroke-width="1.5"/>`; });
+  if (!o.noX) pts.forEach((p,i) => { if (i%step===0) g += `<text x="${cx(i)}" y="${H-4}" text-anchor="middle">${p.x}</text>`; });
+  const hw = n>1 ? iw/(n-1) : iw;
+  pts.forEach((p,i) => g += `<rect x="${cx(i)-hw/2}" y="${pt}" width="${hw}" height="${ih}" fill="transparent" data-i="${i}"/>`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg><div class="tip"></div>`;
+  hoverTip(el, pts, o.tip);
+}
+function hoverTip(el, pts, rowsFn){
+  if (!rowsFn) return;
+  const svg = el.querySelector('svg'), tip = el.querySelector('.tip');
+  svg.onmousemove = e => { const i = e.target.dataset?.i; if (i==null){ tip.style.opacity = 0; return; } tip.innerHTML = rowsFn(pts[i]); placeTip(el, tip, e); };
+  svg.onmouseleave = () => tip.style.opacity = 0;
+}
+const ttRow = (k, v) => `<div class="tt-r"><span>${k}</span><span>${v}</span></div>`;
+
+/* ---------- detalhe do criativo ---------- */
+function openDetail(key, keep){
+  const c = VIEW.list.find(x=>x.key===key); if (!c) return;
+  detailKey = key;
+  const {r, fr} = DATA, {fs, fv} = VIEW;
+  let ds = r.start, ctxFrom = r.start;
+  if (daysBetween(r.start, r.end) < 6){ ds = fr.start; }
+  const pts = [];
+  for (let d = ds; d <= r.end; d = addDays(d,1)){
+    const m = met(c.days[d] || zero(), fs, fv), wd = WDN[parseISO(d).getDay()];
+    pts.push({x:brShort(d), tt:`${br(d)} · ${wd}`, ctx:d<ctxFrom, v:{sp:m.sp, sv:m.sv, roi:m.sp?m.roi:null, hook:m.hook, hold:m.hold, ctr:m.ctr, cpm:m.cpm}, m});
+  }
+  const m = c.m, [cl, why] = c.cls;
+  const g = groupByAcc(c);
+  const accRows = Object.entries(g).map(([a,t]) => { const x = met(t,fs,fv); return `<tr><td>${esc(accLabel(a))}</td><td>${M(x.sp)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="blue">${M(x.sv)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
+  const adRows = Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).map(a => { const x = met(a.t,fs,fv), st = ADS[a.ad]?.st || '';
+    return `<tr><td title="${esc(a.ad)}">${esc(a.n)}<span class="st-dot" style="background:${st==='ACTIVE'?'var(--green)':'var(--ter)'}" title="${esc(st)}"></span><small class="ter" style="display:block">${esc(accLabel(a.acc))} · ${esc(a.camp||'')}</small></td><td>${M(x.sp)}</td><td class="${grade('hook',x.hook)}">${P(x.hook)}</td><td class="${grade('ctr',x.ctr)}">${P(x.ctr,2)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
+  // distribuição de valores
+  const B = [['R$ 10',10],['R$ 20',20],['R$ 25',25],['R$ 29,90',29.9],['R$ 40',40]], bc = {}; let oth = 0;
+  c.sales.forEach(s => { const b = B.find(([,v]) => Math.abs(s.v - v) < .01); b ? bc[b[0]] = (bc[b[0]]||0) + 1 : oth++; });
+  const dist = [...B.map(([l]) => [l, bc[l]||0]), ['outros', oth]], dmax = Math.max(1, ...dist.map(d=>d[1]));
+  const hours = Array(24).fill(0); c.sales.forEach(s => hours[s.h]++);
+  const st = c.sales.length ? leadStats(c.sales) : null;
+  const html = `
+    <div class="m-head"><div class="cr-name"><span class="thumb" style="width:54px;height:54px;${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span>
+      <span><h3>${esc(c.label)}</h3><span class="tag ${cl}"><i></i>${CLS[cl][1]}</span> <span class="ter" style="font-size:14px">${esc(why)} · ${br(r.start)} a ${br(r.end)} · ${[...c.accs].map(accLabel).join(', ')}</span></span></div>
+      <button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="cr-kpis" style="grid-template-columns:repeat(6,1fr)">${[
+      ['Gasto', M(m.sp), ''], ['Faturamento', M(m.sv), 'blue'], ['Lucro', M(m.lu), sgn(m.lu)], ['ROI', X(m.roi), grade('roi',m.roi)], ['Vendas', I(m.sn), ''], ['Custo/venda', M(m.cpv), grade('cpv',m.cpv)]
+    ].map(([t,v,cl]) => `<div class="card stat"><small>${t}</small><div class="v ${cl}">${v}</div></div>`).join('')}</div>
+    <div class="d-grid">
+      <div class="d-box full"><h4>Gasto × faturamento por dia <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-spend);margin-right:6px"></i>Gasto &nbsp; <i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-rev);margin-right:6px"></i>Faturamento</span></h4><div class="cr-chart" id="dBars"></div></div>
+      <div class="d-box full"><h4>ROI por dia <span>linha tracejada = 1,0x (empate)</span></h4><div class="cr-chart sm" id="dRoi"></div></div>
+      <div class="d-box full"><h4>Fadiga — evolução diária <span>hook · hold · CTR · CPM</span></h4><div class="mini4">
+        ${[['hook','Hook rate',P],['hold','Hold rate',P],['ctr','CTR link',v=>P(v,2)],['cpm','CPM',M]].map(([k,t,f]) => `<div><div class="t"><span>${t}</span><b>${f(m[k])}</b></div><div class="cr-chart sm" id="dm-${k}"></div></div>`).join('')}</div></div>
+      <div class="d-box"><h4>Por conta</h4><div class="tw"><table><tr><th>Conta</th><th>Gasto</th><th>Conv.</th><th>Vendas</th><th>Fat.</th><th>Lucro</th><th>ROI</th></tr>${accRows || '<tr><td colspan="7" class="ter">—</td></tr>'}</table></div></div>
+      <div class="d-box"><h4>Valores das vendas <span>${c.sales.length} venda(s) · ticket ${M(m.tk)}</span></h4>
+        ${dist.map(([l,n]) => `<div class="hb"><span>${l}</span><div class="bar"><i style="width:${n/dmax*100}%;background:var(--c-rev)"></i></div><span>${n} · ${c.sales.length?P(n/c.sales.length,0):'—'}</span></div>`).join('')}</div>
+      <div class="d-box full"><h4>Por anúncio / campanha</h4><div class="tw"><table><tr><th>Anúncio</th><th>Gasto</th><th>Hook</th><th>CTR</th><th>Conv.</th><th>Vendas</th><th>Lucro</th><th>ROI</th></tr>${adRows || '<tr><td colspan="8" class="ter">—</td></tr>'}</table></div></div>
+      <div class="d-box"><h4>Vendas por hora do dia</h4><div class="cr-chart sm" id="dHours"></div></div>
+      <div class="d-box"><h4>Tempo do lead até a venda</h4><div id="dLead">${leadHTML(st, c.sales.length)}</div></div>
+    </div>`;
+  const box = $c('#crDetailBox'); box.innerHTML = html;
+  if (!keep) $c('#crDetail').classList.add('on');
+  setTimeout(() => {
+    chartBars($c('#dBars'), pts, [{k:'sp', c:'#3b82f6'}, {k:'sv', c:'#16a34a'}], {tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow('Gasto', M(p.m.sp)) + ttRow('Faturamento', M(p.m.sv)) + ttRow('Lucro', `<span class="${sgn(p.m.lu)}">${M(p.m.lu)}</span>`) + ttRow('Vendas', I(p.m.sn)) + ttRow('ROI', X(p.m.sp?p.m.roi:null))});
+    chartLine($c('#dRoi'), pts, 'roi', '#a1a1aa', {ref:1, refLabel:'1,0x', fmtAxis:v=>v.toFixed(1).replace('.',',')+'x', tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow('ROI', X(p.v.roi))});
+    [['hook',P,'#60a5fa'],['hold',P,'#60a5fa'],['ctr',v=>P(v,2),'#60a5fa'],['cpm',M,'#60a5fa']].forEach(([k,f,col]) =>
+      chartLine($c('#dm-'+k), pts, k, col, {noX:false, fmtAxis:k==='cpm'?shortN:v=>(v*100).toFixed(v<.1?1:0).replace('.',',')+'%', tip:p => `<div class="tt-h"><b>${p.tt}</b></div>` + ttRow(k.toUpperCase(), f(p.v[k])) + ttRow('Impressões', I(p.m.im))}));
+    chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#16a34a'}], {tip:p => `<div class="tt-h"><b>${p.i}h–${p.i+1}h</b></div>` + ttRow('Vendas', p.v.n)});
+  });
+}
+function leadStats(sales){
+  const ds = [];
+  sales.forEach(s => { const L = LEADS[s.ln]; if (!L || !L.c) return; const d = (new Date(s.at) - new Date(L.c))/36e5; if (d >= 0 && d < 24*90) ds.push(d); });
+  if (!ds.length) return {n:0, asked:sales.every(s => !s.ln || LEADS[s.ln])};
+  ds.sort((a,b)=>a-b);
+  const mid = ds.length>>1, med = ds.length%2 ? ds[mid] : (ds[mid-1]+ds[mid])/2;
+  return {n:ds.length, avg:ds.reduce((a,b)=>a+b,0)/ds.length, med, p24:ds.filter(d=>d<=24).length/ds.length, asked:sales.every(s => !s.ln || LEADS[s.ln])};
+}
+const hrs = h => h < 1 ? Math.round(h*60) + ' min' : h < 48 ? h.toFixed(1).replace('.',',') + ' h' : (h/24).toFixed(1).replace('.',',') + ' dias';
+function leadHTML(st, n){
+  if (!n) return `<div class="ter">Sem vendas no período.</div>`;
+  const btn = `<button class="t" data-clead style="height:34px;padding:0 12px;border-radius:9px;background:var(--fill);color:var(--mut);font-size:14.5px">${st && st.n ? 'Atualizar' : 'Calcular'} (busca o contato de cada venda na Leona)</button>`;
+  if (!st || !st.n) return `<div class="ter" style="font-size:14px;margin-bottom:10px">${st?.asked ? 'A Leona não devolveu data de entrada para esses contatos.' : 'Usa a data de criação do contato na Leona (≈ primeira mensagem).'}</div>${btn}`;
+  return `<div class="conc" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:10px">
+      <div><small class="mut" style="font-size:14px">Mediana</small><div style="font-size:20px;font-weight:600">${hrs(st.med)}</div></div>
+      <div><small class="mut" style="font-size:14px">Média</small><div style="font-size:20px;font-weight:600">${hrs(st.avg)}</div></div>
+      <div><small class="mut" style="font-size:14px">Em até 24h</small><div style="font-size:20px;font-weight:600">${P(st.p24,0)}</div></div></div>
+    <div class="ter" style="font-size:13.5px;margin-bottom:10px">${st.n} de ${n} vendas com data de entrada do contato. Contato antigo que voltou a comprar puxa a média — prefira a mediana.</div>${btn}`;
+}
+
+/* ---------- configurações ---------- */
+function openCfg(){
+  const accs = C.accounts.map(a => {
+    const t = SEC.tokens[a.id];
+    return `<div class="acc-row" data-accrow="${a.id}">
+      <div class="f"><label>Rótulo</label><input data-af="label" value="${esc(a.label)}"></div>
+      <div class="f"><label>BM</label><input data-af="bm" value="${esc(a.bm||'')}"></div>
+      <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+      <div class="f"><label>ID da conta</label><input data-af="act" value="${esc(a.act||'')}" placeholder="act_123… ou só números"></div>
+      <div class="f"><label>Token (ads_read)</label><div class="tokw"><input data-af="token" type="password" autocomplete="off" placeholder="${t ? 'salvo ••••' + esc(t.slice(-4)) + ' — cole para trocar' : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">📋 Colar</button></div></div>
+      <button class="t" data-acctest="${a.id}">Testar</button><button class="t rm" data-accrm="${a.id}" title="Remover conta">✕</button>
+      <div class="acc-st" id="accst-${a.id}"></div></div>`;
+  }).join('');
+  const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
+  const n = Object.keys(SALES).length, ds = Object.values(SALES).map(s=>s.d).sort();
+  const R = C.rules, Lm = C.limits;
+  const inp = (id, label, v, ph='') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" value="${v ?? ''}" placeholder="${ph}"></div>`;
+  const pair = (k, label, unit, lower) => `${inp('lm-'+k+'-0', `${label} — bom ${lower?'≤':'≥'}`, String(Lm[k][0]).replace('.',','), unit)}${inp('lm-'+k+'-1', `${label} — ok ${lower?'≤':'≥'}`, String(Lm[k][1]).replace('.',','), unit)}`;
+  $c('#crCfgBox').innerHTML = `
+    <div class="m-head"><h3>Configurações · Criativos</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="cfg">
+      <h4>Contas Meta</h4>
+      <div class="note">Somente leitura: o painel só consulta (GET). Tokens ficam só neste navegador, nunca no código nem no backup (a menos que você marque abaixo).</div>
+      <div id="cfgAccs">${accs}</div>
+      <button class="t" id="cfgAddAcc">+ conta</button>
+
+      <h4>Leona</h4>
+      <div class="note">A Leona não tem API REST pública; o acesso é pelo servidor MCP dela (Configurações → Credenciais MCP → token estático). Como ele não libera CORS, o painel passa por um proxy que só permite leitura. Local: <code>node leona-proxy.js</code>. Na Vercel: <code>/api/leona</code>.</div>
+      <div class="grid">
+        <div class="f" style="grid-column:span 2"><label for="cfgProxy">URL do proxy</label><input id="cfgProxy" value="${esc(C.leona.proxy)}" placeholder="${esc(proxyUrl())}"></div>
+        <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">📋 Colar</button></div></div>
+        <div class="f"><label for="cfgPKey">Chave do painel (só Vercel)</label><input id="cfgPKey" type="password" autocomplete="off" placeholder="${SEC.panelKey ? 'salva ••••' : 'opcional'}"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+        <button class="t" id="cfgLTest">Testar Leona</button>
+        <button class="t" id="cfgImport">Importar vendas Leona (CSV/JSON)</button><input type="file" id="cfgFile" accept=".csv,.json,.txt" hidden>
+        <button class="t" id="cfgClrSales">Apagar vendas salvas</button>
+        <span class="ter" style="font-size:14px" id="cfgLSt">${n} venda(s) salvas${n ? ` · ${br(ds[0])} a ${br(ds[ds.length-1])}` : ''}</span></div>
+      ${prods.length ? `<div class="note" style="margin-top:12px">Produtos considerados:</div><div class="pchk">${prods.map(p => `<label class="cr-tog"><input type="checkbox" data-prod="${esc(p)}" ${C.excludedProducts.includes(p)?'':'checked'}> ${esc(p)}</label>`).join('')}</div>` : ''}
+
+      <h4>Câmbio (gasto da Meta em USD → R$)</h4>
+      <div class="grid">
+        ${inp('cfgRate', 'Cotação USD→BRL', C.fx.rate ? String(C.fx.rate).replace('.',',') : '', '5,50')}
+        ${inp('cfgIof', 'IOF / taxas %', String(C.fx.iof).replace('.',','), '3,5')}
+        <div class="f"><label>&nbsp;</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgAuto" ${C.fx.auto?'checked':''}> cotação automática</label></div>
+        <div class="f"><label>&nbsp;</label><button class="t" id="cfgFx" style="width:100%">Buscar cotação agora</button></div>
+      </div>
+      <div class="note" style="margin-top:8px">Gasto em R$ = USD × cotação × (1 + IOF). ${C.fx.src ? 'Última cotação automática: ' + esc(C.fx.src) + '.' : ''} Ao digitar uma cotação, a automática é desligada.</div>
+
+      <h4>Oferta</h4>
+      <div class="grid g3">
+        <div class="f"><label for="cfgOffer">Oferta do painel (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.name===C.offer.panelName?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+        <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
+        <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
+      </div>
+      <div class="note" style="margin-top:8px">Vendas vêm só da Leona (X1 CRO). DIRECT CRO LATAM (Cakto) fica para a próxima versão — use "não contém" para tirar as campanhas dela do gasto, se rodarem nas mesmas contas.</div>
+
+      <h4>Regras de classificação</h4>
+      <div class="grid">
+        ${inp('ru-cortarGasto','🔴 Cortar: gasto ≥ (R$) e 0 vendas', R.cortarGasto)}
+        ${inp('ru-escalarRoi','🟢 Escalar: ROI ≥', String(R.escalarRoi).replace('.',','))}
+        ${inp('ru-escalarVendas','🟢 Escalar: vendas ≥', R.escalarVendas)}
+        ${inp('ru-fadigaRoiBom','🟠 Fadiga: ROI antes ≥', String(R.fadigaRoiBom).replace('.',','))}
+        ${inp('ru-fadigaCtrQueda','🟠 Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
+        ${inp('ru-fadigaFreq','🟠 e frequência ≥', String(R.fadigaFreq).replace('.',','))}
+        ${inp('ru-fadigaRoi3d','🟠 ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
+      </div>
+      <div class="note" style="margin-top:8px">🔵 Aquecendo = gasto abaixo do limite de corte e 0 vendas. 🟡 Observar = o resto. Ordem: cortar → fadiga → escalar → aquecendo → observar.</div>
+
+      <h4>Cores dos números (verde / amarelo / vermelho)</h4>
+      <div class="grid">${pair('hook','Hook','%')}${pair('hold','Hold','%')}${pair('ctr','CTR link','%')}${pair('c2s','Conv→venda','%')}${pair('roi','ROI','x')}${pair('cpc','Custo/conversa','R$',1)}${pair('cpv','Custo/venda','R$',1)}</div>
+
+      <h4>Avançado</h4>
+      <div class="grid">
+        <div class="f"><label for="cfgVer">Versão da Graph API</label><input id="cfgVer" value="${esc(C.apiVersion)}"></div>
+        <div class="f" style="grid-column:span 2"><label>&nbsp;</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> incluir tokens no "Exportar backup"</label></div>
+        <div class="f"><label>&nbsp;</label><button class="t" id="cfgClrLinks" style="width:100%">Limpar ${Object.keys(C.links.sale).length + Object.keys(C.links.source).length} vínculo(s)</button></div>
+      </div>
+    </div>
+    <div class="mrow"><span></span><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cfgSave">Salvar</button></div></div>`;
+  $c('#crCfg').classList.add('on');
+}
+function readCfg(){
+  const rows = [...document.querySelectorAll('[data-accrow]')];
+  C.accounts = rows.map(r => {
+    const id = r.dataset.accrow, g = f => r.querySelector(`[data-af="${f}"]`).value.trim();
+    const t = g('token'); if (t) SEC.tokens[id] = t;
+    return {id, label:g('label') || id.toUpperCase(), bm:g('bm'), act:g('act'), offer:g('offer')};
+  });
+  for (const id in SEC.tokens) if (!C.accounts.some(a=>a.id===id)) delete SEC.tokens[id];
+  if (!C.accounts.some(a=>a.id===C.account)) C.account = 'all';
+  C.leona.proxy = $c('#cfgProxy').value.trim();
+  const lt = $c('#cfgLeona').value.trim(); if (lt) SEC.leona = lt;
+  const pk = $c('#cfgPKey').value.trim(); if (pk) SEC.panelKey = pk;
+  const rate = num($c('#cfgRate').value), auto = $c('#cfgAuto').checked;
+  if (!isNaN(rate) && rate>0 && rate !== C.fx.rate){ C.fx.rate = rate; C.fx.auto = auto && false; } else C.fx.auto = auto;
+  const iof = num($c('#cfgIof').value); if (!isNaN(iof)) C.fx.iof = iof;
+  C.offer.panelName = $c('#cfgOffer').value || C.offer.panelName;
+  C.offer.campInclude = $c('#cfgCInc').value; C.offer.campExclude = $c('#cfgCExc').value;
+  C.excludedProducts = [...document.querySelectorAll('[data-prod]')].filter(x=>!x.checked).map(x=>x.dataset.prod);
+  for (const k in C.rules){ const v = num($c('#ru-'+k).value); if (!isNaN(v)) C.rules[k] = v; }
+  for (const k in C.limits) [0,1].forEach(i => { const v = num($c(`#lm-${k}-${i}`).value); if (!isNaN(v)) C.limits[k][i] = v; });
+  C.apiVersion = /^v\d+\.\d+$/.test($c('#cfgVer').value.trim()) ? $c('#cfgVer').value.trim() : C.apiVersion;
+  C.backupTokens = $c('#cfgBkTok').checked;
+  saveC(); saveSec();
+}
+
+/* ---------- eventos ---------- */
+function wire(){
+  const v = $c('#vCriativos');
+  v.addEventListener('click', e => {
+    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crRefresh,#crCfgBtn,#crLeadSug');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return refresh(false); }
+    if (d.cacc){ C.account = d.cacc; saveC(); return render(); }
+    if (d.cobj){ C.objective = d.cobj; saveC(); return render(); }
+    if (d.csta){ C.status = d.csta; saveC(); return render(); }
+    if (d.csort){ C.sort = C.sort.k===d.csort ? {k:d.csort, dir:-C.sort.dir} : {k:d.csort, dir:['name','cls'].includes(d.csort)?1:-1}; saveC(); return renderTable(); }
+    if (d.cexp){ e.stopPropagation(); expanded.has(d.cexp) ? expanded.delete(d.cexp) : expanded.add(d.cexp); return renderTable(); }
+    if (d.cdet){ if (e.target.closest('select,button')) return; return openDetail(d.cdet); }
+    if (d.cunlink){ delete C.links.sale[d.cunlink]; const s = SALES[d.cunlink]; if (s?.sid && C.links.source[s.sid] && !C.links.sale[d.cunlink]) delete C.links.source[s.sid]; saveC(); toast('Vínculo removido'); return render(); }
+    if (d.csug){ return link(d.csug, d.k, d.l); }
+    if (t.id==='crRefresh'){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; return refresh(true); }
+    if (t.id==='crCfgBtn') return openCfg();
+    if (t.id==='crLeadSug'){ t.textContent = 'buscando…'; loadLeads(VIEW.un).then(()=>{ renderUn(); toast('Contatos consultados'); }).catch(e=>{ toast(e.message); renderUn(); }); }
+  });
+  v.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.clink && t.value){ const opt = t.options[t.selectedIndex]; return link(t.dataset.clink, t.value, opt.textContent); }
+    if (t.id==='crAdj'){ C.adjust = t.checked; saveC(); return render(); }
+    if (t.id==='crCs' || t.id==='crCe'){ C.custom = {start:$c('#crCs').value, end:$c('#crCe').value}; saveC(); if (C.custom.start && C.custom.end) refresh(false); }
+  });
+}
+function link(saleId, k, l){
+  const s = SALES[saleId]; if (!s) return;
+  const all = $c('#crLinkSrc')?.checked && s.sid;
+  if (all) C.links.source[s.sid] = {k, l}; else C.links.sale[saleId] = {k, l};
+  saveC(); toast(all ? `Todas com source_id ${s.sid} → ${l}` : `Venda vinculada a ${l}`); render();
+}
+function wireModals(){
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="ov" id="crDetail"><div class="card modal wide" id="crDetailBox" role="dialog" aria-modal="true" aria-label="Detalhe do criativo"></div></div>
+    <div class="ov" id="crCfg"><div class="card modal mid" id="crCfgBox" role="dialog" aria-modal="true" aria-label="Configurações dos criativos"></div></div>`);
+  ['#crDetail','#crCfg'].forEach(s => $c(s).addEventListener('mousedown', e => { if (e.target===$c(s)) $c(s).classList.remove('on'); }));
+  $c('#crDetailBox').addEventListener('click', e => {
+    if (!e.target.closest('[data-clead]')) return;
+    const c = VIEW.list.find(x=>x.key===detailKey); if (!c) return;
+    $c('#dLead').innerHTML = '<div class="ter">Consultando contatos na Leona…</div>';
+    loadLeads(c.sales).then(()=>{ $c('#dLead').innerHTML = leadHTML(leadStats(c.sales), c.sales.length); })
+      .catch(err => { $c('#dLead').innerHTML = `<div class="neg" style="font-size:14px;margin-bottom:8px">${esc(err.message)}</div>` + leadHTML(leadStats(c.sales), c.sales.length); });
+  });
+  const box = $c('#crCfgBox');
+  box.addEventListener('click', async e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.hasAttribute('data-paste')){
+      const inp = t.parentElement.querySelector('input');
+      let v = '';
+      try { v = (await navigator.clipboard.readText() || '').trim(); } catch(_) { toast('O navegador bloqueou a leitura — clique no campo e aperte Ctrl+V'); inp.focus(); return; }
+      if (!v || /\s/.test(v) || v.length < 20){ toast('A área de transferência não tem um token. Clique em Copiar no token primeiro.'); return; }
+      inp.value = v; readCfg(); saveSec(); saveC();
+      for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem();
+      t.textContent = '✓ Salvo'; inp.value = ''; inp.placeholder = 'salvo ••••' + v.slice(-4);
+      toast('Token colado e salvo'); return;
+    }
+    if (t.id==='cfgSave'){ readCfg(); $c('#crCfg').classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return refresh(false); }
+    if (t.id==='cfgAddAcc'){
+      const id = 'a' + uid(); C.accounts.push({id, label:'C' + (C.accounts.length+2), bm:'', act:''});
+      const keep = [...document.querySelectorAll('[data-accrow]')].map(r => [r.dataset.accrow, Object.fromEntries([...r.querySelectorAll('[data-af]')].map(i=>[i.dataset.af, i.value]))]);
+      openCfg(); keep.forEach(([rid, vals]) => { const r = document.querySelector(`[data-accrow="${rid}"]`); if (r) for (const f in vals) r.querySelector(`[data-af="${f}"]`).value = vals[f]; });
+      return;
+    }
+    if (t.dataset.accrm){ if (!confirm('Remover esta conta do painel? (não mexe em nada na Meta)')) return; t.closest('[data-accrow]').remove(); return; }
+    if (t.dataset.acctest){
+      const r = t.closest('[data-accrow]'), id = t.dataset.acctest, st = $c('#accst-'+id);
+      const act = actId({act:r.querySelector('[data-af="act"]').value}), tk = r.querySelector('[data-af="token"]').value.trim() || SEC.tokens[id];
+      if (!act || !tk){ st.innerHTML = '<span class="neg">Informe o ID da conta e o token.</span>'; return; }
+      st.textContent = 'Testando…';
+      try {
+        const j = await gget(G(act, {fields:'name,currency,timezone_name,account_status'}, tk), 'teste');
+        const perm = await gget(G('me/permissions', {}, tk), 'teste').catch(()=>null);
+        const extra = perm ? (perm.data||[]).filter(p=>p.status==='granted').map(p=>p.permission) : [];
+        const write = extra.filter(p => p==='ads_management' || p==='business_management');
+        st.innerHTML = `<span class="pos">OK</span> · ${esc(j.name)} · moeda ${esc(j.currency)} · fuso ${esc(j.timezone_name)}${j.account_status!==1?' · <span class="neg">conta não ativa</span>':''}` +
+          (write.length ? ` · <span class="g-ok">atenção: o token também tem ${write.join(', ')} — para o painel basta ads_read</span>` : '') +
+          (j.timezone_name && j.timezone_name!==TZ ? ` · <span class="g-ok">fuso da conta ≠ São Paulo: os dias da Meta seguem o fuso da conta</span>` : '');
+      } catch(err){ st.innerHTML = `<span class="neg">${esc(err.message)}</span>`; }
+      return;
+    }
+    if (t.id==='cfgLTest'){
+      const s = $c('#cfgLSt'); s.textContent = 'Testando…';
+      try {
+        const j = await leona({op:'ping'}, {url:$c('#cfgProxy').value.trim() || proxyUrl(), token:$c('#cfgLeona').value.trim() || SEC.leona, key:$c('#cfgPKey').value.trim() || SEC.panelKey});
+        s.innerHTML = `<span class="pos">Leona OK</span>${j.account ? ' · ' + esc(j.account) : ''}`;
+      } catch(err){ s.innerHTML = `<span class="neg">${esc(err.message)}</span>`; }
+      return;
+    }
+    if (t.id==='cfgImport') return $c('#cfgFile').click();
+    if (t.id==='cfgClrSales'){ if (!confirm('Apagar as vendas salvas neste navegador? (não mexe na Leona)')) return; SALES = {}; saveSales(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; saveMem(); $c('#cfgLSt').textContent = '0 venda(s) salvas'; return; }
+    if (t.id==='cfgFx'){ C.fx.auto = true; await fetchFx(true); $c('#cfgRate').value = C.fx.rate ? String(C.fx.rate).replace('.',',') : ''; $c('#cfgAuto').checked = true; toast(C.fx.rate ? `Cotação ${D2(C.fx.rate)}` : 'Cotação indisponível'); return; }
+    if (t.id==='cfgClrLinks'){ if (!confirm('Remover todos os vínculos manuais?')) return; C.links = {sale:{}, source:{}}; saveC(); t.textContent = 'Limpar 0 vínculo(s)'; return; }
+  });
+  box.addEventListener('change', async e => {
+    if (e.target.id==='cfgRate') $c('#cfgAuto').checked = false;
+    if (e.target.id!=='cfgFile') return;
+    const f = e.target.files[0]; if (!f) return;
+    try { const r = importSales(await f.text(), f.name); toast(`${r.add} venda(s) nova(s), ${r.upd} atualizada(s)`); $c('#cfgLSt').textContent = `${Object.keys(SALES).length} venda(s) salvas`; if (DATA) render(); }
+    catch(err){ toast('Não deu pra importar: ' + err.message); }
+    e.target.value = '';
+  });
+}
+
+/* ---------- abas ---------- */
+function setTab(t){
+  try { localStorage.setItem('painel-tab', t); } catch(e){}
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  $c('#vPainel').hidden = t!=='painel'; $c('#vCriativos').hidden = t!=='criativos';
+  if (t==='painel'){ renderMain(); return; }
+  if (!$c('#crKpis')) shell();
+  const r = crRange();
+  if (!DATA || DATA.r.start!==r.start || DATA.r.end!==r.end) refresh(false); else render();
+}
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (detailKey && $c('#crDetail')?.classList.contains('on')) openDetail(detailKey, true); }, 150); });
+
+
+/* ---------- auto-preenchimento dos lançamentos (Meta + Leona, só leitura) ---------- */
+async function autoFor(date, offerId){
+  const off = S.offers.find(o => o.id === offerId); if (!off || !date) return null;
+  const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
+  const isPanel = sameOffer(off.name, C.offer.panelName);
+  const fr = {start:date, end:date}, iof = iofF();
+  try { await fetchFxDaily(addDays(date, -4), date); } catch(e){}
+  let inv = 0, metaOk = accs.length > 0, errs = [];
+  for (const a of accs){
+    try {
+      const res = await loadAccount(a, fr, fr, false, false);
+      for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
+  }
+  let fat = 0, n = 0, leonaOk = !!(SEC.leona || SEC.panelKey || true);
+  try { await fetchSales(fr, date === tToday()); } catch(e){ leonaOk = false; errs.push('Leona: ' + (e.message || e)); }
+  const offAccs = new Set(accs.map(a => a.id));
+  for (const s of Object.values(SALES)){
+    if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
+    const at = attrib(s), acc = at && at.acc;
+    const mine = acc ? offAccs.has(acc) : isPanel;
+    if (mine){ fat += s.v; n++; }
+  }
+  try { setLoad(''); } catch(e){}
+  return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
+}
+
+
+/* ---------- visão por hora (Hoje / Ontem): gasto Meta por hora + vendas Leona por hora ---------- */
+async function hourly(date, offerId){
+  const off = S.offers.find(o => o.id === offerId) || panelOffer(); if (!off) return null;
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
+  const isPanel = sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
+  const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0);
+  let ok = true;
+  for (const a of accs){
+    const act = actId(a), key = `hr|${act}|${date}`, h = MEM[key];
+    let rows = h && (date < t || Date.now() - h.at < 5*60e3) ? h.rows : null;
+    if (!rows){
+      try {
+        const list = await gall(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:date, until:date}),
+          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
+        rows = list.map(x => ({h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0, sp: +x.spend || 0, cur: x.account_currency || 'USD'}));
+        MEM[key] = {at: Date.now(), rows}; saveMem();
+      } catch(e){ ok = false; rows = h ? h.rows : []; }
+    }
+    for (const x of rows) inv[x.h] += x.cur === 'BRL' ? x.sp : x.sp * rateFor(date) * iof;
+  }
+  const accIds = new Set(accs.map(a => a.id));
+  for (const sl of Object.values(SALES)){
+    if (sl.d !== date || C.excludedProducts.includes(sl.pr)) continue;
+    const at = attrib(sl), acc = at && at.acc;
+    if (acc ? accIds.has(acc) : isPanel){ fat[sl.h] += sl.v; n[sl.h]++; }
+  }
+  return {inv, fat, n, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
+}
+
+/* ---------- backup (chamado pelo index.html) ---------- */
+window.CR = {
+  backup(){
+    const b = {config:C, sales:SALES};
+    if (C.backupTokens) b.secrets = SEC;
+    return b;
+  },
+  onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); },
+  setPeriod(p){ if (C.period === p) return; C.period = p; saveC(); refresh(false); },
+  openCfg(){ openCfg(); },
+  autoFor(d, o){ return autoFor(d, o); },
+  hourly(d, o){ return hourly(d, o); },
+  liveToday(offerId){
+    const t = tToday(); if (!DATA || !DATA.fr || DATA.fr.end < t || DATA.fr.start > t) return null;
+    const off = S.offers.find(o => o.id === offerId); if (!off) return null;
+    const accs = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
+    if (!accs.size) return null;
+    const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF();
+    let inv = 0, fat = 0;
+    for (const x of DATA.rows) if (x.d === t && accs.has(x.acc)) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    for (const s of Object.values(SALES)){
+      if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
+      const at = attrib(s), acc = at && at.acc;
+      if (acc ? accs.has(acc) : isPanel) fat += s.v;
+    }
+    return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
+  },
+  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await refresh(true); },
+  updText(){ return $c('#crUpd')?.textContent || ''; },
+  restore(b){
+    if (!b || typeof b!=='object') return;
+    if (b.config){ C = merge(DEF(), b.config); saveC(); }
+    if (b.sales && typeof b.sales==='object'){ Object.assign(SALES, b.sales); saveSales(); }
+    if (b.secrets){ SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, b.secrets); saveSec(); }
+    for (const k in MEM) delete MEM[k]; saveMem(); DATA = null;
+    if (!$c('#vCriativos').hidden) refresh(false);
+  },
+};
+
+/* ---------- início ---------- */
+wireModals();
+/* página única: a seção de criativos sempre carrega, com o mesmo período do topo */
+(() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
+  try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
+  shell(); refresh(false); })();
+document.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#crColsBtn')){ e.stopPropagation(); return openCols(); }
+  if (t.closest('[data-coldef]')){ C.cols = [...DEF_COLS]; saveC(); openCols(true); return VIEW && renderTable(); }
+  const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);
+    if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
+  const lvb = t.closest('[data-clevel]'); if (lvb){ C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
+  if (!t.closest('#crColsBox')) $c('#crColsBox')?.classList.remove('on');
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-rsgo]'); if (!b) return;
+  C.level = 'cre'; saveC(); window.showScreen?.('sec-criativos'); openDetail(b.dataset.rsgo);
+});
+document.addEventListener('change', e => {
+  const cb = e.target.closest('[data-colk]'); if (!cb) return;
+  const vis = visCols().map(c=>c.k), k = cb.dataset.colk;
+  C.cols = cb.checked ? [...vis.filter(x=>x!==k), k] : vis.filter(x=>x!==k); saveC(); openCols(true); VIEW && renderTable();
+});
+/* atualização automática: a cada 15 min com a aba aberta (só os dias recentes; o histórico já está salvo) */
+setInterval(() => { try { if (document.visibilityState === 'visible' && DATA && !busy && crRange().end >= tToday()) refresh('auto'); } catch(_) {} }, 5*60e3);
+/* vendas quase em tempo real: só Leona, a cada 60s (não usa cota da Meta) */
+let salesPolling = false;
+setInterval(async () => {
+  if (salesPolling || busy || document.visibilityState !== 'visible' || !DATA) return;
+  const t = tToday(); salesPolling = true;
+  try {
+    const before = new Set(Object.keys(SALES));
+    for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k];
+    await fetchSales({start:t, end:t}, true);
+    const fresh = Object.values(SALES).filter(s => !before.has(s.id) && s.d === t);
+    if (fresh.length){
+      render(); try { window.renderMain?.(); } catch(_){}
+      const tot = fresh.reduce((a, s) => a + s.v, 0);
+      try { window.toast?.(`${fresh.length > 1 ? fresh.length + ' novas vendas' : 'Nova venda'}: R$ ${tot.toFixed(2).replace('.', ',')}`); } catch(_){}
+    }
+  } catch(_) {} finally { salesPolling = false; }
+}, 60e3);
+})();

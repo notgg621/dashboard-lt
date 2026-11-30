@@ -1,0 +1,26 @@
+/* Função Vercel: GET /api/leona?op=sales|lead|ping
+   Token da Leona:
+     - variável de ambiente LEONA_MCP_TOKEN (recomendado na Vercel) — exige PAINEL_KEY
+       configurada e enviada pelo painel no cabeçalho x-painel-key;
+     - ou cabeçalho x-leona-token enviado pelo painel (token salvo só no navegador). */
+const { handle } = require('./_leona-core');
+const crypto = require('crypto');
+const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Somente leitura (GET).' });
+  try {
+    let token = req.headers['x-leona-token'];
+    if (process.env.LEONA_MCP_TOKEN) {
+      if (!process.env.PAINEL_KEY) return res.status(500).json({ error: 'Configure PAINEL_KEY na Vercel junto com LEONA_MCP_TOKEN.' });
+      if (!safeEq(req.headers['x-painel-key'], process.env.PAINEL_KEY)) return res.status(401).json({ error: 'Não autorizado.' });
+      token = process.env.LEONA_MCP_TOKEN;
+    }
+    if (!token) return res.status(401).json({ error: 'Token da Leona não configurado.' });
+    res.status(200).json(await handle(req.query || {}, String(token)));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message || 'Erro no proxy' });
+  }
+};
