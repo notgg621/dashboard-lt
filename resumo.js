@@ -54,13 +54,14 @@
         .replace('{vendas}', fmtN(hj.vendas)).replace('{fat}', money(hj.fat));
     }
     const el = $('greet'); if (!el) return;
-    el.innerHTML = txt.split(' ').map((w, i) => `<span style="animation-delay:${i * 95}ms">${esc(w)}</span>`).join(' ');
+    const ws = txt.split(' '), nAc = ws.length > 4 ? 2 : 1;
+    el.innerHTML = ws.map((w, i) => `<span class="${i >= ws.length - nAc ? 'ac' : ''}" style="animation-delay:${i * 95}ms">${esc(w)}</span>`).join(' ');
     el.classList.remove('blur-in'); void el.offsetWidth; el.classList.add('blur-in');
   }
 
   /* ---------- sparkline ---------- */
   function spark(vals, tone){
-    if (!vals.length) return '';
+    if (vals.length < 3) return '<div class="spk-x"></div>';
     const W = 120, H = 30, mn = Math.min(0, ...vals), mx = Math.max(...vals, 1e-9), rg = mx - mn || 1;
     const pts = vals.map((v, i) => [vals.length < 2 ? W : i / (vals.length - 1) * W, H - 3 - (v - mn) / rg * (H - 6)]);
     const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
@@ -99,14 +100,13 @@
     const el = $('rzFunnel'); if (!el) return;
     if (!T){ el.innerHTML = '<div class="pn-h"><h3>Funil</h3></div><p class="pn-empty">Carregando dados da Meta…</p>'; return; }
     const st = [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.S ?? T.sn, 'cart']];
-    const mx = Math.max(1, st[0][1]), W = 300, rowH = 46;
-    const w = v => Math.max(18, Math.sqrt(v / mx) * W);
-    let svg = '';
-    st.forEach(([, v], i) => { const a = w(v), b = i < st.length - 1 ? w(st[i + 1][1]) : a * .82, y = i * rowH, x1 = (W - a) / 2, x2 = (W - b) / 2;
-      svg += `<path d="M${x1} ${y} L${x1 + a} ${y} L${x2 + b} ${y + rowH - 6} L${x2} ${y + rowH - 6}Z" class="fn-s fn-s${i}"/>`; });
+    const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
     el.innerHTML = `<div class="pn-h"><h3>Funil</h3><small>${PER()}</small></div>
-      <div class="fn"><svg viewBox="0 0 ${W} ${st.length * rowH}" class="fn-svg">${svg}</svg>
-      <div class="fn-l">${st.map(([l, v, k], i) => `<div class="fn-r" data-fp="${tip(l, [[k, 'Total', fmtN(v)], i ? ['pct', 'Da Etapa Anterior', fmtP(st[i - 1][1] ? v / st[i - 1][1] : null, 2)] : ['coin', 'CPM', fmtM(T.cpm)]])}"><span>${ic(k)}${l}</span><b>${fmtN(v)}</b><small>${i ? fmtP(st[i - 1][1] ? v / st[i - 1][1] : null, i === 1 ? 2 : 1) : 'CPM ' + fmtM(T.cpm)}</small></div>`).join('')}</div></div>
+      <div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
+        return `<div class="fn-r" data-fp="${tip(l, [[k, 'Total', fmtN(v)], i ? ['pct', 'Da Etapa Anterior', fmtP(rate, 2)] : ['coin', 'CPM', fmtM(T.cpm)]])}">
+          <div class="fn-t"><span>${ic(k)}${l}</span><b>${fmtN(v)}</b></div>
+          <div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div>
+          ${i ? `<small>${fmtP(rate, i === 1 ? 2 : 1)} da Etapa Anterior</small>` : `<small>CPM ${fmtM(T.cpm)}</small>`}</div>`; }).join('')}</div>
       <div class="pn-foot"><span>Custo por Conversa <b>${fmtM(T.cpc)}</b></span><span>Custo por Venda <b>${fmtM(A?.cac)}</b></span></div>`;
   }
 
@@ -123,7 +123,7 @@
       bars += `<path class="hb ${cls}" d="M${p(r0, a)} L${p(len, a)} A${len} ${len} 0 0 1 ${p(len, a2)} L${p(r0, a2)} A${r0} ${r0} 0 0 0 ${p(r0, a)}Z" data-fp="${tip(i + 'h', [['cart', 'Vendas', fmtN(h.n)], ['coin', 'Faturamento', fmtM(h.v)]])}"/>`; });
     const lbl = [0, 6, 12, 18].map(i => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(cx + (r1 + 10) * Math.cos(a)).toFixed(1)}" y="${(cy + (r1 + 10) * Math.sin(a) + 3).toFixed(1)}">${i}h</text>`; }).join('');
     el.innerHTML = `<div class="pn-h"><h3>Vendas por Hora</h3><small>${PER()}</small></div>
-      <div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg">${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fmtN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
+      <div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg"><circle cx="${cx}" cy="${cy}" r="${r1}" class="hr-g"/><circle cx="${cx}" cy="${cy}" r="${(r0 + r1) / 2}" class="hr-g"/>${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fmtN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
       <div class="pn-foot"><span>Picos <b>${peak.length ? peak.map(x => x[1] + 'h').join(' · ') : '—'}</b></span></div>`;
   }
 

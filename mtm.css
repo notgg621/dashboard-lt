@@ -64,13 +64,14 @@ html.th-graf .gref.busy .bars{display:inline-flex}
 
 /* ---------- hero do Resumo ---------- */
 #sec-resumo{position:relative}
-.rz-hero{position:relative;display:flex!important;flex-direction:column;align-items:center;gap:14px!important;padding:34px 0 8px;text-align:center;margin:0!important}
+.rz-hero{position:relative;display:flex!important;flex-direction:column;align-items:center!important;justify-content:center!important;gap:14px!important;padding:34px 0 8px;text-align:center;margin:0!important}
 .rz-hero .astro{position:absolute;right:-2%;top:-30px;width:clamp(150px,13vw,230px);opacity:.85;pointer-events:none;user-select:none;animation:astro 7s ease-in-out infinite;filter:drop-shadow(0 30px 50px rgba(0,0,0,.6))}
 @keyframes astro{0%,100%{transform:scaleX(-1) translateY(0) rotate(-2deg)}30%{transform:scaleX(-1) translateY(-16px) rotate(1deg)}60%{transform:scaleX(-1) translateY(-7px) rotate(-1deg)}}
 .rz-tag{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 14px;border-radius:999px;border:1px solid rgba(130,181,191,.35);background:rgba(130,181,191,.08);color:#82B5BF;font-size:12px;letter-spacing:.04em}
 .rz-tag i{width:5px;height:5px;border-radius:50%;background:#82B5BF;box-shadow:0 0 8px #82B5BF}
-html.th-graf .greet{max-width:900px;font-size:clamp(30px,3.3vw,50px)!important;font-weight:600!important;letter-spacing:-.035em!important;line-height:1.08;text-wrap:balance;
-  background:linear-gradient(120deg,rgba(255,255,255,.78) 38%,#fff 50%,rgba(255,255,255,.78) 62%)!important;background-size:220% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;animation:shine 5s linear infinite}
+html.th-graf .greet{max-width:920px;margin:0!important;font-size:clamp(30px,3.3vw,50px)!important;font-weight:600!important;letter-spacing:-.035em!important;line-height:1.1;text-wrap:balance;color:#f2ede8!important;background:none!important}
+.greet span.ac{background:linear-gradient(120deg,#D9A171 30%,#fff 50%,#F2BC79 70%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:400;font-style:italic}
+.greet.blur-in span.ac{animation:blurIn .8s cubic-bezier(.16,1,.3,1) both,shine 5s linear 1.4s infinite}
 .greet span{display:inline-block}
 .greet.blur-in span{animation:blurIn .8s cubic-bezier(.16,1,.3,1) both}
 @keyframes blurIn{0%{opacity:0;filter:blur(10px);transform:translateY(-22px)}55%{opacity:.6;filter:blur(4px);transform:translateY(3px)}100%{opacity:1;filter:blur(0);transform:none}}
@@ -134,7 +135,8 @@ html.th-graf #chLeg i[style*="--green"]{background:var(--sand)!important}
 .pl-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .pl-glow{fill:none;stroke:rgba(242,188,121,.18);stroke-width:7;stroke-linecap:round;filter:blur(3px);opacity:0;transition:opacity .8s var(--e)}
 .pl-line{fill:none;stroke:url(#mtmFlow);stroke-width:1.8;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.1s var(--e);transition-delay:var(--d)}
-.pl-dot{fill:#fff;opacity:0;offset-rotate:auto}
+.pl-dot{fill:#fff;opacity:0;visibility:hidden;offset-rotate:auto}
+.pl.on .pl-dot{visibility:visible}
 .pl.on .pl-glow{opacity:1;transition-delay:var(--d)}
 .pl.on .pl-line{stroke-dashoffset:0}
 .pl.on .pl-dot{animation:plDot 2.4s linear infinite}
@@ -186,18 +188,18 @@ html.th-graf #chLeg i[style*="--green"]{background:var(--sand)!important}
 .hj-s span{font-size:12px;color:var(--mut)}.hj-s b{font-size:15px;font-weight:600;color:#fff}
 
 /* funil */
-.fn{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}
-.fn-svg{width:100%;height:auto}
-.fn-s{fill:url(#mtmFunnel);opacity:.95}.fn-s1{opacity:.75}.fn-s2{opacity:.55}.fn-s3{fill:url(#mtmRing);opacity:.95}
-.fn-l{display:flex;flex-direction:column;gap:10px}
-.fn-r{display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:2px 0}
-.fn-r span{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut)}.fn-r .ic{color:var(--sand)}
-.fn-r b{font-size:15px;font-weight:600;color:#fff;text-align:right}
-.fn-r small{grid-column:1/-1;font-size:11px;color:var(--ter);padding-left:21px}
-
+.fn{display:flex;flex-direction:column;gap:14px}
+.fn-t{display:flex;justify-content:space-between;align-items:baseline}
+.fn-t span{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.fn-t .ic{color:var(--sand)}
+.fn-t b{font-size:16px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.fn-bar{height:6px;margin:8px 0 5px;border-radius:999px;background:rgba(247,243,239,.05);display:flex;justify-content:center}
+.fn-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#47251D,#D9A171 35%,#F2BC79 50%,#D9A171 65%,#47251D)}
+.fn-r:last-child .fn-bar i{background:linear-gradient(90deg,#8C4434,#F2BC79,#8C4434)}
+.fn-r small{font-size:11.5px;color:var(--ter)}
 /* horas radial */
 .hr-w{display:flex;justify-content:center}
 .hr-svg{width:min(100%,250px);height:auto;overflow:visible}
+.hr-g{fill:none;stroke:rgba(247,243,239,.05);stroke-dasharray:2 4}
 .hb{fill:rgba(247,243,239,.06);transition:fill .2s}.hb.on{fill:rgba(247,243,239,.38)}.hb.pk{fill:url(#mtmRing)}.hb.now{fill:#82B5BF}
 .hb:hover{fill:#fff}
 .hr-svg text{font-size:9px;fill:var(--ter);text-anchor:middle}
@@ -267,3 +269,4 @@ html.th-graf .dk-l{transition:opacity .18s var(--e),transform .18s var(--e)!impo
 @media (max-width:1500px){.x1-g{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:22px}.x1-m:nth-child(5){border-left:0;padding-left:0}}
 @media (max-width:1280px){.rz-main{grid-template-columns:1fr}.rz-row3{grid-template-columns:1fr 1fr}.rz-row2{grid-template-columns:1fr}.rz-hero .astro{opacity:.35}}
 @media (max-width:860px){.rz-kpis{grid-template-columns:1fr 1fr}.kp:nth-child(3){border-left:0}.kp:nth-child(n+3){border-top:1px solid var(--hair)}.rz-row3{grid-template-columns:1fr}.x1-g{grid-template-columns:1fr 1fr}.x1-m{border-left:0!important;padding-left:0!important}.rz-hero .astro{display:none}.cr-r{grid-template-columns:80px minmax(0,1fr) 84px}.cr-x{display:none}.uf-r{grid-template-columns:30px 1fr 64px 52px}.uf-r .uf-n:nth-of-type(2){display:none}}
+.spk-x{height:30px;margin-top:12px}
