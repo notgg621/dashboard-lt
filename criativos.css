@@ -457,3 +457,35 @@ body{background-image:linear-gradient(to right,rgba(255,255,255,.022) 1px,transp
 .spot::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.045),transparent 45%);z-index:0}
 .spot:hover::after{opacity:1}
 .x1c.spot::after{background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(74,222,128,.07),transparent 50%)}
+
+/* v11 visual "vidro sobre verde" (inspirado em reui golf) */
+:root{--acc:#cdf26b;--acc-ink:#10150a;--glass:rgba(16,22,17,.58);--glass2:rgba(255,255,255,.035);--gl-line:rgba(255,255,255,.075)}
+html,body{background:#060a07!important}
+body{background-image:
+  radial-gradient(1100px 700px at 8% -5%,rgba(130,180,60,.20),transparent 60%),
+  radial-gradient(900px 650px at 95% 10%,rgba(40,130,95,.17),transparent 62%),
+  radial-gradient(1000px 800px at 55% 115%,rgba(95,150,45,.16),transparent 60%),
+  linear-gradient(to right,rgba(255,255,255,.018) 1px,transparent 1px),
+  linear-gradient(to bottom,rgba(255,255,255,.018) 1px,transparent 1px)!important;
+  background-size:auto,auto,auto,44px 44px,44px 44px!important;background-attachment:fixed!important}
+.card,.ut,.side,.modal-c,.tip,.x1c,#crDetail .dp{background:var(--glass)!important;border:1px solid var(--gl-line)!important;
+  backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%)}
+.x1c{background:var(--glass2)!important}
+.side{border-width:0 1px 0 0!important}
+.kpi.hero{background:linear-gradient(rgba(16,22,17,.62),rgba(16,22,17,.62)) padding-box,conic-gradient(from var(--ga),rgba(74,222,128,.06),rgba(74,222,128,.55) 12%,rgba(74,222,128,.06) 28%,rgba(74,222,128,.06)) border-box!important}
+.kpi.hero.is-neg{background:linear-gradient(rgba(16,22,17,.62),rgba(16,22,17,.62)) padding-box,conic-gradient(from var(--ga),rgba(248,113,113,.06),rgba(248,113,113,.55) 12%,rgba(248,113,113,.06) 28%,rgba(248,113,113,.06)) border-box!important}
+/* acento limão nos ativos */
+.seg{background:rgba(255,255,255,.045)!important;border:1px solid var(--gl-line);border-radius:999px!important;padding:3px!important}
+.seg button{border-radius:999px!important}
+.seg button.on{background:var(--acc)!important;color:var(--acc-ink)!important;font-weight:600}
+.snav a.on{background:rgba(205,242,107,.10)!important;color:var(--acc)!important}
+.snav .ind{background:linear-gradient(to bottom,transparent,var(--acc),transparent);box-shadow:0 0 10px rgba(205,242,107,.55)}
+.chip.on{background:rgba(205,242,107,.12)!important;color:var(--acc)!important}
+.gref{border-radius:999px!important;background:rgba(255,255,255,.045)!important;border:1px solid var(--gl-line)!important}
+.gref.busy{background:linear-gradient(#141a14,#141a14) padding-box,conic-gradient(from var(--ga),transparent,#9bc23f 8%,var(--acc) 15%,#9bc23f 25%,transparent 35%) border-box!important}
+.gref .ld b{background:var(--acc)}
+.brand-mark,.side .brand i{background:var(--acc)!important;color:var(--acc-ink)!important}
+/* mini barras (código de barras) */
+.spark{display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:10px}
+.spark i{flex:1;max-width:5px;min-height:2px;border-radius:1px;background:rgba(255,255,255,.28)}
+.spark i.pos{background:rgba(74,222,128,.75)}.spark i.neg{background:rgba(248,113,113,.75)}.spark i.last{background:var(--acc)}

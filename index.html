@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796033627">
+<link rel="stylesheet" href="criativos.css?v=1796033822">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -541,6 +541,21 @@ function delta(cur,prev,fmt){
   return `<span class="pill ${d>0?'pos':'neg'}">${d>0?'↑':'↓'} ${fmt(Math.abs(d))}</span><span class="ter">vs anterior</span>`;
 }
 
+
+/* mini barras nos 4 cards principais: últimos 14 dias até o fim do período */
+function renderSparks(list, r){
+  const m = {}; byDay(list).forEach(d => m[d.date] = d);
+  const days = []; for (let i = 13; i >= 0; i--) days.push(addDays(r.end, -i));
+  const pick = {Lucro: d => d.l, Faturamento: d => d.fat, Investido: d => d.inv, ROI: d => d.inv ? d.fat / d.inv : 0};
+  document.querySelectorAll('#kpis .kpi').forEach(card => {
+    const t = card.querySelector('small')?.textContent.trim(), f = pick[t]; if (!f) return;
+    const vals = days.map(d => m[d] ? f(m[d]) : 0), mx = Math.max(...vals.map(Math.abs), 1e-9);
+    const html = vals.map((v, i) => `<i class="${i === vals.length - 1 ? 'last' : t === 'Lucro' ? (v >= 0 ? 'pos' : 'neg') : ''}" style="height:${Math.max(8, Math.abs(v) / mx * 100)}%" title="${days[i].split('-').reverse().slice(0,2).join('/')}"></i>`).join('');
+    let sp = card.querySelector('.spark'); if (!sp){ sp = document.createElement('div'); sp.className = 'spark'; card.appendChild(sp); }
+    sp.innerHTML = html;
+  });
+}
+
 function renderMain(){
   const r = range(S.ui.period), list = scopedLive(), cur = inRange(list,r);
   const a = agg(cur), p = r.prev ? agg(inRange(list,r.prev)) : null;
@@ -583,6 +598,7 @@ function renderMain(){
 
   renderChart(list, r);
   renderByOffer(cur, a);
+  try { renderSparks(list, r); } catch(_){}
   renderDays(byDay(inRange(scoped(),r)).sort((a,b)=>a.date<b.date?-1:1));
 }
 
@@ -993,6 +1009,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796033627"></script>
+<script src="criativos.js?v=1796033822"></script>
 </body>
 </html>
