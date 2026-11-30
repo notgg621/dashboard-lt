@@ -11,6 +11,8 @@
 const MCP_URL = process.env.LEONA_MCP_URL || 'https://apiaws.leonasolutions.io/mcp';
 const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account']);
 const sessions = new Map(); // token -> {sid, proto}
+const pendingSessions = new Map(); // token -> Promise<{sid, proto}>
+const RPC_TIMEOUT_MS = 15000;
 
 async function rpc(token, body, sess) {
   const h = {
@@ -20,7 +22,13 @@ async function rpc(token, body, sess) {
   };
   if (sess?.sid) h['Mcp-Session-Id'] = sess.sid;
   if (sess?.proto) h['MCP-Protocol-Version'] = sess.proto;
-  const r = await fetch(MCP_URL, { method: 'POST', headers: h, body: JSON.stringify(body) });
+  let r;
+  try {
+    r = await fetch(MCP_URL, { method: 'POST', headers: h, body: JSON.stringify(body), signal: AbortSignal.timeout(RPC_TIMEOUT_MS) });
+  } catch (e) {
+    if (e.name === 'TimeoutError' || e.name === 'AbortError') throw httpErr(504, 'Tempo esgotado ao conectar com a Leona.');
+    throw httpErr(502, 'Erro de rede ao conectar com a Leona.');
+  }
   const ct = r.headers.get('content-type') || '';
   const text = await r.text();
   let msg = null;
@@ -34,16 +42,21 @@ async function rpc(token, body, sess) {
 }
 
 async function openSession(token) {
-  const init = await rpc(token, {
-    jsonrpc: '2.0', id: 1, method: 'initialize',
-    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'painel-criativos', version: '1.0' } },
-  });
-  if (init.status === 401 || init.status === 403) throw httpErr(401, 'Token da Leona inválido ou revogado (Credenciais MCP).');
-  if (init.status >= 400 || init.msg?.error) throw httpErr(502, 'Leona MCP recusou a conexão: ' + (init.msg?.error?.message || init.status));
-  const sess = { sid: init.sid, proto: init.msg?.result?.protocolVersion || '2025-06-18' };
-  await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' }, sess);
-  sessions.set(token, sess);
-  return sess;
+  if (pendingSessions.has(token)) return pendingSessions.get(token);
+  const p = (async () => {
+    const init = await rpc(token, {
+      jsonrpc: '2.0', id: 1, method: 'initialize',
+      params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'painel-criativos', version: '1.0' } },
+    });
+    if (init.status === 401 || init.status === 403) throw httpErr(401, 'Token da Leona inválido ou revogado (Credenciais MCP).');
+    if (init.status >= 400 || init.msg?.error) throw httpErr(502, 'Leona MCP recusou a conexão: ' + (init.msg?.error?.message || init.status));
+    const sess = { sid: init.sid, proto: init.msg?.result?.protocolVersion || '2025-06-18' };
+    await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' }, sess);
+    sessions.set(token, sess);
+    return sess;
+  })();
+  pendingSessions.set(token, p);
+  try { return await p; } finally { pendingSessions.delete(token); }
 }
 
 async function callTool(token, name, args) {
@@ -74,13 +87,13 @@ async function handle(q, token) {
   }
   if (op === 'sales') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(q.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(q.end || '')) throw httpErr(400, 'start/end inválidos');
-    const page = Math.max(1, parseInt(q.page || '1', 10));
+    const page = Math.min(200, Math.max(1, parseInt(q.page || '1', 10) || 1));
     const r = await callTool(token, 'list_sales_history', { start_date: q.start, end_date: q.end, limit: 100, page, skip_total_count: true });
     return { sales: r.sales || [], has_more: !!r.pagination?.has_more, page };
   }
   if (op === 'lead') {
     const n = String(q.number || '').replace(/\D/g, '');
-    if (n.length < 8) throw httpErr(400, 'número inválido');
+    if (n.length < 8 || n.length > 20) throw httpErr(400, 'número inválido');
     const r = await callTool(token, 'list_customers', { search: n, limit: 3, compact: false });
     const c = (r.customers || []).find(x => String(x.phone_number || '').replace(/\D/g, '').endsWith(n.slice(-8))) || (r.customers || [])[0];
     if (!c) return { found: false };
@@ -90,7 +103,7 @@ async function handle(q, token) {
   }
   if (op === 'leads') {
     // contatos novos, do mais recente para o mais antigo (ordem por id), só os campos necessários
-    const page = Math.max(1, parseInt(q.page || '1', 10));
+    const page = Math.min(200, Math.max(1, parseInt(q.page || '1', 10) || 1));
     const r = await callTool(token, 'list_customers', { limit: 100, page, compact: false, skip_total_count: true });
     const leads = (r.customers || []).map(c => {
       const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');

@@ -21,7 +21,7 @@ async function graph(path, token, opts = {}){
   let body;
   if (opts.post){ body = new URLSearchParams({...opts.post, access_token: token}); }
   else { for (const [k, v] of Object.entries(opts.q || {})) url.searchParams.set(k, v); url.searchParams.set('access_token', token); }
-  const r = await fetch(url, body ? {method:'POST', body} : {});
+  const r = await fetch(url, body ? {method:'POST', body, signal:AbortSignal.timeout(15000)} : {signal:AbortSignal.timeout(15000)});
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error){ const e = new Error(j.error?.error_user_msg || j.error?.message || ('Meta HTTP ' + r.status)); e.status = 502; e.code = j.error?.code; throw e; }
   return j;
@@ -29,6 +29,7 @@ async function graph(path, token, opts = {}){
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method === 'OPTIONS') return res.status(204).end();
   const token = process.env.META_WRITE_TOKEN, key = process.env.PAINEL_KEY;
   const allowed = String(process.env.META_ACCOUNTS || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);

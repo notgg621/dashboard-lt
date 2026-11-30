@@ -985,9 +985,43 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .wg-body.fit3 .gp-l{font-size:11px!important}
 .wg-body.fit3 .fn-bar{height:4px!important}
 #vCriativos .cr-cfg-b{display:none!important}
-/* Criativos: botão Atualizar à direita (no lugar de Configurações) */
-#vCriativos #crRefresh{display:inline-flex!important;position:absolute!important;right:56px;top:36px;align-items:center;gap:8px;height:32px!important;width:auto!important;padding:0 14px!important;border-radius:999px!important;border:1px solid var(--hair2)!important;background:rgba(245,245,245,.035)!important;color:var(--mut)!important;font:inherit;font-size:12.5px!important}
-#vCriativos #crRefresh:hover{color:#fff!important;border-color:rgba(255,255,255,.22)!important}
-#vCriativos #crRefresh .rf{font-size:14px;line-height:1}
-#vCriativos #crRefresh #crUpd{font-size:12px}
-#vCriativos #crRefresh #crUpd:empty::before{content:"Atualizar"}
+
+/* ---------- transição suave da notificação única de status ---------- */
+.nt.sys{transition:border-color .35s var(--e),background .35s var(--e)}
+.nt.sys .nt-ic,.nt.sys .nt-tx{transition:opacity .16s ease,transform .16s ease}
+.nt.sys.swapping .nt-ic,.nt.sys.swapping .nt-tx{opacity:.22;transform:translateY(2px)}
+
+/* ---------- scroll, zoom, modais e responsivo ---------- */
+html.th-graf,html.th-graf body{overflow-x:clip!important}
+html.th-graf body,html.th-graf .app{min-height:calc(100vh / var(--z,1))!important}
+body.has-dock .wrap{padding-bottom:calc(92px / var(--z,1))!important}
+#sec-criativos{padding-bottom:0!important}
+#vCriativos .mgr-tw{min-height:0!important;max-height:calc(100vh / var(--z,1) - 400px)!important;overscroll-behavior:contain}
+.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
+html:has(.ov.on),body:has(.ov.on){overflow:hidden!important}
+
+/* formulários e checkboxes sem distorção */
+html.th-graf .f input[type="checkbox"],html.th-graf .f input[type="radio"]{width:16px!important;height:16px!important;min-width:16px!important;padding:0!important;margin:0!important;flex:none;border-radius:4px!important;accent-color:#f4f4f5;box-shadow:none!important}
+.cfg-s .cr-tog{display:inline-flex!important;align-items:center!important;gap:10px!important;white-space:nowrap}
+html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,.95fr) minmax(130px,1.2fr) minmax(0,1.2fr) minmax(0,1.55fr) auto auto!important}
+.cfg-s select{white-space:nowrap;text-overflow:ellipsis}
+#vCriativos .ut-tool .ut-f.in{flex:0 1 auto!important;min-width:0!important;width:auto!important}
+#vCriativos .ut-f>span{padding-right:4px}
+#vCriativos .ut-f select{padding:0 24px 0 8px!important;max-width:170px;text-overflow:ellipsis}
+
+/* mobile / telas estreitas sem overflow horizontal */
+.wrap,.app,.sec-b,#vCriativos .ut,#vCriativos .ut-box,.form>*,.card{min-width:0;max-width:100%}
+@media (max-width:820px){
+  .seg,#vCriativos .ut-tabs{flex-wrap:wrap!important;justify-content:center!important;max-width:100%!important;width:auto!important}
+  #vCriativos .ut-tabs button{padding:0 11px!important}
+  .perbar{max-width:100%;flex-wrap:wrap;justify-content:center}
+  html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:1fr 1fr!important}
+}
+@media (max-width:600px){
+  #ntPanel{width:100%!important}
+  #ntStack{left:10px!important;right:10px!important;width:auto!important}
+  .dk-p{max-width:calc(100vw - 16px);overflow-x:auto}
+  #vCriativos .ut-f input{width:140px!important}
+  .cr-table th.ck,.cr-table td.ck,.cr-table th.stc,.cr-table td.stc,.cr-table th.nm,.cr-table td.nm{position:static!important;min-width:auto!important;box-shadow:none!important}
+  .cr-table td.nm{min-width:170px!important}
+}

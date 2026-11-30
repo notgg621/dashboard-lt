@@ -10,14 +10,16 @@ const PORT = +process.env.PORT || 8787;
 
 http.createServer(async (req, res) => {
   const origin = req.headers.origin || '';
-  if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
+  if (origin === 'null' || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Headers', 'x-leona-token, x-painel-key');
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   }
-  const send = (s, o) => { res.writeHead(s, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  const send = (s, o) => { res.writeHead(s, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(o)); };
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/health') return send(200, { ok: true });
   if (u.pathname !== '/api/leona') return send(404, { error: 'use /api/leona' });
   if (req.method !== 'GET') return send(405, { error: 'Somente leitura (GET).' });
   try {

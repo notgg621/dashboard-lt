@@ -9,6 +9,7 @@ const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.fr
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Somente leitura (GET).' });
   try {

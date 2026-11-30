@@ -148,10 +148,12 @@
   }
 
   /* ---------- avisos importantes (uma vez por dia por assunto) ---------- */
-  const once = (key, n) => { const k = new Date().toLocaleDateString('sv-SE') + ':' + key; if (st.seen[k]) return; st.seen[k] = 1; push(n); };
+  const spDate = () => new Date().toLocaleDateString('en-CA', {timeZone:'America/Sao_Paulo'});
+  const spHour = () => +(new Intl.DateTimeFormat('en-US', {timeZone:'America/Sao_Paulo', hour:'2-digit', hourCycle:'h23'}).format(new Date())) % 24;
+  const once = (key, n) => { const k = spDate() + ':' + key; if (st.seen[k]) return; st.seen[k] = 1; push(n); };
   function check(D){
     const h = D?.ck?.hoje; if (!h) return;
-    const mv = h.meta?.v || 0, H = new Date().getHours();
+    const mv = h.meta?.v || 0, H = spHour();
     if (mv > 0 && h.lu >= mv) once('meta', {k:'goal', title:'Meta do dia batida!', body:`Lucro de hoje: <b>${brl(h.lu)}</b>`, sub:`Meta ${brl(mv)}`});
     if (h.inv > 0 && h.fat > h.inv) once('roi1', {k:'up', title:'Hoje virou lucro', body:`Faturamento <b>${brl(h.fat)}</b> passou o gasto de ${brl(h.inv)}`, plain:`Faturamento ${brl(h.fat)} passou o gasto de ${brl(h.inv)}`});
     const cpa = D.A?.cac || 0;
@@ -192,13 +194,39 @@
     removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
   };
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
-  /* status do sistema (carregando / pronto) e avisos rápidos: banner no mesmo estilo, sem entrar no histórico */
+  /* status do sistema (carregando / pronto) e avisos rápidos: banner único que muda suavemente no lugar */
   const live = {};
   function status(id, title, body, {loading = false, err = false, hold} = {}){
     let el = live[id] && document.body.contains(live[id].el) ? live[id].el : null;
-    const n = {id:'s-' + id, k:err ? 'err' : loading ? 'load' : 'ok', title, body:esc(body || ''), ts:Date.now(), read:true};
-    if (!el){ const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild; el.classList.add('in', 'sys'); stack.prepend(el); while (stack.children.length > 5) stack.lastElementChild.remove(); live[id] = {el}; }
-    else { el.querySelector('.nt-ic').className = 'nt-ic k-' + n.k; el.querySelector('.nt-ic').innerHTML = ICON[n.k]; el.querySelector('.nt-r1 b').textContent = title; el.querySelector('.nt-tx p').innerHTML = n.body; el.querySelector('.nt-r1 span').textContent = 'agora'; }
+    const k = err ? 'err' : loading ? 'load' : 'ok';
+    const htmlBody = esc(body || '');
+    const n = {id:'s-' + id, k, title, body:htmlBody, ts:Date.now(), read:true};
+    if (!el){
+      const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild;
+      el.classList.add('in', 'sys'); el.dataset.k = k; stack.prepend(el);
+      while (stack.children.length > 5) stack.lastElementChild.remove();
+      live[id] = {el, k, title, body:htmlBody, swapT:0};
+    } else {
+      const prev = live[id];
+      const morph = prev.k !== k || prev.title !== title;
+      const changed = morph || prev.body !== htmlBody;
+      prev.k = k; prev.title = title; prev.body = htmlBody;
+      if (changed){
+        const icEl = el.querySelector('.nt-ic');
+        const apply = () => {
+          el.className = `nt ${k} sys`; el.dataset.k = k;
+          if (icEl){ icEl.className = 'nt-ic k-' + k; icEl.innerHTML = ICON[k]; }
+          el.querySelector('.nt-r1 b').textContent = title;
+          el.querySelector('.nt-tx p').innerHTML = htmlBody;
+          el.querySelector('.nt-r1 span').textContent = 'agora';
+        };
+        if (prev.swapT){ clearTimeout(prev.swapT); prev.swapT = 0; }
+        if (morph){
+          el.classList.add('swapping');
+          prev.swapT = setTimeout(() => { apply(); el.classList.remove('swapping'); prev.swapT = 0; }, 140);
+        } else apply();
+      }
+    }
     clearTimeout(live[id].tm);
     if (!loading) live[id].tm = setTimeout(() => { hide(el); delete live[id]; }, hold || (err ? 9000 : 3200));
   }

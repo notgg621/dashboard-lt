@@ -345,7 +345,7 @@ async function loadAccount(acc, fr, r, force, offline){
   const need = days.filter(d => { const h = have[act + '|' + d];
     if (!h) return true;
     if (d === t) return force || Date.now() - h.at > RECENT_TTL;
-    if (d >= recentFrom) return Date.now() - h.at > RECENT_TTL;
+    if (d >= recentFrom) return force || Date.now() - h.at > RECENT_TTL;
     return false; });
   if (offline){
     const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
@@ -432,6 +432,8 @@ async function leona(params, ov){
   return j;
 }
 function normSale(x, origin){
+  const st = String(x.status || x.sale_status || '').trim().toLowerCase();
+  if (st && /^(cancel|refund|chargeback|reembols|estorn|devol|recus|fail|void)/.test(st)) return null;
   const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
   const p = tzParts(dt);
   return {id:String(x.id), v:+x.amount||0, cur:x.currency||'BRL', at, d:p.date, h:p.hour, w:p.wd, src:x.source||'',
@@ -440,10 +442,10 @@ function normSale(x, origin){
 const SDK = 'painel-criativos-sdone-v1';
 let SDONE = jget(SDK) || {};
 async function fetchSales(fr, force){
-  const t = tToday(), recentFrom = addDays(t, -1);
+  const t = tToday(), recentFrom = addDays(t, -1), forceFrom = addDays(t, -7);
   const key = `leona|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < RECENT_TTL) return;
-  const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || !SDONE[d]);
+  const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || (force && d >= forceFrom) || !SDONE[d]);
   if (!miss.length) return;
   const rs = miss[0], re = miss[miss.length-1];
   const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
@@ -453,7 +455,7 @@ async function fetchSales(fr, force){
     all.push(...j.sales); setLoad(`Leona: ${all.length} vendas…`);
     if (!j.has_more) break;
   }
-  for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.src==='api') delete SALES[id]; }
+  for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.o==='api') delete SALES[id]; }
   all.forEach(x => { const s = normSale(x,'api'); if (s && s.d>=rs && s.d<=re) SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
   for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
@@ -661,7 +663,12 @@ function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.star
 function setLoad(t){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
   if (!window.NT?.status) return;
   if (t){ loadOn = true; window.NT.status('sync', 'Atualizando dados', t, {loading:true}); }
-  else if (loadOn){ loadOn = false; window.NT.status('sync', 'Dados atualizados', 'Meta e Leona em dia'); } }
+  else if (loadOn){
+    loadOn = false;
+    const hard = errs.length > 0 && !DATA?.rows?.length && !Object.keys(SALES).length;
+    const sub = errs.length ? errs.map(([s]) => s).join(', ') + ' com aviso' : 'Meta e Leona em dia';
+    window.NT.status('sync', hard ? 'Falha ao atualizar' : 'Dados atualizados', sub, {err:hard});
+  } }
 function note(t){ warns.push(t); renderAlert(); }
 
 async function refresh(force){
@@ -711,7 +718,6 @@ function shell(){
     <div class="chips" id="crAccChips"></div>
     <div class="top-r">
       <div class="seg" id="crPerSeg"></div>
-      <button class="ico-b" id="crRefresh" title="Atualizar agora"><span class="rf"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></span><span id="crUpd"></span></button>
       <button class="ico-b cr-cfg-b" id="crCfgBtn" title="Contas, Leona, câmbio e regras"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Configurações</button>
     </div>
   </div>
@@ -769,9 +775,7 @@ function render(){
     C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   $c('#crStaSel').innerHTML = optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status);
   $c('#crAdj').checked = !!C.adjust;
-  $c('#crUpd').textContent = 'Atualizar'; $c('#crRefresh').title = DATA ? 'Atualizado ' + ago(DATA.at) : 'Atualizar';
   C.objective = 'all';
-  $c('#crRefresh').title = 'Atualizar agora' + (C.fx.rate ? ` · câmbio do dia US$ 1 = R$ ${D2(rateFor(tToday()))}${+C.fx.iof ? ' + ' + D2(+C.fx.iof) + '% IOF' : ''}` : '');
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
   VIEW = compute();
@@ -1670,7 +1674,7 @@ function readCfg(){
 function wire(){
   const v = $c('#vCriativos');
   v.addEventListener('click', e => {
-    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crRefresh,#crCfgBtn,#crLeadSug');
+    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCfgBtn,#crLeadSug');
     if (!t) return;
     const d = t.dataset;
     if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return quickPeriod(); }
@@ -1682,7 +1686,6 @@ function wire(){
     if (d.cdet){ if (e.target.closest('select,button')) return; return openDetail(d.cdet); }
     if (d.cunlink){ delete C.links.sale[d.cunlink]; const s = SALES[d.cunlink]; if (s?.sid && C.links.source[s.sid] && !C.links.sale[d.cunlink]) delete C.links.source[s.sid]; saveC(); toast('Vínculo removido'); return render(); }
     if (d.csug){ return link(d.csug, d.k, d.l); }
-    if (t.id==='crRefresh'){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; return refresh(true); }
     if (t.id==='crCfgBtn') return openCfg();
     if (t.id==='crLeadSug'){ t.textContent = 'buscando…'; loadLeads(VIEW.un).then(()=>{ renderUn(); toast('Contatos consultados'); }).catch(e=>{ toast(e.message); renderUn(); }); }
   });
@@ -1814,9 +1817,11 @@ async function autoFor(date, offerId){
 
 /* ---------- visão por hora (Hoje / Ontem): gasto Meta por hora + vendas Leona por hora ---------- */
 async function hourly(date, offerId){
-  const off = S.offers.find(o => o.id === offerId) || panelOffer(); if (!off) return null;
-  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
-  const isPanel = sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
+  const isAll = !offerId || offerId === 'all';
+  const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
+  if (!isAll && !off) return null;
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && (isAll || sameOffer(accOffer(a), off.name)));
+  const isPanel = isAll || sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
   const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0);
   let ok = true;
   for (const a of accs){
@@ -1971,8 +1976,8 @@ window.CR = {
     }
     return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
   },
-  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await refresh(true); },
-  updText(){ return $c('#crUpd')?.textContent || ''; },
+  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr|')) delete MEM[k]; await refresh(true); },
+  updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
     if (!DATA || !VIEW) return null;
     const t = tToday(), off = panelOffer();
