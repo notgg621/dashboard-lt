@@ -1110,7 +1110,7 @@ function renderTable(){
   }).join('');
   const T = zero(); L.forEach(r => addT(T, r.kind==='cre' ? r.c.t : r.t));
   const tb = L.reduce((a,r)=> r.bud ? a + r.bud.v : a, 0);
-  const foot = `<tr class="tot"><td class="stc">N/A</td><td class="nm">${L.length} ${NMU}${L.length===1?'':'S'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
+  const foot = `<tr class="tot"><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
 }
 function openCols(keep){
