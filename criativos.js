@@ -1617,7 +1617,9 @@ async function fetchNewLeads(start){
   try {
     const needOld = !NL.from || NL.from > start;
     let maxSeen = NL.max || 0;
-    for (let page = 1; page <= 40; page++){
+    let deepest = null;
+    for (let page = 1; page <= 400; page++){
+      if (page > 1) await sleep(needOld ? 60 : 0);
       const r = await leona({op:'leads', page});
       let oldest = null, allKnown = true;
       for (const l of r.leads || []){
@@ -1628,10 +1630,13 @@ async function fetchNewLeads(start){
         if (!(l.id <= (NL.max || 0))) allKnown = false;
         if (!oldest || p.date < oldest) oldest = p.date;
       }
+      if (oldest && (!deepest || oldest < deepest)) deepest = oldest;
       if (!r.has_more || !r.leads?.length) { NL.from = '2000-01-01'; break; }
       if (oldest && oldest < start) { if (needOld) NL.from = addDays(oldest, 1); break; }
       if (!needOld && allKnown) break;
+      if (needOld && deepest && page % 20 === 0){ const f = addDays(deepest, 1); if (!NL.from || f < NL.from) NL.from = f; NL.max = Math.max(NL.max || 0, maxSeen); saveNL(); window.renderCockpit?.(); }
     }
+    if (needOld && deepest && NL.from > start){ const f = addDays(deepest, 1); if (!NL.from || f < NL.from) NL.from = f; }
     NL.max = maxSeen; saveNL();
   } finally { const d0 = done; nlP = null; d0(); }
 }
@@ -1729,6 +1734,14 @@ window.CR = {
     if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) sp += e.inv; });
     const L = leadsIn(a, b), Sv = salesIn(a, b), fat = Sv.reduce((t, x) => t + x.v, 0);
     const A = {L:L.length, S:Sv.length, fat, sp, cpl:L.length ? sp / L.length : null, conv:L.length ? Sv.length / L.length : null, tk:Sv.length ? fat / Sv.length : null, cac:Sv.length ? sp / Sv.length : null, roas:sp ? fat / sp : null};
+    /* leads ainda não baixados até o início do período: taxas por lead usam só a janela coberta */
+    const lf = NL.from || '9999';
+    if (a < lf && lf <= b){
+      let spw = 0; for (const x of DATA.rows) if (x.d >= lf && x.d <= b && x.d >= f0 && accInOffer(x.acc)) spw += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+      if (lf < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= lf && e.date <= b && e.date < f0) spw += e.inv; });
+      const Sw = salesIn(lf, b).length;
+      A.cpl = L.length ? spw / L.length : null; A.conv = L.length ? Sw / L.length : null; A.partialFrom = lf;
+    }
     const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },

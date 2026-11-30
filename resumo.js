@@ -129,7 +129,8 @@
 
   W.group = (el, D, sz, o) => {
     const ms = (o.ms || []).filter(k => M[k]);
-    el.innerHTML = (o.t ? head(o.t, D.per) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
+    const pf = D.A?.partialFrom && ms.some(k => ['leads', 'cpl', 'conv', 'convMin', 'leadsVenda'].includes(k)) ? ` · Leads desde ${brShort(D.A.partialFrom)}` : '';
+    el.innerHTML = (o.t ? head(o.t, D.per + pf) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
       return `<div class="gp-m" data-fp="${tip(m.l, (m.tip?.(D) || []).filter(Boolean), m.note || '')}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? '<span class="dl">Sem Período Anterior</span>' : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
   };
 
