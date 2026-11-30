@@ -756,3 +756,4 @@ html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,1fr) 
 #cursor-dot.down{width:12px!important;height:12px!important;margin:-6px 0 0 -6px!important}
 #cursor-pt{display:none;position:fixed;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;pointer-events:none;z-index:10001;will-change:transform;mix-blend-mode:difference}
 @media (hover:none){#cursor-pt{display:none!important}}
+#cursor-pt{display:none!important}

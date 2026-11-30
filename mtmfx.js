@@ -779,7 +779,7 @@
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cx = 0, cy = 0, dx = 0, dy = 0, tx = 0, ty = 0, raf = 0, on = false;
   const z = () => parseFloat(document.documentElement.style.zoom) || 1;
-  const tick = () => { cx += (tx - cx) * .025; cy += (ty - cy) * .025; dx += (tx - dx) * (RM ? 1 : .32); dy += (ty - dy) * (RM ? 1 : .32);
+  const tick = () => { cx += (tx - cx) * .025; cy += (ty - cy) * .025; dx += (tx - dx) * (RM ? 1 : .45); dy += (ty - dy) * (RM ? 1 : .45);
     bg.style.transform = `translate(${cx - 200}px,${cy - 200}px)`; dot.style.transform = `translate(${dx}px,${dy}px)`; raf = requestAnimationFrame(tick); };
   document.addEventListener('mousemove', e => { const k = z(); tx = e.clientX / k; ty = e.clientY / k; pt.style.transform = `translate(${tx}px,${ty}px)`;
     if (!on){ on = true; cx = dx = tx; cy = dy = ty; bg.style.display = dot.style.display = pt.style.display = 'block'; if (!raf) raf = requestAnimationFrame(tick); }
