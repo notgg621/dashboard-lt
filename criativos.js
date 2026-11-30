@@ -1322,16 +1322,19 @@ function creGallery(L, allCre){
       ? `<div class="cg-ret"><div class="cg-reth"><span>Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val]) => `<div class="cg-rs" title="${lb}: ${P(val)}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
       : `<div class="cg-ret empty"><span>Imagem estática ou sem dados de vídeo</span></div>`;
     const isCmp = CMP.has(r.key);
-    const bgStyle = r.thumb ? `style="--th:url('${esc(r.thumb)}')"` : '';
     return `<article class="cg-c is-${cl} ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
-      <div class="cg-t ${r.thumb?'has-th':''}" ${bgStyle}>
+      <div class="cg-t ${r.thumb?'has-th':''}">
         ${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="cg-noth">Sem prévia</span>'}
         <div class="cg-top">${cls}${actB}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
         <div class="cg-qa"><button type="button" class="cg-qab ${isCmp?'on':''}" data-cmp="${esc(r.key)}" title="Comparar criativo">${isCmp?'✓ Comparar':'+ Comparar'}</button><button type="button" class="cg-qab" data-tgadd="${esc(r.key)}" title="Marcar tag">#</button></div>
       </div>
       <div class="cg-b">
         <div class="cg-h"><div class="cg-ht"><h4>${esc(r.name)}</h4>${dg.trend ? `<span class="cg-tr ${dg.trend.cls}">${dg.trend.lbl}</span>` : ''}</div><small>${ads.length} anúncio${ads.length > 1 ? 's' : ''}${r.accs ? ' · ' + esc(r.accs) : ''}${ok(m.freq) ? ' · Freq ' + D2(m.freq) : ''}</small></div>
-        <div class="cg-g">${st('sp', 'Gasto')}${st('sn', 'Vendas')}${st('lu', 'Lucro', sgn(m.lu))}${st('roi', 'ROI', grade('roi', m.roi))}${st('cpv', 'CPA', grade('cpv', m.cpv))}${st('tk', 'Ticket')}</div>
+        <div class="cg-hero">
+          <div class="cg-hm"><span>Lucro</span><b class="${sgn(m.lu)}">${f('lu', m.lu)}</b></div>
+          <div class="cg-hm"><span>ROI</span><b class="${grade('roi', m.roi)}">${f('roi', m.roi)}</b></div>
+        </div>
+        <div class="cg-g">${st('sp', 'Gasto')}${st('sn', 'Vendas')}${st('cpv', 'CPA', grade('cpv', m.cpv))}${st('tk', 'Ticket')}</div>
         <div class="cg-f">${st('hook', 'Hook 3s', grade('hook', m.hook))}${st('hold', 'Hold', grade('hold', m.hold))}${st('ctr', 'CTR', grade('ctr', m.ctr))}${st('cpc', 'Custo/Conv.', grade('cpc', m.cpc))}</div>
         ${retHTML}
         <p class="cg-v">${esc(dg.bottleneck)}</p>
