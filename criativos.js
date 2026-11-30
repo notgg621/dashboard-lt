@@ -1719,92 +1719,147 @@ function leadHTML(st, n){
 function openCfg(){
   const accs = C.accounts.map(a => {
     const t = SEC.tokens[a.id];
+    const of = accOffer(a) || 'todas';
     return `<div class="acc-row" data-accrow="${a.id}">
-      <div class="f"><label>Rótulo</label><input data-af="label" value="${esc(a.label)}"></div>
-      <div class="f"><label>BM</label><input data-af="bm" value="${esc(a.bm||'')}"></div>
-      <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
-      <div class="f"><label>ID da conta</label><input data-af="act" value="${esc(a.act||'')}" placeholder="act_123… ou só números"></div>
-      <div class="f"><label>Token (ads_read)</label><div class="tokw"><input data-af="token" type="password" autocomplete="off" placeholder="${t ? 'salvo ••••' + esc(t.slice(-4)) + ' — cole para trocar' : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
-      <button class="t" data-acctest="${a.id}">Testar</button><button class="t rm" data-accrm="${a.id}" title="Remover conta">✕</button>
+      <div class="acc-hd">
+        <div class="acc-id">
+          <span class="acc-badge">${esc(a.label || a.id.toUpperCase())}</span>
+          <span class="acc-meta">${esc(a.bm || 'Sem BM')} · Oferta: <b>${esc(of)}</b></span>
+          <span class="acc-tok ${t ? 'ok' : 'miss'}">${t ? '● Token salvo ••••' + esc(t.slice(-4)) : '○ Sem token'}</span>
+        </div>
+        <div class="acc-btns">
+          <button class="t" type="button" data-acctest="${a.id}">Testar</button>
+          <button class="t rm" type="button" data-accrm="${a.id}" title="Remover conta">✕</button>
+        </div>
+      </div>
+      <div class="acc-g1">
+        <div class="f"><label>Rótulo</label><input data-af="label" value="${esc(a.label)}"></div>
+        <div class="f"><label>BM</label><input data-af="bm" value="${esc(a.bm||'')}" placeholder="Ex.: BM Principal"></div>
+        <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+      </div>
+      <div class="acc-g2">
+        <div class="f"><label>ID da conta</label><input data-af="act" value="${esc(a.act||'')}" placeholder="act_123… ou só números"></div>
+        <div class="f"><label>Token (ads_read)</label><div class="tokw"><input data-af="token" type="password" autocomplete="off" placeholder="${t ? 'salvo ••••' + esc(t.slice(-4)) + ' — cole para trocar' : 'cole o token ads_read'}"><button class="t paste" type="button" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
+      </div>
       <div class="acc-st" id="accst-${a.id}"></div></div>`;
   }).join('');
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const n = Object.keys(SALES).length, ds = Object.values(SALES).map(s=>s.d).sort();
   const R = C.rules, Lm = C.limits;
   const inp = (id, label, v, ph='') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" value="${v ?? ''}" placeholder="${ph}"></div>`;
-  const pair = (k, label, unit, lower) => `${inp('lm-'+k+'-0', `${label} — bom ${lower?'≤':'≥'}`, String(Lm[k][0]).replace('.',','), unit)}${inp('lm-'+k+'-1', `${label} — ok ${lower?'≤':'≥'}`, String(Lm[k][1]).replace('.',','), unit)}`;
+  const pairRow = (k, label, unit, lower) => `<div class="lm-row">
+    <div class="lm-n"><b>${label}</b><small>${lower ? 'menor é melhor' : 'maior é melhor'}</small></div>
+    <div class="f"><label for="lm-${k}-0"><i class="sdot escalar"></i>Bom ${lower?'≤':'≥'} (${unit})</label><input id="lm-${k}-0" inputmode="decimal" value="${String(Lm[k][0]).replace('.',',')}"></div>
+    <div class="f"><label for="lm-${k}-1"><i class="sdot fadiga"></i>Ok ${lower?'≤':'≥'} (${unit})</label><input id="lm-${k}-1" inputmode="decimal" value="${String(Lm[k][1]).replace('.',',')}"></div>
+  </div>`;
   $c('#crCfgBox').innerHTML = `
-    <div class="m-head"><h3>Configurações</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="m-head"><div><h3>Configurações</h3><small class="cfg-sub">Contas, integrações, regras e limites do painel</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
     <div class="cfg">
       <h4>Contas Meta</h4>
-      <div class="note">Somente leitura: o painel só consulta (GET). Tokens ficam só neste navegador, nunca no código nem no backup (a menos que você marque abaixo).</div>
+      <div class="note">Somente leitura (GET). Os tokens ficam salvos apenas neste navegador e não vão para o código ou backup.</div>
       <div id="cfgAccs">${accs}</div>
-      <button class="t" id="cfgAddAcc">+ conta</button>
+      <button class="t cfg-add" type="button" id="cfgAddAcc">+ Adicionar conta Meta</button>
 
       <h4>Leona</h4>
-      <div class="note">A Leona não tem API REST pública; o acesso é pelo servidor MCP dela (Configurações → Credenciais MCP → token estático). Como ele não libera CORS, o painel passa por um proxy que só permite leitura. Local: <code>node leona-proxy.js</code>. Na Vercel: <code>/api/leona</code>.</div>
-      <div class="grid">
-        <div class="f" style="grid-column:span 2"><label for="cfgProxy">URL do proxy</label><input id="cfgProxy" value="${esc(C.leona.proxy)}" placeholder="${esc(proxyUrl())}"></div>
-        <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
-        <div class="f"><label for="cfgPKey">Chave do painel (só Vercel)</label><input id="cfgPKey" type="password" autocomplete="off" placeholder="${SEC.panelKey ? 'salva ••••' : 'opcional'}"></div>
+      <div class="note">Integração via servidor MCP da Leona (leitura de vendas e conversão).</div>
+      <div class="cfg-card">
+        <div class="cfg-ch">Credenciais & Proxy</div>
+        <div class="grid">
+          <div class="f" style="grid-column:span 2"><label for="cfgProxy">URL do proxy</label><input id="cfgProxy" value="${esc(C.leona.proxy)}" placeholder="${esc(proxyUrl())}"></div>
+          <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" type="button" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
+          <div class="f"><label for="cfgPKey">Chave do painel (Vercel / Edição)</label><input id="cfgPKey" type="password" autocomplete="off" placeholder="${SEC.panelKey ? 'salva ••••' : 'mesma PAINEL_KEY da Vercel'}"></div>
+        </div>
+        <details class="cfg-how"><summary>Onde pegar o token MCP?</summary><div class="note">Na Leona: <b>Configurações → Credenciais MCP → token estático</b>. Local: <code>node leona-proxy.js</code>. Na Vercel: <code>/api/leona</code>. A <b>Chave do painel</b> é a mesma variável <code>PAINEL_KEY</code> usada na Edição na Meta.</div></details>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
-        <button class="t" id="cfgLTest">Testar Leona</button>
-        <button class="t" id="cfgImport">Importar vendas Leona (CSV/JSON)</button><input type="file" id="cfgFile" accept=".csv,.json,.txt" hidden>
-        <button class="t" id="cfgClrSales">Apagar vendas salvas</button>
-        <span class="ter" style="font-size:14px" id="cfgLSt">${n} venda(s) salvas${n ? ` · ${br(ds[0])} a ${br(ds[ds.length-1])}` : ''}</span></div>
-      ${prods.length ? `<div class="note" style="margin-top:12px">Produtos considerados:</div><div class="pchk">${prods.map(p => `<label class="cr-tog"><input type="checkbox" data-prod="${esc(p)}" ${C.excludedProducts.includes(p)?'':'checked'}> ${esc(p)}</label>`).join('')}</div>` : ''}
+      <div class="cfg-card">
+        <div class="cfg-ch">Base de vendas <span class="cfg-pill">${n} venda(s)${n ? ` · ${br(ds[0])} a ${br(ds[ds.length-1])}` : ''}</span></div>
+        <div class="cfg-acts">
+          <button class="t" type="button" id="cfgLTest">Testar Leona</button>
+          <button class="t" type="button" id="cfgImport">Importar vendas (CSV/JSON)</button><input type="file" id="cfgFile" accept=".csv,.json,.txt" hidden>
+          <button class="t" type="button" id="cfgClrSales">Apagar vendas salvas</button>
+          <span class="ter" id="cfgLSt"></span>
+        </div>
+        ${prods.length ? `<div class="cfg-sublbl">Produtos considerados nos cálculos</div><div class="pchk">${prods.map(p => `<label class="cr-tog"><input type="checkbox" data-prod="${esc(p)}" ${C.excludedProducts.includes(p)?'':'checked'}> ${esc(p)}</label>`).join('')}</div>` : ''}
+      </div>
 
       <h4>Câmbio (gasto da Meta em USD → R$)</h4>
-      <div class="grid">
-        ${inp('cfgRate', 'Cotação USD→BRL', C.fx.rate ? String(C.fx.rate).replace('.',',') : '', '5,50')}
-        ${inp('cfgIof', 'IOF / taxas %', String(C.fx.iof).replace('.',','), '3,5')}
-        <div class="f"><label>&nbsp;</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgAuto" ${C.fx.auto?'checked':''}> cotação automática</label></div>
-        <div class="f"><label>&nbsp;</label><button class="t" id="cfgFx" style="width:100%">Buscar cotação agora</button></div>
+      <div class="note">Conversão automática dos gastos em dólar das contas internacionais para Real.</div>
+      <div class="cfg-card">
+        <div class="grid">
+          ${inp('cfgRate', 'Cotação USD → BRL', C.fx.rate ? String(C.fx.rate).replace('.',',') : '', '5,50')}
+          ${inp('cfgIof', 'IOF / taxas (%)', String(C.fx.iof).replace('.',','), '3,5')}
+          <div class="f"><label>Atualização</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgAuto" ${C.fx.auto?'checked':''}> Cotação automática</label></div>
+          <div class="f"><label>&nbsp;</label><button class="t" type="button" id="cfgFx" style="width:100%">Buscar cotação agora</button></div>
+        </div>
+        <div class="cfg-hint">Fórmula: <b>Gasto em R$ = USD × cotação × (1 + IOF)</b>${C.fx.src ? ' · Última: ' + esc(C.fx.src) : ''}. Digitar manualmente desativa a cotação automática.</div>
       </div>
-      <div class="note" style="margin-top:8px">Gasto em R$ = USD × cotação × (1 + IOF). ${C.fx.src ? 'Última cotação automática: ' + esc(C.fx.src) + '.' : ''} Ao digitar uma cotação, a automática é desligada.</div>
 
       <h4>Oferta</h4>
-      <div class="grid g3">
-        <div class="f"><label for="cfgOffer">Oferta do painel (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.id===panelOffer()?.id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
-        <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
-        <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
+      <div class="note">Define qual oferta do painel recebe a conciliação e filtra campanhas específicas.</div>
+      <div class="cfg-card">
+        <div class="grid g3">
+          <div class="f"><label for="cfgOffer">Oferta principal (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.id===panelOffer()?.id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+          <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
+          <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
+        </div>
+        <div class="cfg-hint">Se rodar mais de uma oferta na mesma conta de anúncio, use <b>Campanha NÃO contém</b> para isolar o gasto desta oferta.</div>
       </div>
-      <div class="note" style="margin-top:8px">Vendas vêm só da Leona (X1 CRO). DIRECT CRO LATAM (Cakto) fica para a próxima versão — use "não contém" para tirar as campanhas dela do gasto, se rodarem nas mesmas contas.</div>
 
       <h4>Regras de classificação</h4>
-      <div class="grid">
-        ${inp('ru-cortarGasto','Cortar: gasto ≥ (R$) e 0 vendas', R.cortarGasto)}
-        ${inp('ru-escalarRoi','Escalar: ROI ≥', String(R.escalarRoi).replace('.',','))}
-        ${inp('ru-escalarVendas','Escalar: vendas ≥', R.escalarVendas)}
-        ${inp('ru-fadigaRoiBom','Fadiga: ROI antes ≥', String(R.fadigaRoiBom).replace('.',','))}
-        ${inp('ru-fadigaCtrQueda','Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
-        ${inp('ru-fadigaFreq','e frequência ≥', String(R.fadigaFreq).replace('.',','))}
-        ${inp('ru-fadigaRoi3d','ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
+      <div class="note">Critérios automáticos para classificar cada criativo. Prioridade: <b>Cortar → Fadiga → Escalar → Aquecendo → Observar</b>.</div>
+      <div class="cfg-card">
+        <div class="cfg-ch"><i class="sdot cortar"></i>Cortar</div>
+        <div class="grid">${inp('ru-cortarGasto','Gasto mínimo sem vendas (R$)', R.cortarGasto)}</div>
       </div>
-      <div class="note" style="margin-top:8px">Aquecendo = gasto abaixo do limite de corte e 0 vendas. Observar = o resto. Ordem: cortar → fadiga → escalar → aquecendo → observar.</div>
+      <div class="cfg-card">
+        <div class="cfg-ch"><i class="sdot escalar"></i>Escalar</div>
+        <div class="grid">${inp('ru-escalarRoi','ROI mínimo', String(R.escalarRoi).replace('.',','))}${inp('ru-escalarVendas','Vendas mínimas', R.escalarVendas)}</div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-ch"><i class="sdot fadiga"></i>Fadiga</div>
+        <div class="grid">
+          ${inp('ru-fadigaRoiBom','ROI anterior ≥', String(R.fadigaRoiBom).replace('.',','))}
+          ${inp('ru-fadigaCtrQueda','Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
+          ${inp('ru-fadigaFreq','e frequência ≥', String(R.fadigaFreq).replace('.',','))}
+          ${inp('ru-fadigaRoi3d','ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
+        </div>
+      </div>
 
       <h4>Cores dos números (verde / amarelo / vermelho)</h4>
-      <div class="grid">${pair('hook','Hook','%')}${pair('hold','Hold','%')}${pair('ctr','CTR link','%')}${pair('c2s','Conv→venda','%')}${pair('roi','ROI','x')}${pair('cpc','Custo/conversa','R$',1)}${pair('cpv','Custo/venda','R$',1)}</div>
+      <div class="note">Limites usados para colorir métricas nos cards, tabela e dossiê. Abaixo do valor “Ok” fica vermelho.</div>
+      <div class="cfg-card lm-list">
+        ${pairRow('hook','Hook 3s','%')}${pairRow('hold','Hold','%')}${pairRow('ctr','CTR link','%')}${pairRow('c2s','Conversa → venda','%')}${pairRow('roi','ROI','x')}${pairRow('cpc','Custo / conversa','R$',1)}${pairRow('cpv','Custo / venda','R$',1)}
+      </div>
 
       <h4>Edição na Meta</h4>
-      <div class="note">Liga/desliga e orçamento diário direto pelo painel. O token de edição fica guardado só no servidor (Vercel), nunca neste navegador. Cada alteração mostra uma prévia e pede confirmação.</div>
-      <div class="w-st" id="wSt">${WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s) · limite R$ ${WR.info?.maxDaily} por dia (moeda da conta) e até ${WR.info?.maxStep}x por alteração` : `<b>○ Não conectado</b> · ${esc(WR.err || 'verificando…')}`}</div>
-      <button class="t" id="wPingB" type="button">Testar conexão</button>
-      <details class="w-how"><summary>Como conectar (uma vez só)</summary><ol>
-        <li>No Gerenciador de Negócios: Configurações do negócio → Usuários do sistema → crie um usuário Admin.</li>
-        <li>Atribua a ele as contas de anúncio (C2, C3) com <b>Gerenciar campanhas</b>.</li>
-        <li>Gerar token → escolha o seu app → marque <b>ads_management</b> e <b>ads_read</b> → validade: Nunca.</li>
-        <li>Na Vercel (projeto dashboard-lt → Settings → Environment Variables) crie <b>META_WRITE_TOKEN</b> com o token, <b>META_ACCOUNTS</b> com os IDs das contas separados por vírgula e, se ainda não tiver, <b>PAINEL_KEY</b> (a mesma Chave do painel da seção Leona). Depois, Redeploy.</li>
+      <div class="note">Pausar, ativar ou ajustar orçamento diário direto pelo painel com confirmação prévia. O token fica protegido no servidor da Vercel.</div>
+      <div class="cfg-card w-card ${WR.ok ? 'is-ok' : 'is-off'}">
+        <div class="w-top">
+          <div class="w-st" id="wSt">${WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) · limite R$ ${WR.info?.maxDaily}/dia (até ${WR.info?.maxStep}x por ajuste)` : `<b>○ Não conectado</b> · ${esc(WR.err || 'verificando…')}`}</div>
+          <button class="t" id="wPingB" type="button">Testar conexão</button>
+        </div>
+        ${!WR.ok ? `<div class="w-chk">
+          <span><b>1.</b> Preencha a <b>Chave do painel</b> na aba <b>Leona</b> (mesma <code>PAINEL_KEY</code>).</span>
+          <span><b>2.</b> Configure <code>META_WRITE_TOKEN</code>, <code>META_ACCOUNTS</code> e <code>PAINEL_KEY</code> na Vercel e faça <b>Redeploy</b>.</span>
+        </div>` : ''}
+      </div>
+      <details class="cfg-how"><summary>Passo a passo completo (Meta Business + Vercel)</summary><ol>
+        <li>No Gerenciador de Negócios: <b>Configurações do negócio → Usuários do sistema</b> → crie um usuário <b>Admin</b>.</li>
+        <li>Atribua as contas de anúncio com permissão <b>Gerenciar campanhas</b>.</li>
+        <li><b>Gerar token</b> → escolha seu app → marque <b>ads_management</b> e <b>ads_read</b> → validade: <b>Nunca</b>.</li>
+        <li>Na Vercel (<code>dashboard-lt</code> → Settings → Environment Variables), crie <b>META_WRITE_TOKEN</b>, <b>META_ACCOUNTS</b> (IDs separados por vírgula) e <b>PAINEL_KEY</b>. Depois faça <b>Redeploy</b>.</li>
       </ol></details>
-      <div class="w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
-        return L.length ? '<h5>Histórico</h5>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<p class="note">Nenhuma alteração feita pelo painel ainda.</p>'; })()}</div>
+      <div class="cfg-card w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
+        return L.length ? '<div class="cfg-ch">Histórico de alterações</div>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<div class="cfg-hint" style="margin:0">Nenhuma alteração feita pelo painel ainda.</div>'; })()}</div>
 
       <h4>Avançado</h4>
-      <div class="grid">
-        <div class="f"><label for="cfgVer">Versão da Graph API</label><input id="cfgVer" value="${esc(C.apiVersion)}"></div>
-        <div class="f" style="grid-column:span 2"><label>&nbsp;</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> incluir tokens no "Exportar backup"</label></div>
-        <div class="f"><label>&nbsp;</label><button class="t" id="cfgClrLinks" style="width:100%">Limpar ${Object.keys(C.links.sale).length + Object.keys(C.links.source).length} vínculo(s)</button></div>
+      <div class="note">Versão da Graph API da Meta, backup de tokens e limpeza de vínculos manuais.</div>
+      <div class="cfg-card">
+        <div class="grid">
+          <div class="f"><label for="cfgVer">Versão da Graph API</label><input id="cfgVer" value="${esc(C.apiVersion)}"></div>
+          <div class="f" style="grid-column:span 2"><label>Segurança do backup</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> Incluir tokens no "Exportar backup"</label></div>
+          <div class="f"><label>Vínculos</label><button class="t" type="button" id="cfgClrLinks" style="width:100%">Limpar ${Object.keys(C.links.sale).length + Object.keys(C.links.source).length} vínculo(s)</button></div>
+        </div>
       </div>
     </div>
     <div class="mrow"><span></span><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cfgSave">Salvar</button></div></div>`;
