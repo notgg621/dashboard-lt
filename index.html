@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796036789">
+<link rel="stylesheet" href="criativos.css?v=1796036834">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -755,7 +755,7 @@ async function renderHourChart(r, still){
   }
   if (cumB){ const lb = cumB.map((v,i) => `${i?'L':'M'}${cx(i)},${y(v)}`).join(''); g += `<path d="${lb}" fill="none" stroke="#71717a" stroke-width="1.5" stroke-dasharray="4 4" pointer-events="none"/>`; }
   const la = cum.slice(0, lastH+1).map((v,i) => `${i?'L':'M'}${cx(i)},${y(v)}`).join('');
-  g += `<path class="${anim?'draw':''}" d="${la}" pathLength="1" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+  g += `<path class="${anim?'draw':''}" d="${la}" pathLength="1" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
   g += `<circle id="chDot" r="3.5" cx="0" cy="0" fill="#60a5fa" stroke="#111113" stroke-width="2" opacity="0" pointer-events="none"/>`;
   for (let i = 0; i < n; i++) g += `<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`;
   el.querySelector('svg')?.remove();
@@ -821,7 +821,7 @@ function renderChart(list, r, still){
   });
   const cx = i => pl+i*bw+bw/2;
   let line = '', mv = false; ma.forEach((v,i)=>{ if (v==null){ mv=false; return; } line += `${mv?'L':'M'}${cx(i)},${y(v)}`; mv = true; });
-  if (line) g += `<path class="${anim?'draw':''}" d="${line}" pathLength="1" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+  if (line) g += `<path class="${anim?'draw':''}" d="${line}" pathLength="1" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
   g += `<circle id="chDot" r="3.5" cx="0" cy="0" fill="#60a5fa" stroke="#111113" stroke-width="2" opacity="0" pointer-events="none"/>`;
   pts.forEach((p,i)=>{ g += `<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`; });
   el.querySelector('svg')?.remove();

@@ -727,3 +727,15 @@ html.th-graf #wzL .kpis,html.th-graf #wzR .kpis{grid-template-columns:1fr 1fr!im
 html.th-graf #wzL .mt-row,html.th-graf #wzR .mt-row{grid-template-columns:1fr 1fr!important}
 /* dock mais fino */
 html.th-graf .dk-p{height:58px;border-radius:20px}
+/* v15b · listas e estados vazios na escala fina */
+html.th-graf .rs-card .empty{padding:16px 0;font-size:12px}
+html.th-graf .rk{grid-template-columns:28px 1fr auto;gap:9px;padding:7px 6px;margin:0 -6px}
+html.th-graf .rk .thumb{width:28px;height:28px;border-radius:7px}
+html.th-graf .rk-n b,html.th-graf .rk-v b{font-size:12.5px;font-weight:500}
+html.th-graf .rk-n small,html.th-graf .rk-v small{font-size:10.5px}
+html.th-graf .hl{gap:10px}
+html.th-graf .hl small{font-size:12px!important;color:#e4e4e7}
+html.th-graf .hl b{font-size:15px!important;font-weight:500}
+html.th-graf .hl .ter{font-size:10.5px!important}
+html.th-graf .uf-bar{height:4px}.uf-bar i{background:linear-gradient(90deg,#fff,#76767d)!important}
+html.th-graf .mt span .dl,html.th-graf .mt span>span{font-size:10.5px}
