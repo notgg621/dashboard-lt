@@ -970,3 +970,17 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .wgi:hover .stk-d{opacity:1}
 .stk-d button{width:5px!important;height:5px!important}
 .stk-d button.on{width:14px!important;height:5px!important;background:rgba(255,255,255,.85)!important}
+
+/* ---------- encaixe por tamanho (fit1 → fit3: cada vez mais resumido) ---------- */
+.wg-body.fit1 .w-foot,.wg-body.fit1 .fn-r>small,.wg-body.fit1 .w-h>small,.wg-body.fit1 .cg-v,.wg-body.fit1 .pl-idle,.wg-body.fit1 .pl-live{display:none!important}
+.wg-body.fit1 .w-h{margin-bottom:8px!important}
+.wg-body.fit1 .fn{gap:8px!important}.wg-body.fit1 .fn-r{gap:4px!important}
+.wg-body.fit1 .hj{gap:10px!important}.wg-body.fit1 .hj-s{gap:6px!important}
+.wg-body.fit2 .gp-d,.wg-body.fit2 .gp-l svg,.wg-body.fit2 .hj-s span,.wg-body.fit2 .fd-r small{display:none!important}
+.wg-body.fit2 .gp{row-gap:8px!important}
+.wg-body.fit2 .gp-m b{font-size:clamp(20px,1.6vw,28px)!important}
+.wg-body.fit2 .uf-r,.wg-body.fit2 .fd-r,.wg-body.fit2 .cr-r{padding-top:4px!important;padding-bottom:4px!important}
+.wg-body.fit3 .w-h{display:none!important}
+.wg-body.fit3 .hj-s{display:none!important}
+.wg-body.fit3 .gp-l{font-size:11px!important}
+.wg-body.fit3 .fn-bar{height:4px!important}

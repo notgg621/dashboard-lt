@@ -54,6 +54,8 @@
     body.className = 'wg-body sz-' + sz;
     const DD = o.per && o.per !== S.ui.period ? (perCache[o.per] ||= RZ().buildD(o.per)) : D;
     try { C.render(body, DD, sz, o); } catch(e){ console.warn('widget', it.t, e); body.innerHTML = '<p class="w-empty">Erro ao montar este widget.</p>'; }
+    body.dataset.w = n?.w || it.w; body.dataset.h = n?.h || it.h;
+    requestAnimationFrame(() => { try { RZ().fit(body); } catch(_){} });
   }
   function renderAll(D){
     if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
@@ -182,6 +184,7 @@
     build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
     const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
   }
+  let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => renderAll(), 250); });
   window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true)};
 
   if (window.GridStack) init();

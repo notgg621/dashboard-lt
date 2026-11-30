@@ -302,7 +302,18 @@
   ];
   const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
 
-  window.RZ = {buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
+  /* encaixe: o conteúdo se adapta ao tamanho do widget (nunca transborda) */
+  const ROWS = '.uf-r,.fd-r,.cr-r,.att-r,.tp-r';
+  function fit(body){
+    body.classList.remove('fit1', 'fit2', 'fit3');
+    const over = () => { const b = body.getBoundingClientRect(); if (!b.height) return false; let o = false;
+      for (const e of body.querySelectorAll('*')){ const r = e.getBoundingClientRect(); if (r.height && (r.bottom > b.bottom + 1 || r.right > b.right + 1)){ o = true; break; } } return o; };
+    if (!over()) return;
+    for (const c of ['fit1', 'fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
+    let rows = [...body.querySelectorAll(ROWS)];
+    while (rows.length > 1 && over()){ rows.pop().remove(); }
+  }
+  window.RZ = {fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
   function render(){
     const D = buildD();
