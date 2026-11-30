@@ -342,9 +342,7 @@
     (errs || []).forEach(([src, msg]) => { if (/token|expir|OAuth|permiss/i.test(msg)) once('err:' + src, {k:'err', title:`${src}: precisa de atenção`, body:esc(msg).slice(0, 140)}); });
   }
 
-  /* checagem leve de vendas: só Leona, a cada 60s; não redesenha a dash (números mudam no Atualizar) */
-  let polling = false;
-  setInterval(async () => { if (polling || !window.CR?.pollSales) return; polling = true; try { const l = await window.CR.pollSales(); if (l) sales(l); } catch(_){} finally { polling = false; } }, 60e3);
+  /* atualização somente manual pelo botão Atualizar da navbar (sem polling automático em segundo plano) */
 
   /* demonstração: não entra no histórico */
   function demo(){

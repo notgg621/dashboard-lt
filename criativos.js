@@ -664,7 +664,17 @@ function grade(k, v){
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
 let loadOn = false, SILENT = false, loadProg = null;
-function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} refresh(false); }
+async function loadCached(){
+  const r = crRange(), fr = fetchRange(r);
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
+  try {
+    const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
+    const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
+    DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true};
+  } catch(_) { DATA ||= {rows:[], reach:{}, r, fr, at: Date.now(), stale:true}; }
+  render(); try { window.renderMain?.(); } catch(_){}
+}
+function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
 function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
   if (!window.NT?.status) return;
   if (t){
@@ -1713,7 +1723,7 @@ function wire(){
     const t = e.target;
     if (t.dataset.clink && t.value){ const opt = t.options[t.selectedIndex]; return link(t.dataset.clink, t.value, opt.textContent); }
     if (t.id==='crAdj'){ C.adjust = t.checked; saveC(); return render(); }
-    if (t.id==='crCs' || t.id==='crCe'){ C.custom = {start:$c('#crCs').value, end:$c('#crCe').value}; saveC(); if (C.custom.start && C.custom.end) refresh(false); }
+    if (t.id==='crCs' || t.id==='crCe'){ C.custom = {start:$c('#crCs').value, end:$c('#crCe').value}; saveC(); if (C.custom.start && C.custom.end) loadCached(); }
   });
 }
 function link(saleId, k, l){
@@ -1747,7 +1757,7 @@ function wireModals(){
       t.textContent = '✓ Salvo'; inp.value = ''; inp.placeholder = 'salvo ••••' + v.slice(-4);
       toast('Token colado e salvo'); return;
     }
-    if (t.id==='cfgSave'){ readCfg(); $c('#crCfg').classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return refresh(false); }
+    if (t.id==='cfgSave'){ readCfg(); $c('#crCfg').classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return loadCached(); }
     if (t.id==='cfgAddAcc'){
       const id = 'a' + uid(); C.accounts.push({id, label:'C' + (C.accounts.length+2), bm:'', act:''});
       const keep = [...document.querySelectorAll('[data-accrow]')].map(r => [r.dataset.accrow, Object.fromEntries([...r.querySelectorAll('[data-af]')].map(i=>[i.dataset.af, i.value]))]);
@@ -1802,7 +1812,7 @@ function setTab(t){
   if (t==='painel'){ renderMain(); return; }
   if (!$c('#crKpis')) shell();
   const r = crRange();
-  if (!DATA || DATA.r.start!==r.start || DATA.r.end!==r.end) refresh(false); else render();
+  if (!DATA || DATA.r.start!==r.start || DATA.r.end!==r.end) loadCached(); else render();
 }
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (detailKey && $c('#crDetail')?.classList.contains('on')) openDetail(detailKey, true); }, 150); });
 
@@ -1810,30 +1820,26 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 /* ---------- auto-preenchimento dos lançamentos (Meta + Leona, só leitura) ---------- */
 async function autoFor(date, offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off || !date) return null;
-  const prevSilent = SILENT; SILENT = true;
-  try {
-    const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
-    const isPanel = sameOffer(off.name, C.offer.panelName);
-    const fr = {start:date, end:date}, iof = iofF();
-    try { await fetchFxDaily(addDays(date, -4), date); } catch(e){}
-    let inv = 0, metaOk = accs.length > 0, errs = [];
-    for (const a of accs){
-      try {
-        const res = await loadAccount(a, fr, fr, false, false);
-        for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-      } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
-    }
-    let fat = 0, n = 0, leonaOk = !!(SEC.leona || SEC.panelKey || true);
-    try { await fetchSales(fr, date === tToday()); } catch(e){ leonaOk = false; errs.push('Leona: ' + (e.message || e)); }
-    const offAccs = new Set(accs.map(a => a.id));
-    for (const s of Object.values(SALES)){
-      if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
-      const at = attrib(s), acc = at && at.acc;
-      const mine = acc ? offAccs.has(acc) : isPanel;
-      if (mine){ fat += s.v; n++; }
-    }
-    return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
-  } finally { SILENT = prevSilent; }
+  const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
+  const isPanel = sameOffer(off.name, C.offer.panelName);
+  const fr = {start:date, end:date}, iof = iofF();
+  let inv = 0, metaOk = accs.length > 0, errs = [];
+  for (const a of accs){
+    try {
+      const res = await loadAccount(a, fr, fr, false, true);
+      for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
+  }
+  const leonaOk = !!(SEC.leona || SEC.panelKey || true);
+  let fat = 0, n = 0;
+  const offAccs = new Set(accs.map(a => a.id));
+  for (const s of Object.values(SALES)){
+    if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
+    const at = attrib(s), acc = at && at.acc;
+    const mine = acc ? offAccs.has(acc) : isPanel;
+    if (mine){ fat += s.v; n++; }
+  }
+  return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
 }
 
 
@@ -2053,17 +2059,17 @@ window.CR = {
     if (b.sales && typeof b.sales==='object'){ Object.assign(SALES, b.sales); saveSales(); }
     if (b.secrets){ SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, b.secrets); saveSec(); }
     for (const k in MEM) delete MEM[k]; saveMem(); DATA = null;
-    if (!$c('#vCriativos').hidden) refresh(false);
+    if (!$c('#vCriativos').hidden) loadCached();
   },
 };
 
 /* ---------- início ---------- */
 linkOffers();
 wireModals();
-/* página única: a seção de criativos sempre carrega, com o mesmo período do topo */
+/* página única: carrega só do cache salvo; só busca na Meta/Leona ao clicar em Atualizar */
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
   try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
-  shell(); refresh(false); })();
+  shell(); loadCached(); })();
 document.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('#crColsBtn')){ e.stopPropagation(); return openCols(); }

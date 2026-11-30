@@ -264,6 +264,7 @@ html.th-graf .dk-i:active{transform:scale(.94)}
 html.th-graf .dk-i.on{color:#fff;background:rgba(244,244,245,.10)!important;border-color:rgba(244,244,245,.28)!important}
 html.th-graf .dk-i .dk-dot{background:var(--sand)!important;box-shadow:0 0 8px var(--sand)!important}
 html.th-graf .dk-l{transition:opacity .18s var(--e),transform .18s var(--e)!important}
+html.th-graf .dk-sep{width:1px;height:26px;background:rgba(255,255,255,.12);margin:0 6px;align-self:center;flex:none}
 
 /* ---------- responsivo ---------- */
 @media (max-width:1500px){.x1-g{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:22px}.x1-m:nth-child(5){border-left:0;padding-left:0}}
