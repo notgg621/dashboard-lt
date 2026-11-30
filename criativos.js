@@ -1713,7 +1713,10 @@ window.CR = {
     const uf = Object.entries(ufm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
       .map(c => ({key:c.key, label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
-    return {r, hours:hrs, uf, att, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    const wk = Array.from({length:7}, () => ({n:0, v:0})); SL.forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
+    const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
+      .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
+    return {r, hours:hrs, uf, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){

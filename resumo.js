@@ -1,237 +1,283 @@
-/* Resumo · Made to Mars — layout tipográfico, poucos cartões, tudo reagindo ao período.
-   Lê dados: planilha (globais do index) + Meta/Leona (window.CR.ck()). Só leitura. */
+/* Resumo · camada de dados + registro de métricas + widgets (renderizadores).
+   Um cálculo por render (buildD) → todos os widgets leem o mesmo objeto D → mesmo número em todo lugar.
+   Fontes: planilha/lançamentos (globais do index) + Meta/Leona via window.CR.ck(). Só leitura. */
 (() => {
-  const $ = id => document.getElementById(id);
-  const fmtN = n => n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('pt-BR');
-  const fmtM = n => n == null || !isFinite(n) ? '—' : money(n);
-  const fmtP = (n, d = 1) => n == null || !isFinite(n) ? '—' : (n * 100).toFixed(d).replace('.', ',') + '%';
-  const fmtX = n => n == null || !isFinite(n) ? '—' : n.toFixed(2).replace('.', ',') + 'x';
+  /* ---------- formatos ---------- */
+  const fN = n => n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('pt-BR');
+  const fM = n => n == null || !isFinite(n) ? '—' : money(n);
+  const fP = (n, d = 1) => n == null || !isFinite(n) ? '—' : (n * 100).toFixed(d).replace('.', ',') + '%';
+  const fX = n => n == null || !isFinite(n) ? '—' : n.toFixed(2).replace('.', ',') + 'x';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const PER = () => ({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[S.ui.period] || `Últimos ${S.ui.period} Dias`);
-  const offName = () => S.ui.offer === 'all' ? 'Todas as Ofertas' : (S.offers.find(o => o.id === S.ui.offer)?.name || '');
+  const sg = v => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
 
-  /* ícones (linha 1.6) */
+  /* ---------- ícones ---------- */
   const IC = {
-    up:'<path d="M7 17 17 7M9 7h8v8"/>', down:'<path d="M7 7l10 10M17 9v8H9"/>',
-    user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+    up:'<path d="M7 17 17 7M9 7h8v8"/>', user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    tag:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
     cart:'<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/>',
     target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     coin:'<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/>',
-    ticket:'<path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/><path d="M13 4v16" stroke-dasharray="2 2"/>',
-    click:'<path d="M9 9l11 4-5 2-2 5z"/><path d="M5 5l1.5 1.5M3 10h2M10 3v2"/>', eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
-    chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>', bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
-    pct:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-    warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>', check:'<path d="M20 6 9 17l-5-5"/>',
+    ticket:'<path d="M3 8a2 2 0 0 0 0 4v4h18v-4a2 2 0 0 1 0-4V4H3z"/>', click:'<path d="M9 9l11 4-5 2-2 5z"/><path d="M5 5l1.5 1.5M3 10h2M10 3v2"/>',
+    eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/>',
+    bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', pct:'<path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', warn:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/>',
+    check:'<path d="M20 6 9 17l-5-5"/>', cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>', layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    chart:'<path d="M3 3v18h18"/><path d="M7 15v3M11 11v7M15 8v10M19 5v13"/>', map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    funnel:'<path d="M3 4h18l-7 9v6l-4 2v-8z"/>', list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', zap:'<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   };
   const ic = (k, s = 14) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
-
-  /* balão estruturado: título + linhas [ícone, rótulo, valor, tom] + nota */
   const tip = (title, rows = [], note = '') => esc(`<div class="tp-t">${title}</div>` +
-    rows.filter(Boolean).map(([k, l, v, t]) => `<div class="tp-r ${t || ''}">${k ? ic(k, 13) : '<i></i>'}<span>${l}</span><b>${v}</b></div>`).join('') +
-    (note ? `<div class="tp-n">${note}</div>` : ''));
-  window.TIP = tip;
-
+    rows.filter(Boolean).map(([k, l, v, t]) => `<div class="tp-r ${t || ''}">${k ? ic(k, 13) : '<i></i>'}<span>${l}</span><b>${v}</b></div>`).join('') + (note ? `<div class="tp-n">${note}</div>` : ''));
   const dl = (a, b, good = 'up') => {
     if (a == null || b == null || !isFinite(a) || !isFinite(b) || !b) return '';
     const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
     return `<span class="dl ${Math.abs(d) < .005 ? '' : ok ? 'pos' : 'neg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toFixed(Math.abs(d) < .1 ? 1 : 0).replace('.', ',')}%</span>`;
   };
   const PREV = {};
-  const moneyBig = (v, key) => { if (v == null || !isFinite(v)) return '—'; const s = money(Math.abs(v)).replace(/^R\$\s?/, ''); const [i, c] = s.split(',');
-    const n = parseInt(i.replace(/\./g, ''), 10), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
-    return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i><span data-cnt="${n}" data-from="${from}">${i}</span><small>,${c}</small>`; };
-
-  /* ---------- cabeçalho: frase BlurText por hora ---------- */
-  let lastGreetKey = '';
-  function greet(D, a){
-    const h = new Date().getHours(), list = (window.FRASES || {})[h] || ['Bora faturar.'];
-    const key = h + '|' + S.ui.period + '|' + S.ui.offer;
-    if (key === lastGreetKey) return; lastGreetKey = key;
-    let txt = list[Math.floor(Math.random() * list.length)];
-    const FD = window.FRASES_DADOS || {}, hj = D?.hoje;
-    if (hj && Math.random() < .35){
-      const top = D.top?.[0], pick = arr => arr[Math.floor(Math.random() * arr.length)];
-      const tpl = hj.lu > 50 ? pick(FD.lucroAlto || []) : hj.lu < -30 ? pick(FD.lucroNeg || []) : hj.vendas ? pick(FD.vendas || []) : null;
-      if (tpl) txt = tpl.replace('{lucro}', money(Math.abs(hj.lu))).replace('{roi}', fmtX(hj.inv ? hj.fat / hj.inv : null)).replace('{cr}', top?.label || 'Seu melhor criativo')
-        .replace('{vendas}', fmtN(hj.vendas)).replace('{fat}', money(hj.fat));
-    }
-    const el = $('greet'); if (!el) return;
-    const ws = txt.split(' '), nAc = ws.length > 4 ? 2 : 1;
-    el.innerHTML = ws.map((w, i) => `<span class="${i >= ws.length - nAc ? 'ac' : ''}" style="animation-delay:${i * 95}ms">${esc(w)}</span>`).join(' ');
-    el.classList.remove('blur-in'); void el.offsetWidth; el.classList.add('blur-in');
-  }
-
-  /* ---------- sparkline ---------- */
-  function spark(vals, tone){
-    if (vals.length < 3) return '<div class="spk-x"></div>';
-    const W = 120, H = 30, mn = Math.min(0, ...vals), mx = Math.max(...vals, 1e-9), rg = mx - mn || 1;
-    const pts = vals.map((v, i) => [vals.length < 2 ? W : i / (vals.length - 1) * W, H - 3 - (v - mn) / rg * (H - 6)]);
-    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const big = (v, f, key) => {
+    if (v == null || !isFinite(v)) return '—';
+    if (f === 'x') return `${v.toFixed(2).replace('.', ',')}<i class="sx">x</i>`;
+    if (f === 'p' || f === 'p2') return `${(v * 100).toFixed(f === 'p2' ? 2 : 1).replace('.', ',')}<i class="sx">%</i>`;
+    if (f === 'n'){ const n = Math.round(v), from = key ? PREV[key] ?? 0 : n; if (key) PREV[key] = n; return `<span data-cnt="${n}" data-from="${from}">${fN(v)}</span>`; }
+    const s = money(Math.abs(v)).replace(/^R\$\s?/, ''), [i, c] = s.split(','), n = parseInt(i.replace(/\./g, ''), 10), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
+    return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i><span data-cnt="${n}" data-from="${from}">${i}</span><small>,${c}</small>`;
+  };
+  const spark = (vals, tone) => {
+    if (!vals || vals.length < 3) return '';
+    const Wd = 120, H = 30, mn = Math.min(0, ...vals), mx = Math.max(...vals, 1e-9), rg = mx - mn || 1;
+    const d = vals.map((v, i) => (i ? 'L' : 'M') + (i / (vals.length - 1) * Wd).toFixed(1) + ' ' + (H - 3 - (v - mn) / rg * (H - 6)).toFixed(1)).join(' ');
     const id = 'sg' + Math.random().toString(36).slice(2, 7);
-    return `<svg class="spk ${tone}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+    return `<svg class="spk ${tone || ''}" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${d} L${Wd} ${H} L0 ${H}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
+  };
+
+  /* ---------- camada de dados ---------- */
+  function buildD(){
+    const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
+    const pl = r.prev ? inRange(list, r.prev) : [], pa = pl.length ? agg(pl) : null;
+    const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
+    const ck = window.CR?.ck?.() || null, X = ck?.x1 || null;
+    const t = today(), m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+    const off = S.ui.offer === 'all' ? null : S.offers.find(o => o.id === S.ui.offer);
+    return {
+      r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta || null, Tb:X?.Tb || null, cpcL:X?.cpcL ?? null,
+      best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
+      proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
+      per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[S.ui.period] || `Últimos ${S.ui.period} Dias`),
+      offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#82B5BF',
+    };
   }
 
-  /* ---------- Pulso (energy flow) ---------- */
-  let pulseOn = false;
-  function pulse(X){
-    const el = $('rzPulse'); if (!el) return;
-    const A = X?.A, T = X?.Ta;
-    const nodes = [
-      {k:'click', l:'CPC', v:fmtM(X?.cpcL), g:{x:12, y:50}, o:{x:22, y:70}},
-      {k:'tag', l:'CPA', v:fmtM(A?.cac), g:{x:30, y:34}, o:{x:26, y:22}},
-      {k:'cart', l:'Vendas', v:fmtN(A?.S), g:{x:50, y:22}, o:{x:60, y:16}},
-      {k:'user', l:'Leads', v:fmtN(A?.L), g:{x:70, y:34}, o:{x:58, y:74}},
-      {k:'bolt', l:'ROAS', v:fmtX(A?.roas), g:{x:88, y:50}, o:{x:82, y:58}},
-    ];
-    const paths = ['M200 300 C200 230 48 250 48 168', 'M200 300 C200 230 120 220 120 112', 'M200 300 C200 220 200 180 200 72', 'M200 300 C200 230 280 220 280 112', 'M200 300 C200 230 352 250 352 168'];
-    if (!el.dataset.built){
-      el.dataset.built = 1;
-      el.innerHTML = `<div class="pn-h"><h3>Pulso da Operação</h3><small>${''}</small></div>
-        <div class="pl ${pulseOn ? 'on' : ''}"><p class="pl-idle">Toque no Núcleo Pra Ver os Números</p><p class="pl-live"><b>Conectado</b> ao Seu Caixa</p>
-        <svg class="pl-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet">${paths.map((d, i) => `<g class="pl-path" style="--d:${[300,150,0,150,300][i]}ms"><path d="${d}" class="pl-glow"/><path d="${d}" class="pl-line" pathLength="1"/><circle r="2.6" class="pl-dot" style="offset-path:path('${d}');animation-delay:${[300,150,0,150,300][i] + 600}ms"/></g>`).join('')}</svg>
-        ${nodes.map((n, i) => `<div class="pl-n pl-n${i}" style="--gx:${n.g.x}%;--gy:${n.g.y}%;--ox:${n.o.x}%;--oy:${n.o.y}%;--dl:${[300,150,0,150,300][i]}ms"><div class="pl-o">${ic(n.k, 18)}</div><div class="pl-v"><b data-pv="${i}">${n.v}</b><span>${n.l}</span></div></div>`).join('')}
-        <button class="pl-core" aria-label="Mostrar números principais"><span></span></button></div>`;
-      el.querySelector('.pl-core').addEventListener('click', () => { pulseOn = !pulseOn; el.querySelector('.pl').classList.toggle('on', pulseOn); });
-    }
-    nodes.forEach((n, i) => { const b = el.querySelector(`[data-pv="${i}"]`); if (b) b.textContent = n.v; });
-    el.querySelector('.pn-h small').textContent = PER();
-  }
+  /* ---------- registro de métricas ---------- */
+  const SER = k => D => D.days.map(d => d[k]);
+  const M = {
+    lucro:{l:'Lucro', ic:'coin', g:'Resultado', f:'m', v:D => D.a.l, p:D => D.pa?.l, s:SER('l'), tone:D => D.a.l >= 0 ? 'pos' : 'neg', cls:D => sg(D.a.l),
+      tip:D => [['coin', 'Faturamento', fM(D.a.fat)], ['coin', 'Investido', fM(D.a.inv)], ['pct', 'Margem', D.a.fat ? fP(D.a.mg) : '—', D.a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', D.nd ? `${D.pos} de ${D.nd}` : '—'], D.pa && ['clock', 'Período Anterior', fM(D.pa.l)]]},
+    fat:{l:'Faturamento', ic:'cart', g:'Resultado', f:'m', v:D => D.a.fat, p:D => D.pa?.fat, s:SER('fat'), tip:D => [['cart', 'Média por Dia', fM(D.nd ? D.a.fat / D.nd : null)], D.pa && ['clock', 'Período Anterior', fM(D.pa.fat)]]},
+    inv:{l:'Investido', ic:'coin', g:'Resultado', f:'m', v:D => D.a.inv, p:D => D.pa?.inv, good:'down', s:SER('inv'), tip:D => [['coin', 'Média por Dia', fM(D.nd ? D.a.inv / D.nd : null)], ['pct', 'Do Faturamento', D.a.fat ? fP(D.a.inv / D.a.fat) : '—'], D.pa && ['clock', 'Período Anterior', fM(D.pa.inv)]]},
+    roi:{l:'ROI', ic:'bolt', g:'Resultado', f:'x', v:D => D.a.inv ? D.a.roi : null, p:D => D.pa?.roi, s:SER('roi'), tone:D => D.a.roi >= 1 ? 'pos' : 'neg', cls:D => D.a.inv ? (D.a.roi >= 1 ? '' : 'neg') : '',
+      tip:D => [['bolt', 'Agora', fX(D.a.roi), D.a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fM(D.a.fat - D.a.inv), D.a.fat >= D.a.inv ? 'pos' : 'neg']]},
+    margem:{l:'Margem', ic:'pct', g:'Resultado', f:'p', v:D => D.a.fat ? D.a.mg : null, p:D => D.pa?.mg, cls:D => sg(D.a.mg), tip:D => [['coin', 'Lucro', fM(D.a.l)], ['cart', 'Faturamento', fM(D.a.fat)]], note:'Lucro ÷ Faturamento.'},
+    roas:{l:'ROAS Rastreado', ic:'trend', g:'Resultado', f:'x', v:D => D.A?.roas, p:D => D.B?.roas, tip:D => [['cart', 'Faturamento Rastreado', fM(D.A?.fat)], ['coin', 'Gasto Meta', fM(D.A?.sp)]], note:'Só vendas ligadas a anúncio (Leona).'},
+    hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['coin', 'Gasto', fM(D.ck.hoje.inv)], ['cart', 'Faturamento', fM(D.ck.hoje.fat)], ['tag', 'Vendas', fN(D.ck.hoje.vendas)]] : []},
+    proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), tip:() => [], note:'Lucro médio por dia do mês × dias do mês.'},
+    dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
+    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.best?.l, cls:() => 'pos', sub:D => D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
+    pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.worst?.l, cls:D => sg(D.worst?.l), sub:D => D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
+    leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', 'Período Anterior', fN(D.B.L)]]},
+    conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Clique → Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : '—']]},
+    cpl:{l:'Custo por Lead', ic:'coin', g:'X1 WhatsApp', f:'m', v:D => D.A?.cpl, p:D => D.B?.cpl, good:'down', tip:D => [['coin', 'Agora', fM(D.A?.cpl)], D.A?.tk && ['target', 'Máximo no Empate', fM(D.A.tk * (D.A.conv || 0))]], note:'Ticket × Conversão = quanto o lead pode custar sem prejuízo.'},
+    cpconv:{l:'Custo por Conversa', ic:'chat', g:'X1 WhatsApp', f:'m', v:D => D.T?.cpc, p:D => D.Tb?.cpc, good:'down', tip:D => [['coin', 'Gasto', fM(D.T?.sp)], ['chat', 'Conversas', fN(D.T?.cv)]]},
+    conv:{l:'Conversão', ic:'pct', g:'X1 WhatsApp', f:'p', v:D => D.A?.conv, p:D => D.B?.conv, cls:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return be != null && D.A?.conv != null ? (D.A.conv >= be ? 'pos' : 'neg') : ''; },
+      tip:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return [['pct', 'Leads → Vendas', fP(D.A?.conv)], ['target', 'Mínima pro Empate', fP(be)]]; }},
+    convMin:{l:'Conversão Mínima', ic:'target', g:'X1 WhatsApp', f:'p', v:D => D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null, tip:D => [['coin', 'Custo por Lead', fM(D.A?.cpl)], ['ticket', 'Ticket', fM(D.A?.tk)]], note:'Abaixo disso a operação dá prejuízo.'},
+    vendas:{l:'Vendas', ic:'cart', g:'X1 WhatsApp', f:'n', v:D => D.A?.S, p:D => D.B?.S, tip:D => [['cart', 'No Período', fN(D.A?.S)], ['coin', 'Faturamento Rastreado', fM(D.A?.fat)]]},
+    cpa:{l:'CPA', ic:'tag', g:'X1 WhatsApp', f:'m', v:D => D.A?.cac, p:D => D.B?.cac, good:'down', tip:D => [['tag', 'Custo por Venda', fM(D.A?.cac)], ['ticket', 'Ticket', fM(D.A?.tk)], ['coin', 'Sobra por Venda', fM(D.A?.tk && D.A?.cac ? D.A.tk - D.A.cac : null), D.A?.tk >= D.A?.cac ? 'pos' : 'neg']]},
+    ticket:{l:'Ticket Médio', ic:'ticket', g:'X1 WhatsApp', f:'m', v:D => D.A?.tk, p:D => D.B?.tk, tip:D => [['ticket', 'Por Venda', fM(D.A?.tk)]]},
+    leadsVenda:{l:'Leads por Venda', ic:'user', g:'X1 WhatsApp', f:'x', v:D => D.A?.S ? D.A.L / D.A.S : null, txt:D => D.A?.S ? (D.A.L / D.A.S).toFixed(1).replace('.', ',') : '—', good:'down', tip:D => [['target', 'Máximo Tolerável', D.A?.tk && D.A?.cpl ? (D.A.tk / D.A.cpl).toFixed(1).replace('.', ',') : '—']], note:'Ticket ÷ Custo por Lead.'},
+    gasto:{l:'Gasto Meta', ic:'coin', g:'Tráfego Meta', f:'m', v:D => D.T?.sp, p:D => D.Tb?.sp, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['click', 'Cliques', fN(D.T?.cl)]]},
+    cpm:{l:'CPM', ic:'eye', g:'Tráfego Meta', f:'m', v:D => D.T?.cpm, p:D => D.Tb?.cpm, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['coin', 'Gasto', fM(D.T?.sp)]]},
+    cpc:{l:'CPC', ic:'click', g:'Tráfego Meta', f:'m', v:D => D.cpcL, p:D => D.Tb && D.Tb.cl ? D.Tb.sp / D.Tb.cl : null, good:'down', tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['coin', 'Gasto', fM(D.T?.sp)]]},
+    ctr:{l:'CTR', ic:'eye', g:'Tráfego Meta', f:'p2', v:D => D.T?.ctr, p:D => D.Tb?.ctr, tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['click', 'Cliques', fN(D.T?.cl)]]},
+    hook:{l:'Hook', ic:'bolt', g:'Tráfego Meta', f:'p', v:D => D.T?.hook, p:D => D.Tb?.hook, tip:() => [], note:'Views de 3s ÷ impressões.'},
+    hold:{l:'Hold', ic:'clock', g:'Tráfego Meta', f:'p', v:D => D.T?.hold, p:D => D.Tb?.hold, tip:() => [], note:'Views longas ÷ impressões.'},
+    freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') : '—', tip:() => []},
+    imp:{l:'Impressões', ic:'eye', g:'Tráfego Meta', f:'n', v:D => D.T?.im, p:D => D.Tb?.im, tip:() => []},
+    cliques:{l:'Cliques no Link', ic:'click', g:'Tráfego Meta', f:'n', v:D => D.T?.cl, p:D => D.Tb?.cl, tip:() => []},
+  };
 
-  /* ---------- funil ---------- */
-  function funnel(T, A){
-    const el = $('rzFunnel'); if (!el) return;
-    if (!T){ el.innerHTML = '<div class="pn-h"><h3>Funil</h3></div><p class="pn-empty">Carregando dados da Meta…</p>'; return; }
+  /* ---------- widgets ---------- */
+  const head = (title, small, icon) => `<div class="w-h">${icon ? ic(icon, 14) : ''}<h3>${title}</h3>${small ? `<small>${small}</small>` : ''}</div>`;
+  const W = {};
+
+  W.metric = (el, D, sz, o) => {
+    const m = M[o.m] || M.lucro, v = m.v(D), p = m.p?.(D), cls = m.cls?.(D) || '';
+    const val = m.txt ? m.txt(D) : big(v, m.f, o.m + el.dataset.id);
+    const rows = (m.tip?.(D) || []).filter(Boolean);
+    el.innerHTML = `<div class="mt-w" data-fp="${tip(m.l, rows, m.note || '')}">
+      <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : ''}</div>
+      <div class="mt-v ${cls}">${val}</div>
+      <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? '<span class="dl">Sem Período Anterior</span>' : '')}</div>
+      ${sz !== 'P' && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}
+      ${sz === 'G' ? `<div class="mt-rows">${rows.map(([k, l, val2, t]) => `<div class="${t || ''}">${ic(k, 13)}<span>${l}</span><b>${val2}</b></div>`).join('')}</div>` : ''}
+    </div>`;
+  };
+
+  W.group = (el, D, sz, o) => {
+    const ms = (o.ms || []).filter(k => M[k]);
+    el.innerHTML = (o.t ? head(o.t, D.per) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
+      return `<div class="gp-m" data-fp="${tip(m.l, (m.tip?.(D) || []).filter(Boolean), m.note || '')}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? '<span class="dl">Sem Período Anterior</span>' : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
+  };
+
+  W.chart = (el, D) => {
+    if (!el.querySelector('#chart')) el.innerHTML = `<div class="w-h"><h3>Lucro por Dia</h3><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div><div id="chart" class="w-chart"><div class="tip" id="tip"></div></div>`;
+    try { renderChart(D.list, D.r, true); } catch(_){}
+  };
+
+  W.hoje = (el, D) => {
+    if (!D.ck){ el.innerHTML = head('Hoje', 'Carregando…'); return; }
+    const h = D.ck.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 30, C = 2 * Math.PI * R;
+    el.innerHTML = `<div class="w-h"><h3>Hoje</h3><small class="live"><i></i>Ao Vivo · ${String(D.ck.nowH).padStart(2, '0')}h</small></div>
+      <div class="hj"><div class="hj-v ${sg(h.lu)}">${big(h.lu, 'm')}<p>Lucro do Dia</p></div>
+        <div class="hj-ring" data-fp="${tip('Meta do Dia', [['target', 'Meta', fM(mv)], ['coin', 'Lucro Agora', fM(h.lu), h.lu >= 0 ? 'pos' : 'neg'], ['clock', 'Falta', fM(Math.max(0, mv - h.lu))]], h.meta?.auto ? 'Meta = média de lucro dos últimos 14 dias.' : '')}">
+        <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="${R}" class="bg"/><circle cx="36" cy="36" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${Math.round(f * 100)}%</b><span>da Meta</span></div></div>
+      <div class="hj-s"><div>${ic('coin')}<span>Gasto</span><b>${fM(h.inv)}</b></div><div>${ic('cart')}<span>Faturamento</span><b>${fM(h.fat)}</b></div>
+        <div>${ic('tag')}<span>Vendas</span><b>${fN(h.vendas)}</b></div><div>${ic('user')}<span>Leads</span><b>${fN(h.leads)}</b></div></div>`;
+  };
+
+  W.funil = (el, D) => {
+    const T = D.T, A = D.A;
+    if (!T){ el.innerHTML = head('Funil', 'Carregando…'); return; }
     const st = [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.S ?? T.sn, 'cart']];
     const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
-    el.innerHTML = `<div class="pn-h"><h3>Funil</h3><small>${PER()}</small></div>
-      <div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-        return `<div class="fn-r" data-fp="${tip(l, [[k, 'Total', fmtN(v)], i ? ['pct', 'Da Etapa Anterior', fmtP(rate, 2)] : ['coin', 'CPM', fmtM(T.cpm)]])}">
-          <div class="fn-t"><span>${ic(k)}${l}</span><b>${fmtN(v)}</b></div>
-          <div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div>
-          ${i ? `<small>${fmtP(rate, i === 1 ? 2 : 1)} da Etapa Anterior</small>` : `<small>CPM ${fmtM(T.cpm)}</small>`}</div>`; }).join('')}</div>
-      <div class="pn-foot"><span>Custo por Conversa <b>${fmtM(T.cpc)}</b></span><span>Custo por Venda <b>${fmtM(A?.cac)}</b></span></div>`;
-  }
+    el.innerHTML = head('Funil', D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
+      return `<div class="fn-r"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
+      <div class="w-foot"><span>Custo por Conversa <b>${fM(T.cpc)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span></div>`;
+  };
 
-  /* ---------- vendas por hora (radial 24h) ---------- */
-  function hours(D){
-    const el = $('rzHours'); if (!el) return;
-    const H = D?.hours || Array.from({length:24}, () => ({n:0, v:0})), mx = Math.max(1, ...H.map(h => h.n));
-    const tot = H.reduce((s, h) => s + h.n, 0), peak = H.map((h, i) => [h.n, i]).sort((a, b) => b[0] - a[0]).filter(x => x[0]).slice(0, 3);
-    const cx = 110, cy = 110, r0 = 46, r1 = 98;
-    let bars = '';
+  W.horas = (el, D) => {
+    const H = D.ck?.hours || Array.from({length:24}, () => ({n:0, v:0})), mx = Math.max(1, ...H.map(h => h.n));
+    const tot = H.reduce((s, h) => s + h.n, 0), peak = H.map((h, i) => [h.n, i]).sort((a, b) => b[0] - a[0]).filter(q => q[0]).slice(0, 3);
+    const cx = 110, cy = 110, r0 = 46, r1 = 98; let bars = '';
     H.forEach((h, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, a2 = a + (Math.PI * 2 / 24) * .7, len = h.n ? r0 + 6 + (h.n / mx) * (r1 - r0 - 6) : r0 + 3;
-      const p = (rr, aa) => `${(cx + rr * Math.cos(aa)).toFixed(1)} ${(cy + rr * Math.sin(aa)).toFixed(1)}`;
-      const cls = D?.isToday && i === D.nowH ? 'now' : peak.some(x => x[1] === i) ? 'pk' : h.n ? 'on' : '';
-      bars += `<path class="hb ${cls}" d="M${p(r0, a)} L${p(len, a)} A${len} ${len} 0 0 1 ${p(len, a2)} L${p(r0, a2)} A${r0} ${r0} 0 0 0 ${p(r0, a)}Z" data-fp="${tip(i + 'h', [['cart', 'Vendas', fmtN(h.n)], ['coin', 'Faturamento', fmtM(h.v)]])}"/>`; });
+      const pt = (rr, aa) => `${(cx + rr * Math.cos(aa)).toFixed(1)} ${(cy + rr * Math.sin(aa)).toFixed(1)}`;
+      const cls = D.ck?.isToday && i === D.ck.nowH ? 'now' : peak.some(q => q[1] === i) ? 'pk' : h.n ? 'on' : '';
+      bars += `<path class="hb ${cls}" d="M${pt(r0, a)} L${pt(len, a)} A${len} ${len} 0 0 1 ${pt(len, a2)} L${pt(r0, a2)} A${r0} ${r0} 0 0 0 ${pt(r0, a)}Z" data-fp="${tip(i + 'h', [['cart', 'Vendas', fN(h.n)], ['coin', 'Faturamento', fM(h.v)]])}"/>`; });
     const lbl = [0, 6, 12, 18].map(i => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(cx + (r1 + 10) * Math.cos(a)).toFixed(1)}" y="${(cy + (r1 + 10) * Math.sin(a) + 3).toFixed(1)}">${i}h</text>`; }).join('');
-    el.innerHTML = `<div class="pn-h"><h3>Vendas por Hora</h3><small>${PER()}</small></div>
-      <div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg"><circle cx="${cx}" cy="${cy}" r="${r1}" class="hr-g"/><circle cx="${cx}" cy="${cy}" r="${(r0 + r1) / 2}" class="hr-g"/>${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fmtN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
-      <div class="pn-foot"><span>Picos <b>${peak.length ? peak.map(x => x[1] + 'h').join(' · ') : '—'}</b></span></div>`;
-  }
+    el.innerHTML = head('Vendas por Hora', D.per) + `<div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg"><circle cx="${cx}" cy="${cy}" r="${r1}" class="hr-g"/>${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
+      <div class="w-foot"><span>Picos <b>${peak.length ? peak.map(q => q[1] + 'h').join(' · ') : '—'}</b></span></div>`;
+  };
 
-  /* ---------- hoje ao vivo ---------- */
-  function hoje(D){
-    const el = $('rzHoje'); if (!el) return;
-    if (!D){ el.innerHTML = '<div class="pn-h"><h3>Hoje</h3></div><p class="pn-empty">Carregando…</p>'; return; }
-    const h = D.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 34, C = 2 * Math.PI * R;
-    el.innerHTML = `<div class="pn-h"><h3>Hoje</h3><small class="live"><i></i>Ao Vivo · ${String(D.nowH).padStart(2, '0')}h</small></div>
-      <div class="hj">
-        <div class="hj-v ${sign(h.lu)}">${moneyBig(h.lu)}<p>Lucro do Dia</p></div>
-        <div class="hj-ring" data-fp="${tip('Meta do Dia', [['target', 'Meta', fmtM(mv)], ['coin', 'Lucro Agora', fmtM(h.lu), h.lu >= 0 ? 'pos' : 'neg'], ['clock', 'Falta', fmtM(Math.max(0, mv - h.lu))]], h.meta?.auto ? 'Meta = Média de Lucro dos Últimos 14 Dias.' : '')}">
-          <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="${R}" class="bg"/><circle cx="40" cy="40" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${Math.round(f * 100)}%</b><span>da Meta</span></div>
-      </div>
-      <div class="hj-s">
-        <div>${ic('coin')}<span>Gasto</span><b>${fmtM(h.inv)}</b></div>
-        <div>${ic('cart')}<span>Faturamento</span><b>${fmtM(h.fat)}</b></div>
-        <div>${ic('tag')}<span>Vendas</span><b>${fmtN(h.vendas)}</b></div>
-        <div>${ic('user')}<span>Leads</span><b>${fmtN(h.leads)}</b></div>
-      </div>`;
-  }
+  W.semana = (el, D) => {
+    const wk = D.ck?.wk || Array.from({length:7}, () => ({n:0, v:0})), ord = [1, 2, 3, 4, 5, 6, 0], N = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], mx = Math.max(1, ...wk.map(w => w.n)), best = ord.reduce((b, i) => wk[i].n > wk[b].n ? i : b, 1);
+    el.innerHTML = head('Vendas por Dia da Semana', D.per) + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
+  };
 
-  /* ---------- criativos + atenção ---------- */
-  function criativos(D){
-    const el = $('rzCr'); if (!el) return;
-    if (!D){ el.innerHTML = '<div class="pn-h"><h3>Criativos</h3></div><p class="pn-empty">Carregando…</p>'; return; }
-    const top = D.top.slice(0, 6), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
-    const ST = {escalar:'Escalar', observar:'Observar', cortar:'Cortar', fadiga:'Fadiga', aquecendo:'Aquecendo'};
-    el.innerHTML = `<div class="pn-h"><h3>Criativos</h3><small>Lucro no Período</small></div>
-      <div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-fp="${tip(c.label, [['coin', 'Gasto', fmtM(c.sp)], ['cart', 'Vendas', fmtN(c.sn)], ['bolt', 'ROI', fmtX(c.roi), c.roi >= 1 ? 'pos' : 'neg'], ['coin', 'Lucro', fmtM(c.lu), c.lu >= 0 ? 'pos' : 'neg']], c.why ? `${ST[c.cls] || ''}: ${esc(c.why)}` : '')}">
-        <span class="cr-n"><i class="st ${c.cls}"></i>${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><span class="cr-x">${fmtX(c.roi)}</span><b class="${sign(c.lu)}">${fmtM(c.lu)}</b></button>`).join('') : '<p class="pn-empty">Sem Criativos no Período</p>'}</div>
-      ${D.esc3 ? `<button class="cr-sug" data-rsgo="${esc(D.esc3.key)}">${ic('up', 13)}Escalar <b>${esc(D.esc3.label)}</b> · ROI 3d ${fmtX(D.esc3.roi)} com ${D.esc3.sn} Vendas</button>` : ''}
-      <div class="att"><h4>${ic('warn', 13)}Pedindo Atenção</h4>${D.att.length ? D.att.map(c => `<button class="att-r" data-rsgo="${esc(c.key)}"><span><i class="st ${c.cls}"></i>${esc(c.label)}</span><small>${esc(c.why)}</small><b>${fmtM(c.sp3)} em 3d · ${c.sn3} Vendas</b></button>`).join('') : `<p class="ok">${ic('check', 13)}Nenhum Criativo Ativo Pedindo Corte Agora.</p>`}</div>`;
-  }
+  W.estados = (el, D) => {
+    const rows = (D.ck?.uf || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
+    el.innerHTML = head('Estados', 'Pelo DDD do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? r.S / r.L : null;
+      return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
+  };
 
-  /* ---------- estados ---------- */
-  function estados(D, A){
-    const el = $('rzUF'); if (!el) return;
-    const rows = (D?.uf || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = A?.conv || 0;
-    el.innerHTML = `<div class="pn-h"><h3>Estados</h3><small>Pelo DDD do WhatsApp</small></div>
-      <div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? r.S / r.L : null;
-        return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fmtN(r.L)], ['cart', 'Vendas', fmtN(r.S)], ['coin', 'Faturamento', fmtM(r.v)], ['pct', 'Conversão', fmtP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fmtN(r.L)} <small>Leads</small></span><span class="uf-n">${fmtN(r.S)} <small>Vendas</small></span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fmtP(cv)}</span></div>`; }).join('') : '<p class="pn-empty">Sem Leads no Período</p>'}</div>`;
-  }
+  W.dinheiro = (el, D) => {
+    const mx = D.ck?.mix; if (!mx){ el.innerHTML = head('Para Onde Foi o Dinheiro', 'Carregando…'); return; }
+    const tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
+    el.innerHTML = head('Para Onde Foi o Dinheiro', D.per) + `<div class="mxb"><i class="g" style="width:${w(mx.ok)}%"></i><i class="y" style="width:${w(mx.bad)}%"></i><i class="r" style="width:${w(mx.none)}%"></i></div>
+      <div class="mxl"><span><i class="g"></i>No Lucro <b>${fM(mx.ok)}</b></span><span><i class="y"></i>No Prejuízo <b>${fM(mx.bad)}</b></span><span><i class="r"></i>Sem Venda <b>${fM(mx.none)}</b></span></div>`;
+  };
 
-  /* ---------- placar ---------- */
-  function placar(list, r, a){
-    const el = $('rzDias'); if (!el) return;
-    const end = r.end, short = S.ui.period === 'today' || S.ui.period === 'yesterday';
-    const from = short ? addDays(end, -6) : (r.start < addDays(end, -9) ? addDays(end, -9) : r.start);
+  const ST = {escalar:'Escalar', observar:'Observar', cortar:'Cortar', fadiga:'Fadiga', aquecendo:'Aquecendo'};
+  W.criativos = (el, D, sz) => {
+    if (!D.ck){ el.innerHTML = head('Criativos', 'Carregando…'); return; }
+    const n = Math.max(4, Math.floor((el.clientHeight - 90) / 36)), top = D.ck.top.slice(0, n), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
+    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-fp="${tip(c.label, [['coin', 'Gasto', fM(c.sp)], ['cart', 'Vendas', fN(c.sn)], ['bolt', 'ROI', fX(c.roi), c.roi >= 1 ? 'pos' : 'neg'], ['coin', 'Lucro', fM(c.lu), c.lu >= 0 ? 'pos' : 'neg']], c.why ? `${ST[c.cls] || ''}: ${esc(c.why)}` : '')}">
+      <span class="cr-n"><i class="st ${c.cls}"></i>${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><b class="${sg(c.lu)}">${fM(c.lu)}</b></button>`).join('') : '<p class="w-empty">Sem Criativos no Período</p>'}</div>
+      ${D.ck.esc3 ? `<button class="cr-sug" data-rsgo="${esc(D.ck.esc3.key)}">${ic('up', 13)}Escalar <b>${esc(D.ck.esc3.label)}</b> · ROI 3d ${fX(D.ck.esc3.roi)}</button>` : ''}`;
+  };
+
+  W.atencao = (el, D) => {
+    if (!D.ck){ el.innerHTML = head('Pedindo Atenção', 'Carregando…'); return; }
+    el.innerHTML = head('Pedindo Atenção', 'Últimos 3 Dias') + (D.ck.att.length ? `<div class="att">${D.ck.att.map(c => `<button class="att-r" data-rsgo="${esc(c.key)}"><span><i class="st ${c.cls}"></i>${esc(c.label)}<em>${ST[c.cls] || ''}</em></span><small>${esc(c.why)}</small><b>${fM(c.sp3)} · ${c.sn3} Vendas em 3d</b></button>`).join('')}</div>`
+      : `<p class="ok">${ic('check', 14)}Nenhum Criativo Ativo Pedindo Corte Agora.</p>`);
+  };
+
+  W.vendas = (el, D) => {
+    const f = D.ck?.feed || [];
+    el.innerHTML = head('Últimas Vendas', D.per) + (f.length ? `<div class="fd">${f.map(q => `<div class="fd-r"><i></i><div><b>${esc(q.nm)}</b><small>${q.cr ? esc(q.cr) : 'Sem Criativo'} · ${brShort(q.d)} ${String(q.h).padStart(2, '0')}h</small></div><b class="pos">${fM(q.v)}</b></div>`).join('')}</div>` : '<p class="w-empty">Nenhuma Venda no Período</p>');
+  };
+
+  W.placar = (el, D) => {
+    const end = D.r.end, short = S.ui.period === 'today' || S.ui.period === 'yesterday';
+    const from = short ? addDays(end, -6) : (D.r.start < addDays(end, -9) ? addDays(end, -9) : D.r.start);
     const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
-    const bd = Object.fromEntries(byDay(inRange(list, {start:from, end})).map(d => [d.date, d])), t = today();
+    const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
     const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + s; };
     const cell = (d, f) => bd[d] ? f(bd[d]) : '<span class="mut">—</span>';
     const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${cell(d, f)}</td>`).join('')}<td class="tot">${tot}</td></tr>`;
-    const cur = inRange(list, r), nd = new Set(cur.map(e => e.date)).size, pos = byDay(cur).filter(d => d.l > 0).length;
-    el.innerHTML = `<div class="pn-h"><h3>Placar</h3><small>${cols.length} Dias · Valores em R$</small></div>
-      <div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${PER()}</td></tr>
-      ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}
-      ${row('Lucro', v => `<b class="${sign(v.l)}">${n(v.l)}</b>`, `<b class="${sign(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fmtX(v.roi), fmtX(a.roi))}</table></div>
-      <p class="pn-foot"><span>Total <b class="${sign(a.l)}">${money(a.l)}</b></span><span>ROI <b>${fmtX(a.roi)}</b></span><span>Dias no Lucro <b>${nd ? `${pos} de ${nd}` : '—'}</b></span></p>`;
-  }
+    el.innerHTML = head('Placar', `${cols.length} Dias · Valores em R$`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${D.per}</td></tr>
+      ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}${row('Lucro', v => `<b class="${sg(v.l)}">${n(v.l)}</b>`, `<b class="${sg(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fX(v.roi), fX(a.roi))}</table></div>`;
+  };
 
-  /* ---------- render principal ---------- */
+  let pulseOn = false;
+  W.pulso = (el, D) => {
+    const A = D.A, nodes = [
+      {k:'click', l:'CPC', v:fM(D.cpcL), g:[12, 50], o:[22, 70]}, {k:'tag', l:'CPA', v:fM(A?.cac), g:[30, 34], o:[26, 22]}, {k:'cart', l:'Vendas', v:fN(A?.S), g:[50, 22], o:[60, 16]},
+      {k:'user', l:'Leads', v:fN(A?.L), g:[70, 34], o:[58, 74]}, {k:'bolt', l:'ROAS', v:fX(A?.roas), g:[88, 50], o:[82, 58]}];
+    const paths = ['M200 300 C200 230 48 250 48 168', 'M200 300 C200 230 120 220 120 112', 'M200 300 C200 220 200 180 200 72', 'M200 300 C200 230 280 220 280 112', 'M200 300 C200 230 352 250 352 168'], dl0 = [300, 150, 0, 150, 300];
+    if (!el.querySelector('.pl')){
+      el.innerHTML = head('Pulso da Operação', D.per) + `<div class="pl ${pulseOn ? 'on' : ''}"><p class="pl-idle">Toque no Núcleo Pra Ver os Números</p><p class="pl-live"><b>Conectado</b> ao Seu Caixa</p>
+        <svg class="pl-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet">${paths.map((d, i) => `<g style="--d:${dl0[i]}ms"><path d="${d}" class="pl-glow"/><path d="${d}" class="pl-line" pathLength="1"/><circle r="2.6" class="pl-dot" style="offset-path:path('${d}');animation-delay:${dl0[i] + 600}ms"/></g>`).join('')}</svg>
+        ${nodes.map((n, i) => `<div class="pl-n pl-n${i}" style="--gx:${n.g[0]}%;--gy:${n.g[1]}%;--ox:${n.o[0]}%;--oy:${n.o[1]}%;--dl:${dl0[i]}ms"><div class="pl-o">${ic(n.k, 18)}</div><div class="pl-v"><b data-pv="${i}"></b><span>${n.l}</span></div></div>`).join('')}
+        <button class="pl-core" aria-label="Mostrar números principais"><span></span></button></div>`;
+      el.querySelector('.pl-core').addEventListener('click', () => { pulseOn = !pulseOn; el.querySelector('.pl').classList.toggle('on', pulseOn); });
+    }
+    el.querySelector('.w-h small').textContent = D.per;
+    nodes.forEach((n, i) => { const b = el.querySelector(`[data-pv="${i}"]`); if (b) b.textContent = n.v; });
+  };
+
+  /* ---------- catálogo (tipos, tamanhos permitidos em células 12 col × linha 84px) ---------- */
+  const CAT = {
+    metric:{n:'Métrica', sizes:[[3, 2], [6, 2], [3, 4], [6, 4]], render:W.metric},
+    group:{n:'Grupo de Métricas', sizes:[[6, 2], [9, 2], [12, 2], [3, 3], [3, 4], [6, 3]], render:W.group},
+    chart:{n:'Gráfico de Lucro', ic:'chart', g:'Gráficos', sizes:[[6, 5], [6, 4], [9, 5], [12, 5], [12, 4]], render:W.chart, uniq:true},
+    pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 5], [4, 5], [6, 5]], render:W.pulso, uniq:true},
+    horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
+    semana:{n:'Vendas por Dia da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
+    funil:{n:'Funil', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
+    estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
+    dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
+    hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
+    criativos:{n:'Ranking de Criativos', ic:'list', g:'Criativos', sizes:[[3, 5], [3, 6], [6, 5], [6, 6]], render:W.criativos},
+    atencao:{n:'Pedindo Atenção', ic:'warn', g:'Criativos', sizes:[[3, 3], [3, 4], [6, 3]], render:W.atencao},
+    vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 4], [3, 6], [6, 4]], render:W.vendas},
+    placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4], [9, 4], [12, 4]], render:W.placar},
+  };
+  const PACKS = {
+    resultado:{n:'Resultado', ms:['lucro', 'fat', 'inv', 'roi'], t:'', big:true, spark:true, st:'plain', w:6, h:2},
+    x1:{n:'X1 WhatsApp', ms:['leads', 'cpl', 'conv', 'cpa'], t:'Métricas X1', st:'plain', w:6, h:2},
+    vendasX1:{n:'Vendas X1', ms:['vendas', 'ticket', 'convMin', 'leadsVenda'], t:'Vendas X1', st:'plain', w:6, h:2},
+    trafego:{n:'Tráfego Meta', ms:['ctr', 'cpm', 'cpc', 'cpconv'], t:'Tráfego Meta', cols:2, st:'card', w:3, h:4},
+    meta:{n:'Meta Avançado', ms:['hook', 'hold', 'freq', 'gasto'], t:'Criativos na Meta', cols:2, st:'card', w:3, h:4},
+  };
+  const DEFAULT = [
+    {t:'hoje', x:0, y:0, w:3, h:5}, {t:'funil', x:0, y:5, w:3, h:5}, {t:'estados', x:0, y:10, w:3, h:5},
+    {t:'group', x:3, y:0, w:6, h:2, st:'plain', o:{p:'resultado'}},
+    {t:'group', x:3, y:2, w:6, h:2, st:'plain', o:{p:'x1'}},
+    {t:'chart', x:3, y:4, w:6, h:5, st:'plain'},
+    {t:'placar', x:3, y:9, w:6, h:4, st:'plain'},
+    {t:'atencao', x:9, y:0, w:3, h:3}, {t:'criativos', x:9, y:3, w:3, h:6}, {t:'group', x:9, y:9, w:3, h:4, o:{p:'trafego'}}, {t:'horas', x:9, y:13, w:3, h:5},
+  ];
+  const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
+
+  window.RZ = {buildD, W, M, CAT, PACKS, DEFAULT, sizeName, ic, esc};
+
   function render(){
-    if (!$('rz')) return;
-    const D = window.CR?.ck?.() || null, X = D?.x1, A = X?.A, B = X?.B, T = X?.Ta, Tb = X?.Tb;
-    const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
-    const pList = r.prev ? inRange(list, r.prev) : [], pa = pList.length ? agg(pList) : null;
-    const oc = S.ui.offer === 'all' ? '#82B5BF' : (S.offers.find(o => o.id === S.ui.offer)?.color || '#82B5BF');
-    $('rzTag').innerHTML = `<i style="background:${oc};box-shadow:0 0 8px ${oc}"></i>${esc(offName())} · ${PER()}`;
-    const dt = new Date(), wd = dt.toLocaleDateString('pt-BR', {weekday:'long'}), dd = dt.toLocaleDateString('pt-BR', {day:'numeric', month:'long'});
-    $('greetSub').textContent = `${wd.charAt(0).toUpperCase() + wd.slice(1)}, ${dd}`;
-
-    // KPIs sem card
-    const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
-    const nd = days.length, pos = days.filter(d => d.l > 0).length;
-    const K = [
-      ['Lucro', moneyBig(a.l, 'l'), dl(a.l, pa?.l), spark(days.map(d => d.l), a.l >= 0 ? 'pos' : 'neg'), sign(a.l), tip('Lucro', [['coin', 'Faturamento', fmtM(a.fat)], ['coin', 'Investido', fmtM(a.inv)], ['pct', 'Margem', a.fat ? fmtP(a.mg) : '—', a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', nd ? `${pos} de ${nd}` : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.l)] : null])],
-      ['Faturamento', moneyBig(a.fat, 'f'), dl(a.fat, pa?.fat), spark(days.map(d => d.fat), 'neu'), '', tip('Faturamento', [['cart', 'Média por Dia', fmtM(nd ? a.fat / nd : null)], pa ? ['clock', 'Período Anterior', fmtM(pa.fat)] : null])],
-      ['Investido', moneyBig(a.inv, 'i'), dl(a.inv, pa?.inv, 'down'), spark(days.map(d => d.inv), 'neu'), '', tip('Investido', [['coin', 'Média por Dia', fmtM(nd ? a.inv / nd : null)], ['pct', 'Do Faturamento', a.fat ? fmtP(a.inv / a.fat) : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.inv)] : null])],
-      ['ROI', a.inv ? `${a.roi.toFixed(2).replace('.', ',')}<i class="sx">x</i>` : '—', dl(a.roi, pa?.roi), spark(days.map(d => d.roi), a.roi >= 1 ? 'pos' : 'neg'), a.roi >= 1 ? 'pos' : a.inv ? 'neg' : '', tip('ROI', [['bolt', 'Agora', fmtX(a.roi), a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fmtM(a.fat - a.inv), a.fat >= a.inv ? 'pos' : 'neg']])],
-    ];
-    $('rzKpi').innerHTML = K.map(([l, v, d, sp, cls, fp]) => `<div class="kp" data-fp="${fp}"><span class="kp-l">${l}</span><div class="kp-v ${cls}">${v}</div><div class="kp-d">${d || '<span class="dl">Sem Período Anterior</span>'}</div>${sp}</div>`).join('');
-    window.mtmCount?.($("rzKpi"));
-
-    // faixa X1
-    const be = A?.tk && A?.cpl ? A.cpl / A.tk : null;
-    const M = [
-      ['user', 'Leads', fmtN(A?.L), dl(A?.L, B?.L), tip('Leads', [['user', 'Novos no Período', fmtN(A?.L)], ['clock', 'Média por Dia', fmtN(A && nd ? A.L / Math.max(1, nd) : null)], B ? ['clock', 'Período Anterior', fmtN(B.L)] : null])],
-      ['coin', 'Custo por Lead', fmtM(A?.cpl), dl(A?.cpl, B?.cpl, 'down'), tip('Custo por Lead', [['coin', 'Agora', fmtM(A?.cpl)], A?.tk ? ['target', 'Máximo no Empate', fmtM(A.tk * (A.conv || 0))] : null], 'Ticket × Conversão = Quanto o Lead Pode Custar Sem Prejuízo.')],
-      ['pct', 'Conversão', fmtP(A?.conv), dl(A?.conv, B?.conv), tip('Conversão', [['pct', 'Leads → Vendas', fmtP(A?.conv), be != null && A?.conv != null ? (A.conv >= be ? 'pos' : 'neg') : ''], ['target', 'Mínima Pro Empate', fmtP(be)]])],
-      ['cart', 'Vendas', fmtN(A?.S), dl(A?.S, B?.S), tip('Vendas', [['cart', 'No Período', fmtN(A?.S)], ['coin', 'Faturamento Rastreado', fmtM(A?.fat)]])],
-      ['tag', 'CPA', fmtM(A?.cac), dl(A?.cac, B?.cac, 'down'), tip('Custo por Venda', [['tag', 'CPA', fmtM(A?.cac)], ['ticket', 'Ticket', fmtM(A?.tk)], ['coin', 'Sobra por Venda', fmtM(A?.tk && A?.cac ? A.tk - A.cac : null), A?.tk >= A?.cac ? 'pos' : 'neg']])],
-      ['ticket', 'Ticket Médio', fmtM(A?.tk), dl(A?.tk, B?.tk), tip('Ticket Médio', [['ticket', 'Por Venda', fmtM(A?.tk)]])],
-      ['click', 'CPC', fmtM(X?.cpcL), dl(X?.cpcL, Tb && Tb.cl ? Tb.sp / Tb.cl : null, 'down'), tip('Custo por Clique', [['click', 'Cliques no Link', fmtN(T?.cl)], ['coin', 'Gasto', fmtM(T?.sp)]])],
-      ['eye', 'CTR', fmtP(T?.ctr, 2), dl(T?.ctr, Tb?.ctr), tip('Taxa de Clique', [['eye', 'Impressões', fmtN(T?.im)], ['click', 'Cliques', fmtN(T?.cl)], ['coin', 'CPM', fmtM(T?.cpm)], ['bolt', 'Hook', fmtP(T?.hook)]])],
-    ];
-    $('rzX1').innerHTML = `<div class="x1-h"><h3>Métricas X1</h3><small>${PER()} · Leads → Vendas no WhatsApp</small></div>
-      <div class="x1-g">${M.map(([k, l, v, d, fp]) => `<div class="x1-m" data-fp="${fp}"><span class="x1-l">${ic(k, 15)}${l}</span><b>${v}</b><span class="x1-d">${d || '&nbsp;'}</span></div>`).join('')}</div>`;
-
-    try { renderChart(list, r, true); } catch(_){}
-    pulse(X); funnel(T, A); hours(D); hoje(D); criativos(D); estados(D, A); placar(list, r, a);
+    const D = buildD();
+    const tag = document.getElementById('rzTag');
+    if (tag) tag.innerHTML = `<i style="background:${D.offColor};box-shadow:0 0 8px ${D.offColor}"></i>${esc(D.offName)} · ${D.per}`;
+    window.WG?.renderAll?.(D);
   }
   window.renderCockpit = render;
-
-  /* atualiza frase a cada hora cheia */
-  setInterval(() => { const h = new Date().getHours(); if (!lastGreetKey.startsWith(h + '|')) { lastGreetKey = ''; render(); } }, 60e3);
+  setTimeout(render, 0);
 })();
-setTimeout(() => window.renderCockpit?.(), 0);

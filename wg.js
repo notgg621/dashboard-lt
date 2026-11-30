@@ -1,0 +1,175 @@
+/* Grade de widgets do Resumo (GridStack): arrastar, redimensionar com encaixe em tamanhos (estilo iPhone),
+   biblioteca de widgets, grupos/pacotes, menu por widget, desfazer/refazer, salvar/cancelar.
+   Guarda só a preferência de layout (painel-grid-v1). Não toca em dados. */
+(() => {
+  const KEY = 'painel-grid-v1', CDN = 'https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/';
+  const host = document.getElementById('gs'); if (!host) return;
+  const RZ = () => window.RZ;
+  let grid = null, lastD = null, editing = false, snap = null, hist = [], hi = -1, seq = 0;
+
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return v.items; } catch(_){} return null; };
+  const store = items => { try { localStorage.setItem(KEY, JSON.stringify({v:1, items})); } catch(_){} };
+  const uid = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
+
+  /* opções resolvidas (pacote → métricas) */
+  const optsOf = it => { const o = {...(it.o || {})}; if (o.p && RZ().PACKS[o.p]){ const P = RZ().PACKS[o.p]; return {...P, ...o, ms:o.ms || P.ms}; } return o; };
+  const titleOf = it => { const C = RZ().CAT[it.t]; if (it.t === 'metric') return RZ().M[it.o?.m]?.l || 'Métrica'; if (it.t === 'group'){ const o = optsOf(it); return o.t || o.n || 'Grupo'; } return C?.n || it.t; };
+
+  /* ---------- montar ---------- */
+  function itemEl(it){
+    const el = document.createElement('div');
+    el.className = 'grid-stack-item';
+    el.setAttribute('gs-id', it.id);
+    ['x', 'y', 'w', 'h'].forEach(k => it[k] != null && el.setAttribute('gs-' + k, it[k]));
+    if (it.auto) el.setAttribute('gs-auto-position', 'true');
+    const C = RZ().CAT[it.t] || {}, s = C.sizes || [[3, 2]];
+    el.setAttribute('gs-min-w', Math.min(...s.map(q => q[0]))); el.setAttribute('gs-min-h', Math.min(...s.map(q => q[1])));
+    el.setAttribute('gs-max-w', Math.max(...s.map(q => q[0]))); el.setAttribute('gs-max-h', Math.max(...s.map(q => q[1])));
+    el.innerHTML = `<div class="grid-stack-item-content wgi ${it.st === 'plain' ? 'plain' : 'card'}" data-t="${it.t}">
+      <div class="wg-tl"><span class="wg-drag" title="Arrastar">${RZ().ic('grid', 13)}<b>${RZ().esc(titleOf(it))}</b></span><button class="wg-menu" title="Opções">⋯</button></div>
+      <div class="wg-body" data-id="${it.id}"></div></div>`;
+    el._it = it;
+    return el;
+  }
+  const items = () => grid ? grid.getGridItems().map(el => { const n = el.gridstackNode, it = el._it; return {...it, x:n.x, y:n.y, w:n.w, h:n.h, auto:undefined}; }) : [];
+
+  function build(list){
+    grid.removeAll(true);
+    grid.batchUpdate();
+    list.forEach(it => { const el = itemEl({...it, id:it.id || uid()}); host.appendChild(el); grid.makeWidget(el); });
+    grid.batchUpdate(false);
+    renderAll(lastD);
+  }
+
+  /* ---------- render ---------- */
+  function renderOne(el, D){
+    if (!D) return;
+    const it = el._it, n = el.gridstackNode, C = RZ().CAT[it.t]; if (!C) return;
+    const body = el.querySelector('.wg-body'), sz = RZ().sizeName(n?.w || it.w, n?.h || it.h);
+    body.className = 'wg-body sz-' + sz;
+    try { C.render(body, D, sz, optsOf(it)); } catch(e){ console.warn('widget', it.t, e); body.innerHTML = '<p class="w-empty">Erro ao montar este widget.</p>'; }
+  }
+  function renderAll(D){
+    if (D) lastD = D; if (!grid || !lastD) return;
+    grid.getGridItems().forEach(el => renderOne(el, lastD));
+    window.mtmCount?.(host);
+  }
+
+  /* ---------- tamanho com encaixe (estilo iPhone) ---------- */
+  function snapSize(el){
+    const it = el._it, n = el.gridstackNode, s = RZ().CAT[it.t]?.sizes || [[n.w, n.h]];
+    const best = s.reduce((b, q) => { const d = Math.abs(q[0] - n.w) * 1.4 + Math.abs(q[1] - n.h); return d < b.d ? {q, d} : b; }, {q:s[0], d:1e9}).q;
+    if (best[0] !== n.w || best[1] !== n.h) grid.update(el, {w:best[0], h:best[1]});
+  }
+
+  /* ---------- histórico ---------- */
+  const pushHist = () => { const s = JSON.stringify(items()); if (hist[hi] === s) return; hist = hist.slice(0, hi + 1); hist.push(s); hi = hist.length - 1; syncBar(); };
+  const goHist = d => { const j = hi + d; if (j < 0 || j >= hist.length) return; hi = j; build(JSON.parse(hist[hi])); syncBar(); };
+
+  /* ---------- barra de edição + biblioteca ---------- */
+  const bar = document.createElement('div'); bar.className = 'wg-bar-ed';
+  bar.innerHTML = `<span class="wg-bt"><i></i>Editando o Resumo</span><div class="wg-ba">
+    <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button>
+    <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button>
+    <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Salvar</button></div>`;
+  const drawer = document.createElement('aside'); drawer.className = 'wg-lib';
+  const menu = document.createElement('div'); menu.className = 'wg-pop';
+  document.body.append(bar, drawer, menu);
+  const syncBar = () => { bar.querySelector('[data-a="undo"]').disabled = hi <= 0; bar.querySelector('[data-a="redo"]').disabled = hi >= hist.length - 1; };
+
+  function libHTML(q = ''){
+    const {M, CAT, PACKS, ic, esc} = RZ(), ql = q.trim().toLowerCase(), ok = s => !ql || s.toLowerCase().includes(ql);
+    const groups = {};
+    for (const k in M) if (ok(M[k].l)) (groups[M[k].g] ||= []).push({t:'metric', o:{m:k}, n:M[k].l, ic:M[k].ic, d:'Métrica'});
+    for (const k in PACKS) if (ok(PACKS[k].n)) (groups['Grupos Prontos'] ||= []).push({t:'group', o:{p:k}, n:PACKS[k].n, ic:'layers', d:PACKS[k].ms.map(m => M[m]?.l).join(' · '), st:PACKS[k].st, w:PACKS[k].w, h:PACKS[k].h});
+    for (const k in CAT) if (CAT[k].g && ok(CAT[k].n)) (groups[CAT[k].g] ||= []).push({t:k, n:CAT[k].n, ic:CAT[k].ic, d:CAT[k].sizes.map(s => s.join('×')).join(' · ')});
+    const order = ['Grupos Prontos', 'Resultado', 'X1 WhatsApp', 'Tráfego Meta', 'Gráficos', 'Criativos', 'Operação'];
+    return `<div class="wl-h"><h3>Widgets</h3><button data-a="close" title="Fechar">✕</button></div><input class="wl-q" placeholder="Buscar métrica ou widget" value="${esc(q)}">
+      <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => `<button class="wl-i" data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span><i>+</i></button>`).join('')}`).join('')}</div>`;
+  }
+  const openLib = () => { drawer.innerHTML = libHTML(); drawer.classList.add('on'); drawer.querySelector('.wl-q').focus(); };
+  drawer.addEventListener('input', e => { if (!e.target.classList.contains('wl-q')) return; const q = e.target.value, pos = e.target.selectionStart; drawer.innerHTML = libHTML(q); const i = drawer.querySelector('.wl-q'); i.focus(); i.setSelectionRange(pos, pos); });
+  drawer.addEventListener('click', e => {
+    if (e.target.closest('[data-a="close"]')) return drawer.classList.remove('on');
+    const b = e.target.closest('[data-add]'); if (!b) return;
+    const x = JSON.parse(b.dataset.add), C = RZ().CAT[x.t];
+    if (C.uniq && grid.getGridItems().some(el => el._it.t === x.t)){ window.toast?.('Esse widget já está no Resumo'); return; }
+    const [w, h] = x.w ? [x.w, x.h] : C.sizes[0];
+    const el = itemEl({id:uid(), t:x.t, o:x.o, st:x.st || 'card', w, h, auto:true});
+    host.appendChild(el); grid.makeWidget(el); renderOne(el, lastD); pushHist();
+    el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('wg-new'); setTimeout(() => el.classList.remove('wg-new'), 1200);
+  });
+
+  /* menu de cada widget */
+  let menuEl = null;
+  function openMenu(el, btn){
+    menuEl = el; const it = el._it, {CAT, M, esc} = RZ(), C = CAT[it.t], n = el.gridstackNode, o = optsOf(it);
+    const SN = {P:'Pequeno', M:'Médio', G:'Grande', XG:'Faixa'};
+    let h = `<h4>Tamanho</h4><div class="wp-sz">${C.sizes.map(([w, hh]) => `<button data-sz="${w},${hh}" class="${n.w === w && n.h === hh ? 'on' : ''}"><i style="--w:${w};--h:${hh}"></i>${SN[RZ().sizeName(w, hh)]} <small>${w}×${hh}</small></button>`).join('')}</div>
+      <h4>Estilo</h4><div class="wp-st"><button data-st="card" class="${it.st !== 'plain' ? 'on' : ''}">Card</button><button data-st="plain" class="${it.st === 'plain' ? 'on' : ''}">Sem Moldura</button></div>`;
+    if (it.t === 'metric') h += `<h4>Métrica</h4><select class="wp-m">${Object.entries(M).map(([k, m]) => `<option value="${k}" ${o.m === k ? 'selected' : ''}>${m.g} · ${esc(m.l)}</option>`).join('')}</select>`;
+    if (it.t === 'group') h += `<h4>Métricas do Grupo <small>(até 6)</small></h4><div class="wp-ms">${Object.entries(M).map(([k, m]) => `<label><input type="checkbox" value="${k}" ${o.ms?.includes(k) ? 'checked' : ''}>${esc(m.l)}</label>`).join('')}</div>`;
+    h += `<div class="wp-ac"><button data-x="dup">Duplicar</button><button data-x="del" class="neg">Remover</button></div>`;
+    menu.innerHTML = h; menu.classList.add('on');
+    const r = btn.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1;
+    let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 10) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
+    menu.style.left = x + 'px'; menu.style.top = y + 'px';
+  }
+  const closeMenu = () => { menu.classList.remove('on'); menuEl = null; };
+  menu.addEventListener('click', e => {
+    const el = menuEl; if (!el) return; const it = el._it;
+    const sz = e.target.closest('[data-sz]'); if (sz){ const [w, h] = sz.dataset.sz.split(',').map(Number); grid.update(el, {w, h}); renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const st = e.target.closest('[data-st]'); if (st){ it.st = st.dataset.st; const c = el.querySelector('.wgi'); c.classList.toggle('plain', it.st === 'plain'); c.classList.toggle('card', it.st !== 'plain'); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const x = e.target.closest('[data-x]'); if (!x) return;
+    if (x.dataset.x === 'del'){ grid.removeWidget(el); closeMenu(); pushHist(); }
+    if (x.dataset.x === 'dup'){ if (RZ().CAT[it.t].uniq) return window.toast?.('Esse widget só pode aparecer uma vez'); const n = el.gridstackNode, c = itemEl({...it, id:uid(), o:JSON.parse(JSON.stringify(it.o || {})), w:n.w, h:n.h, auto:true}); host.appendChild(c); grid.makeWidget(c); renderOne(c, lastD); closeMenu(); pushHist(); }
+  });
+  menu.addEventListener('change', e => {
+    const el = menuEl; if (!el) return; const it = el._it;
+    if (e.target.classList.contains('wp-m')){ it.o = {...it.o, m:e.target.value}; el.querySelector('.wg-tl b').textContent = titleOf(it); renderOne(el, lastD); pushHist(); }
+    if (e.target.closest('.wp-ms')){ const ms = [...menu.querySelectorAll('.wp-ms input:checked')].map(i => i.value).slice(0, 6); const P = optsOf(it); it.o = {...it.o, ms, cols:P.cols && ms.length > 2 ? P.cols : undefined}; renderOne(el, lastD); pushHist(); }
+  });
+  document.addEventListener('pointerdown', e => { if (menu.classList.contains('on') && !menu.contains(e.target) && !e.target.closest('.wg-menu')) closeMenu(); });
+
+  /* ---------- modo edição ---------- */
+  function setEdit(on){
+    editing = on; document.body.classList.toggle('wg-editing', on);
+    grid.setStatic(!on);
+    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); }
+    else { drawer.classList.remove('on'); closeMenu(); }
+    renderAll();
+  }
+  bar.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'undo') goHist(-1); if (a === 'redo') goHist(1); if (a === 'lib') openLib();
+    if (a === 'reset'){ build(RZ().DEFAULT.map(it => ({...it, id:uid()}))); pushHist(); }
+    if (a === 'cancel'){ build(JSON.parse(snap)); setEdit(false); }
+    if (a === 'save'){ store(items()); setEdit(false); window.toast?.('Resumo salvo'); }
+  });
+  host.addEventListener('click', e => { const b = e.target.closest('.wg-menu'); if (b) openMenu(b.closest('.grid-stack-item'), b); });
+  addEventListener('keydown', e => {
+    if (!editing) return;
+    if (e.key === 'Escape'){ if (menu.classList.contains('on')) return closeMenu(); if (drawer.classList.contains('on')) return drawer.classList.remove('on'); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); goHist(e.shiftKey ? 1 : -1); }
+  });
+
+  /* ---------- iniciar ---------- */
+  function init(){
+    grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:true, staticGrid:true,
+      draggable:{handle:'.wg-drag'}, resizable:{handles:'se,e,s'}, alwaysShowResizeHandle:false,
+      columnOpts:{breakpointForWindow:true, breakpoints:[{w:820, c:1}]}}, host);
+    grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
+    grid.on('dragstop', () => pushHist());
+    grid.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
+    const saved = load();
+    build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
+    const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
+  }
+  window.WG = {renderAll, edit:() => setEdit(true)};
+
+  if (window.GridStack) init();
+  else {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = CDN + 'gridstack.min.css'; document.head.appendChild(css);
+    const s = document.createElement('script'); s.src = CDN + 'gridstack-all.js'; s.onload = init; s.onerror = () => { host.innerHTML = '<p class="w-empty">Não consegui carregar a grade. Atualize a página.</p>'; }; document.head.appendChild(s);
+  }
+})();
