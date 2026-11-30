@@ -71,6 +71,18 @@
   const ding = () => { if (!st.sound) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
     [[880, 0], [1320, .09]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.08, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + .35); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .4); }); } catch(_){} };
 
+  /* "cha-ching" de caixa registradora sintetizado (venda): clique da gaveta + sino metálico duplo + moedas */
+  const chaChing = () => { if (!st.sound) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime, out = actx.createGain(); out.gain.value = .55; out.connect(actx.destination);
+    const noise = (at, dur, f, q, vol) => { const b = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const src = actx.createBufferSource(), bp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = vol; src.connect(bp).connect(g).connect(out); src.start(at); };
+    const bell = (at, f, vol, dec) => [[1, 1], [2.76, .5], [5.4, .25], [8.93, .12]].forEach(([m, a]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * a, at + .004); g.gain.exponentialRampToValueAtTime(.0001, at + dec / m ** .3); o.connect(g).connect(out); o.start(at); o.stop(at + dec + .1); });
+    noise(t, .06, 2200, 1.2, .9);                 /* "ka" — trava da gaveta */
+    noise(t + .03, .12, 900, .8, .5);
+    bell(t + .09, 1568, .22, 1.1);                /* "ching" — sino */
+    bell(t + .17, 2093, .2, 1.3);
+    [.22, .27, .33].forEach((d, i) => noise(t + d, .05, 5200 + i * 700, 6, .25)); /* moedinhas */
+  } catch(_){} };
   function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
   function banner(n){
     const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');
@@ -83,7 +95,7 @@
     st.list.unshift(n); save(); syncBell();
     if (panel.classList.contains('on')) renderPanel();
     if (silent) return;
-    banner(n); ding();
+    banner(n); (n.k === 'sale' ? chaChing : ding)();
     if (st.native && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
       try { new Notification(n.title, {body:n.plain || n.body.replace(/<[^>]+>/g, ''), tag:n.id, silent:!st.sound}); } catch(_){}
     }
