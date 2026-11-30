@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796034611">
+<link rel="stylesheet" href="criativos.css?v=1796034660">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -567,7 +567,8 @@ function renderSparks(list, r){
     const P = r.prev ? agg(inRange(list, r.prev)) : null, A = agg(D.flatMap(d => d.entries)), n = D.length || 1;
     const pct = (a, b) => b ? ((a - b) / Math.abs(b) * 100).toFixed(1).replace('.', ',') + '%' : '—';
     const sgn = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
-    const best = k => D.reduce((m, d) => !m || d[k] > m[k] ? d : m, null), worst = k => D.reduce((m, d) => !m || d[k] < m[k] ? d : m, null);
+    const DX = D.length > 1 ? D.filter(d => d.date !== today()) : D; // dia em andamento fora de melhor/pior
+    const best = k => DX.reduce((m, d) => !m || d[k] > m[k] ? d : m, null), worst = k => DX.reduce((m, d) => !m || d[k] < m[k] ? d : m, null);
     const bd = k => { const d = best(k); return d ? `${brShort(d.date)} ${k === 'roi' ? x(d.roi) : money(d[k])}` : '—'; };
     const wd = k => { const d = worst(k); return d ? `${brShort(d.date)} ${k === 'roi' ? x(d.roi) : money(d[k])}` : '—'; };
     const vs = (a, b) => P ? `vs anterior: ${sgn(a - b)} (${pct(a, b)})` : 'sem período anterior';
@@ -1069,6 +1070,6 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796034611"></script>
+<script src="criativos.js?v=1796034660"></script>
 </body>
 </html>

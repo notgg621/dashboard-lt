@@ -817,7 +817,7 @@ function renderX1(){
     return `<span class="pill ${Math.abs(d) < .005 ? '' : ok ? 'pos-bg' : 'neg-bg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toLocaleString('pt-BR', {maximumFractionDigits:1})}%</span>`; };
   const days = []; for (let d = r.start; d <= r.end; d = addDays(d, 1)) days.push(d);
   const perDay = days.map(d => ({d, ...sum(d, d)}));
-  const ext = (k, fmt, lowBad) => { const v = perDay.filter(x => x[k] != null && (k !== 'cpl' || x.L) && (k !== 'conv' || x.L)); if (!v.length) return '—';
+  const ext = (k, fmt, lowBad) => { const v = perDay.filter(x => x[k] != null && (k !== 'cpl' || x.L) && (k !== 'conv' || x.L) && (perDay.length < 2 || x.d !== tToday())); if (!v.length) return '—';
     const hi = v.reduce((m, x) => x[k] > m[k] ? x : m), lo = v.reduce((m, x) => x[k] < m[k] ? x : m);
     return `maior ${brShort(hi.d)} <b>${fmt(hi[k])}</b> · menor ${brShort(lo.d)} <b>${fmt(lo[k])}</b>`; };
   const nd = days.length, be = A.tk && A.cpl ? A.cpl / A.tk : null;
