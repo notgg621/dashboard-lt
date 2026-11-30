@@ -719,7 +719,7 @@ function shell(){
     <div class="ut-tabs" id="crLevel"></div>
     <div class="ut-box">
       <div class="ut-tool">
-        <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
+        <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
         <span class="ut-badge" id="crUnBadge"></span><div class="tgf" id="crTagF"></div>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Nome</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
@@ -1293,9 +1293,10 @@ function renderTable(){
 }
 function openCols(keep){
   const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);
-  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r"><label class="cr-tog"><input type="checkbox" data-colk="${k}" ${on?'checked':''}> ${c.t}</label>${on ? `<span class="col-mv"><button data-colmv="${k}|-1" title="subir">▲</button><button data-colmv="${k}|1" title="descer">▼</button></span>` : ''}</div>`; };
-  $c('#crColsBox').innerHTML = `<div class="cols-h"><b>Personalizar colunas</b><button class="lnk" data-coldef>padrão</button></div>` +
-    vis.map(k => row(k, true)).join('') + (rest.length ? `<div class="cols-sep">Ocultas</div>` + rest.map(k => row(k, false)).join('') : '');
+  const UP = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>', DN = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r ${on?'on':''}"><label><input type="checkbox" data-colk="${k}" ${on?'checked':''}><i></i><span>${c.t}</span></label>${on ? `<span class="col-mv"><button data-colmv="${k}|-1" title="Subir">${UP}</button><button data-colmv="${k}|1" title="Descer">${DN}</button></span>` : ''}</div>`; };
+  $c('#crColsBox').innerHTML = `<div class="cols-h"><b>Colunas</b><button class="lnk" data-coldef>Restaurar Padrão</button></div><div class="cols-l">` +
+    vis.map(k => row(k, true)).join('') + (rest.length ? `<div class="cols-sep">Ocultas</div>` + rest.map(k => row(k, false)).join('') : '') + '</div>';
   if (!keep) $c('#crColsBox').classList.toggle('on');
 }
 function groupByAcc(c){

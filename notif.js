@@ -43,6 +43,8 @@
         <button data-a="read" data-tip="Marcar Lidas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/></svg></button>
         <button data-a="clear" data-tip="Limpar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div></div>
       <div class="ntp-opts"><label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som</label>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de Venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">▶</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Outros Avisos</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">▶</button></div>
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do Sistema</label></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
   }
@@ -51,6 +53,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'read'){ st.list.forEach(n => n.read = true); save(); syncBell(); renderPanel(); return; }
     if (a === 'clear'){ st.list = []; save(); syncBell(); renderPanel(); return; }
@@ -58,11 +61,12 @@
     const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
   });
   panel.addEventListener('change', async e => {
+    const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
       const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
     }
-    st[o] = e.target.checked; save();
+    st[o] = e.target.checked; save(); if (o === 'sound') renderPanel();
   });
   stack.addEventListener('click', e => {
     const b = e.target.closest('.nt'); if (!b) return;
@@ -70,23 +74,41 @@
     panel.classList.add('on'); renderPanel(); hide(b);
   });
 
-  /* som curto e discreto (WebAudio) */
+  /* ---------- sons (WebAudio, sintetizados: sem arquivos externos) ---------- */
   let actx = null;
-  const ding = () => { if (!st.sound) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime;
-    [[880, 0], [1320, .09]].forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.08, t + d + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d + .35); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .4); }); } catch(_){} };
-
-  /* "cha-ching" de caixa registradora sintetizado (venda): clique da gaveta + sino metálico duplo + moedas */
-  const chaChing = () => { if (!st.sound) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime, out = actx.createGain(); out.gain.value = .55; out.connect(actx.destination);
-    const noise = (at, dur, f, q, vol) => { const b = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
-      const src = actx.createBufferSource(), bp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = vol; src.connect(bp).connect(g).connect(out); src.start(at); };
-    const bell = (at, f, vol, dec) => [[1, 1], [2.76, .5], [5.4, .25], [8.93, .12]].forEach(([m, a]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f * m;
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * a, at + .004); g.gain.exponentialRampToValueAtTime(.0001, at + dec / m ** .3); o.connect(g).connect(out); o.start(at); o.stop(at + dec + .1); });
-    noise(t, .06, 2200, 1.2, .9);                 /* "ka" — trava da gaveta */
-    noise(t + .03, .12, 900, .8, .5);
-    bell(t + .09, 1568, .22, 1.1);                /* "ching" — sino */
-    bell(t + .17, 2093, .2, 1.3);
-    [.22, .27, .33].forEach((d, i) => noise(t + d, .05, 5200 + i * 700, 6, .25)); /* moedinhas */
-  } catch(_){} };
+  const AC = () => (actx ||= new (window.AudioContext || window.webkitAudioContext)());
+  const out = vol => { const g = AC().createGain(); g.gain.value = vol; g.connect(AC().destination); return g; };
+  const tone = (o, at, f, vol, dec, type = 'sine', glide) => { const c = AC(), x = c.createOscillator(), g = c.createGain(); x.type = type; x.frequency.setValueAtTime(f, at); if (glide) x.frequency.exponentialRampToValueAtTime(glide, at + dec * .6);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .006); g.gain.exponentialRampToValueAtTime(.0001, at + dec); x.connect(g).connect(o); x.start(at); x.stop(at + dec + .05); };
+  const bel = (o, at, f, vol, dec) => [[1, 1], [2.76, .5], [5.4, .25], [8.93, .12]].forEach(([m, a]) => tone(o, at, f * m, vol * a, dec / m ** .3));
+  const noise = (o, at, dur, f, q, vol) => { const c = AC(), b = c.createBuffer(1, Math.max(1, c.sampleRate * dur | 0), c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    const src = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain(); src.buffer = b; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.value = vol; src.connect(bp).connect(g).connect(o); src.start(at); };
+  const coin = (o, at, vol = .2) => { tone(o, at, 1975, vol, .09, 'square'); tone(o, at + .08, 2637, vol, .5, 'square'); };
+  const SND = {
+    sale: {
+      caixa:   ['Caixa Registradora', () => { const o = out(.55), t = AC().currentTime; noise(o, t, .06, 2200, 1.2, .9); noise(o, t + .03, .12, 900, .8, .5); bel(o, t + .09, 1568, .22, 1.1); bel(o, t + .17, 2093, .2, 1.3); [.22, .27, .33].forEach((d, i) => noise(o, t + d, .05, 5200 + i * 700, 6, .25)); }],
+      gaveta:  ['Gaveta + Moedas', () => { const o = out(.55), t = AC().currentTime; noise(o, t, .14, 600, .7, .8); noise(o, t + .1, .05, 2600, 2, .6); [.18, .24, .29, .36, .41, .5].forEach((d, i) => { noise(o, t + d, .05, 4800 + (i % 3) * 900, 7, .35); tone(o, t + d, 3200 + i * 180, .05, .25); }); }],
+      chaching:['Cha-Ching Duplo', () => { const o = out(.5), t = AC().currentTime; [0, .32].forEach(d => { noise(o, t + d, .05, 2600, 1.4, .8); bel(o, t + d + .06, 1760, .2, .9); bel(o, t + d + .12, 2349, .18, 1.1); }); }],
+      moeda:   ['Moeda de Videogame', () => { const o = out(.35), t = AC().currentTime; coin(o, t); }],
+      moedas:  ['Chuva de Moedas', () => { const o = out(.3), t = AC().currentTime; [0, .11, .2, .27, .33].forEach((d, i) => coin(o, t + d, .16 - i * .02)); }],
+      sino:    ['Sino de Balcão', () => { const o = out(.6), t = AC().currentTime; noise(o, t, .02, 3000, 3, .5); bel(o, t + .005, 2489, .3, 2.2); }],
+      vitoria: ['Venda Aprovada (fanfarra)', () => { const o = out(.4), t = AC().currentTime; [[523, 0], [659, .1], [784, .2], [1047, .32]].forEach(([f, d]) => { tone(o, t + d, f, .14, .5, 'triangle'); tone(o, t + d, f * 2, .04, .4); }); bel(o, t + .44, 2093, .12, 1.2); }],
+      pix:     ['Pix Recebido', () => { const o = out(.45), t = AC().currentTime; tone(o, t, 1175, .16, .25); tone(o, t + .12, 1568, .18, .6); tone(o, t + .12, 2349, .05, .5); }],
+      nenhum:  ['Sem Som', () => {}],
+    },
+    other: {
+      ding:    ['Ding', () => { const o = out(1), t = AC().currentTime; [[880, 0], [1320, .09]].forEach(([f, d]) => tone(o, t + d, f, .08, .35)); }],
+      pop:     ['Pop', () => { const o = out(.6), t = AC().currentTime; tone(o, t, 420, .25, .12, 'sine', 900); }],
+      cristal: ['Cristal', () => { const o = out(.5), t = AC().currentTime; bel(o, t, 1760, .14, 1); bel(o, t + .12, 2637, .1, 1.2); }],
+      suave:   ['Suave', () => { const o = out(.6), t = AC().currentTime; tone(o, t, 660, .09, .6); tone(o, t + .15, 990, .07, .8); }],
+      alerta:  ['Alerta', () => { const o = out(.5), t = AC().currentTime; [0, .16].forEach(d => tone(o, t + d, 1046, .12, .14, 'triangle')); }],
+      nenhum:  ['Sem Som', () => {}],
+    }
+  };
+  st.sSale ||= 'caixa'; st.sOther ||= 'ding';
+  const play = (k, id) => { try { (SND[k][id] || SND[k][k === 'sale' ? 'caixa' : 'ding'])[1](); } catch(_){} };
+  const chaChing = () => { if (st.sound) play('sale', st.sSale); };
+  const ding = () => { if (st.sound) play('other', st.sOther); };
   function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
   function banner(n){
     const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');

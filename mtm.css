@@ -898,3 +898,29 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 .w-log h5{font-size:12px;color:rgba(255,255,255,.45);font-weight:500;margin:18px 0 8px}
 .wl-r{display:grid;grid-template-columns:110px 1fr auto;gap:12px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:12px;color:rgba(255,255,255,.7)}.wl-r b{color:#fff;font-weight:500}.wl-r.err b{color:#f19a9a}
 .ntp-act [data-a="read"],.ntp-act [data-a="clear"]{display:none!important}
+.snd{display:grid;grid-template-columns:1fr auto 30px;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:rgba(255,255,255,.78)}
+.snd.off{opacity:.4;pointer-events:none}
+.snd select{height:30px!important;padding:0 26px 0 10px!important;border-radius:9px!important;font-size:12px!important;background-color:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;max-width:170px}
+.snd button{width:30px;height:30px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#fff;font-size:10px}
+.snd button:hover{background:rgba(255,255,255,.1)}
+
+/* ---------- menu de colunas ---------- */
+#vCriativos .cols-w{position:relative}
+#vCriativos .cols-box{position:absolute;top:calc(100% + 8px);left:0;z-index:40;width:260px;padding:8px!important;border-radius:16px!important;background:rgba(18,18,20,.98)!important;border:1px solid rgba(255,255,255,.09)!important;box-shadow:0 24px 60px rgba(0,0,0,.65)!important;display:none}
+#vCriativos .cols-box.on{display:block;animation:scrIn .2s var(--e) both}
+.cols-h{display:flex!important;align-items:center;justify-content:space-between;padding:6px 8px 10px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.06)}
+.cols-h b{font-size:13px;font-weight:600;color:#fff}
+.cols-h .lnk{border:0;background:transparent;color:rgba(255,255,255,.45);font:inherit;font-size:11.5px;text-decoration:none!important;padding:4px 8px;border-radius:7px}.cols-h .lnk:hover{color:#fff;background:rgba(255,255,255,.06)}
+.cols-l{max-height:min(420px,calc(100vh / var(--z,1) - 260px));overflow:auto;padding-top:6px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.12) transparent}
+.col-r{display:flex!important;align-items:center;justify-content:space-between;height:34px;padding:0 6px 0 8px!important;border-radius:9px;margin:0!important;border:0!important}
+.col-r:hover{background:rgba(255,255,255,.04)}
+.col-r label{display:flex;align-items:center;gap:10px;flex:1;font-size:12.5px;color:rgba(255,255,255,.55);min-width:0}
+.col-r.on label{color:#f4f4f5}
+.col-r input{position:absolute;opacity:0;pointer-events:none}
+.col-r i{width:15px;height:15px;flex:none;border-radius:5px;border:1.5px solid rgba(255,255,255,.25);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.col-r input:checked+i{background:#f4f4f5;border-color:#f4f4f5}
+.col-r input:checked+i::after{content:"";width:4px;height:8px;border:solid #0a0a0a;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.col-mv{display:flex;gap:2px;opacity:0;transition:opacity .15s}.col-r:hover .col-mv{opacity:1}
+.col-mv button{width:24px!important;height:24px!important;display:grid;place-items:center;padding:0!important;border:0!important;border-radius:7px!important;background:transparent!important;color:rgba(255,255,255,.5)!important}
+.col-mv button:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}
+.cols-sep{font-size:11px!important;letter-spacing:0!important;text-transform:none!important;color:rgba(255,255,255,.35)!important;padding:12px 8px 4px!important;margin:4px 0 0!important;border-top:1px solid rgba(255,255,255,.06)}
