@@ -186,16 +186,16 @@
 
   /* sons de venda: arquivos som_de_venda*.mp3 pré-carregados no buffer de áudio */
   const SALE_FILES = {
-    s1: ['Principal (Venda 1)', 'som_de_venda.mp3?v=202611309'],
-    s2: ['Som de Venda 2', 'som_de_venda_2.mp3?v=202611309'],
-    s3: ['Som de Venda 3', 'som_de_venda_3.mp3?v=202611309'],
-    s4: ['Som de Venda 4', 'som_de_venda_4.mp3?v=202611309'],
-    s5: ['Som de Venda 5', 'som_de_venda_5.mp3?v=202611309'],
+    s2: ['Principal (Ka-Ching)', 'som_de_venda_2.mp3?v=202611310'],
+    s1: ['Caixa Clássica', 'som_de_venda.mp3?v=202611310'],
+    s3: ['Pix Relâmpago', 'som_de_venda_3.mp3?v=202611310'],
+    s4: ['Venda VIP', 'som_de_venda_4.mp3?v=202611310'],
+    s5: ['Notificação Ouro', 'som_de_venda_5.mp3?v=202611310'],
     nenhum: ['Sem Som', null],
   };
   const saleBufs = {}, saleLoading = {};
   async function loadSaleBuf(id = st.sSale){
-    const url = (SALE_FILES[id] || SALE_FILES.s1)[1];
+    const url = (SALE_FILES[id] || SALE_FILES.s2)[1];
     if (!url) return null;
     if (saleBufs[url]) return saleBufs[url];
     if (saleLoading[url]) return saleLoading[url];
@@ -211,7 +211,7 @@
     return saleLoading[url];
   }
   async function playSale(id = st.sSale){
-    const entry = SALE_FILES[id] || SALE_FILES.s1, url = entry[1];
+    const entry = SALE_FILES[id] || SALE_FILES.s2, url = entry[1];
     if (!url) return;
     const vol = Math.max(0, Math.min(1, st.vol ?? 0.85));
     try {
@@ -265,7 +265,8 @@
       nenhum: ['Sem Som', () => {}],
     }
   };
-  if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's1';
+  if (!st._saleDef2){ st.sSale = 's2'; st._saleDef2 = 1; save(); }
+  if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's2';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
   const play = (k, id) => {
     if (k === 'sale') return playSale(id || st.sSale);
