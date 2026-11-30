@@ -50,7 +50,7 @@
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
         <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
-        <div class="snd snd-fixed ${st.sound ? '' : 'off'}"><span>Som de venda</span><small>som_de_venda.mp3</small><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
         <div class="snd-vol ${st.sound ? '' : 'off'}"><span>Volume</span><input type="range" min="10" max="100" step="5" value="${volPct}" data-vol><em>${volPct}%</em></div>
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
@@ -62,7 +62,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
-    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? null : st.sOther); return; }
+    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
     const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
@@ -75,7 +75,7 @@
   });
   panel.addEventListener('change', async e => {
     if (e.target.hasAttribute('data-vol')){ play('other', st.sOther); return; }
-    const sk = e.target.dataset.snd; if (sk === 'other'){ st.sOther = e.target.value; save(); play('other', e.target.value); return; }
+    const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
       const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
@@ -184,28 +184,39 @@
     note(dst, at, f * 2, {v:v * .32, d:d * .72, a:.004, det:4, pan:-pan * .5, h2:.1, h3:0});
   };
 
-  /* som de venda exclusivo: arquivo som_de_venda.mp3 pré-carregado no buffer de áudio */
-  const SALE_URL = 'som_de_venda.mp3?v=202611308';
-  let saleBuf = null, saleLoading = null;
-  async function loadSaleBuf(){
-    if (saleBuf) return saleBuf;
-    if (saleLoading) return saleLoading;
-    saleLoading = (async () => {
+  /* sons de venda: arquivos som_de_venda*.mp3 pré-carregados no buffer de áudio */
+  const SALE_FILES = {
+    s1: ['Principal (Venda 1)', 'som_de_venda.mp3?v=202611309'],
+    s2: ['Som de Venda 2', 'som_de_venda_2.mp3?v=202611309'],
+    s3: ['Som de Venda 3', 'som_de_venda_3.mp3?v=202611309'],
+    s4: ['Som de Venda 4', 'som_de_venda_4.mp3?v=202611309'],
+    s5: ['Som de Venda 5', 'som_de_venda_5.mp3?v=202611309'],
+    nenhum: ['Sem Som', null],
+  };
+  const saleBufs = {}, saleLoading = {};
+  async function loadSaleBuf(id = st.sSale){
+    const url = (SALE_FILES[id] || SALE_FILES.s1)[1];
+    if (!url) return null;
+    if (saleBufs[url]) return saleBufs[url];
+    if (saleLoading[url]) return saleLoading[url];
+    saleLoading[url] = (async () => {
       try {
-        const r = await fetch(SALE_URL);
+        const r = await fetch(url);
         if (!r.ok) return null;
-        saleBuf = await AC().decodeAudioData(await r.arrayBuffer());
-        return saleBuf;
+        saleBufs[url] = await AC().decodeAudioData(await r.arrayBuffer());
+        return saleBufs[url];
       } catch(_){ return null; }
-      finally { saleLoading = null; }
+      finally { delete saleLoading[url]; }
     })();
-    return saleLoading;
+    return saleLoading[url];
   }
-  async function playSale(){
+  async function playSale(id = st.sSale){
+    const entry = SALE_FILES[id] || SALE_FILES.s1, url = entry[1];
+    if (!url) return;
     const vol = Math.max(0, Math.min(1, st.vol ?? 0.85));
     try {
       const c = AC(); if (c.state === 'suspended') await c.resume?.();
-      const buf = await loadSaleBuf();
+      const buf = await loadSaleBuf(id);
       if (buf){
         const src = c.createBufferSource(), g = c.createGain();
         src.buffer = buf; g.gain.value = vol;
@@ -214,10 +225,11 @@
         return;
       }
     } catch(_){}
-    try { const a = new Audio(SALE_URL); a.volume = vol; a.play().catch(()=>{}); } catch(_){}
+    try { const a = new Audio(url); a.volume = vol; a.play().catch(()=>{}); } catch(_){}
   }
 
   const SND = {
+    sale: SALE_FILES,
     other: {
       glass: ['Vidro macOS (Glass)', () => {
         const o = out(.78), t = AC().currentTime;
@@ -253,15 +265,16 @@
       nenhum: ['Sem Som', () => {}],
     }
   };
+  if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's1';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
   const play = (k, id) => {
-    if (k === 'sale') return playSale();
+    if (k === 'sale') return playSale(id || st.sSale);
     try {
       const c = AC(); if (c.state === 'suspended') c.resume?.();
       (SND.other[id] || SND.other.glass)[1]();
     } catch(_){}
   };
-  const chaChing = () => { if (st.sound) playSale(); };
+  const chaChing = () => { if (st.sound) playSale(st.sSale); };
   const ding = () => { if (st.sound) play('other', st.sOther); };
   function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
   function banner(n){
