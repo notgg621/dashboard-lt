@@ -142,7 +142,33 @@ function passCamp(name){
 }
 const accById = id => C.accounts.find(a=>a.id===id);
 /* oferta de cada conta (C4 = LATAM por padrão em configs antigas sem o campo) */
-const accOffer = a => a ? (a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO')) : '';
+const offerName = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)?.name) || null;
+const accOffer = a => a ? (a.offerId && offerName(a.offerId) != null ? offerName(a.offerId) : a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO')) : '';
+/* ligação conta/painel → oferta pelo ID (renomear a oferta não desconecta mais) */
+const normOf = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+function findOfferByName(n){
+  if (typeof S === 'undefined' || !n) return null;
+  const k = normOf(n); let o = S.offers.find(x => normOf(x.name) === k);
+  if (!o){ const c = S.offers.filter(x => { const m = normOf(x.name); return m && (m.includes(k) || k.includes(m)); }); if (c.length === 1) o = c[0]; }
+  return o || null;
+}
+function linkOffers(){
+  if (typeof S === 'undefined') return;
+  let ch = false;
+  // painel
+  let po = C.offer.panelId && S.offers.find(o => o.id === C.offer.panelId);
+  if (!po){ po = findOfferByName(C.offer.panelName); if (po){ C.offer.panelId = po.id; ch = true; } }
+  if (po && C.offer.panelName !== po.name){ C.offer.panelName = po.name; ch = true; }
+  // contas
+  C.accounts.forEach(a => {
+    if (a.offerId && S.offers.some(o => o.id === a.offerId)) return;
+    const legacy = a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO');
+    if (legacy === '') return; // conta marcada para todas as ofertas
+    const o = findOfferByName(legacy) || (String(a.label).toUpperCase() !== 'C4' && po ? po : null);
+    if (o){ a.offerId = o.id; ch = true; }
+  });
+  if (ch) saveC();
+}
 const sameOffer = (a, b) => String(a||'').trim().toUpperCase() === String(b||'').trim().toUpperCase();
 /* conta pertence à oferta do painel? (campo vazio = todas as ofertas) */
 const accInOffer = id => { const a = accById(id); const o = accOffer(a); return !o || sameOffer(o, C.offer.panelName); };
@@ -168,7 +194,7 @@ function crRange(){
 }
 /* busca ao menos 6 dias para a regra de fadiga (3d × 3d anteriores) */
 const fetchRange = r => ({start: r.start < addDays(r.end,-5) ? r.start : addDays(r.end,-5), end:r.end});
-const panelOffer = () => S.offers.find(o=>o.name.trim().toUpperCase()===String(C.offer.panelName||'').trim().toUpperCase());
+const panelOffer = () => (C.offer.panelId && S.offers.find(o=>o.id===C.offer.panelId)) || S.offers.find(o=>normOf(o.name)===normOf(C.offer.panelName)) || findOfferByName(C.offer.panelName);
 
 /* ---------- câmbio ---------- */
 const iofF = () => 1 + (+C.fx.iof || 0)/100;
@@ -1346,7 +1372,7 @@ function openCfg(){
 
       <h4>Oferta</h4>
       <div class="grid g3">
-        <div class="f"><label for="cfgOffer">Oferta do painel (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.name===C.offer.panelName?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+        <div class="f"><label for="cfgOffer">Oferta do painel (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.id===panelOffer()?.id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
         <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
         <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
       </div>
@@ -1382,7 +1408,8 @@ function readCfg(){
   C.accounts = rows.map(r => {
     const id = r.dataset.accrow, g = f => r.querySelector(`[data-af="${f}"]`).value.trim();
     const t = g('token'); if (t) SEC.tokens[id] = t;
-    return {id, label:g('label') || id.toUpperCase(), bm:g('bm'), act:g('act'), offer:g('offer')};
+    const of = g('offer'), oo = of ? findOfferByName(of) : null;
+    return {id, label:g('label') || id.toUpperCase(), bm:g('bm'), act:g('act'), offer:of, ...(oo ? {offerId:oo.id} : {})};
   });
   for (const id in SEC.tokens) if (!C.accounts.some(a=>a.id===id)) delete SEC.tokens[id];
   if (!C.accounts.some(a=>a.id===C.account)) C.account = 'all';
@@ -1393,6 +1420,8 @@ function readCfg(){
   if (!isNaN(rate) && rate>0 && rate !== C.fx.rate){ C.fx.rate = rate; C.fx.auto = auto && false; } else C.fx.auto = auto;
   const iof = num($c('#cfgIof').value); if (!isNaN(iof)) C.fx.iof = iof;
   C.offer.panelName = $c('#cfgOffer').value || C.offer.panelName;
+  { const po = S.offers.find(o => o.name === C.offer.panelName); if (po) C.offer.panelId = po.id; }
+  linkOffers();
   C.offer.campInclude = $c('#cfgCInc').value; C.offer.campExclude = $c('#cfgCExc').value;
   C.excludedProducts = [...document.querySelectorAll('[data-prod]')].filter(x=>!x.checked).map(x=>x.dataset.prod);
   for (const k in C.rules){ const v = num($c('#ru-'+k).value); if (!isNaN(v)) C.rules[k] = v; }
@@ -1660,6 +1689,7 @@ window.CR = {
   },
   async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await refresh(true); },
   updText(){ return $c('#crUpd')?.textContent || ''; },
+  syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){
     if (!b || typeof b!=='object') return;
     if (b.config){ C = merge(DEF(), b.config); saveC(); }
@@ -1671,6 +1701,7 @@ window.CR = {
 };
 
 /* ---------- início ---------- */
+linkOffers();
 wireModals();
 /* página única: a seção de criativos sempre carrega, com o mesmo período do topo */
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
