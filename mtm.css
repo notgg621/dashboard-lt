@@ -478,3 +478,7 @@ body.wg-editing .wg-bar-ed{transform:translate(-50%,0)}
 body.wg-editing .wg-tl{position:absolute;left:0;right:0;top:0;z-index:5;background:rgba(20,15,12,.88);backdrop-filter:blur(10px)}
 body.wg-editing .wg-body{padding-top:38px}
 body.wg-editing .wgi.plain .wg-body{padding-top:34px}
+body:not(.wg-editing) .grid-stack-item>.ui-resizable-handle{display:none!important}
+body.wg-editing .grid-stack-item>.ui-resizable-handle{display:block!important}
+body.wg-editing .grid-stack-item>.ui-resizable-se{opacity:.55;transition:opacity .2s}
+body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}

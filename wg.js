@@ -156,7 +156,7 @@
   /* ---------- iniciar ---------- */
   function init(){
     grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:true, staticGrid:true,
-      draggable:{handle:'.wg-drag'}, resizable:{handles:'se,e,s'}, alwaysShowResizeHandle:false,
+      draggable:{handle:'.wg-drag'}, resizable:{handles:'se,e,s'}, alwaysShowResizeHandle:true,
       columnOpts:{breakpointForWindow:true, breakpoints:[{w:820, c:1}]}}, host);
     grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
     grid.on('dragstop', () => pushHist());
