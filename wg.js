@@ -134,6 +134,7 @@
   /* ---------- modo edição ---------- */
   function setEdit(on){
     editing = on; document.body.classList.toggle('wg-editing', on);
+    window.applyZoom?.(); /* a grade arrasta/redimensiona errado com zoom de CSS: edita em 100% */
     grid.setStatic(!on);
     if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); }
     else { drawer.classList.remove('on'); closeMenu(); }
