@@ -11,6 +11,8 @@
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
   const load = () => { const v = readAll(); return v[dev()] || v.desktop || null; };
   const store = items => { try { const v = readAll(); v[dev()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
+  const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
+  const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));
   const uid = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
 
   /* opções resolvidas (pacote → métricas) */
@@ -89,7 +91,7 @@
     for (const k in CAT) if (CAT[k].g && ok(CAT[k].n)) (groups[CAT[k].g] ||= []).push({t:k, n:CAT[k].n, ic:CAT[k].ic, d:CAT[k].sizes.map(s => s.join('×')).join(' · ')});
     const order = ['Grupos Prontos', 'Pilhas', 'Resultado', 'X1 WhatsApp', 'Tráfego Meta', 'Gráficos', 'Criativos', 'Operação'];
     return `<div class="wl-h"><h3>Widgets</h3><button data-a="close" title="Fechar">✕</button></div><input class="wl-q" placeholder="Buscar métrica ou widget" value="${esc(q)}">
-      <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => `<button class="wl-i" data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span><i>+</i></button>`).join('')}`).join('')}</div>`;
+      <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => { const on = has(x) || (CAT[x.t]?.uniq && grid.getGridItems().some(el => el._it.t === x.t)); return `<button class="wl-i ${on ? 'in' : ''}" ${on ? 'disabled' : ''} data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${on ? 'Já Está no Resumo' : esc(x.d)}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('')}`).join('')}</div>`;
   }
   const openLib = () => { drawer.innerHTML = libHTML(); drawer.classList.add('on'); drawer.querySelector('.wl-q').focus(); };
   drawer.addEventListener('input', e => { if (!e.target.classList.contains('wl-q')) return; const q = e.target.value, pos = e.target.selectionStart; drawer.innerHTML = libHTML(q); const i = drawer.querySelector('.wl-q'); i.focus(); i.setSelectionRange(pos, pos); });
@@ -97,10 +99,11 @@
     if (e.target.closest('[data-a="close"]')) return drawer.classList.remove('on');
     const b = e.target.closest('[data-add]'); if (!b) return;
     const x = JSON.parse(b.dataset.add), C = RZ().CAT[x.t];
-    if (C.uniq && grid.getGridItems().some(el => el._it.t === x.t)){ window.toast?.('Esse widget já está no Resumo'); return; }
+    if (has(x) || (C.uniq && grid.getGridItems().some(el => el._it.t === x.t))){ window.toast?.('Esse widget já está no Resumo'); return; }
     const [w, h] = x.w ? [x.w, x.h] : C.sizes[0];
     const el = itemEl({id:uid(), t:x.t, o:x.o, st:x.st || 'card', w, h, auto:true});
     host.appendChild(el); grid.makeWidget(el); renderOne(el, lastD); pushHist();
+    { const q = drawer.querySelector('.wl-q')?.value || '', sc = drawer.querySelector('.wl-l')?.scrollTop || 0; drawer.innerHTML = libHTML(q); drawer.querySelector('.wl-l').scrollTop = sc; }
     el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('wg-new'); setTimeout(() => el.classList.remove('wg-new'), 1200);
   });
 
@@ -118,7 +121,7 @@
         <select class="wp-sa"><option value="">+ Adicionar à Pilha…</option>${Object.entries(M).map(([k, m]) => `<option value="m:${k}">${esc(m.l)}</option>`).join('')}${Object.entries(CAT).filter(([k, C2]) => C2.g && !C2.uniq).map(([k, C2]) => `<option value="t:${k}">${esc(C2.n)}</option>`).join('')}</select>`; }
     if (it.t === 'metric') h += `<h4>Métrica</h4><select class="wp-m">${Object.entries(M).map(([k, m]) => `<option value="${k}" ${o.m === k ? 'selected' : ''}>${m.g} · ${esc(m.l)}</option>`).join('')}</select>`;
     if (it.t === 'group') h += `<h4>Métricas do Grupo <small>(até 6)</small></h4><div class="wp-ms">${Object.entries(M).map(([k, m]) => `<label><input type="checkbox" value="${k}" ${o.ms?.includes(k) ? 'checked' : ''}>${esc(m.l)}</label>`).join('')}</div>`;
-    h += `<div class="wp-ac">${it.t !== 'stack' && !C.uniq && it.t !== 'group' ? '<button data-x="stk">Transformar em Pilha</button>' : ''}<button data-x="dup">Duplicar</button><button data-x="del" class="neg">Remover</button></div>`;
+    h += `<div class="wp-ac">${it.t !== 'stack' && !C.uniq && it.t !== 'group' ? '<button data-x="stk">Transformar em Pilha</button>' : ''}<button data-x="del" class="neg">Remover</button></div>`;
     menu.innerHTML = h; menu.classList.add('on');
     const r = btn.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1;
     let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 10) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
@@ -139,7 +142,7 @@
   menu.addEventListener('change', e => {
     const el = menuEl; if (!el) return; const it = el._it;
     if (e.target.classList.contains('wp-sa') && e.target.value){ const [k, v] = e.target.value.split(':'), add = k === 'm' ? {t:'metric', o:{m:v}} : {t:v}; it.o = {...it.o, items:[...(optsOf(it).items || []), add]}; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
-    if (e.target.classList.contains('wp-m')){ it.o = {...it.o, m:e.target.value}; el.querySelector('.wg-tl b').textContent = titleOf(it); renderOne(el, lastD); pushHist(); }
+    if (e.target.classList.contains('wp-m')){ if (has({t:'metric', o:{m:e.target.value}})){ window.toast?.('Essa métrica já está no Resumo'); e.target.value = it.o?.m; return; } it.o = {...it.o, m:e.target.value}; el.querySelector('.wg-tl b').textContent = titleOf(it); renderOne(el, lastD); pushHist(); }
     if (e.target.closest('.wp-ms')){ const ms = [...menu.querySelectorAll('.wp-ms input:checked')].map(i => i.value).slice(0, 6); const P = optsOf(it); it.o = {...it.o, ms, cols:P.cols && ms.length > 2 ? P.cols : undefined}; renderOne(el, lastD); pushHist(); }
   });
   document.addEventListener('pointerdown', e => { if (menu.classList.contains('on') && !menu.contains(e.target) && !e.target.closest('.wg-menu')) closeMenu(); });
