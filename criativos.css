@@ -497,12 +497,3 @@ body{background-image:
 .snav a.on{background:rgba(255,255,255,.06)!important;color:var(--txt)!important;box-shadow:none!important}
 .snav a.on .si{color:var(--acc)}
 .chip.on{background:rgba(255,255,255,.08)!important;color:var(--txt)!important}
-/* dock no topo */
-#dock{top:14px!important;bottom:auto!important}
-.dk-p{align-items:flex-start!important}
-.dk-sep{align-self:flex-start!important;margin:10px 4px 0!important}
-.dk-l{bottom:auto!important;top:calc(100% + 12px)!important;transform:translate(-50%,-8px) scale(.92)!important}
-.dk-i:hover .dk-l,.dk-i:focus-visible .dk-l{transform:translate(-50%,0) scale(1)!important}
-.dk-i .dk-dot{bottom:auto!important;top:4px}
-.dk-i::before{bottom:auto!important;top:-15%}
-body.has-dock .wrap{padding-top:100px!important;padding-bottom:72px!important}
