@@ -36,8 +36,10 @@
     const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
     return `<span class="dl ${Math.abs(d) < .005 ? '' : ok ? 'pos' : 'neg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toFixed(Math.abs(d) < .1 ? 1 : 0).replace('.', ',')}%</span>`;
   };
-  const moneyBig = v => { if (v == null || !isFinite(v)) return '—'; const s = money(Math.abs(v)).replace(/^R\$\s?/, ''); const [i, c] = s.split(',');
-    return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i>${i}<small>,${c}</small>`; };
+  const PREV = {};
+  const moneyBig = (v, key) => { if (v == null || !isFinite(v)) return '—'; const s = money(Math.abs(v)).replace(/^R\$\s?/, ''); const [i, c] = s.split(',');
+    const n = Math.trunc(Math.abs(v)), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
+    return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i><span data-cnt="${n}" data-from="${from}">${key ? from.toLocaleString('pt-BR') : i}</span><small>,${c}</small>`; };
 
   /* ---------- cabeçalho: frase BlurText por hora ---------- */
   let lastGreetKey = '';
@@ -200,12 +202,13 @@
     const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
     const nd = days.length, pos = days.filter(d => d.l > 0).length;
     const K = [
-      ['Lucro', moneyBig(a.l), dl(a.l, pa?.l), spark(days.map(d => d.l), a.l >= 0 ? 'pos' : 'neg'), sign(a.l), tip('Lucro', [['coin', 'Faturamento', fmtM(a.fat)], ['coin', 'Investido', fmtM(a.inv)], ['pct', 'Margem', a.fat ? fmtP(a.mg) : '—', a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', nd ? `${pos} de ${nd}` : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.l)] : null])],
-      ['Faturamento', moneyBig(a.fat), dl(a.fat, pa?.fat), spark(days.map(d => d.fat), 'neu'), '', tip('Faturamento', [['cart', 'Média por Dia', fmtM(nd ? a.fat / nd : null)], pa ? ['clock', 'Período Anterior', fmtM(pa.fat)] : null])],
-      ['Investido', moneyBig(a.inv), dl(a.inv, pa?.inv, 'down'), spark(days.map(d => d.inv), 'neu'), '', tip('Investido', [['coin', 'Média por Dia', fmtM(nd ? a.inv / nd : null)], ['pct', 'Do Faturamento', a.fat ? fmtP(a.inv / a.fat) : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.inv)] : null])],
+      ['Lucro', moneyBig(a.l, 'l'), dl(a.l, pa?.l), spark(days.map(d => d.l), a.l >= 0 ? 'pos' : 'neg'), sign(a.l), tip('Lucro', [['coin', 'Faturamento', fmtM(a.fat)], ['coin', 'Investido', fmtM(a.inv)], ['pct', 'Margem', a.fat ? fmtP(a.mg) : '—', a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', nd ? `${pos} de ${nd}` : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.l)] : null])],
+      ['Faturamento', moneyBig(a.fat, 'f'), dl(a.fat, pa?.fat), spark(days.map(d => d.fat), 'neu'), '', tip('Faturamento', [['cart', 'Média por Dia', fmtM(nd ? a.fat / nd : null)], pa ? ['clock', 'Período Anterior', fmtM(pa.fat)] : null])],
+      ['Investido', moneyBig(a.inv, 'i'), dl(a.inv, pa?.inv, 'down'), spark(days.map(d => d.inv), 'neu'), '', tip('Investido', [['coin', 'Média por Dia', fmtM(nd ? a.inv / nd : null)], ['pct', 'Do Faturamento', a.fat ? fmtP(a.inv / a.fat) : '—'], pa ? ['clock', 'Período Anterior', fmtM(pa.inv)] : null])],
       ['ROI', a.inv ? `${a.roi.toFixed(2).replace('.', ',')}<i class="sx">x</i>` : '—', dl(a.roi, pa?.roi), spark(days.map(d => d.roi), a.roi >= 1 ? 'pos' : 'neg'), a.roi >= 1 ? 'pos' : a.inv ? 'neg' : '', tip('ROI', [['bolt', 'Agora', fmtX(a.roi), a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fmtM(a.fat - a.inv), a.fat >= a.inv ? 'pos' : 'neg']])],
     ];
     $('rzKpi').innerHTML = K.map(([l, v, d, sp, cls, fp]) => `<div class="kp" data-fp="${fp}"><span class="kp-l">${l}</span><div class="kp-v ${cls}">${v}</div><div class="kp-d">${d || '<span class="dl">Sem Período Anterior</span>'}</div>${sp}</div>`).join('');
+    window.countUp?.($('rzKpi'));
 
     // faixa X1
     const be = A?.tk && A?.cpl ? A.cpl / A.tk : null;

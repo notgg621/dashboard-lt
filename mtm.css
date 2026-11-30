@@ -321,3 +321,20 @@ html.th-graf .greet{display:none!important}
 /* fundo animado visível: o body não pode cobrir o canvas */
 html.th-graf body{background:transparent!important;background-color:transparent!important}
 #veil{opacity:.24}
+
+/* ===== efeitos do site Made to Mars ===== */
+#liquid-ether-mount{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.55}
+#liquid-ether-mount::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 45%,rgba(5,4,5,.25),rgba(5,4,5,.7))}
+#cursor-background{display:none;position:fixed;left:0;top:0;width:400px;height:400px;border-radius:50%;background:radial-gradient(circle,rgba(130,181,191,.12) 0%,transparent 70%);pointer-events:none;z-index:9997;will-change:transform;mix-blend-mode:screen}
+#cursor-dot{display:none;position:fixed;left:0;top:0;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(130,181,191,.85);pointer-events:none;z-index:9998;will-change:transform;transition:width .25s var(--e),height .25s var(--e),margin .25s var(--e),border-color .25s,background .25s}
+#cursor-dot.hov{width:34px;height:34px;margin:-6px 0 0 -6px;border-color:rgba(242,188,121,.9);background:rgba(242,188,121,.06)}
+#cursor-dot.down{width:16px;height:16px;margin:3px 0 0 3px}
+@media (hover:none){#cursor-background,#cursor-dot{display:none!important}}
+.scroll-progress{position:fixed;top:0;left:0;width:0;height:2px;z-index:9999;pointer-events:none;background:linear-gradient(90deg,#8C4434,#D9A171 40%,#F2BC79 80%,#82B5BF);box-shadow:0 0 10px rgba(242,188,121,.7),0 0 20px rgba(130,181,191,.35);transition:width .08s linear}
+[data-reveal]{opacity:0;transform:translateY(22px);filter:blur(5px);transition:opacity 1.4s var(--e) var(--rd,0ms),transform 1.6s var(--e) var(--rd,0ms),filter 1.2s ease var(--rd,0ms)}
+[data-reveal="card"]{transform:perspective(600px) rotateX(14deg) translateY(26px) scale(.97);filter:blur(6px);transform-origin:center bottom}
+[data-reveal].is-visible{opacity:1;transform:none;filter:none}
+.pn[data-reveal].is-visible{transition:opacity 1.4s var(--e) var(--rd,0ms),filter 1.2s ease var(--rd,0ms),border-color .3s}
+@media (prefers-reduced-motion:reduce){[data-reveal]{opacity:1;transform:none;filter:none;transition:none}}
+/* luzes ambiente do site (7) mais presentes */
+#ambient i{opacity:.16}
