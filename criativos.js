@@ -762,12 +762,12 @@ function shell(){
       <div class="ut-tool">
         <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
         <span class="ut-badge" id="crUnBadge"></span>
+        <div class="tgf" id="crTagF"></div>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
         <label class="ut-f in"><span id="crStaLbl">Status</span><select id="crStaSel"></select></label>
         <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
       </div>
-      <div class="tgf ut-tagbar" id="crTagF"></div>
       <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
       <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span><span class="cx-sp"></span><span><i class="sdot escalar"></i>escalar</span><span><i class="sdot observar"></i>observar</span><span><i class="sdot fadiga"></i>fadiga</span><span><i class="sdot cortar"></i>cortar</span><span><i class="sdot aquecendo"></i>aquecendo</span></div>
@@ -810,7 +810,7 @@ function render(){
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
   VIEW = compute();
-  renderKpis(); renderConc(); renderTable(); renderUn(); renderHeat(); renderResumo();
+  renderKpis(); renderConc(); renderTable(); renderAnalise(); renderUn(); renderHeat(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
 }
 function renderAlert(){
@@ -1343,8 +1343,55 @@ function creGallery(L, allCre){
   }).join('');
   return toolbar + sum + `<div class="cg">${cards}</div>`;
 }
-function levelRows(){
-  const {fs, fv} = VIEW, lv = C.level || 'camp';
+function renderAnalise(){
+  const host = $c('#vAnalise'); if (!host) return;
+  if (!DATA || !VIEW){ host.innerHTML = `<div class="empty">Carregando…</div>`; return; }
+  const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
+  const accs = `<button class="chip ${C.account==='all'?'on':''}" data-a="all">Todas as contas</button>` +
+    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
+  const allCre = levelRows('cre');
+  const curCls = C.creCls || 'all', curSort = C.creSort || {k:'lu', dir:-1};
+  let L = curCls !== 'all' ? allCre.filter(r => r.cls?.[0] === curCls) : [...allCre];
+  const k = curSort.k, dir = curSort.dir;
+  const val = r => k==='name' ? r.name.toLowerCase() : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
+  L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
+
+  // Spotlight: 4 destaques clicáveis
+  const bestLu = [...allCre].sort((a,b)=>b.m.lu - a.m.lu)[0];
+  const bestRoi = [...allCre].filter(r=>r.m.sn >= 1 && ok(r.m.roi)).sort((a,b)=>b.m.roi - a.m.roi)[0];
+  const bestHook = [...allCre].filter(r=>r.m.im >= 200 && ok(r.m.hook)).sort((a,b)=>b.m.hook - a.m.hook)[0];
+  const att = [...allCre].filter(r=>r.active && ['fadiga','cortar'].includes(r.cls?.[0])).sort((a,b)=>(b.c.w3?.sp||0)-(a.c.w3?.sp||0))[0];
+  const spCard = (lbl, r, valTxt, subTxt, cls='') => r
+    ? `<button type="button" class="an-sp ${cls}" data-cdet="${esc(r.key)}"><small>${lbl}</small><b>${esc(r.name)}</b><span class="an-spv">${valTxt}</span><em>${subTxt}</em></button>`
+    : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>Sem dados suficientes</em></div>`;
+  const spot = `<div class="an-spot">
+    ${spCard('Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${bestLu.m.sn} vendas · ROI ${X(bestLu.m.roi)}` : '')}
+    ${spCard('Melhor ROI', bestRoi, `<span class="pos">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${bestRoi.m.sn} vendas · ${M(bestRoi.m.lu)}` : '')}
+    ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
+    ${spCard('Pedindo Atenção', att, att ? M(att.c.w3?.sp || att.m.sp) : '', att ? `${CLS[att.cls[0]][1]} · ${att.c.w3?.sn||0} vendas (3d)` : '', 'warn')}
+  </div>`;
+
+  const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
+  const qVal = esc(C.q || '');
+  const filterRow = `<div class="ut-tool an-tool">
+    <div class="chips" id="anAccChips">${accs}</div>
+    <div class="cx-sp"></div>
+    <label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Filtrar por nome" autocomplete="off"></label>
+    <label class="ut-f in"><span>Status</span><select id="anStaSel">${optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status)}</select></label>
+    <label class="ut-f in"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>
+  </div>`;
+  const activeEl = document.activeElement?.id === 'anQ';
+  const curPos = activeEl ? document.activeElement.selectionStart : null;
+  host.innerHTML = `<div class="top"></div>${spot}<div class="ut-box is-cre">${filterRow}${creGallery(L, allCre)}</div>`;
+  if (activeEl){ const inp = $c('#anQ'); if (inp){ inp.focus(); if (curPos != null) inp.setSelectionRange(curPos, curPos); } }
+  if (document.body.dataset.screen === 'sec-analise'){
+    const bar = document.getElementById('perBar'), top = host.querySelector('.top');
+    if (bar && top && top.nextElementSibling !== bar) top.after(bar);
+    renderCmpBar();
+  }
+}
+function levelRows(forceLv){
+  const {fs, fv} = VIEW, lv = forceLv || C.level || 'camp';
   let out;
   if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
     active:Object.keys(c.ads).some(id=>ADS[id]?.st==='ACTIVE'), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c}));
@@ -1377,15 +1424,15 @@ function levelRows(){
   return out;
 }
 function renderTable(){
+  if (!['camp','set','ad'].includes(C.level)){ C.level = 'camp'; saveC(); }
   const lv = C.level || 'camp', cols = visCols();
   if (!C.sort || (!COLS.some(c=>c.k===C.sort.k) && !['name','st'].includes(C.sort.k))) C.sort = {k:'lu', dir:-1};
-  const {k, dir} = lv === 'cre' ? (C.creSort || {k:'lu', dir:-1}) : C.sort;
+  const {k, dir} = C.sort;
   const allL = levelRows();
   let L = allL;
-  if (lv === 'cre' && C.creCls && C.creCls !== 'all') L = allL.filter(r => r.cls?.[0] === C.creCls);
   const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.cls ? CLS[r.cls[0]][2] : (r.active?0:1)) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
   L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
-  const nm = {cre:'criativo', camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {cre:'CRIATIVO', camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
+  const nm = {camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
   $c('#crCount').textContent = `${L.length} ${nm}${L.length===1?'':'s'}`;
   $c('#crAdjNote').textContent = C.adjust && VIEW.adjDays ? '· valores ajustados à planilha nos dias fechados (estimativa)' : '· valores rastreados (Meta + Leona) · o total real está no Resumo';
   $c('#crQLbl').textContent = 'Buscar';
@@ -1394,11 +1441,9 @@ function renderTable(){
     if (C.tagF && !used[C.tagF]) C.tagF = '';
     $c('#crTagF').innerHTML = Object.keys(used).length ? `<span class="tgf-l">Tags</span>` + Object.entries(used).map(([t, n]) => `<button data-tgf="${esc(t)}" class="tg t-${tagCls(t)} ${C.tagF===t?'on':''}">${esc(t)} <i>${n}</i></button>`).join('') + (C.tagF ? `<button class="tgf-x" data-tgf="">Limpar</button>` : '') : ''; }
   $c('#crPreset').innerHTML = PRESETS.map(([v,t]) => `<button data-cpre="${v}" class="${(C.preset||'cus')===v?'on':''}">${t}</button>`).join('');
-  $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('') + `<span class="lv-sep"></span><button data-clevel="cre" class="lv-cre ${lv==='cre'?'on':''}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Análise de Criativos</button>`;
+  $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('');
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
-  $c('#vCriativos .ut-box')?.classList.toggle('is-cre', lv === 'cre');
-  if (lv === 'cre'){ $c('#crTable').innerHTML = creGallery(L, allL); renderCmpBar(); return; }
-  renderCmpBar(true);
+  $c('#vCriativos .ut-box')?.classList.remove('is-cre');
   if (!L.length){
     $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
     return;
@@ -1570,13 +1615,13 @@ const ttRow = (k, v) => `<div class="tt-r"><span>${k}</span><span>${v}</span></d
 /* ---------- comparador lado a lado + detalhe do criativo ---------- */
 function renderCmpBar(hide){
   let bar = document.getElementById('crCmpBar');
-  if (hide || !CMP.size || C.level !== 'cre'){ if (bar) bar.classList.remove('on'); return; }
+  if (hide || !CMP.size || document.body.dataset.screen !== 'sec-analise'){ if (bar) bar.classList.remove('on'); return; }
   if (!bar){
     bar = document.createElement('div'); bar.id = 'crCmpBar'; bar.className = 'cg-cmpbar';
     document.body.appendChild(bar);
     bar.addEventListener('click', e => {
-      const rm = e.target.closest('[data-cmprm]'); if (rm){ CMP.delete(rm.dataset.cmprm); renderTable(); return; }
-      if (e.target.closest('[data-cmpclr]')){ CMP.clear(); renderTable(); return; }
+      const rm = e.target.closest('[data-cmprm]'); if (rm){ CMP.delete(rm.dataset.cmprm); renderAnalise(); return; }
+      if (e.target.closest('[data-cmpclr]')){ CMP.clear(); renderAnalise(); return; }
       if (e.target.closest('[data-cmpgo]')){ openCompare(); }
     });
   }
@@ -1717,7 +1762,12 @@ function leadHTML(st, n){
 }
 
 /* ---------- configurações ---------- */
-function openCfg(){
+function openCfg(keep){
+  if (!keep && document.body.dataset.screen !== 'sec-config'){
+    history.replaceState(null, '', '#sec-config');
+    window.showScreen?.('sec-config');
+    return;
+  }
   const accs = C.accounts.map(a => {
     const t = SEC.tokens[a.id];
     const of = accOffer(a) || 'todas';
@@ -1753,8 +1803,9 @@ function openCfg(){
     <div class="f"><label for="lm-${k}-0"><i class="sdot escalar"></i>Bom ${lower?'≤':'≥'} (${unit})</label><input id="lm-${k}-0" inputmode="decimal" value="${String(Lm[k][0]).replace('.',',')}"></div>
     <div class="f"><label for="lm-${k}-1"><i class="sdot fadiga"></i>Ok ${lower?'≤':'≥'} (${unit})</label><input id="lm-${k}-1" inputmode="decimal" value="${String(Lm[k][1]).replace('.',',')}"></div>
   </div>`;
-  $c('#crCfgBox').innerHTML = `
-    <div class="m-head"><div><h3>Configurações</h3><small class="cfg-sub">Contas, integrações, regras e limites do painel</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
+  const cfgHost = $c('#vConfig') || $c('#crCfgBox');
+  cfgHost.innerHTML = `
+    <div class="m-head"><div><h3>Configurações</h3><small class="cfg-sub">Contas, integrações, regras e limites do painel</small></div></div>
     <div class="cfg">
       <h4>Contas Meta</h4>
       <div class="note">Somente leitura (GET). Os tokens ficam salvos apenas neste navegador e não vão para o código ou backup.</div>
@@ -1863,9 +1914,8 @@ function openCfg(){
         </div>
       </div>
     </div>
-    <div class="mrow"><span></span><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cfgSave">Salvar</button></div></div>`;
-  cfgTabs($c('#crCfgBox'));
-  $c('#crCfg').classList.add('on');
+    <div class="mrow"><span></span><div class="r"><button class="btn" id="cfgSave">Salvar alterações</button></div></div>`;
+  cfgTabs(cfgHost);
 }
 const CFG_IC = {'Edição na Meta':'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', 'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
 let cfgSec = 0;
@@ -1935,11 +1985,29 @@ function wire(){
   });
   v.addEventListener('change', e => {
     const t = e.target;
-    if (t.id==='crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderTable(); }
+    if (t.id==='crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
     if (t.dataset.clink && t.value){ const opt = t.options[t.selectedIndex]; return link(t.dataset.clink, t.value, opt.textContent); }
     if (t.id==='crAdj'){ C.adjust = t.checked; saveC(); return render(); }
     if (t.id==='crCs' || t.id==='crCe'){ C.custom = {start:$c('#crCs').value, end:$c('#crCe').value}; saveC(); if (C.custom.start && C.custom.end) loadCached(); }
   });
+  const va = $c('#vAnalise');
+  if (va){
+    let aqt;
+    va.addEventListener('click', e => {
+      const a = e.target.closest('[data-a]'); if (a){ C.account = a.dataset.a; saveC(); return render(); }
+      const cl = e.target.closest('[data-crecls]'); if (cl){ C.creCls = cl.dataset.crecls; saveC(); return renderAnalise(); }
+      if (e.target.closest('#crCreDir')){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderAnalise(); }
+      const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
+      const dt = e.target.closest('[data-cdet]'); if (dt){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
+    });
+    va.addEventListener('input', e => { if (e.target.id === 'anQ'){ clearTimeout(aqt); aqt = setTimeout(() => { C.q = e.target.value; renderAnalise(); }, 150); } });
+    va.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
+      if (t.id === 'anStaSel'){ C.status = t.value; saveC(); return render(); }
+      if (t.id === 'anProdSel'){ C.product = t.value; saveC(); return render(); }
+    });
+  }
 }
 function link(saleId, k, l){
   const s = SALES[saleId]; if (!s) return;
@@ -1960,7 +2028,7 @@ function wireModals(){
     loadLeads(c.sales).then(()=>{ $c('#dLead').innerHTML = leadHTML(leadStats(c.sales), c.sales.length); })
       .catch(err => { $c('#dLead').innerHTML = `<div class="neg" style="font-size:14px;margin-bottom:8px">${esc(err.message)}</div>` + leadHTML(leadStats(c.sales), c.sales.length); });
   });
-  const box = $c('#crCfgBox');
+  const box = $c('#vConfig') || $c('#crCfgBox');
   box.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.hasAttribute('data-paste')){
@@ -1973,11 +2041,11 @@ function wireModals(){
       t.textContent = '✓ Salvo'; inp.value = ''; inp.placeholder = 'salvo ••••' + v.slice(-4);
       toast('Token colado e salvo'); return;
     }
-    if (t.id==='cfgSave'){ readCfg(); $c('#crCfg').classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return loadCached(); }
+    if (t.id==='cfgSave'){ readCfg(); $c('#crCfg')?.classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return loadCached(); }
     if (t.id==='cfgAddAcc'){
       const id = 'a' + uid(); C.accounts.push({id, label:'C' + (C.accounts.length+2), bm:'', act:''});
       const keep = [...document.querySelectorAll('[data-accrow]')].map(r => [r.dataset.accrow, Object.fromEntries([...r.querySelectorAll('[data-af]')].map(i=>[i.dataset.af, i.value]))]);
-      openCfg(); keep.forEach(([rid, vals]) => { const r = document.querySelector(`[data-accrow="${rid}"]`); if (r) for (const f in vals) r.querySelector(`[data-af="${f}"]`).value = vals[f]; });
+      openCfg(true); keep.forEach(([rid, vals]) => { const r = document.querySelector(`[data-accrow="${rid}"]`); if (r) for (const f in vals) r.querySelector(`[data-af="${f}"]`).value = vals[f]; });
       return;
     }
     if (t.dataset.accrm){ if (!confirm('Remover esta conta do painel? (não mexe em nada na Meta)')) return; t.closest('[data-accrow]').remove(); return; }
@@ -2194,7 +2262,11 @@ window.CR = {
     if (C.backupTokens) b.secrets = SEC;
     return b;
   },
-  onScreen(id){ if (id === 'sec-criativos' && VIEW) renderTable(); else renderCmpBar(true); },
+  onScreen(id){
+    if (id === 'sec-criativos' && VIEW) renderTable();
+    if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
+    if (id === 'sec-config') openCfg(true);
+  },
   setPeriod(p){ if (C.period === p) return; C.period = p; saveC();
     /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
     quickPeriod(); },
@@ -2298,7 +2370,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-rsgo]'); if (!b) return;
-  C.level = 'cre'; saveC(); window.showScreen?.('sec-criativos'); openDetail(b.dataset.rsgo);
+  history.replaceState(null, '', '#sec-analise'); window.showScreen?.('sec-analise'); openDetail(b.dataset.rsgo);
 });
 document.addEventListener('change', e => {
   const cb = e.target.closest('[data-colk]'); if (!cb) return;

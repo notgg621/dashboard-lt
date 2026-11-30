@@ -351,8 +351,7 @@ body::before{display:none}
 /* tela de criativos: só o gerenciador, ocupando a tela como a Utmify */
 #vCriativos #crStrip{display:none}
 body[data-screen="sec-criativos"] .mgr-tw{max-height:calc(100vh / var(--z,1) - 290px)}
-body[data-screen="sec-criativos"] #offers{visibility:hidden}
-body[data-screen="sec-conf"] #offers{visibility:hidden}
+body[data-screen="sec-criativos"] #offers,body[data-screen="sec-analise"] #offers,body[data-screen="sec-config"] #offers,body[data-screen="sec-conf"] #offers{visibility:hidden}
 /* Resumo */
 .rs-grid3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:16px;margin-bottom:16px}
 .rs-grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}

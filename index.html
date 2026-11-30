@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=202611318">
-<link rel="stylesheet" href="mtm.css?v=202611318">
+<link rel="stylesheet" href="criativos.css?v=202611320">
+<link rel="stylesheet" href="mtm.css?v=202611320">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -336,9 +336,11 @@ body.has-dock .wrap{padding-bottom:130px!important}
     <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>Dashboard</b></div>
     <nav class="snav" id="snav">
       <a href="#sec-resumo" class="on"><span class="si">◧</span>Resumo</a>
-      <a href="#sec-criativos"><span class="si">▤</span>Criativos e Campanhas</a>
+      <a href="#sec-criativos"><span class="si">▤</span>Campanhas</a>
+      <a href="#sec-analise"><span class="si">▣</span>Análise de Criativos</a>
       <a href="#sec-lanc"><span class="si">✎</span>Lançamentos</a>
       <a href="#sec-conf"><span class="si">≋</span>Conferência</a>
+      <a href="#sec-config"><span class="si">⚙</span>Configurações</a>
     </nav>
     <div class="side-b">
       <button id="sCfg">Configurações</button>
@@ -389,8 +391,13 @@ body.has-dock .wrap{padding-bottom:130px!important}
     </section>
 
     <section class="sec-b" id="sec-criativos">
-      <div class="sec-h"><h2>Criativos e Campanhas</h2><span class="ter">Meta Ads + vendas da Leona</span></div>
+      <div class="sec-h"><h2>Campanhas</h2><span class="ter">Meta Ads + vendas da Leona</span></div>
       <div id="vCriativos"></div>
+    </section>
+
+    <section class="sec-b" id="sec-analise">
+      <div class="sec-h"><h2>Análise de Criativos</h2><span class="ter">Performance individual, atenção e retenção</span></div>
+      <div id="vAnalise"></div>
     </section>
 
     <section class="sec-b" id="sec-lanc">
@@ -415,6 +422,10 @@ body.has-dock .wrap{padding-bottom:130px!important}
     <section class="sec-b" id="sec-conf">
       <div class="sec-h"><h2>Conferência</h2><span class="ter">Planilha × Meta × Leona</span></div>
       <div id="vConf"></div>
+    </section>
+
+    <section class="sec-b" id="sec-config">
+      <div id="vConfig"></div>
     </section>
   </main>
 </div>
@@ -1135,6 +1146,7 @@ render();
   const I = {
     home:'<path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z"/>',
     cr:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
+    an:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
     lan:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
     conf:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>',
     ref:'<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>',
@@ -1144,9 +1156,10 @@ render();
     imp:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
   };
   const items = [
-    {k:'sec-resumo', i:'home', t:'Resumo'}, {k:'sec-criativos', i:'cr', t:'Criativos e Campanhas'},
+    {k:'sec-resumo', i:'home', t:'Resumo'}, {k:'sec-criativos', i:'cr', t:'Campanhas'},
+    {k:'sec-analise', i:'an', t:'Análise de Criativos'},
     {k:'sec-lanc', i:'lan', t:'Lançamentos'}, {k:'sec-conf', i:'conf', t:'Conferência'},
-    {c:'#sCfg', i:'cfg', t:'Configurações'},
+    {k:'sec-config', i:'cfg', t:'Configurações'},
     {sep:true},
     {c:'#gRef', i:'ref', t:'Atualizar'},
   ];
@@ -1197,7 +1210,9 @@ render();
   };
   function placeBar(id, tries = 0){
     const bar = document.getElementById('perBar'), sec = document.getElementById(id); if (!bar || !sec) return;
-    const slot = id === 'sec-criativos' ? sec.querySelector('#vCriativos .top') : sec.querySelector('.sec-h');
+    bar.hidden = id === 'sec-config';
+    if (bar.hidden) return;
+    const slot = id === 'sec-criativos' ? sec.querySelector('#vCriativos .top') : id === 'sec-analise' ? sec.querySelector('#vAnalise .top') : sec.querySelector('.sec-h');
     if (!slot){ if (tries < 20) setTimeout(() => placeBar(id, tries + 1), 150); return; }
     if (slot.nextElementSibling !== bar) slot.after(bar);
   }
@@ -1205,7 +1220,7 @@ render();
   window.showScreen = show;
   let first = location.hash.slice(1); if (!ids.includes(first)) { try { first = localStorage.getItem('painel-tela') || ids[0]; } catch(_) { first = ids[0]; } }
   show(first);
-  document.getElementById('sCfg').addEventListener('click', () => window.CR?.openCfg?.());
+  document.getElementById('sCfg').addEventListener('click', () => { history.replaceState(null, '', '#sec-config'); show('sec-config'); });
 })();
 (function intro(){
   if (RM.matches) return;
@@ -1215,12 +1230,12 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=202611318"></script>
-<script src="resumo.js?v=202611318"></script>
-<script src="wg.js?v=202611318"></script>
-<script src="mtmfx.js?v=202611318"></script>
-<script src="notif.js?v=202611318"></script>
-<script src="hero.js?v=202611318"></script>
+<script src="criativos.js?v=202611320"></script>
+<script src="resumo.js?v=202611320"></script>
+<script src="wg.js?v=202611320"></script>
+<script src="mtmfx.js?v=202611320"></script>
+<script src="notif.js?v=202611320"></script>
+<script src="hero.js?v=202611320"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>
