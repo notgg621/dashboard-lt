@@ -719,7 +719,7 @@ function shell(){
     <div class="ut-tabs" id="crLevel"></div>
     <div class="ut-box">
       <div class="ut-tool">
-        <div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas">⚙</button><div class="cols-box" id="crColsBox"></div></div>
+        <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
         <span class="ut-badge" id="crUnBadge"></span>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Nome</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
@@ -1022,7 +1022,8 @@ const COLS = [
 ];
 const DEF_COLS = ['bud','sp','sn','sv','lu','roi','cpv','cl','cpcl','ctr','cpc','cpm','hook'];
 const LEVELS = [['cre','Criativos'],['camp','Campanhas'],['ad','Anúncios']];
-const visCols = () => { const ks = (C.cols && C.cols.length ? C.cols : DEF_COLS).filter(k => COLS.some(c=>c.k===k)); return ks.map(k => COLS.find(c=>c.k===k)); };
+const PRESETS = [['res','Resultado',['bud','sp','sn','sv','lu','roi','cpv','tk']],['fun','Funil',['sp','im','cl','ctr','cpcl','cpm','cv','cpc','c2s','sn','cpv']],['vid','Vídeo',['sp','hook','hold','r25','ctr','freq','cpm']],['cus','Minhas Colunas',null]];
+const visCols = () => { const pr = PRESETS.find(p => p[0] === C.preset && p[2]); const ks = (pr ? pr[2] : C.cols && C.cols.length ? C.cols : DEF_COLS).filter(k => COLS.some(c=>c.k===k)); return ks.map(k => COLS.find(c=>c.k===k)); };
 const money0 = v => M(v/100 * (rateFor(tToday()) || 0) * iofF()); // orçamento vem em centavos de dólar → R$ do dia
 function budgetOf(adIds){
   const camp = {}, sets = {};
@@ -1086,6 +1087,7 @@ function renderTable(){
   $c('#crAdjNote').textContent = C.adjust && VIEW.adjDays ? '· valores ajustados à planilha nos dias fechados (estimativa)' : '· valores rastreados (Meta + Leona) · o total real está no Resumo';
   $c('#crQLbl').textContent = {cre:'Nome do Criativo', camp:'Nome da Campanha', ad:'Nome do Anúncio'}[lv];
   $c('#crStaLbl').textContent = {cre:'Status do Criativo', camp:'Status da Campanha', ad:'Status do Anúncio'}[lv];
+  $c('#crPreset').innerHTML = PRESETS.map(([v,t]) => `<button data-cpre="${v}" class="${(C.preset||'cus')===v?'on':''}">${t}</button>`).join('');
   $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('');
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
   if (!L.length){
@@ -1094,8 +1096,8 @@ function renderTable(){
   }
   const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
   const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
-  const th = `<th class="stc" data-csort="st">STATUS${arrow('st')}</th><th class="nm" data-csort="name">${NMU}${arrow('name')}</th>` +
-    cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t.toUpperCase()}${info(c)}${arrow(c.k)}</th>`).join('');
+  const th = `<th class="stc" data-csort="st">Status${arrow('st')}</th><th class="nm" data-csort="name">${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${arrow('name')}</th>` +
+    cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t}${info(c)}${arrow(c.k)}</th>`).join('');
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
     const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
@@ -1344,7 +1346,7 @@ function openCfg(){
   const inp = (id, label, v, ph='') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" value="${v ?? ''}" placeholder="${ph}"></div>`;
   const pair = (k, label, unit, lower) => `${inp('lm-'+k+'-0', `${label} — bom ${lower?'≤':'≥'}`, String(Lm[k][0]).replace('.',','), unit)}${inp('lm-'+k+'-1', `${label} — ok ${lower?'≤':'≥'}`, String(Lm[k][1]).replace('.',','), unit)}`;
   $c('#crCfgBox').innerHTML = `
-    <div class="m-head"><h3>Configurações · Criativos</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
+    <div class="m-head"><h3>Configurações</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
     <div class="cfg">
       <h4>Contas Meta</h4>
       <div class="note">Somente leitura: o painel só consulta (GET). Tokens ficam só neste navegador, nunca no código nem no backup (a menos que você marque abaixo).</div>
@@ -1384,15 +1386,15 @@ function openCfg(){
 
       <h4>Regras de classificação</h4>
       <div class="grid">
-        ${inp('ru-cortarGasto','🔴 Cortar: gasto ≥ (R$) e 0 vendas', R.cortarGasto)}
-        ${inp('ru-escalarRoi','🟢 Escalar: ROI ≥', String(R.escalarRoi).replace('.',','))}
-        ${inp('ru-escalarVendas','🟢 Escalar: vendas ≥', R.escalarVendas)}
-        ${inp('ru-fadigaRoiBom','🟠 Fadiga: ROI antes ≥', String(R.fadigaRoiBom).replace('.',','))}
-        ${inp('ru-fadigaCtrQueda','🟠 Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
-        ${inp('ru-fadigaFreq','🟠 e frequência ≥', String(R.fadigaFreq).replace('.',','))}
-        ${inp('ru-fadigaRoi3d','🟠 ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
+        ${inp('ru-cortarGasto','Cortar: gasto ≥ (R$) e 0 vendas', R.cortarGasto)}
+        ${inp('ru-escalarRoi','Escalar: ROI ≥', String(R.escalarRoi).replace('.',','))}
+        ${inp('ru-escalarVendas','Escalar: vendas ≥', R.escalarVendas)}
+        ${inp('ru-fadigaRoiBom','Fadiga: ROI antes ≥', String(R.fadigaRoiBom).replace('.',','))}
+        ${inp('ru-fadigaCtrQueda','Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
+        ${inp('ru-fadigaFreq','e frequência ≥', String(R.fadigaFreq).replace('.',','))}
+        ${inp('ru-fadigaRoi3d','ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
       </div>
-      <div class="note" style="margin-top:8px">🔵 Aquecendo = gasto abaixo do limite de corte e 0 vendas. 🟡 Observar = o resto. Ordem: cortar → fadiga → escalar → aquecendo → observar.</div>
+      <div class="note" style="margin-top:8px">Aquecendo = gasto abaixo do limite de corte e 0 vendas. Observar = o resto. Ordem: cortar → fadiga → escalar → aquecendo → observar.</div>
 
       <h4>Cores dos números (verde / amarelo / vermelho)</h4>
       <div class="grid">${pair('hook','Hook','%')}${pair('hold','Hold','%')}${pair('ctr','CTR link','%')}${pair('c2s','Conv→venda','%')}${pair('roi','ROI','x')}${pair('cpc','Custo/conversa','R$',1)}${pair('cpv','Custo/venda','R$',1)}</div>
@@ -1405,7 +1407,24 @@ function openCfg(){
       </div>
     </div>
     <div class="mrow"><span></span><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="cfgSave">Salvar</button></div></div>`;
+  cfgTabs($c('#crCfgBox'));
   $c('#crCfg').classList.add('on');
+}
+const CFG_IC = {'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
+let cfgSec = 0;
+function cfgTabs(box){
+  const cfg = box.querySelector('.cfg'); if (!cfg) return;
+  const secs = []; let cur = null;
+  [...cfg.childNodes].forEach(n => { if (n.nodeType === 1 && n.tagName === 'H4'){ cur = document.createElement('section'); cur.className = 'cfg-s'; secs.push([n.textContent.trim(), cur]); } if (cur) cur.appendChild(n); else n.remove?.(); });
+  const short = t => t.split(' (')[0].replace('Regras de classificação', 'Regras').replace(/^Cores.*/, 'Cores');
+  if (cfgSec >= secs.length) cfgSec = 0;
+  const nav = document.createElement('nav'); nav.className = 'cfg-nav';
+  nav.innerHTML = secs.map(([t], i) => { const k = short(t), d = CFG_IC[k] || CFG_IC['Avançado']; return `<button type="button" data-cfgs="${i}" class="${i===cfgSec?'on':''}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${esc(k)}</button>`; }).join('');
+  const body = document.createElement('div'); body.className = 'cfg-b';
+  secs.forEach(([, el], i) => { el.hidden = i !== cfgSec; body.appendChild(el); });
+  cfg.innerHTML = ''; cfg.classList.add('cfg2'); cfg.append(nav, body);
+  nav.addEventListener('click', e => { const b = e.target.closest('[data-cfgs]'); if (!b) return; cfgSec = +b.dataset.cfgs;
+    nav.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); secs.forEach(([, el], i) => el.hidden = i !== cfgSec); body.scrollTop = 0; });
 }
 function readCfg(){
   const rows = [...document.querySelectorAll('[data-accrow]')];
@@ -1801,6 +1820,7 @@ document.addEventListener('click', e => {
   if (t.closest('[data-coldef]')){ C.cols = [...DEF_COLS]; saveC(); openCols(true); return VIEW && renderTable(); }
   const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);
     if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
+  const pre = t.closest('[data-cpre]'); if (pre){ C.preset = pre.dataset.cpre; saveC(); return VIEW && renderTable(); }
   const lvb = t.closest('[data-clevel]'); if (lvb){ C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
   if (!t.closest('#crColsBox')) $c('#crColsBox')?.classList.remove('on');
 });
@@ -1811,7 +1831,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const cb = e.target.closest('[data-colk]'); if (!cb) return;
   const vis = visCols().map(c=>c.k), k = cb.dataset.colk;
-  C.cols = cb.checked ? [...vis.filter(x=>x!==k), k] : vis.filter(x=>x!==k); saveC(); openCols(true); VIEW && renderTable();
+  C.preset = 'cus'; C.cols = cb.checked ? [...vis.filter(x=>x!==k), k] : vis.filter(x=>x!==k); saveC(); openCols(true); VIEW && renderTable();
 });
 /* sem atualização automática: os dados só são buscados ao abrir a dash e no botão Atualizar */
 })();
