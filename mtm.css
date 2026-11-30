@@ -1140,3 +1140,21 @@ html.th-graf select{line-height:normal!important;white-space:nowrap;text-overflo
   .cr-table th.ck,.cr-table td.ck,.cr-table th.stc,.cr-table td.stc,.cr-table th.nm,.cr-table td.nm{position:static!important;min-width:auto!important;box-shadow:none!important}
   .cr-table td.nm{min-width:170px!important}
 }
+
+/* ---------- barra de ofertas: dock glassmórfico com indicador deslizante ---------- */
+html.th-graf #offers{position:relative;display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:rgba(255,255,255,.032);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 36px -14px rgba(0,0,0,.75);flex-wrap:nowrap!important;justify-content:flex-start!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
+html.th-graf #offers::-webkit-scrollbar{display:none}
+#offers .off-ind{position:absolute;top:4px;left:0;height:32px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1px solid color-mix(in srgb,var(--oc,#f4f4f5) 42%,rgba(255,255,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 20px -8px color-mix(in srgb,var(--oc,#f4f4f5) 55%,transparent);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s,opacity .2s}
+html.th-graf #offers .chip{position:relative;z-index:1;height:32px;padding:0 13px;border-radius:999px;border:1px solid transparent!important;background:transparent!important;color:rgba(255,255,255,.58);font-size:13px;font-weight:500;letter-spacing:-.005em;gap:7px;white-space:nowrap;flex-shrink:0;transition:color .22s var(--e),background .2s var(--e),transform .14s var(--e)}
+html.th-graf #offers .chip:hover{color:#fff;background:rgba(255,255,255,.045)!important}
+html.th-graf #offers .chip:active{transform:scale(.97)}
+html.th-graf #offers .chip.on{background:transparent!important;border-color:transparent!important;color:#fff!important;font-weight:600;box-shadow:none!important}
+html.th-graf #offers .chip .dot{width:7px;height:7px;border-radius:50%;transition:transform .25s var(--e),box-shadow .25s var(--e)}
+html.th-graf #offers .chip.on .dot{transform:scale(1.15);box-shadow:0 0 10px var(--oc,currentColor)}
+html.th-graf #offers .chip .ed{opacity:0;font-size:12px;color:rgba(255,255,255,.5);margin-left:1px;transform:scale(.85);transition:opacity .18s var(--e),transform .18s var(--e),color .18s}
+html.th-graf #offers .chip:hover .ed,html.th-graf #offers .chip.on:hover .ed{opacity:.85;transform:scale(1)}
+html.th-graf #offers .chip .ed:hover{opacity:1;color:#fff}
+#offers .off-sep{width:1px;height:16px;background:rgba(255,255,255,.09);margin:0 3px;flex-shrink:0;position:relative;z-index:1}
+html.th-graf #offers .chip.add{padding:0 12px;color:rgba(255,255,255,.54)}
+html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)!important}
+@media (hover:none){html.th-graf #offers .chip.on .ed{opacity:.65;transform:scale(1)}}
