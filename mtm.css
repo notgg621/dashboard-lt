@@ -861,3 +861,8 @@ html.th-graf .cr-table td.ck input:checked,html.th-graf .cr-table th.ck input:ch
 #vCriativos .mgr-tw{max-height:calc(100vh / var(--z,1) - 430px)!important;min-height:320px}
 #sec-criativos{padding-bottom:110px}
 #vCriativos #crPerSeg{flex:0 0 auto!important;width:auto!important;margin:0 auto!important;justify-content:center!important}
+html.th-graf .hdr{display:flex!important;justify-content:center!important}
+html.th-graf .hdr .chips{justify-content:center!important}
+html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
+#sec-resumo .perbar{margin:22px 0 40px!important}
+.sec-b:not(#sec-resumo)>.sec-h{padding-top:30px!important}
