@@ -1481,9 +1481,10 @@ async function hourly(date, offerId){
 }
 
 /* ---------- leads novos (contatos da Leona) ---------- */
-let nlBusy = false;
+let nlP = null;
 async function fetchNewLeads(start){
-  if (nlBusy) return; nlBusy = true;
+  while (nlP) { try { await nlP; } catch(_){} }
+  let done; nlP = new Promise(r => done = r);
   try {
     const needOld = !NL.from || NL.from > start;
     let maxSeen = NL.max || 0;
@@ -1499,11 +1500,11 @@ async function fetchNewLeads(start){
         if (!oldest || p.date < oldest) oldest = p.date;
       }
       if (!r.has_more || !r.leads?.length) { NL.from = '2000-01-01'; break; }
-      if (oldest && oldest < start && (!needOld || true)) { if (needOld) NL.from = oldest; break; }
+      if (oldest && oldest < start) { if (needOld) NL.from = addDays(oldest, 1); break; }
       if (!needOld && allKnown) break;
     }
     NL.max = maxSeen; saveNL();
-  } finally { nlBusy = false; }
+  } finally { const d0 = done; nlP = null; d0(); }
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
 const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
