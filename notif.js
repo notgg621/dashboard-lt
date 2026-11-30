@@ -151,6 +151,19 @@
     ];
     L.forEach((n, i) => setTimeout(() => push({...n}, {test:true}), i * 1600));
   }
+  /* permissões logo ao abrir: notificação do sistema (+ som destravado no 1º toque) */
+  const askPerm = async () => {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default'){ try { await Notification.requestPermission(); } catch(_){} }
+    if (Notification.permission === 'granted' && !st.native){ st.native = true; save(); }
+  };
+  askPerm();
+  const firstTouch = () => {
+    askPerm();
+    try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume?.(); } catch(_){}
+    removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
+  };
+  addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
   window.NT = {sales, check, errors, push, demo};
   syncBell();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
