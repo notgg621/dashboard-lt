@@ -744,7 +744,7 @@ html.th-graf .cfg-s>h4{margin:0 0 6px!important;padding:0!important;border:0!imp
 .cfg-s .t:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.2);color:#fff}
 .cfg-s .t.rm{width:36px;padding:0;color:rgba(255,255,255,.5)}.cfg-s .t.rm:hover{color:#f19a9a;border-color:rgba(241,154,154,.3);background:rgba(241,154,154,.08)}
 .cfg-add{margin-top:4px;border-style:dashed!important}
-html.th-graf #crCfgBox .cfg-s .acc-row{display:flex!important;flex-direction:column!important;gap:12px!important;align-items:stretch!important;padding:16px 18px!important;margin-bottom:12px!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:16px!important;background:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.012))!important}
+html.th-graf #vConfig .cfg-s .acc-row,html.th-graf #crCfgBox .cfg-s .acc-row{display:flex!important;flex-direction:column!important;gap:12px!important;align-items:stretch!important;padding:16px 18px!important;margin-bottom:12px!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:16px!important;background:linear-gradient(180deg,rgba(255,255,255,.032),rgba(255,255,255,.012))!important}
 .acc-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.055);flex-wrap:wrap}
 .acc-id{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .acc-badge{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;background:#f4f4f5;color:#0a0a0a;font-size:12px;font-weight:700}
