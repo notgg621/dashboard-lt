@@ -992,8 +992,9 @@ html.th-graf .perbar{justify-content:center!important;margin:0 0 26px!important}
 
 /* ---------- transição suave da notificação única de status ---------- */
 .nt.sys{transition:border-color .35s var(--e),background .35s var(--e)}
-.nt.sys .nt-ic,.nt.sys .nt-tx{transition:opacity .16s ease,transform .16s ease}
-.nt.sys.swapping .nt-ic,.nt.sys.swapping .nt-tx{opacity:.22;transform:translateY(2px)}
+.nt.sys .nt-ic{transition:background .3s var(--e),color .3s var(--e)}
+.nt.sys .nt-ic.nt-pop svg{animation:ntPop .28s var(--e)}
+@keyframes ntPop{from{opacity:.35;transform:scale(.82)}to{opacity:1;transform:none}}
 
 /* ---------- scroll, zoom, modais e responsivo ---------- */
 html.th-graf,html.th-graf body{overflow-x:clip!important}

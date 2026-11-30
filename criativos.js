@@ -472,7 +472,7 @@ async function loadLeads(sales){
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  saveLeads(); setLoad('');
+  saveLeads(); if (!busy) setLoad('');
   if (fail && done < todo.length) throw fail;
 }
 
@@ -1790,28 +1790,30 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 /* ---------- auto-preenchimento dos lançamentos (Meta + Leona, só leitura) ---------- */
 async function autoFor(date, offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off || !date) return null;
-  const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
-  const isPanel = sameOffer(off.name, C.offer.panelName);
-  const fr = {start:date, end:date}, iof = iofF();
-  try { await fetchFxDaily(addDays(date, -4), date); } catch(e){}
-  let inv = 0, metaOk = accs.length > 0, errs = [];
-  for (const a of accs){
-    try {
-      const res = await loadAccount(a, fr, fr, false, false);
-      for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-    } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
-  }
-  let fat = 0, n = 0, leonaOk = !!(SEC.leona || SEC.panelKey || true);
-  try { await fetchSales(fr, date === tToday()); } catch(e){ leonaOk = false; errs.push('Leona: ' + (e.message || e)); }
-  const offAccs = new Set(accs.map(a => a.id));
-  for (const s of Object.values(SALES)){
-    if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
-    const at = attrib(s), acc = at && at.acc;
-    const mine = acc ? offAccs.has(acc) : isPanel;
-    if (mine){ fat += s.v; n++; }
-  }
-  try { setLoad(''); } catch(e){}
-  return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
+  const prevSilent = SILENT; SILENT = true;
+  try {
+    const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
+    const isPanel = sameOffer(off.name, C.offer.panelName);
+    const fr = {start:date, end:date}, iof = iofF();
+    try { await fetchFxDaily(addDays(date, -4), date); } catch(e){}
+    let inv = 0, metaOk = accs.length > 0, errs = [];
+    for (const a of accs){
+      try {
+        const res = await loadAccount(a, fr, fr, false, false);
+        for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+      } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
+    }
+    let fat = 0, n = 0, leonaOk = !!(SEC.leona || SEC.panelKey || true);
+    try { await fetchSales(fr, date === tToday()); } catch(e){ leonaOk = false; errs.push('Leona: ' + (e.message || e)); }
+    const offAccs = new Set(accs.map(a => a.id));
+    for (const s of Object.values(SALES)){
+      if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
+      const at = attrib(s), acc = at && at.acc;
+      const mine = acc ? offAccs.has(acc) : isPanel;
+      if (mine){ fat += s.v; n++; }
+    }
+    return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
+  } finally { SILENT = prevSilent; }
 }
 
 

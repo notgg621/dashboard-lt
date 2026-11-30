@@ -194,7 +194,7 @@
     removeEventListener('pointerdown', firstTouch, true); removeEventListener('keydown', firstTouch, true);
   };
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
-  /* status do sistema (carregando / pronto) e avisos rápidos: banner único que muda suavemente no lugar */
+  /* status do sistema (carregando / pronto) e avisos rápidos: banner único sem piscar */
   const live = {};
   function status(id, title, body, {loading = false, err = false, hold} = {}){
     let el = live[id] && document.body.contains(live[id].el) ? live[id].el : null;
@@ -205,27 +205,29 @@
       const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild;
       el.classList.add('in', 'sys'); el.dataset.k = k; stack.prepend(el);
       while (stack.children.length > 5) stack.lastElementChild.remove();
-      live[id] = {el, k, title, body:htmlBody, swapT:0};
+      live[id] = {el, k, title, body:htmlBody};
     } else {
       const prev = live[id];
-      const morph = prev.k !== k || prev.title !== title;
-      const changed = morph || prev.body !== htmlBody;
-      prev.k = k; prev.title = title; prev.body = htmlBody;
-      if (changed){
+      if (prev.k !== k){
+        el.className = `nt ${k} sys`;
+        el.dataset.k = k;
         const icEl = el.querySelector('.nt-ic');
-        const apply = () => {
-          el.className = `nt ${k} sys`; el.dataset.k = k;
-          if (icEl){ icEl.className = 'nt-ic k-' + k; icEl.innerHTML = ICON[k]; }
-          el.querySelector('.nt-r1 b').textContent = title;
-          el.querySelector('.nt-tx p').innerHTML = htmlBody;
-          el.querySelector('.nt-r1 span').textContent = 'agora';
-        };
-        if (prev.swapT){ clearTimeout(prev.swapT); prev.swapT = 0; }
-        if (morph){
-          el.classList.add('swapping');
-          prev.swapT = setTimeout(() => { apply(); el.classList.remove('swapping'); prev.swapT = 0; }, 140);
-        } else apply();
+        if (icEl){
+          icEl.className = 'nt-ic k-' + k + ' nt-pop';
+          icEl.innerHTML = ICON[k];
+          setTimeout(() => icEl.classList.remove('nt-pop'), 280);
+        }
+        prev.k = k;
       }
+      if (prev.title !== title){
+        el.querySelector('.nt-r1 b').textContent = title;
+        prev.title = title;
+      }
+      if (prev.body !== htmlBody){
+        el.querySelector('.nt-tx p').innerHTML = htmlBody;
+        prev.body = htmlBody;
+      }
+      el.querySelector('.nt-r1 span').textContent = 'agora';
     }
     clearTimeout(live[id].tm);
     if (!loading) live[id].tm = setTimeout(() => { hide(el); delete live[id]; }, hold || (err ? 9000 : 3200));
