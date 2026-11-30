@@ -31,16 +31,19 @@
 
   const card = (n, banner) => `<div class="nt ${n.k} ${n.read ? '' : 'un'}" data-nid="${n.id}">
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
-    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span></div><p>${n.body}</p>${n.sub ? `<small>${esc(n.sub)}</small>` : ''}</div>
-    <button class="nt-x" aria-label="Fechar">✕</button></div>`;
+    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span></div><p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p></div>
+    <button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
 
   function renderPanel(){
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
-    panel.innerHTML = `<div class="ntp-h"><h3>Notificações</h3><div>
-        <button data-a="demo">Testar</button><button data-a="read">Marcar Lidas</button><button data-a="clear">Limpar</button></div></div>
-      <div class="ntp-opts"><label><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}> Som</label>
-        <label><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}> Notificação do Sistema</label></div>
+    const unread = st.list.filter(n => !n.read).length;
+    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${unread ? unread + (unread > 1 ? ' não lidas' : ' não lida') : 'Tudo em dia'}</small></div><div class="ntp-act">
+        <button data-a="demo" data-tip="Testar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
+        <button data-a="read" data-tip="Marcar Lidas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L7 17l-5-5"/><path d="M22 10l-7.5 7.5L13 16"/></svg></button>
+        <button data-a="clear" data-tip="Limpar"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button></div></div>
+      <div class="ntp-opts"><label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som</label>
+        <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do Sistema</label></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes aparecem aqui.</p>'}</div>`;
   }
   bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); panel.classList.toggle('on', on); if (on) renderPanel(); });
