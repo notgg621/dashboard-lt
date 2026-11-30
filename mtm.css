@@ -763,3 +763,6 @@ html.th-graf #crCfgBox .cfg-s .acc-row{grid-template-columns:64px minmax(0,1fr) 
 #cursor-dot{width:8px!important;height:8px!important;margin:-4px 0 0 -4px!important;border-width:1px!important}
 #cursor-dot.hov{width:16px!important;height:16px!important;margin:-8px 0 0 -8px!important}
 #cursor-dot.down{width:6px!important;height:6px!important;margin:-3px 0 0 -3px!important}
+#cursor-dot{width:5px!important;height:5px!important;margin:-2.5px 0 0 -2.5px!important}
+#cursor-dot.hov{width:11px!important;height:11px!important;margin:-5.5px 0 0 -5.5px!important}
+#cursor-dot.down{width:4px!important;height:4px!important;margin:-2px 0 0 -2px!important}
