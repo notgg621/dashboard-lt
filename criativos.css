@@ -489,3 +489,6 @@ body{background-image:
 .spark{display:flex;align-items:flex-end;gap:2px;height:26px;margin-top:10px}
 .spark i{flex:1;max-width:5px;min-height:2px;border-radius:1px;background:rgba(255,255,255,.28)}
 .spark i.pos{background:rgba(74,222,128,.75)}.spark i.neg{background:rgba(248,113,113,.75)}.spark i.last{background:var(--acc)}
+/* card Lucro sem efeito (pedido) */
+.kpi.hero,.kpi.hero.is-neg{animation:none!important;background:var(--glass)!important;border:1px solid var(--gl-line)!important;background-image:none!important}
+.kpi.hero::before,.kpi.hero::after{display:none!important}
