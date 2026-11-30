@@ -580,7 +580,7 @@ html.th-graf .card,html.th-graf .ut,html.th-graf .modal-c,html.th-graf #crDetail
 html.th-graf .tip{background:rgba(18,18,20,.92)!important;border:1px solid rgba(255,255,255,.1)!important}
 html.th-graf .x1c,html.th-graf .mt{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.012))!important;border:1px solid rgba(255,255,255,.055)!important}
 /* números grandes em prata (branco → cinza) */
-html.th-graf .kpi .v,html.th-graf .mt b,html.th-graf .now b,html.th-graf .ring b{
+html.th-graf .kpi:not(.is-neg) .v,html.th-graf .ring b{
   background:linear-gradient(180deg,#ffffff 20%,#a9a9b0 110%);-webkit-background-clip:text;background-clip:text;color:transparent}
 html.th-graf .kpi .v.neg,html.th-graf .kpi.is-neg .v{background:linear-gradient(180deg,#ffd0d0,#f47a7a);-webkit-background-clip:text;background-clip:text}
 html.th-graf h2{background:linear-gradient(180deg,#fff,#b9b9c0);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600;letter-spacing:-.02em}
