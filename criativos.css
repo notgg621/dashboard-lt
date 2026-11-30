@@ -648,3 +648,82 @@ body[data-screen="sec-resumo"] .app>.wrap,body[data-screen="sec-resumo"] .wrap{m
 .wg-reset[hidden]{display:none!important}
 html.th-graf .ut-tabs button{background:linear-gradient(180deg,rgba(30,30,33,.8),rgba(16,16,18,.8))!important;border-color:rgba(255,255,255,.07)!important}
 html.th-graf .ut-tabs button.on{color:#fff!important;background:linear-gradient(180deg,rgba(48,48,52,.85),rgba(20,20,22,.85))!important;box-shadow:inset 0 -2px 0 #f4f4f5!important}
+
+/* ===== v15 · diagramação e escala estilo Ridgeline (denso, fino, laterais estreitas) ===== */
+html.th-graf{--rail:clamp(262px,17.5%,330px);--g:12px;--pr:14px;--rad:14px}
+html.th-graf .wrap{padding-top:14px!important}
+html.th-graf .hdr{padding:4px 0 0!important;margin:0!important}
+html.th-graf .sec-b{padding-top:10px!important}
+/* topo: oferta em pílulas finas */
+html.th-graf .chip{height:30px;padding:0 13px;font-size:12.5px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+html.th-graf .chip.on{background:linear-gradient(180deg,#fff,#d9d9de)!important;color:#0b0b0c!important;border-color:transparent}
+/* título grande + meta inline (como "Hole 7  Par 4 · 376 yd") */
+html.th-graf .sec-h{gap:10px;margin-bottom:10px;align-items:baseline}
+html.th-graf .sec-h h2{font-size:30px;font-weight:500;letter-spacing:-.035em;line-height:1}
+html.th-graf .sec-h .ter{font-size:12px;color:var(--mut)}
+/* período: pílulas redondas pequenas */
+html.th-graf .perbar{gap:8px;margin-bottom:14px}
+html.th-graf .seg{padding:0!important;background:transparent!important;border:0!important;gap:5px;display:flex}
+html.th-graf .seg button{height:28px;min-width:28px;padding:0 11px;font-size:12px;border-radius:999px!important;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06)}
+html.th-graf .seg button:hover{background:rgba(255,255,255,.09);color:#fff}
+html.th-graf .gref{height:28px;padding:0 12px;font-size:12px}
+html.th-graf .wg-edit,html.th-graf .wg-reset{height:28px;font-size:12px;padding:0 11px}
+/* grid: laterais estreitas, centro largo */
+html.th-graf #vPainel.wgs{grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);gap:var(--g)}
+html.th-graf #vPainel.wgs.noL{grid-template-columns:minmax(0,1fr) var(--rail)}
+html.th-graf #vPainel.wgs.noR{grid-template-columns:var(--rail) minmax(0,1fr)}
+html.th-graf .wz{gap:var(--g)}
+/* card base */
+html.th-graf .card,html.th-graf .kpi{border-radius:var(--rad)!important;padding:var(--pr)!important}
+html.th-graf .card h3,html.th-graf .rs-card h3,html.th-graf .now-h h3,html.th-graf .mx-h h3,html.th-graf .ch-head h3,html.th-graf .sec h3{font-size:13px!important;font-weight:500;letter-spacing:-.01em;margin-bottom:2px}
+html.th-graf .rs-note,html.th-graf .now-h .ter,html.th-graf .now-h small,html.th-graf .mx-h small{font-size:11px!important;color:var(--mut);line-height:1.4}
+html.th-graf .now-h,html.th-graf .mx-h{margin-bottom:10px;gap:8px}
+/* mini blocos (tiles) */
+html.th-graf .nb,html.th-graf .mt,html.th-graf .x1c{border-radius:9px!important;padding:8px 10px!important}
+html.th-graf .nb small,html.th-graf .mt small{font-size:10.5px!important;color:var(--mut)}
+html.th-graf .nb b{font-size:15px!important;font-weight:500;margin-top:2px}
+html.th-graf .mt b{font-size:15px!important;font-weight:500;margin:2px 0 4px}
+html.th-graf .mt span{font-size:10.5px;min-height:16px}
+html.th-graf .nbs,html.th-graf .mt-row{gap:7px}
+html.th-graf .mtg{gap:8px}
+html.th-graf .mt-cat{font-size:11px}
+/* KPIs: faixa compacta, número grande fino */
+html.th-graf .kpis{gap:var(--g)!important}
+html.th-graf .kpi .k,html.th-graf .kpi>small,html.th-graf .kpi .lbl{font-size:11.5px}
+html.th-graf .kpi .v{font-size:clamp(22px,2.4cqi,30px)!important;font-weight:500;margin:8px 0 8px!important;letter-spacing:-.035em}
+html.th-graf .spark{height:20px;margin-top:6px}
+/* hero do centro: gráfico grande */
+html.th-graf #rsChart #chart{height:clamp(260px,34vh,400px)}
+html.th-graf #rsChart .legend{font-size:11px}
+html.th-graf .ch-acc{font-size:11px}
+/* anéis compactos (como Round summary) */
+html.th-graf .rings{gap:10px}
+html.th-graf .ring{width:84px}
+html.th-graf .ring svg{width:58px;height:58px}
+html.th-graf .ring b{top:18px;font-size:12.5px}
+html.th-graf .ring span{font-size:11px;margin-top:3px}
+html.th-graf .ring small{font-size:10px}
+/* pílulas de criativos */
+html.th-graf .cp{height:24px;padding:0 9px;font-size:11.5px;gap:5px}
+html.th-graf .cps{margin-top:10px;padding-top:10px}.cps small{font-size:10.5px}
+/* tabelas (Dia a dia / Por oferta) estilo scorecard */
+html.th-graf #rsDays table,html.th-graf #byOffer table{font-size:12px}
+html.th-graf #rsDays th,html.th-graf #byOffer th{font-size:10.5px;font-weight:500;color:var(--mut);text-transform:none;letter-spacing:0}
+html.th-graf #rsDays td,html.th-graf #byOffer td{padding-top:7px;padding-bottom:7px}
+/* funil / barras finas */
+html.th-graf .fun{gap:8px}
+html.th-graf .fun-l{font-size:12px}
+html.th-graf .fun-l b{font-size:12.5px;font-weight:500}
+html.th-graf .fun-b{height:5px!important}
+html.th-graf .fun-r small{font-size:10.5px}
+html.th-graf .rs-kv{font-size:12px}
+html.th-graf #rsHours .hrs{min-height:110px}
+html.th-graf .hrs-x{font-size:10px}
+/* laterais: tudo em 1–2 colunas */
+html.th-graf #wzL .now-g,html.th-graf #wzR .now-g{grid-template-columns:1fr!important;gap:12px}
+html.th-graf #wzL .nbs,html.th-graf #wzR .nbs{grid-template-columns:1fr 1fr!important}
+html.th-graf #wzL .rings,html.th-graf #wzR .rings{justify-content:space-between;flex-wrap:nowrap}
+html.th-graf #wzL .kpis,html.th-graf #wzR .kpis{grid-template-columns:1fr 1fr!important}
+html.th-graf #wzL .mt-row,html.th-graf #wzR .mt-row{grid-template-columns:1fr 1fr!important}
+/* dock mais fino */
+html.th-graf .dk-p{height:58px;border-radius:20px}

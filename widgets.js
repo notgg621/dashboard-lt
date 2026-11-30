@@ -1,16 +1,16 @@
 /* Widgets do Resumo: 3 colunas (lateral esq · centro · lateral dir), arrastar, ocultar, salvar layout.
    Só guarda preferência visual (painel-widgets-v1); não toca em dados. */
 (() => {
-  const KEY = 'painel-widgets-v1';
+  const KEY = 'painel-widgets-v2';
   const NAMES = {
     rsNow: 'Agora', kpis: 'Indicadores', rsX1: 'Métricas principais', rsMix: 'Para onde foi o dinheiro',
     rsChart: 'Lucro por dia', rsFunnel: 'Funil', rsHours: 'Vendas por hora', rsUF: 'Estados',
     rsTop: 'Top criativos', rsHealth: 'Saúde do rastreio', rsCut: 'Cortar', byOffer: 'Por oferta', rsDays: 'Dia a dia',
   };
   const DEF = {
-    L: ['rsFunnel', 'rsHours', 'rsUF'],
-    C: ['rsNow', 'kpis', 'rsX1', 'rsMix', 'rsChart', 'byOffer', 'rsDays'],
-    R: ['rsCut', 'rsHealth', 'rsTop'],
+    L: ['rsNow', 'rsFunnel', 'rsUF'],
+    C: ['rsChart', 'kpis', 'rsX1', 'rsMix', 'rsDays', 'byOffer'],
+    R: ['rsCut', 'rsHours', 'rsTop', 'rsHealth'],
     off: [],
   };
   const root = document.getElementById('vPainel'), pool = document.getElementById('wgPool');
