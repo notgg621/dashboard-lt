@@ -747,3 +747,83 @@ html.th-graf .rk-n .pill{font-size:10px!important;height:18px;padding:0 7px;line
 html.th-graf .rk-v{max-width:96px;min-width:0}
 html.th-graf .rk-v b{white-space:nowrap}
 html.th-graf .rk-v small{display:block;line-height:1.35}
+
+/* ===== v16 · COCKPIT (Ridgeline): poucos cards, um número herói por card, muito respiro ===== */
+html.th-graf{--g:16px;--pr:18px;--rad:16px;--rail:clamp(280px,19%,340px)}
+html.th-graf #vPainel.wgs{align-items:start}
+.ck{display:flex;flex-direction:column;gap:14px}
+.ck-h{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:22px}
+.ck-h h3{margin:0!important;font-size:13px!important;font-weight:500!important;color:#f1f1f3}
+.ck-tag{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--mut);font-size:10.5px;white-space:nowrap}
+/* número herói */
+.ck-hero{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ck-hero p{margin-top:4px;font-size:11px;color:var(--mut);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ck-n{display:flex;align-items:baseline;gap:3px;font-size:34px;font-weight:500;letter-spacing:-.04em;line-height:1;white-space:nowrap;
+  background:linear-gradient(180deg,#fff 25%,#a7a7ae);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ck-n i{font-style:normal;font-size:.42em;font-weight:500;letter-spacing:0;margin-right:2px;opacity:.7}
+.ck-n.neg{background:linear-gradient(180deg,#ffc9c9,#f07373);-webkit-background-clip:text;background-clip:text}
+.ck-n.pos{background:linear-gradient(180deg,#ffffff 20%,#9fe8bf);-webkit-background-clip:text;background-clip:text}
+.ck-split .ck-side{text-align:right}
+.ck-side b{display:block;font-size:22px;font-weight:500;letter-spacing:-.03em;line-height:1}
+.ck-side p{justify-content:flex-end}
+.ck-d{font-size:10.5px}.ck-d.pos{color:#86e3ae}.ck-d.neg{color:#f19a9a}
+/* dial (como a seta do vento) */
+.ck-dial{position:relative;width:46px;height:46px;flex:none}
+.ck-dial svg{width:46px;height:46px;transform:rotate(-90deg)}
+.ck-dial .bg,.ck-r .bg{fill:none;stroke:rgba(255,255,255,.08);stroke-width:3}
+.ck-dial .fg,.ck-r .fg{fill:none;stroke:#f4f4f5;stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .6s}
+.ck-dial span{position:absolute;inset:0;display:grid;place-items:center;font-size:10.5px;color:#e6e6e9}
+/* tiles 2×2 */
+.ck-ts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ck-ts.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ck-t{padding:10px 11px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.05);min-width:0}
+.ck-t small{display:block;font-size:10.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ck-t b{display:block;margin-top:3px;font-size:15px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f4f4f5}
+.ck-t b.pos{color:#86e3ae}.ck-t b.neg{color:#f19a9a}
+/* anéis (como Round summary) */
+.ck-rs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+.ck-r{position:relative;display:flex;flex-direction:column;align-items:center}
+.ck-r svg{width:56px;height:56px;transform:rotate(-90deg)}
+.ck-r b{position:absolute;top:0;left:0;right:0;height:56px;display:grid;place-items:center;font-size:11.5px;font-weight:500;color:#f4f4f5}
+.ck-r span{margin-top:6px;font-size:10.5px;color:var(--mut)}
+.ck-r.ok .fg{stroke:#86e3ae}.ck-r.bad .fg{stroke:#f07373}
+/* barra segmentada (dinheiro) */
+.ck-mix{display:flex;flex-direction:column;gap:7px}
+.ck-bar{display:flex;gap:3px;height:6px}
+.ck-bar i{display:block;height:100%;border-radius:999px;min-width:2px}
+.ck-bar .g{background:linear-gradient(90deg,#fff,#cfcfd4)}.ck-bar .y{background:#6b6b72}.ck-bar .r{background:#3a3a40}
+.ck-lg{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
+.ck-lg span:first-child{color:#f4f4f5}
+/* lista de criativos (como Club analytics) */
+.ck-ls{display:flex;flex-direction:column;gap:2px}
+.ck-l{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:center;gap:10px;height:26px;padding:0 6px;margin:0 -6px;border:0;border-radius:7px;background:transparent;color:var(--mut);font:inherit;font-size:11.5px;text-align:left;cursor:pointer}
+.ck-l:hover{background:rgba(255,255,255,.05);color:#fff}
+.ck-l .n{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden}
+.ck-l .n i{width:5px;height:5px;border-radius:50%;background:#55555c;flex:none}
+.ck-l .n i.escalar{background:#86e3ae}.ck-l .n i.cortar{background:#f07373}.ck-l .n i.fadiga,.ck-l .n i.observar{background:#d9b35c}
+.ck-l .b{height:4px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden}
+.ck-l .b i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8a8a91,#e9e9ec)}
+.ck-l .b i.neg{background:#f07373;opacity:.7}
+.ck-l .v{font-size:11.5px;color:#e9e9ec;font-variant-numeric:tabular-nums}
+.ck-l .v.neg{color:#f19a9a}
+.ck-l.on{color:#fff}.ck-l.on .b i{background:linear-gradient(90deg,#d9d9dd,#fff)}
+.ck-sug{align-self:flex-start;border:0;background:none;padding:0;color:#f4f4f5;font:inherit;font-size:11.5px;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:4px;cursor:pointer;text-align:left}
+.ck-sug.neg{color:#f19a9a}
+.ck-empty{font-size:11.5px;color:var(--mut);padding:8px 0}
+/* placar (como Scorecard) */
+.ck-sc{overflow-x:auto}
+.ck-sc table{width:100%;border-collapse:separate;border-spacing:0 2px;font-size:12px;font-variant-numeric:tabular-nums}
+.ck-sc th{text-align:left;font-weight:400;font-size:11px;color:var(--mut);padding:8px 12px 8px 0;white-space:nowrap;width:1%}
+.ck-sc td{text-align:center;padding:8px 6px;color:#e9e9ec;white-space:nowrap;border-radius:8px}
+.ck-sc tr.hd td{font-size:11px;color:var(--mut);padding-bottom:4px}
+.ck-sc tr.hd td small{display:block;font-size:9.5px;color:var(--ter)}
+.ck-sc td.now{background:rgba(255,255,255,.07)}
+.ck-sc tr.hd td.now{background:transparent;color:#fff}
+.ck-sc td.tot{font-weight:500;color:#fff;border-left:1px solid rgba(255,255,255,.06);border-radius:0;padding-left:12px}
+.ck-sc b{font-weight:500}.ck-sc b.pos{color:#86e3ae}.ck-sc b.neg{color:#f19a9a}
+.ck-foot{font-size:11.5px;color:var(--mut)}.ck-foot b{font-weight:500;color:#fff}.ck-foot b.pos{color:#86e3ae}.ck-foot b.neg{color:#f19a9a}
+/* centro: gráfico herói */
+html.th-graf #rsChart #chart{height:clamp(300px,46vh,520px)}
+html.th-graf #rsChart{padding:18px 20px!important}
+/* cabeçalho mais limpo: sem subtítulo longo */
+html.th-graf #rsSub{display:none}

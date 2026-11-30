@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796037111">
+<link rel="stylesheet" href="criativos.css?v=1796037317">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -362,6 +362,12 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <div class="wz" id="wzC" data-z="C"></div>
   <div class="wz" id="wzR" data-z="R"></div>
   <div id="wgPool" hidden>
+  <div class="card ck" id="ckHoje"></div>
+  <div class="card ck" id="ckPeriodo"></div>
+  <div class="card ck" id="ckX1"></div>
+  <div class="card ck" id="ckTrafego"></div>
+  <div class="card ck" id="ckCriativos"></div>
+  <div class="card ck" id="ckDias"></div>
   <div class="card now" id="rsNow"></div>
   <div class="kpis" id="kpis"></div>
   <div class="stats" id="stats"></div>
@@ -706,7 +712,89 @@ function renderMain(){
   try { renderSparks(list, r); } catch(_){}
   try { renderRsDays(days); } catch(_){}
   renderDays(byDay(inRange(scoped(),r)).sort((a,b)=>a.date<b.date?-1:1));
+  try { renderCockpit(); } catch(e){ console.warn('ck', e); }
 }
+
+/* ---------- Cockpit (Resumo estilo Ridgeline): 6 cards enxutos ---------- */
+function renderCockpit(){
+  const $id = id => document.getElementById(id);
+  if (!$id('ckHoje')) return;
+  const D = window.CR?.ck?.() || null;
+  const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
+  const p = r.prev ? inRange(list, r.prev) : [], pa = p.length ? agg(p) : null;
+  const m0 = v => v == null || !isFinite(v) ? '—' : money(v);
+  const big = (v, cls) => { if (v == null || !isFinite(v)) return '<b class="ck-n">—</b>'; const s = money(Math.abs(v)).replace(/^R\$\s?/, '');
+    return `<b class="ck-n ${cls || ''}">${v < 0 ? '−' : ''}<i>R$</i>${s}</b>`; };
+  const pc = v => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
+  const tile = (k, v, cls, fp) => `<div class="ck-t"${fp ? ` data-fp="${fp}"` : ''}><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
+  const head = (t, tag) => `<div class="ck-h"><h3>${t}</h3>${tag ? `<span class="ck-tag">${tag}</span>` : ''}</div>`;
+  const ringS = (v, max, lbl, sub, tone) => { const f = v == null || !isFinite(v) ? 0 : Math.max(0, Math.min(1, v / max)), R = 21, C = 2 * Math.PI * R;
+    return `<div class="ck-r ${tone || ''}"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${R}" class="bg"/><circle cx="26" cy="26" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${sub}</b><span>${lbl}</span></div>`; };
+  const PER = {today:'Hoje', yesterday:'Ontem', all:'Tudo'}[S.ui.period] || S.ui.period + ' dias';
+  const delta = (v, b) => !pa || !b ? '' : `<span class="ck-d ${v >= b ? 'pos' : 'neg'}">${v >= b ? '↑' : '↓'} ${Math.abs((v - b) / Math.abs(b) * 100).toFixed(0)}% vs anterior</span>`;
+
+  // 1. Hoje (ao vivo)
+  if (D){
+    const h = D.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 17, C = 2 * Math.PI * R;
+    $id('ckHoje').innerHTML = head('Hoje', `ao vivo · ${String(D.hour).padStart(2, '0')}h`) +
+      `<div class="ck-hero"><div>${big(h.lu, sign(h.lu))}<p>lucro do dia${mv ? ` · meta ${money(mv)}` : ''}</p></div>
+        <div class="ck-dial" data-fp="meta do dia: <b>${money(mv)}</b>${h.meta?.auto ? ' (média 14 dias)' : ''}<br>faltam <b>${money(Math.max(0, mv - h.lu))}</b>"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="${R}" class="bg"/><circle cx="20" cy="20" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><span>${Math.round(f * 100)}%</span></div></div>
+      <div class="ck-ts">${tile('Gasto', m0(h.inv))}${tile('Faturamento', m0(h.fat))}${tile('Vendas', h.vendas.toLocaleString('pt-BR'))}${tile('Custo por lead', m0(h.cpl))}</div>`;
+  }
+
+  // 2. Período (planilha = referência)
+  const nd = new Set(cur.map(e => e.date)).size, posD = byDay(cur).filter(d => d.l > 0).length;
+  $id('ckPeriodo').innerHTML = head('Período', PER) +
+    `<div class="ck-hero ck-split"><div>${big(a.l, sign(a.l))}<p>lucro ${delta(a.l, pa?.l)}</p></div>
+      <div class="ck-side"><b>${x(a.roi)}</b><p>ROI</p></div></div>
+    <div class="ck-ts">${tile('Faturamento', money(a.fat))}${tile('Investido', money(a.inv))}${tile('Margem', a.fat ? pc(a.mg) : '—', sign(a.mg))}${tile('Dias no lucro', nd ? `${posD} de ${nd}` : '—')}</div>`;
+
+  // 3. Conversão X1
+  const X1 = D?.x1, A = X1?.A;
+  if (A){
+    const be = A.tk && A.cpl ? A.cpl / A.tk : null;
+    $id('ckX1').innerHTML = head('Conversão X1', PER) +
+      `<div class="ck-rs">${ringS(A.conv, Math.max(.2, (be || .1) * 2), 'conversão', pc(A.conv), be && A.conv != null ? (A.conv >= be ? 'ok' : 'bad') : '')}
+        ${ringS(A.roas, 3, 'ROAS', A.roas == null ? '—' : A.roas.toFixed(2).replace('.', ',') + 'x', A.roas != null ? (A.roas >= 1 ? 'ok' : 'bad') : '')}
+        ${ringS(A.L ? A.S / A.L : null, 1, 'vendas', A.S.toLocaleString('pt-BR'))}</div>
+      <div class="ck-ts">${tile('Leads', A.L.toLocaleString('pt-BR'))}${tile('Custo por lead', m0(A.cpl))}${tile('CPA', m0(A.cac))}${tile('Ticket', m0(A.tk))}</div>`;
+  }
+
+  // 4. Tráfego (Meta) + para onde foi o dinheiro
+  const T = X1?.Ta;
+  if (T && D){
+    const mx = D.mix, tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
+    $id('ckTrafego').innerHTML = head('Tráfego', 'Meta') +
+      `<div class="ck-ts c3">${tile('CTR', pc(T.ctr))}${tile('CPM', m0(T.cpm))}${tile('Custo/conversa', m0(T.cpc))}</div>
+      <div class="ck-mix"><div class="ck-bar"><i class="g" style="width:${w(mx.ok)}%"></i><i class="y" style="width:${w(mx.bad)}%"></i><i class="r" style="width:${w(mx.none)}%"></i></div>
+        <div class="ck-lg"><span>no lucro ${Math.round(mx.ok / tot * 100)}%</span><span>prejuízo ${Math.round(mx.bad / tot * 100)}%</span><span>sem venda ${Math.round(mx.none / tot * 100)}%</span></div></div>
+      <div class="ck-ts c3">${tile('Hook', pc(T.hook))}${tile('CPC', m0(X1.cpcL))}${tile('Conversas', (T.cv || 0).toLocaleString('pt-BR'))}</div>`;
+  }
+
+  // 5. Criativos (lucro no período)
+  if (D){
+    const top = D.top.slice(0, 7), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
+    $id('ckCriativos').innerHTML = head('Criativos', 'lucro no período') +
+      (top.length ? `<div class="ck-ls">${top.map((c, i) => `<button class="ck-l ${i === 0 && c.lu > 0 ? 'on' : ''}" data-rsgo="${c.key}" data-fp="<b>${c.label}</b> · ${c.why || c.cls}<br>gasto ${money(c.sp)} · ${c.sn} venda(s) · ROI ${x(c.roi)}"><span class="n"><i class="${c.cls}"></i>${c.label}</span><span class="b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(3, Math.abs(c.lu) / mx * 100)}%"></i></span><span class="v ${sign(c.lu)}">${money(c.lu)}</span></button>`).join('')}</div>` : '<p class="ck-empty">sem criativos no período</p>') +
+      (D.esc3 ? `<button class="ck-sug" data-rsgo="${D.esc3.key}">Escalar ${D.esc3.label} · ROI 3d ${x(D.esc3.roi)} com ${D.esc3.sn} vendas</button>` : D.cut ? `<button class="ck-sug neg" data-rsgo="${D.cut.key}">Cortar ${D.cut.label} · ${D.cut.why}</button>` : '');
+  }
+
+  // 6. Placar dia a dia (colunas = dias)
+  const end = r.end, start0 = addDays(end, -9), from = r.start < start0 ? start0 : (S.ui.period === 'today' || S.ui.period === 'yesterday' ? addDays(end, -6) : r.start);
+  const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
+  const bd = Object.fromEntries(byDay(inRange(list, {start:from, end})).map(d => [d.date, d]));
+  const t = today(), cell = (d, f) => { const v = bd[d]; return v ? f(v) : '<span class="mut">—</span>'; };
+  const short = n => { const s = Math.round(Math.abs(n)).toLocaleString('pt-BR'); return (n < 0 ? '−' : '') + s; };
+  const row = (lbl, f, tf) => `<tr><th>${lbl}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${cell(d, f)}</td>`).join('')}<td class="tot">${tf}</td></tr>`;
+  $id('ckDias').innerHTML = `<div class="ck-h"><h3>Placar</h3><span class="ck-tag">${cols.length} dias · valores em R$</span></div>
+    <div class="ck-sc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${PER}</td></tr>
+      ${row('Investido', v => short(v.inv), short(a.inv))}
+      ${row('Faturamento', v => short(v.fat), short(a.fat))}
+      ${row('Lucro', v => `<b class="${sign(v.l)}">${short(v.l)}</b>`, `<b class="${sign(a.l)}">${short(a.l)}</b>`)}
+      ${row('ROI', v => x(v.roi), x(a.roi))}</table></div>
+    <p class="ck-foot">Total <b class="${sign(a.l)}">${money(a.l)}</b> · ${x(a.roi)} · ${nd ? `${posD} de ${nd} dias no lucro` : 'sem lançamentos'}</p>`;
+}
+window.renderCockpit = renderCockpit;
 
 function barPath(x0,top,w,h,up){
   const rr = Math.min(4,w/2,h);
@@ -1178,8 +1266,8 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796035847"></script>
+<script src="criativos.js?v=1796037317"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
-<script src="widgets.js?v=1796036789"></script>
+<script src="widgets.js?v=1796037317"></script>
 </body>
 </html>

@@ -824,6 +824,7 @@ function renderConc(){
 
 function prevStart(r){ const n = daysBetween(r.start, r.end) + 1; return addDays(r.start, -n); }
 /* ---------- Resumo: métricas do X1 (leads → vendas) ---------- */
+let X1LAST = null;
 function renderX1(){
   const el = document.getElementById('rsX1'); if (!el || !DATA) return;
   const r = DATA.r, n = daysBetween(r.start, r.end) + 1, pr = {start:addDays(r.start, -n), end:addDays(r.start, -1)};
@@ -865,6 +866,7 @@ function renderX1(){
   const cpcL = t => t && t.cl ? t.sp / t.cl : null;
   const tile = (t, v, d, fp) => `<div class="mt" data-fp="${esc(fp || '')}"><small>${t}</small><b>${v}</b><span>${d}</span></div>`;
   const dT = (a, b, g) => !Tb ? '' : dl(a, b, g);
+  X1LAST = {A, B, Ta, Tb, cpcL:cpcL(Ta)};
   el.innerHTML = `<div class="x1-h"><h3>Métricas principais</h3><span class="ter">${loading ? 'carregando leads…' : 'variação vs período anterior'}</span></div>
   <div class="mtg"><div class="mt-row"><span class="mt-cat">Tráfego</span>` +
     tile('CTR', P(Ta.ctr, 2), dT(Ta.ctr, Tb?.ctr, 'up'), `cliques no link ${N(Ta.cl)} de ${N(Ta.im)} impressões`) +
@@ -951,6 +953,7 @@ function renderResumo(){
   try { renderX1(); } catch(e){ console.warn('x1', e); }
   try { renderNow(); } catch(e){ console.warn('now', e); }
   try { renderMix(); } catch(e){ console.warn('mix', e); }
+  setTimeout(() => { try { window.renderCockpit?.(); } catch(e){ console.warn('ck', e); } }, 0);
   const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
   const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
   const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
@@ -1689,6 +1692,22 @@ window.CR = {
   },
   async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; await refresh(true); },
   updText(){ return $c('#crUpd')?.textContent || ''; },
+  ck(){
+    if (!DATA || !VIEW) return null;
+    const t = tToday(), off = panelOffer();
+    const lv = off ? liveDay(off.id, t) : null, e = off ? S.entries.find(x => x.offerId === off.id && x.date === t) : null;
+    const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0);
+    const Lh = leadsIn(t, t).length, Sh = salesIn(t, t).length, md = metaDia();
+    let ok = 0, bad = 0, none = 0; VIEW.list.forEach(c => { const sp = c.t.sp; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
+    const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'));
+    const pick = k => act.filter(c => c.cls?.[0] === k);
+    const esc3 = pick('escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
+    const cut = pick('cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
+    const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
+      .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
+      .sort((a, b) => b.lu - a.lu);
+    return {hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+  },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){
     if (!b || typeof b!=='object') return;

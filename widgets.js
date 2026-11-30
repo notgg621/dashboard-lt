@@ -1,18 +1,20 @@
 /* Widgets do Resumo: 3 colunas (lateral esq · centro · lateral dir), arrastar, ocultar, salvar layout.
    Só guarda preferência visual (painel-widgets-v1); não toca em dados. */
 (() => {
-  const KEY = 'painel-widgets-v2';
+  const KEY = 'painel-widgets-v3';
   const NAMES = {
+    ckHoje: 'Hoje', ckPeriodo: 'Período', ckX1: 'Conversão X1', ckTrafego: 'Tráfego', ckCriativos: 'Criativos', ckDias: 'Placar',
     rsNow: 'Agora', kpis: 'Indicadores', rsX1: 'Métricas principais', rsMix: 'Para onde foi o dinheiro',
     rsChart: 'Lucro por dia', rsFunnel: 'Funil', rsHours: 'Vendas por hora', rsUF: 'Estados',
     rsTop: 'Top criativos', rsHealth: 'Saúde do rastreio', rsCut: 'Cortar', byOffer: 'Por oferta', rsDays: 'Dia a dia',
   };
   const DEF = {
-    L: ['rsNow', 'rsFunnel', 'rsUF'],
-    C: ['rsChart', 'kpis', 'rsX1', 'rsMix', 'rsDays', 'byOffer'],
-    R: ['rsCut', 'rsHours', 'rsTop', 'rsHealth'],
-    off: [],
+    L: ['ckHoje', 'ckPeriodo', 'ckX1'],
+    C: ['rsChart', 'ckDias'],
+    R: ['ckTrafego', 'ckCriativos'],
+    off: ['rsNow', 'kpis', 'rsX1', 'rsMix', 'rsDays', 'byOffer', 'rsFunnel', 'rsUF', 'rsCut', 'rsHours', 'rsTop', 'rsHealth'],
   };
+  const SPARE = {rsNow:'L', rsFunnel:'L', rsUF:'L', kpis:'C', rsX1:'C', rsMix:'C', rsDays:'C', byOffer:'C', rsCut:'R', rsHours:'R', rsTop:'R', rsHealth:'R'};
   const root = document.getElementById('vPainel'), pool = document.getElementById('wgPool');
   if (!root || !pool) return;
   const Z = { L: document.getElementById('wzL'), C: document.getElementById('wzC'), R: document.getElementById('wzR') };
@@ -25,7 +27,8 @@
   L.off = Array.isArray(L.off) ? L.off : [];
   // widgets novos que ainda não estão no layout salvo vão para o lugar padrão
   const placed = new Set([...L.L, ...L.C, ...L.R]);
-  for (const z of ['L', 'C', 'R']) DEF[z].forEach(id => { if (!placed.has(id)) L[z].push(id); });
+  for (const z of ['L', 'C', 'R']) DEF[z].forEach(id => { if (!placed.has(id)) { L[z].push(id); placed.add(id); } });
+  for (const id in SPARE) if (!placed.has(id)) L[SPARE[id]].push(id);
   for (const z of ['L', 'C', 'R']) L[z] = L[z].filter(id => NAMES[id]);
 
   const eye = on => on
@@ -78,7 +81,7 @@
   }
   btnEdit.addEventListener('click', () => setEdit(!document.body.classList.contains('wg-editing')));
   addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('wg-editing')) setEdit(false); });
-  btnReset.addEventListener('click', () => { L = JSON.parse(JSON.stringify(DEF)); save(); apply(); redraw(); });
+  btnReset.addEventListener('click', () => { L = JSON.parse(JSON.stringify(DEF)); for (const id in SPARE) L[SPARE[id]].push(id); save(); apply(); redraw(); });
 
   root.addEventListener('click', e => {
     const b = e.target.closest('.wg-eye'); if (!b) return;
