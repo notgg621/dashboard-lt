@@ -830,3 +830,8 @@ html.th-graf #rsSub{display:none}
 .ck-sc table{table-layout:fixed}
 .ck-sc th{width:96px}
 .ck-sc td.tot{width:96px}
+/* gráfico: barras finas em degradê (lucro branco→transparente, prejuízo vermelho suave) */
+html.th-graf #chart path[fill="#4ade80"]{fill:url(#grafBar)}
+html.th-graf #chart path[fill="#f87171"]{fill:url(#grafBarN)}
+html.th-graf #chLeg i[style*="--green"]{background:#f4f4f5!important}
+html.th-graf #chLeg i[style*="--red"]{background:#f07373!important}

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796037356">
+<link rel="stylesheet" href="criativos.css?v=1796037409">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -834,7 +834,7 @@ async function renderHourChart(r, still){
   g += `<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.09)"/>`;
   g += `<line id="chCur" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" stroke="rgba(255,255,255,.07)" opacity="0"/>`;
   for (let i = 0; i < n; i++){
-    const x0 = pl+i*bw+gap/2, w = Math.max(1, bw-gap);
+    const w = Math.max(1, Math.min(bw-gap, 22)), x0 = pl+i*bw+(bw-w)/2;
     if (i <= lastH && (A.fat[i] || A.inv[i])){
       const v = hl[i], up = v >= 0, h = Math.max(Math.abs(y(v)-z), 1), top = up ? z-h : z;
       g += `<path class="b${anim?' grow':''}" data-b="${i}" d="${barPath(x0,top,w,h,up)}" fill="${up?'#4ade80':'#f87171'}" style="transform-box:view-box;transform-origin:0 ${z}px"/>`;
@@ -903,7 +903,7 @@ function renderChart(list, r, still){
   g += `<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.09)"/>`;
   g += `<line id="chCur" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" stroke="rgba(255,255,255,.07)" opacity="0"/>`;
   pts.forEach((p,i)=>{
-    const x0 = pl+i*bw+gap/2, w = Math.max(1,bw-gap), up = p.l>=0, h = Math.max(Math.abs(y(p.l)-z),1), top = up ? z-h : z;
+    const w = Math.max(1, Math.min(bw-gap, 34)), x0 = pl+i*bw+(bw-w)/2, up = p.l>=0, h = Math.max(Math.abs(y(p.l)-z),1), top = up ? z-h : z;
     if (!p.empty) g += `<path class="b${p.date<r.start?' ctx':''}${anim?' grow':''}" data-b="${i}" d="${barPath(x0,top,w,h,up)}" fill="${up?'#4ade80':'#f87171'}" style="transform-box:view-box;transform-origin:0 ${z}px${anim?`;animation-delay:${Math.round(i*Math.min(18,260/n))}ms`:''}"/>`;
     if (i%step===0) g += `<text x="${x0+w/2}" y="${H-6}" text-anchor="middle">${brShort(p.date)}</text>`;
   });
@@ -1267,7 +1267,7 @@ render();
 })();
 </script>
 <script src="criativos.js?v=1796037317"></script>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 <script src="widgets.js?v=1796037317"></script>
 </body>
 </html>
