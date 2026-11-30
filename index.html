@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796037680">
+<link rel="stylesheet" href="criativos.css?v=1796037733">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -733,21 +733,22 @@ function renderCockpit(){
   const PER = {today:'Hoje', yesterday:'Ontem', all:'Tudo'}[S.ui.period] || S.ui.period + ' dias';
   const delta = (v, b) => !pa || !b ? '' : `<span class="ck-d ${v >= b ? 'pos' : 'neg'}">${v >= b ? '↑' : '↓'} ${Math.abs((v - b) / Math.abs(b) * 100).toFixed(0)}% vs anterior</span>`;
 
-  // 1. Hoje (ao vivo)
-  if (D){
-    const h = D.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 17, C = 2 * Math.PI * R;
-    $id('ckHoje').innerHTML = head('Hoje', `ao vivo · ${String(D.hour).padStart(2, '0')}h`) +
-      `<div class="ck-hero"><div>${big(h.lu, sign(h.lu))}<p>lucro do dia${mv ? ` · meta ${money(mv)}` : ''}</p></div>
-        <div class="ck-dial" data-fp="meta do dia: <b>${money(mv)}</b>${h.meta?.auto ? ' (média 14 dias)' : ''}<br>faltam <b>${money(Math.max(0, mv - h.lu))}</b>"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="${R}" class="bg"/><circle cx="20" cy="20" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><span>${Math.round(f * 100)}%</span></div></div>
-      <div class="ck-ts">${tile('Gasto', m0(h.inv))}${tile('Faturamento', m0(h.fat))}${tile('Vendas', h.vendas.toLocaleString('pt-BR'))}${tile('Custo por lead', m0(h.cpl))}</div>`;
-  }
-
-  // 2. Período (planilha = referência)
+  // 1. Resultado (período da planilha + hoje ao vivo numa linha)
   const nd = new Set(cur.map(e => e.date)).size, posD = byDay(cur).filter(d => d.l > 0).length;
-  $id('ckPeriodo').innerHTML = head('Período', PER) +
+  const vend = D?.x1?.A ? D.x1.A.S : null;
+  let strip = '';
+  if (D){
+    const h = D.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0;
+    strip = `<div class="ck-now" data-fp="hoje até ${String(D.hour).padStart(2, '0')}h · gasto <b>${money(h.inv)}</b> · faturamento <b>${money(h.fat)}</b> · ${h.vendas} venda(s)<br>meta do dia <b>${money(mv)}</b>${h.meta?.auto ? ' (média 14 dias)' : ''}">
+      <div class="r1"><span>Hoje <em>ao vivo · ${String(D.hour).padStart(2, '0')}h</em></span><b class="${sign(h.lu)}">${money(h.lu)}</b></div>
+      <div class="ck-pb"><i style="width:${(f * 100).toFixed(1)}%"></i></div>
+      <div class="r2"><span>meta ${money(mv)}</span><span>${Math.round(f * 100)}%</span></div></div>`;
+  }
+  $id('ckHoje').innerHTML = head('Resultado', PER) +
     `<div class="ck-hero ck-split"><div>${big(a.l, sign(a.l))}<p>lucro ${delta(a.l, pa?.l)}</p></div>
       <div class="ck-side"><b>${x(a.roi)}</b><p>ROI</p></div></div>
-    <div class="ck-ts">${tile('Faturamento', money(a.fat))}${tile('Investido', money(a.inv))}${tile('Margem', a.fat ? pc(a.mg) : '—', sign(a.mg))}${tile('Dias no lucro', nd ? `${posD} de ${nd}` : '—')}</div>`;
+    <div class="ck-ts">${tile('Faturamento', money(a.fat))}${tile('Investido', money(a.inv))}${tile('Vendas', vend == null ? '—' : vend.toLocaleString('pt-BR'))}${tile('Margem', a.fat ? pc(a.mg) : '—', sign(a.mg))}</div>` + strip;
+  if ($id('ckPeriodo')) $id('ckPeriodo').innerHTML = '';
 
   // 3. Conversão X1
   const X1 = D?.x1, A = X1?.A;
@@ -1268,6 +1269,6 @@ render();
 </script>
 <script src="criativos.js?v=1796037317"></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
-<script src="widgets.js?v=1796037317"></script>
+<script src="widgets.js?v=1796037733"></script>
 </body>
 </html>

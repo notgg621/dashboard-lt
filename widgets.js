@@ -1,15 +1,15 @@
 /* Widgets do Resumo: 3 colunas (lateral esq · centro · lateral dir), arrastar, ocultar, salvar layout.
    Só guarda preferência visual (painel-widgets-v1); não toca em dados. */
 (() => {
-  const KEY = 'painel-widgets-v3';
+  const KEY = 'painel-widgets-v4';
   const NAMES = {
-    ckHoje: 'Hoje', ckPeriodo: 'Período', ckX1: 'Conversão X1', ckTrafego: 'Tráfego', ckCriativos: 'Criativos', ckDias: 'Placar',
+    ckHoje: 'Resultado', ckX1: 'Conversão X1', ckTrafego: 'Tráfego', ckCriativos: 'Criativos', ckDias: 'Placar',
     rsNow: 'Agora', kpis: 'Indicadores', rsX1: 'Métricas principais', rsMix: 'Para onde foi o dinheiro',
     rsChart: 'Lucro por dia', rsFunnel: 'Funil', rsHours: 'Vendas por hora', rsUF: 'Estados',
     rsTop: 'Top criativos', rsHealth: 'Saúde do rastreio', rsCut: 'Cortar', byOffer: 'Por oferta', rsDays: 'Dia a dia',
   };
   const DEF = {
-    L: ['ckHoje', 'ckPeriodo', 'ckX1'],
+    L: ['ckHoje', 'ckX1'],
     C: ['rsChart', 'ckDias'],
     R: ['ckTrafego', 'ckCriativos'],
     off: ['rsNow', 'kpis', 'rsX1', 'rsMix', 'rsDays', 'byOffer', 'rsFunnel', 'rsUF', 'rsCut', 'rsHours', 'rsTop', 'rsHealth'],

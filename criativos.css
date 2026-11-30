@@ -841,3 +841,12 @@ body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
 #sec-resumo .sec-h{position:relative;justify-content:center;text-align:center}
 #sec-resumo .sec-h .wg-tools{position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0}
 #sec-resumo .perbar{justify-content:center;flex-wrap:wrap}
+/* faixa "hoje ao vivo" dentro do Resultado */
+.ck-now{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border-radius:11px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.06)}
+.ck-now .r1{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:#ececef}
+.ck-now .r1 em{font-style:normal;font-size:10.5px;color:var(--mut);margin-left:4px}
+.ck-now .r1 b{font-size:15px;font-weight:500}.ck-now .r1 b.pos{color:#86e3ae}.ck-now .r1 b.neg{color:#f19a9a}
+.ck-pb{height:4px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.ck-pb i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8a8a91,#fff)}
+.ck-now .r2{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
+#ckPeriodo:empty{display:none}
