@@ -726,6 +726,7 @@ function shell(){
         <label class="ut-f in"><span id="crStaLbl">Status</span><select id="crStaSel"></select></label>
         <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
       </div>
+      <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
       <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span><span class="cx-sp"></span><span><i class="sdot escalar"></i>escalar</span><span><i class="sdot observar"></i>observar</span><span><i class="sdot fadiga"></i>fadiga</span><span><i class="sdot cortar"></i>cortar</span><span><i class="sdot aquecendo"></i>aquecendo</span></div>
     </div>
@@ -1046,6 +1047,39 @@ function cellsFor(m, cols, r, isSub){
     return `<td class="${cl}">${col.f(v)}</td>`;
   }).join('');
 }
+/* ---------- seleção múltipla ---------- */
+const SEL = new Set(); let LASTL = [], SEL_LV = null;
+function bulkBar(){
+  const b = $c('#crBulk'); if (!b) return; const n = SEL.size, lv = C.level || 'camp';
+  b.classList.toggle('on', !!n); if (!n) return;
+  const rows = LASTL.filter(r => SEL.has(r.key)), link = amLinkMany(lv, rows);
+  b.innerHTML = `<span class="bk-n"><b>${n}</b> selecionad${n > 1 ? 'os' : 'o'}</span><span class="bk-sep"></span>
+    <button data-bk="tag"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>Marcar Tag</button>
+    <button data-bk="untag">Tirar Tags</button>
+    ${link ? `<a href="${link}" target="_blank" rel="noopener" class="bk-a"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>Editar no Gerenciador</a>` : ''}
+    <button data-bk="clr" class="bk-x" title="Limpar seleção">✕</button>`;
+}
+function amLinkMany(lv, rows){
+  const byAct = {};
+  rows.forEach(r => { (r.ids || (r.c ? Object.keys(r.c.ads) : [])).forEach(id => { const a = ADS[id]; if (!a) return; const act = (C.accounts.find(x => x.id === a.a)?.act || '').replace(/^act_/, ''); if (!act) return;
+    const v = lv === 'camp' ? a.cid : id; if (v) (byAct[act] ||= new Set()).add(v); }); });
+  const acts = Object.keys(byAct); if (acts.length !== 1) return acts.length ? '' : '';
+  const ids = [...byAct[acts[0]]].join(','), base = 'https://adsmanager.facebook.com/adsmanager/manage/';
+  return lv === 'camp' ? `${base}campaigns?act=${acts[0]}&selected_campaign_ids=${ids}` : `${base}ads?act=${acts[0]}&selected_ad_ids=${ids}`;
+}
+document.addEventListener('change', e => {
+  const c = e.target.closest?.('[data-sel]'); if (c){ c.checked ? SEL.add(c.dataset.sel) : SEL.delete(c.dataset.sel); c.closest('tr')?.classList.toggle('sel', c.checked); bulkBar();
+    const all = document.querySelector('[data-selall]'); if (all) all.checked = LASTL.length && LASTL.every(r => SEL.has(r.key)); return; }
+  if (e.target.matches?.('[data-selall]')){ if (e.target.checked) LASTL.forEach(r => SEL.add(r.key)); else SEL.clear(); VIEW && renderTable(); }
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('td.ck,th.ck')){ e.stopPropagation(); return; }
+  const b = e.target.closest('[data-bk]'); if (!b) return; const lv = C.level || 'camp';
+  if (b.dataset.bk === 'clr'){ SEL.clear(); return VIEW && renderTable(); }
+  if (b.dataset.bk === 'untag'){ [...SEL].forEach(k => delete (C.tags ||= {})[lv + ':' + k]); saveC(); return VIEW && renderTable(); }
+  if (b.dataset.bk === 'tag'){ e.stopPropagation(); tagPop(b, [...SEL]); }
+}, true);
+
 /* ---------- tags locais (só no painel; não mexe na Meta) ---------- */
 const TAG_PRE = ['Religar', 'Testando', 'Escalar Depois', 'Observar'];
 const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + key] || [];
@@ -1059,16 +1093,16 @@ const amLink = (lv, r) => {
   return `${base}ads?act=${act}&selected_ad_ids=${(r.c ? Object.keys(r.c.ads) : [id]).join(',')}`;
 };
 function tagPop(btn, key){
-  const lv = C.level || 'camp', cur = tagsOf(lv, key);
+  const lv = C.level || 'camp', keys = Array.isArray(key) ? key : [key], cur = keys.length === 1 ? tagsOf(lv, keys[0]) : TAG_PRE.concat(Object.values(C.tags || {}).flat()).filter(t => keys.every(k => tagsOf(lv, k).includes(t)));
   const all = [...new Set([...TAG_PRE, ...Object.values(C.tags || {}).flat()])];
   let p = document.getElementById('tgPop'); if (!p){ p = document.createElement('div'); p.id = 'tgPop'; document.body.appendChild(p); }
   p.innerHTML = `<h5>Tags</h5>${all.map(t => `<label class="tgp-i"><input type="checkbox" value="${esc(t)}" ${cur.includes(t)?'checked':''}><span class="tg t-${tagCls(t)}">${esc(t)}</span></label>`).join('')}
     <input class="tgp-n" placeholder="Nova tag e Enter" maxlength="24">`;
-  p.dataset.key = key; p.classList.add('on');
+  p.classList.add('on');
   const z = parseFloat(document.documentElement.style.zoom) || 1, r = btn.getBoundingClientRect();
   let x = r.left / z, y = r.bottom / z + 6; x = Math.min(x, innerWidth / z - 230); if (y + 280 > innerHeight / z) y = r.top / z - p.offsetHeight - 6;
   p.style.left = x + 'px'; p.style.top = Math.max(8, y) + 'px';
-  const set = (t, on) => { const k = lv + ':' + key; C.tags ||= {}; const ts = new Set(C.tags[k] || []); on ? ts.add(t) : ts.delete(t); if (ts.size) C.tags[k] = [...ts]; else delete C.tags[k]; saveC(); VIEW && renderTable(); };
+  const set = (t, on) => { C.tags ||= {}; keys.forEach(kk => { const k = lv + ':' + kk, ts = new Set(C.tags[k] || []); on ? ts.add(t) : ts.delete(t); if (ts.size) C.tags[k] = [...ts]; else delete C.tags[k]; }); saveC(); VIEW && renderTable(); };
   p.onchange = e => { if (e.target.type === 'checkbox') set(e.target.value, e.target.checked); };
   p.querySelector('.tgp-n').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()){ const t = e.target.value.trim().replace(/\s+/g, ' ').replace(/\b\p{L}/gu, m => m.toUpperCase()); set(t, true); tagPop(btn, key); } };
 }
@@ -1152,21 +1186,22 @@ function renderTable(){
   }
   const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
   const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
-  const th = `<th class="stc" data-csort="st">Status${arrow('st')}</th><th class="nm" data-csort="name">${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${arrow('name')}</th>` +
+  const th = `<th class="ck"><input type="checkbox" data-selall ${L.length && L.every(r => SEL.has(r.key)) ? 'checked' : ''} aria-label="Selecionar todos"></th><th class="stc" data-csort="st">Status${arrow('st')}</th><th class="nm" data-csort="name">${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${arrow('name')}</th>` +
     cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t}${info(c)}${arrow(c.k)}</th>`).join('');
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
     const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
     const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
-    let h = `<tr class="cr-row" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
-      <td class="stc">${st}</td>
+    let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
+      <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
       <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind!=='camp' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${tagsOf(lv, r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}<span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
     if (ex) h += subRows(r.c, cols);
     return h;
   }).join('');
   const T = zero(); L.forEach(r => addT(T, r.kind==='cre' ? r.c.t : r.t));
   const tb = L.reduce((a,r)=> r.bud ? a + r.bud.v : a, 0);
-  const foot = `<tr class="tot"><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
+  const foot = `<tr class="tot"><td class="ck"></td><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
+  LASTL = L; for (const k of [...SEL]) if (!L.some(r => r.key === k)) SEL.delete(k); bulkBar();
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
 }
 function openCols(keep){
@@ -1185,14 +1220,14 @@ function subRows(c, cols){
   const {fs, fv} = VIEW; let h = '';
   const g = groupByAcc(c);
   Object.entries(g).sort().forEach(([acc, t]) => {
-    h += `<tr class="sub"><td class="stc"></td><td class="nm"><b>${esc(accLabel(acc))}</b> · conta</td>${cellsFor(met(t,fs,fv), cols, {accs:accLabel(acc)}, true)}</tr>`;
+    h += `<tr class="sub"><td class="ck"></td><td class="stc"></td><td class="nm"><b>${esc(accLabel(acc))}</b> · conta</td>${cellsFor(met(t,fs,fv), cols, {accs:accLabel(acc)}, true)}</tr>`;
   });
   Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).forEach(a => {
     const st = ADS[a.ad]?.st;
-    h += `<tr class="sub"><td class="stc"><span class="pill ${st==='ACTIVE'?'on':'off'}">${st==='ACTIVE'?'Ativo':'Pausado'}</span></td><td class="nm" title="${esc(a.camp)}">${esc(a.n)}<small class="ter" style="display:block">${esc(a.camp||'')}</small></td>${cellsFor(met(a.t,fs,fv), cols, {accs:accLabel(a.acc), bud:budgetOf([a.ad])}, true)}</tr>`;
+    h += `<tr class="sub"><td class="ck"></td><td class="stc"><span class="pill ${st==='ACTIVE'?'on':'off'}">${st==='ACTIVE'?'Ativo':'Pausado'}</span></td><td class="nm" title="${esc(a.camp)}">${esc(a.n)}<small class="ter" style="display:block">${esc(a.camp||'')}</small></td>${cellsFor(met(a.t,fs,fv), cols, {accs:accLabel(a.acc), bud:budgetOf([a.ad])}, true)}</tr>`;
   });
   const man = c.sales.filter(s=>attrib(s)?.manual);
-  if (man.length) h += `<tr class="sub"><td class="stc"></td><td class="nm">vínculo manual</td><td colspan="${cols.length}" style="text-align:left">${man.length} venda(s) · ${M(man.reduce((s,x)=>s+x.v,0))}</td></tr>`;
+  if (man.length) h += `<tr class="sub"><td class="ck"></td><td class="stc"></td><td class="nm">vínculo manual</td><td colspan="${cols.length}" style="text-align:left">${man.length} venda(s) · ${M(man.reduce((s,x)=>s+x.v,0))}</td></tr>`;
   return h;
 }
 
@@ -1889,7 +1924,7 @@ document.addEventListener('click', e => {
   const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);
     if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
   const pre = t.closest('[data-cpre]'); if (pre){ C.preset = pre.dataset.cpre; saveC(); return VIEW && renderTable(); }
-  const lvb = t.closest('[data-clevel]'); if (lvb){ C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
+  const lvb = t.closest('[data-clevel]'); if (lvb){ SEL.clear(); C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
   if (!t.closest('#crColsBox')) $c('#crColsBox')?.classList.remove('on');
 });
 document.addEventListener('click', e => {
