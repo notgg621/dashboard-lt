@@ -215,14 +215,17 @@
     if (!url) return;
     const vol = Math.max(0, Math.min(1, st.vol ?? 0.85));
     try {
-      const c = AC(); if (c.state === 'suspended') await c.resume?.();
-      const buf = await loadSaleBuf(id);
-      if (buf){
-        const src = c.createBufferSource(), g = c.createGain();
-        src.buffer = buf; g.gain.value = vol;
-        src.connect(g).connect(c.destination);
-        src.start();
-        return;
+      const c = AC();
+      if (c.state === 'suspended') await c.resume().catch(() => {});
+      if (c.state === 'running'){
+        const buf = await loadSaleBuf(id);
+        if (buf){
+          const src = c.createBufferSource(), g = c.createGain();
+          src.buffer = buf; g.gain.value = vol;
+          src.connect(g).connect(c.destination);
+          src.start();
+          return;
+        }
       }
     } catch(_){}
     try { const a = new Audio(url); a.volume = vol; a.play().catch(()=>{}); } catch(_){}
@@ -268,10 +271,12 @@
   if (!st._saleDef2){ st.sSale = 's2'; st._saleDef2 = 1; save(); }
   if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's2';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
-  const play = (k, id) => {
+  const play = async (k, id) => {
     if (k === 'sale') return playSale(id || st.sSale);
     try {
-      const c = AC(); if (c.state === 'suspended') c.resume?.();
+      const c = AC();
+      if (c.state === 'suspended') await c.resume().catch(() => {});
+      if (c.state !== 'running') return;
       (SND.other[id] || SND.other.glass)[1]();
     } catch(_){}
   };
@@ -284,7 +289,11 @@
     let tm = setTimeout(() => hide(el), n.k === 'sale' ? 7000 : 9000);
     el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 3000); });
   }
+  let lastPushKey = '', lastPushAt = 0;
   function push(n, {silent = false, test = false} = {}){
+    const pk = `${n.k}|${n.title}|${n.body}`;
+    if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
+    lastPushKey = pk; lastPushAt = Date.now();
     n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.ts = n.ts || Date.now(); n.read = false;
     if (!test){ st.list.unshift(n); save(); syncBell(); }
     if (panel.classList.contains('on')) renderPanel();
@@ -333,7 +342,9 @@
   /* atualização somente manual pelo botão Atualizar da navbar (sem polling automático em segundo plano) */
 
   /* demonstração: não entra no histórico */
+  let demoTimers = [];
   function demo(){
+    demoTimers.forEach(clearTimeout); demoTimers = [];
     const L = [
       {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 20,00</b>', sub:'Maria · ctv 41'},
       {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 15,00</b>', sub:'Joana · ctv 62', count:2},
@@ -342,7 +353,7 @@
       {k:'warn', title:'Cortar ctv 54?', body:'3 dias sem venda', sub:'R$ 15,46 em 3 dias · 0 vendas'},
       {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 40,00</b>', sub:'Cláudia · ctv 71'},
     ];
-    L.forEach((n, i) => setTimeout(() => push({...n}, {test:true}), i * 1600));
+    demoTimers = L.map((n, i) => setTimeout(() => push({...n}, {test:true}), i * 1600));
   }
   /* permissões logo ao abrir: notificação do sistema (+ som destravado no 1º toque) */
   const askPerm = async () => {
