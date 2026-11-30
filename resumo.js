@@ -192,7 +192,6 @@
     const D = window.CR?.ck?.() || null, X = D?.x1, A = X?.A, B = X?.B, T = X?.Ta, Tb = X?.Tb;
     const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
     const pList = r.prev ? inRange(list, r.prev) : [], pa = pList.length ? agg(pList) : null;
-    greet(D, a);
     $('rzTag').innerHTML = `<i></i>${esc(offName())} · ${PER()}`;
     const dt = new Date(), wd = dt.toLocaleDateString('pt-BR', {weekday:'long'}), dd = dt.toLocaleDateString('pt-BR', {day:'numeric', month:'long'});
     $('greetSub').textContent = `${wd.charAt(0).toUpperCase() + wd.slice(1)}, ${dd}`;

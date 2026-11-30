@@ -315,3 +315,6 @@ html.th-graf .greet{order:-1;max-width:none;font-size:15px!important;font-weight
 .rz-hero .astro{top:-16px;width:clamp(120px,10vw,180px)}
 #sec-resumo .perbar{justify-content:center;margin:18px 0 30px!important}
 @keyframes blurIn{0%{opacity:0;filter:blur(8px);transform:translateY(-8px)}55%{opacity:.6;filter:blur(3px);transform:translateY(1px)}100%{opacity:1;filter:blur(0);transform:none}}
+/* sem frases; tag centralizada */
+html.th-graf .greet{display:none!important}
+.rz-hero{align-items:center!important;text-align:center!important;padding:10px 0 0!important}
