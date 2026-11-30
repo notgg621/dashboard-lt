@@ -208,7 +208,7 @@
       ['ROI', a.inv ? `${a.roi.toFixed(2).replace('.', ',')}<i class="sx">x</i>` : '—', dl(a.roi, pa?.roi), spark(days.map(d => d.roi), a.roi >= 1 ? 'pos' : 'neg'), a.roi >= 1 ? 'pos' : a.inv ? 'neg' : '', tip('ROI', [['bolt', 'Agora', fmtX(a.roi), a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fmtM(a.fat - a.inv), a.fat >= a.inv ? 'pos' : 'neg']])],
     ];
     $('rzKpi').innerHTML = K.map(([l, v, d, sp, cls, fp]) => `<div class="kp" data-fp="${fp}"><span class="kp-l">${l}</span><div class="kp-v ${cls}">${v}</div><div class="kp-d">${d || '<span class="dl">Sem Período Anterior</span>'}</div>${sp}</div>`).join('');
-    window.countUp?.($('rzKpi'));
+    window.mtmCount?.($("rzKpi"));
 
     // faixa X1
     const be = A?.tk && A?.cpl ? A.cpl / A.tk : null;

@@ -807,7 +807,7 @@
 })();
 
 /* números sobem até o valor (easeOutExpo, como o contador do site) */
-window.countUp = (root) => {
+window.mtmCount = (root) => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   root.querySelectorAll('[data-cnt]').forEach(el => {
     const to = +el.dataset.cnt, from = +(el.dataset.from || 0), dec = +(el.dataset.dec || 0); if (!isFinite(to) || from === to) return;
