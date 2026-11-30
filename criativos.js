@@ -1706,7 +1706,14 @@ window.CR = {
     const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
       .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
       .sort((a, b) => b.lu - a.lu);
-    return {hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    const r = DATA.r, SL = salesIn(r.start, r.end), hrs = Array.from({length:24}, () => ({n:0, v:0}));
+    SL.forEach(x => { hrs[x.h].n++; hrs[x.h].v += x.v; });
+    const ufm = {}; leadsIn(r.start, r.end).forEach(l => { const u = ufOf(l.p); if (u) (ufm[u] ||= {L:0, S:0, v:0}).L++; });
+    SL.forEach(x => { const u = ufOf(x.ln); if (!u) return; const o = (ufm[u] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
+    const uf = Object.entries(ufm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
+    const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
+      .map(c => ({key:c.key, label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
+    return {r, hours:hrs, uf, att, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   restore(b){

@@ -9,7 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796037733">
+<link rel="stylesheet" href="criativos.css?v=1796047736">
+<link rel="stylesheet" href="mtm.css?v=1796047736">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -259,7 +260,6 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 #fp svg{fill:var(--acc);stroke:var(--acc);transform:rotate(-70deg) translate(-2px,-2px);flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 #fp .fp-b{margin-top:14px;max-width:320px;padding:9px 13px;border-radius:14px;background:rgba(18,24,19,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);color:var(--txt);font-size:13px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 #fp .fp-b b{color:var(--acc);font-weight:600}
-[data-fp],[data-fp] *{cursor:none!important}
 @media (prefers-reduced-motion:reduce){#fp{transition:none}}
 
 /* ----- dock ----- */
@@ -328,7 +328,6 @@ body.has-dock .wrap{padding-bottom:130px!important}
   f(); addEventListener('resize', f); })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 </head>
 <body>
 <div class="app">
@@ -350,18 +349,40 @@ body.has-dock .wrap{padding-bottom:130px!important}
   </aside>
 
   <main class="wrap" id="tabs">
-    <div class="perbar" id="perBar"><div class="seg" id="periods"></div><button class="gref" id="gRef" title="Buscar dados novos na Meta e na Leona"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="ld"><i></i><i></i><i></i><b></b></span><span id="gRefT">Atualizar</span></button></div>
+    <div class="perbar" id="perBar"><div class="seg" id="periods"></div><button class="gref" id="gRef" title="Buscar dados novos na Meta e na Leona"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="ld"><i></i><i></i><i></i><b></b></span><span class="bars"><i></i><i></i><i></i></span><span id="gRefT">Atualizar</span></button></div>
     <header class="hdr">
       <div class="chips" id="offers"></div>
     </header>
 
     <section class="sec-b" id="sec-resumo">
-      <div class="sec-h"><h2>Resumo</h2><span class="ter" id="rsSub"></span><span class="wg-tools"><button class="wg-reset" id="wgReset" hidden>Restaurar padrão</button><button class="wg-edit" id="wgEdit"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Personalizar</span></button></span></div>
-      <div id="vPainel" class="wgs">
-  <div class="wz" id="wzL" data-z="L"></div>
-  <div class="wz" id="wzC" data-z="C"></div>
-  <div class="wz" id="wzR" data-z="R"></div>
-  <div id="wgPool" hidden>
+      <div class="sec-h rz-hero">
+        <img class="astro" src="img/astronaut.webp" alt="" aria-hidden="true">
+        <span class="rz-tag" id="rzTag"></span>
+        <h2 class="greet" id="greet">Resumo</h2>
+        <p class="greet-sub" id="greetSub"></p>
+      </div>
+      <div id="rz">
+        <div class="rz-kpis" id="rzKpi"></div>
+        <div class="rz-x1" id="rzX1"></div>
+        <div class="rz-main">
+          <div class="pn pn-chart" id="rsChart">
+            <div class="pn-h"><h3>Lucro por dia</h3><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div>
+            <div id="chart"><div class="tip" id="tip"></div></div>
+          </div>
+          <div class="pn pn-pulse" id="rzPulse"></div>
+        </div>
+        <div class="rz-row3">
+          <div class="pn" id="rzHoje"></div>
+          <div class="pn" id="rzFunnel"></div>
+          <div class="pn" id="rzHours"></div>
+        </div>
+        <div class="rz-row2">
+          <div class="pn" id="rzCr"></div>
+          <div class="pn" id="rzUF"></div>
+        </div>
+        <div class="pn" id="rzDias"></div>
+      </div>
+      <div id="legacy" hidden>
   <div class="card ck" id="ckHoje"></div>
   <div class="card ck" id="ckPeriodo"></div>
   <div class="card ck" id="ckX1"></div>
@@ -373,13 +394,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <div class="stats" id="stats"></div>
   <div class="card x1" id="rsX1"></div>
   <div class="card mx" id="rsMix"></div>
-  <div class="card" id="rsChart">
-    <div class="ch-head">
-      <h3>Lucro por dia <small class="ch-acc" id="chAcc"></small></h3>
-      <div class="legend" id="chLeg"><span><i style="background:var(--green)"></i>Lucro</span><span><i style="background:var(--red)"></i>Prejuízo</span><span><i style="background:var(--blue);height:2px;width:12px"></i>Média 7 dias</span></div>
-    </div>
-    <div id="chart"><div class="tip" id="tip"></div></div>
-  </div>
+
   <div class="card rs-card" id="rsFunnel"></div>
   <div class="card rs-card" id="rsHours"></div>
   <div class="card rs-card" id="rsUF"></div>
@@ -389,7 +404,6 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <div class="card sec" id="byOffer"></div>
   <div class="card sec" id="rsDays"></div>
   </div>
-      </div>
     </section>
 
     <section class="sec-b" id="sec-criativos">
@@ -712,90 +726,10 @@ function renderMain(){
   try { renderSparks(list, r); } catch(_){}
   try { renderRsDays(days); } catch(_){}
   renderDays(byDay(inRange(scoped(),r)).sort((a,b)=>a.date<b.date?-1:1));
-  try { renderCockpit(); } catch(e){ console.warn('ck', e); }
+  try { window.renderCockpit?.(); } catch(e){ console.warn('rz', e); }
 }
 
-/* ---------- Cockpit (Resumo estilo Ridgeline): 6 cards enxutos ---------- */
-function renderCockpit(){
-  const $id = id => document.getElementById(id);
-  if (!$id('ckHoje')) return;
-  const D = window.CR?.ck?.() || null;
-  const r = range(S.ui.period), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
-  const p = r.prev ? inRange(list, r.prev) : [], pa = p.length ? agg(p) : null;
-  const m0 = v => v == null || !isFinite(v) ? '—' : money(v);
-  const big = (v, cls) => { if (v == null || !isFinite(v)) return '<b class="ck-n">—</b>'; const s = money(Math.abs(v)).replace(/^R\$\s?/, '');
-    return `<b class="ck-n ${cls || ''}">${v < 0 ? '−' : ''}<i>R$</i>${s}</b>`; };
-  const pc = v => v == null || !isFinite(v) ? '—' : (v * 100).toFixed(1).replace('.', ',') + '%';
-  const tile = (k, v, cls, fp) => `<div class="ck-t"${fp ? ` data-fp="${fp}"` : ''}><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
-  const head = (t, tag) => `<div class="ck-h"><h3>${t}</h3>${tag ? `<span class="ck-tag">${tag}</span>` : ''}</div>`;
-  const ringS = (v, max, lbl, sub, tone) => { const f = v == null || !isFinite(v) ? 0 : Math.max(0, Math.min(1, v / max)), R = 21, C = 2 * Math.PI * R;
-    return `<div class="ck-r ${tone || ''}"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="${R}" class="bg"/><circle cx="26" cy="26" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${sub}</b><span>${lbl}</span></div>`; };
-  const PER = {today:'Hoje', yesterday:'Ontem', all:'Tudo'}[S.ui.period] || S.ui.period + ' dias';
-  const delta = (v, b) => !pa || !b ? '' : `<span class="ck-d ${v >= b ? 'pos' : 'neg'}">${v >= b ? '↑' : '↓'} ${Math.abs((v - b) / Math.abs(b) * 100).toFixed(0)}% vs anterior</span>`;
 
-  // 1. Resultado (período da planilha + hoje ao vivo numa linha)
-  const nd = new Set(cur.map(e => e.date)).size, posD = byDay(cur).filter(d => d.l > 0).length;
-  const vend = D?.x1?.A ? D.x1.A.S : null;
-  let strip = '';
-  if (D){
-    const h = D.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0;
-    strip = `<div class="ck-now" data-fp="hoje até ${String(D.hour).padStart(2, '0')}h · gasto <b>${money(h.inv)}</b> · faturamento <b>${money(h.fat)}</b> · ${h.vendas} venda(s)<br>meta do dia <b>${money(mv)}</b>${h.meta?.auto ? ' (média 14 dias)' : ''}">
-      <div class="r1"><span>Hoje <em>ao vivo · ${String(D.hour).padStart(2, '0')}h</em></span><b class="${sign(h.lu)}">${money(h.lu)}</b></div>
-      <div class="ck-pb"><i style="width:${(f * 100).toFixed(1)}%"></i></div>
-      <div class="r2"><span>meta ${money(mv)}</span><span>${Math.round(f * 100)}%</span></div></div>`;
-  }
-  $id('ckHoje').innerHTML = head('Resultado', PER) +
-    `<div class="ck-hero ck-split"><div>${big(a.l, sign(a.l))}<p>lucro ${delta(a.l, pa?.l)}</p></div>
-      <div class="ck-side"><b>${x(a.roi)}</b><p>ROI</p></div></div>
-    <div class="ck-ts">${tile('Faturamento', money(a.fat))}${tile('Investido', money(a.inv))}${tile('Vendas', vend == null ? '—' : vend.toLocaleString('pt-BR'))}${tile('Margem', a.fat ? pc(a.mg) : '—', sign(a.mg))}</div>` + strip;
-  if ($id('ckPeriodo')) $id('ckPeriodo').innerHTML = '';
-
-  // 3. Conversão X1
-  const X1 = D?.x1, A = X1?.A;
-  if (A){
-    const be = A.tk && A.cpl ? A.cpl / A.tk : null;
-    $id('ckX1').innerHTML = head('Conversão X1', PER) +
-      `<div class="ck-rs">${ringS(A.conv, Math.max(.2, (be || .1) * 2), 'conversão', pc(A.conv), be && A.conv != null ? (A.conv >= be ? 'ok' : 'bad') : '')}
-        ${ringS(A.roas, 3, 'ROAS', A.roas == null ? '—' : A.roas.toFixed(2).replace('.', ',') + 'x', A.roas != null ? (A.roas >= 1 ? 'ok' : 'bad') : '')}
-        ${ringS(A.L ? A.S / A.L : null, 1, 'vendas', A.S.toLocaleString('pt-BR'))}</div>
-      <div class="ck-ts">${tile('Leads', A.L.toLocaleString('pt-BR'))}${tile('Custo por lead', m0(A.cpl))}${tile('CPA', m0(A.cac))}${tile('Ticket', m0(A.tk))}</div>`;
-  }
-
-  // 4. Tráfego (Meta) + para onde foi o dinheiro
-  const T = X1?.Ta;
-  if (T && D){
-    const mx = D.mix, tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
-    $id('ckTrafego').innerHTML = head('Tráfego', 'Meta') +
-      `<div class="ck-ts c3">${tile('CTR', pc(T.ctr))}${tile('CPM', m0(T.cpm))}${tile('Custo/conversa', m0(T.cpc))}</div>
-      <div class="ck-mix"><div class="ck-bar"><i class="g" style="width:${w(mx.ok)}%"></i><i class="y" style="width:${w(mx.bad)}%"></i><i class="r" style="width:${w(mx.none)}%"></i></div>
-        <div class="ck-lg"><span>no lucro ${Math.round(mx.ok / tot * 100)}%</span><span>prejuízo ${Math.round(mx.bad / tot * 100)}%</span><span>sem venda ${Math.round(mx.none / tot * 100)}%</span></div></div>
-      <div class="ck-ts c3">${tile('Hook', pc(T.hook))}${tile('CPC', m0(X1.cpcL))}${tile('Conversas', (T.cv || 0).toLocaleString('pt-BR'))}</div>`;
-  }
-
-  // 5. Criativos (lucro no período)
-  if (D){
-    const top = D.top.slice(0, 7), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
-    $id('ckCriativos').innerHTML = head('Criativos', 'lucro no período') +
-      (top.length ? `<div class="ck-ls">${top.map((c, i) => `<button class="ck-l ${i === 0 && c.lu > 0 ? 'on' : ''}" data-rsgo="${c.key}" data-fp="<b>${c.label}</b> · ${c.why || c.cls}<br>gasto ${money(c.sp)} · ${c.sn} venda(s) · ROI ${x(c.roi)}"><span class="n"><i class="${c.cls}"></i>${c.label}</span><span class="b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(3, Math.abs(c.lu) / mx * 100)}%"></i></span><span class="v ${sign(c.lu)}">${money(c.lu)}</span></button>`).join('')}</div>` : '<p class="ck-empty">sem criativos no período</p>') +
-      (D.esc3 ? `<button class="ck-sug" data-rsgo="${D.esc3.key}">Escalar ${D.esc3.label} · ROI 3d ${x(D.esc3.roi)} com ${D.esc3.sn} vendas</button>` : D.cut ? `<button class="ck-sug neg" data-rsgo="${D.cut.key}">Cortar ${D.cut.label} · ${D.cut.why}</button>` : '');
-  }
-
-  // 6. Placar dia a dia (colunas = dias)
-  const end = r.end, start0 = addDays(end, -9), from = r.start < start0 ? start0 : (S.ui.period === 'today' || S.ui.period === 'yesterday' ? addDays(end, -6) : r.start);
-  const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
-  const bd = Object.fromEntries(byDay(inRange(list, {start:from, end})).map(d => [d.date, d]));
-  const t = today(), cell = (d, f) => { const v = bd[d]; return v ? f(v) : '<span class="mut">—</span>'; };
-  const short = n => { const s = Math.round(Math.abs(n)).toLocaleString('pt-BR'); return (n < 0 ? '−' : '') + s; };
-  const row = (lbl, f, tf) => `<tr><th>${lbl}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${cell(d, f)}</td>`).join('')}<td class="tot">${tf}</td></tr>`;
-  $id('ckDias').innerHTML = `<div class="ck-h"><h3>Placar</h3><span class="ck-tag">${cols.length} dias · valores em R$</span></div>
-    <div class="ck-sc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${PER}</td></tr>
-      ${row('Investido', v => short(v.inv), short(a.inv))}
-      ${row('Faturamento', v => short(v.fat), short(a.fat))}
-      ${row('Lucro', v => `<b class="${sign(v.l)}">${short(v.l)}</b>`, `<b class="${sign(a.l)}">${short(a.l)}</b>`)}
-      ${row('ROI', v => x(v.roi), x(a.roi))}</table></div>
-    <p class="ck-foot">Total <b class="${sign(a.l)}">${money(a.l)}</b> · ${x(a.roi)} · ${nd ? `${posD} de ${nd} dias no lucro` : 'sem lançamentos'}</p>`;
-}
-window.renderCockpit = renderCockpit;
 
 function barPath(x0,top,w,h,up){
   const rr = Math.min(4,w/2,h);
@@ -1139,7 +1073,7 @@ render();
   const label = () => { const u = window.CR?.updText?.() || ''; t.textContent = 'Atualizar'; age.textContent = u ? 'atualizado ' + u : ''; };
   b.onclick = async () => {
     if (b.disabled || !window.CR?.refreshNow) return;
-    b.disabled = true; b.classList.add('busy'); t.textContent = 'Atualizando…';
+    b.disabled = true; b.classList.add('busy'); 
     try { await window.CR.refreshNow(); renderMain?.(); window.autoFillRun?.(); toast('Dados atualizados'); }
     catch(e){ toast('Falha ao atualizar: ' + (e.message || e)); }
     finally { b.disabled = false; b.classList.remove('busy'); label(); }
@@ -1215,7 +1149,7 @@ render();
   d.innerHTML = '<div class="dk-p">' + items.map(x => x.sep ? '<span class="dk-sep"></span>' :
     `<button class="dk-i" ${x.k ? `data-scr="${x.k}"` : `data-act="${x.c}"`} aria-label="${x.t}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${I[x.i]}</svg><span class="dk-l">${x.t}</span><i class="dk-dot"></i></button>`).join('') + '</div>';
   document.body.appendChild(d); document.body.classList.add('has-dock');
-  const btns = [...d.querySelectorAll('.dk-i')], BASE = 46, MAG = 72, DIST = 150;
+  const btns = [...d.querySelectorAll('.dk-i')], BASE = 46, MAG = 62, DIST = 130;
   const sync = () => btns.forEach(b => b.classList.toggle('on', b.dataset.scr === document.body.dataset.screen));
   new MutationObserver(sync).observe(document.body, {attributes:true, attributeFilter:['data-screen']}); sync();
   d.addEventListener('click', e => { const b = e.target.closest('.dk-i'); if (!b) return;
@@ -1223,10 +1157,18 @@ render();
     else document.querySelector(b.dataset.act)?.click(); });
   const fine = matchMedia('(hover:hover) and (pointer:fine)').matches && !RM.matches;
   if (fine){
-    d.addEventListener('pointermove', e => { const z = parseFloat(document.documentElement.style.zoom) || 1;
-      btns.forEach(b => { const r = b.getBoundingClientRect(), c = (r.left + r.width / 2), dist = Math.abs(e.clientX - c) / z;
-        const sz = BASE + (MAG - BASE) * Math.max(0, 1 - dist / DIST) ** 2; b.style.width = b.style.height = sz + 'px'; }); });
-    d.addEventListener('pointerleave', () => btns.forEach(b => b.style.width = b.style.height = ''));
+    /* ampliação estilo macOS: alvo por cursor + interpolação por quadro (sem saltos) */
+    const cur = btns.map(() => BASE), tgt = btns.map(() => BASE), ctr = btns.map(() => 0); let raf = 0, mx = null;
+    const measure = () => btns.forEach((b, i) => { const r = b.getBoundingClientRect(); ctr[i] = r.left + r.width / 2; });
+    const step = () => { let moving = false; const z = parseFloat(document.documentElement.style.zoom) || 1;
+      btns.forEach((b, i) => { tgt[i] = mx == null ? BASE : BASE + (MAG - BASE) * Math.max(0, Math.cos(Math.min(Math.PI / 2, Math.abs(mx - ctr[i]) / z / DIST * Math.PI / 2))) ** 2;
+        cur[i] += (tgt[i] - cur[i]) * .22; if (Math.abs(tgt[i] - cur[i]) > .1) moving = true; else cur[i] = tgt[i];
+        b.style.width = b.style.height = cur[i].toFixed(2) + 'px'; });
+      raf = moving ? requestAnimationFrame(step) : 0; };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+    d.addEventListener('pointerenter', () => { measure(); });
+    d.addEventListener('pointermove', e => { mx = e.clientX; kick(); });
+    d.addEventListener('pointerleave', () => { mx = null; kick(); });
   }
   // Atualizar girando no dock enquanto busca
   const g = document.getElementById('gRef'), rb = d.querySelector('[data-act="#gRef"]');
@@ -1267,8 +1209,10 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796037317"></script>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
-<script src="widgets.js?v=1796037733"></script>
+<script src="criativos.js?v=1796047736"></script>
+<script src="frases.js?v=1796047736"></script>
+<script src="resumo.js?v=1796047736"></script>
+<script src="bg.js?v=1796047736"></script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2BC79"/><stop offset="1" stop-color="#8C4434" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#8C4434"/><stop offset=".5" stop-color="#F2BC79"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2BC79"/><stop offset="1" stop-color="#8C4434"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#47251D"/><stop offset=".5" stop-color="#D9A171"/><stop offset="1" stop-color="#47251D"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>
