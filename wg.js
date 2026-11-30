@@ -40,6 +40,7 @@
   function build(list){
     grid.removeAll(true);
     grid.batchUpdate();
+    const seen = new Set(); list = list.filter(it => { const k = sig(it); if (seen.has(k)) return false; seen.add(k); return true; });
     list.forEach(it => { const el = itemEl({...it, id:it.id || uid()}); host.appendChild(el); grid.makeWidget(el); });
     grid.batchUpdate(false);
     renderAll(lastD);
