@@ -1335,3 +1335,10 @@ html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)
 
 /* chave de status enquanto confere na Meta */
 .wsw.busy{opacity:.7;pointer-events:none;transition:opacity .15s}
+
+/* recomendação por campanha/conjunto/anúncio: discreta, só o ponto colorido */
+.dc{display:inline-flex;align-items:center;gap:6px;margin-left:10px;height:22px;padding:0 9px 0 8px;border-radius:999px;border:1px solid rgba(255,255,255,.07);font-size:11.5px;font-weight:500;letter-spacing:.01em;color:rgba(255,255,255,.55);white-space:nowrap;flex:none;cursor:default}
+.dc i{width:6px;height:6px;border-radius:50%;background:#71717a}
+.dc-escalar i{background:var(--pos,#4ade80);box-shadow:0 0 6px rgba(74,222,128,.45)}.dc-escalar{color:rgba(255,255,255,.8)}
+.dc-cortar i{background:var(--neg,#f87171);box-shadow:0 0 6px rgba(248,113,113,.4)}.dc-cortar{color:rgba(255,255,255,.8)}
+.dc-observar i{background:#d4d4d8}.dc-fadiga i{background:#a1a1aa}.dc-aquecendo i{background:#52525b}
