@@ -1511,3 +1511,26 @@ html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)
 .cd-f input{all:unset;box-sizing:border-box;min-width:0;padding:7px 10px;border-radius:10px;font-size:12.5px;color:#fff;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 .cd-f button{all:unset;cursor:pointer;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.85);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);white-space:nowrap}
 .cd-f button:hover{background:rgba(255,255,255,.12);color:#fff}
+.cd-modal{width:min(460px,92vw)!important;padding:22px!important}
+.cd-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.cd-head h3{margin:0;font-size:17px;font-weight:600;color:#fff;letter-spacing:-.02em}
+.cd-head small{display:block;font-size:12px;color:var(--ter);margin-top:2px}
+.cd-x{all:unset;cursor:pointer;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--mut);font-size:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.cd-x:hover{background:rgba(255,255,255,.1);color:#fff}
+.cd-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);margin-bottom:12px}
+.cd-hv{display:flex;flex-direction:column;gap:2px}
+.cd-hv b{font-size:28px;font-weight:700;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
+.cd-hero.neg .cd-hv b{color:var(--neg,#f87171)}
+.cd-hv span{font-size:12px;color:var(--mut)}
+.cd-pill{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(134,227,174,.12);color:#86e3ae;border:1px solid rgba(134,227,174,.25);white-space:nowrap}
+.cd-pill.neg{background:rgba(241,154,154,.14);color:#f19a9a;border-color:rgba(241,154,154,.28)}
+.cd-rows{margin-bottom:14px}
+.cd-acts{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:12px}
+.cd-acts .cd-in{height:38px;padding:0 12px;font-size:13px}
+.cd-acts .btn{height:38px;padding:0 14px;font-size:12.5px}
+.cd-al{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);font-size:12px;color:var(--mut)}
+.cd-ai{width:54px!important;height:26px!important;padding:0 6px!important;text-align:center;font-size:12px!important;border-radius:8px!important}
+.cd-hist{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)}
+.cd-hist>small{display:block;font-size:11px;color:var(--ter);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.cd-hi{display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:var(--mut)}
+.cd-hi b{color:#f4f4f5;font-variant-numeric:tabular-nums}

@@ -80,7 +80,81 @@
   function addRecarga(v){ v = num(v); if (!(v > 0)) return false; S.recargas.push({v, at:Date.now()}); S.avisadoEm = 0; save(); try { window.renderMain?.(); } catch(_){} return true; }
   function setAlerta(dias, usd){ if (num(dias) >= 0) S.alertaDias = num(dias); if (num(usd) >= 0) S.alertaUsd = num(usd); save(); }
 
-  window.CARD = {refresh, state, setSaldo, addRecarga, setAlerta, get cfg(){ return {alertaDias:S.alertaDias, alertaUsd:S.alertaUsd}; }};
+  const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const us = v => v == null ? '—' : 'US$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const brl = v => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+  function renderModal(ov){
+    const s = state();
+    const conv = s.fx && s.livre != null ? `≈ ${brl(s.livre * s.fx)}` : '';
+    const dur = s.duracao == null ? '—' : `~${s.duracao.toFixed(1).replace('.', ',')} dia(s)`;
+    const hist = (s.ultimas || []).map(x => `<div class="cd-hi"><span>${esc(x.acc)} · ${new Date(x.at).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'})}</span><b>${us(x.v)}</b></div>`).join('');
+    ov.querySelector('.cd-body').innerHTML = `
+      <div class="cd-head">
+        <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Saldo estimado · Meta Ads' : 'Configuração inicial')}</small></div>
+        <button class="cd-x" type="button" aria-label="Fechar">×</button>
+      </div>
+      ${!s.configurado ? `<p class="cd-hint">Informe o saldo atual do cartão (ex.: Lotus) uma vez. Depois o painel desconta automaticamente cada cobrança real da Meta.</p>` : `
+        <div class="cd-hero ${s.baixo ? 'neg' : ''}">
+          <div class="cd-hv"><b>${us(s.livre)}</b><span>disponível ${conv}</span></div>
+          <span class="cd-pill ${s.baixo ? 'neg' : ''}">${s.baixo ? 'Saldo baixo' : dur}</span>
+        </div>
+        <div class="cd-rows">
+          <div class="cd-r"><span>Dura no ritmo atual</span><b class="${s.baixo ? 'neg' : ''}">${dur}</b></div>
+          <div class="cd-r"><span>A cobrar na Meta</span><b>${us(s.pend)}</b></div>
+          <div class="cd-r"><span>Ritmo de cobrança</span><b>${s.ritmo ? us(s.ritmo) + '/dia' : '—'}</b></div>
+          <div class="cd-r"><span>Cobrado desde o ajuste</span><b>${us(s.cobrado)}</b></div>
+          ${s.rec ? `<div class="cd-r"><span>Recargas somadas</span><b>+${us(s.rec)}</b></div>` : ''}
+        </div>`}
+      <div class="cd-acts">
+        <input class="cd-in" inputmode="decimal" placeholder="Valor em US$ (ex: 115,00)">
+        <button class="btn" type="button" data-popcard="rec">+ Recarga</button>
+        <button class="btn ghost" type="button" data-popcard="saldo">Ajustar Saldo</button>
+      </div>
+      <div class="cd-al">
+        <span>Alertar abaixo de</span>
+        <input class="cd-ai" data-al="dias" inputmode="decimal" value="${S.alertaDias}"> <small>dias ou</small>
+        <small>US$</small> <input class="cd-ai" data-al="usd" inputmode="decimal" value="${S.alertaUsd}">
+      </div>
+      ${hist ? `<div class="cd-hist"><small>Últimas cobranças Meta</small>${hist}</div>` : ''}`;
+  }
+
+  function open(){
+    let ov = document.getElementById('cardOv');
+    if (!ov){
+      ov = document.createElement('div');
+      ov.id = 'cardOv'; ov.className = 'ov';
+      ov.innerHTML = `<div class="modal cd-modal" role="dialog" aria-label="Cartão de Anúncios"><div class="cd-body"></div></div>`;
+      document.body.appendChild(ov);
+      ov.addEventListener('click', e => {
+        if (e.target === ov || e.target.closest('.cd-x')) { ov.classList.remove('on'); return; }
+        const btn = e.target.closest('[data-popcard]');
+        if (!btn) return;
+        const inp = ov.querySelector('.cd-in'), v = inp?.value;
+        const ok = btn.dataset.popcard === 'rec' ? addRecarga(v) : setSaldo(v);
+        const say = m => window.NT?.info ? NT.info(m, ok ? 'ok' : 'info') : window.toast?.(m);
+        say(ok ? (btn.dataset.popcard === 'rec' ? 'Recarga registrada no cartão' : 'Saldo do cartão ajustado') : 'Digite o valor em US$');
+        if (ok) renderModal(ov);
+      });
+      ov.addEventListener('change', e => {
+        if (!e.target.matches('[data-al]')) return;
+        const d = ov.querySelector('[data-al="dias"]')?.value;
+        const u = ov.querySelector('[data-al="usd"]')?.value;
+        setAlerta(d, u);
+        renderModal(ov);
+      });
+      ov.addEventListener('keydown', e => {
+        if (e.key === 'Escape') ov.classList.remove('on');
+        if (e.key === 'Enter' && e.target.classList.contains('cd-in')) ov.querySelector('[data-popcard="rec"]')?.click();
+      });
+    }
+    renderModal(ov);
+    ov.classList.add('on');
+    setTimeout(() => ov.querySelector('.cd-in')?.focus(), 40);
+    refresh().then(() => { if (ov.classList.contains('on')) renderModal(ov); }).catch(() => {});
+  }
+
+  window.CARD = {refresh, state, setSaldo, addRecarga, setAlerta, open, get cfg(){ return {alertaDias:S.alertaDias, alertaUsd:S.alertaUsd}; }};
   /* ao abrir; o Atualizar chama CARD.refresh() junto com a Meta */
   setTimeout(refresh, 2500);
 })();
