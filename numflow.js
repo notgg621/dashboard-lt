@@ -27,21 +27,24 @@
     const out = new Map();
     const root = document.querySelector('.sec-b.on');
     if (!root) return out;
-    const sel = '.ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td';
-    const els = [...root.querySelectorAll(sel)];
-    els.forEach((el, idx) => {
+    /* números do Resumo (widgets), Criativos, galeria e tabelas */
+    const sel = '.wg-body b, .wg-body .v, .wg-body td, .ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td';
+    const seen = new Map();
+    [...root.querySelectorAll(sel)].forEach(el => {
+      if (el.querySelector('b, td, .v')) return;              /* só o elemento mais interno */
       const txt = (el.textContent || '').trim();
       const val = parseNum(txt);
       if (val == null) return;
-      const box = el.closest('[data-cdet], .wgi, .ck-t, .kpi, .stat, tr');
-      const lbl = box?.querySelector('small, span, th, h4, .nmt')?.textContent?.trim()?.slice(0, 40) || '';
-      const key = `${el.tagName}|${lbl}|${idx}`;
-      out.set(key, { el, txt, val, lbl });
+      const box = el.closest('.grid-stack-item, [data-cdet], tr, .ck-t, .kpi, .stat');
+      const bid = box?.getAttribute('gs-id') || box?.dataset?.cdet || box?.querySelector?.('.nmt, th')?.textContent?.trim()?.slice(0, 40) || '';
+      const lbl = el.closest('.gp-m, .cg-m, .hj-s > div, .fn-r, td, .kpi, .stat')?.querySelector('span, small, th')?.textContent?.trim()?.slice(0, 40) || box?.querySelector('h3, h4, small, span')?.textContent?.trim()?.slice(0, 40) || '';
+      const base = `${bid}|${lbl}`, n = seen.get(base) || 0; seen.set(base, n + 1);
+      out.set(`${base}|${n}`, { el, txt, val, lbl, html: el.innerHTML });
     });
     return out;
   };
 
-  function rollElement(el, oldTxt, newTxt, delay){
+  function rollElement(el, oldTxt, newTxt, delay, html){
     if (RM.matches || oldTxt === newTxt) return;
     const oldDigits = oldTxt.replace(/[^0-9]/g, '');
     const chars = [...newTxt];
@@ -76,7 +79,7 @@
     }
     el.textContent = '';
     el.appendChild(frag);
-    setTimeout(() => { if (el.isConnected) el.textContent = newTxt; }, 850 + delay);
+    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1000 + delay);
   }
 
   function arm(){
@@ -97,7 +100,7 @@
       if (Math.abs(d) < 1e-6) continue;
       const delay = Math.min(340, changed * 28);
       changed++;
-      rollElement(cur.el, prev.txt, cur.txt, delay);
+      rollElement(cur.el, prev.txt, cur.txt, delay, cur.html);
       cur.el.classList.add('nf-flash');
       setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
       const isCost = COST_RE.test(cur.lbl);

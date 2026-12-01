@@ -33,5 +33,6 @@ cursor-dot|mtmfx.js|Ponteiro em círculo
 .tg.t-rel|mtm.css|Cores das tags
 .cr-bulk|mtm.css|Barra de ações em massa
 renderMan|criativos.js|Vendas manuais (Conferência)
+window.NF = { arm, play }|numflow.js|Animação dos números que mudaram ao Atualizar
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
