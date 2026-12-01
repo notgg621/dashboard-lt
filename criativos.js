@@ -789,10 +789,11 @@ function shell(){
   <details class="card cx-more" id="crConcW"><summary><span>Conferência com a planilha</span><span class="ter" id="crConcSum"></span></summary>
     <div class="conc" id="crConc"></div>
     <label class="cr-tog" style="margin-top:10px" title="Distribui o gasto e o faturamento lançados na planilha entre os criativos, dia a dia, proporcional ao que foi rastreado"><input type="checkbox" id="crAdj"> Ajustar tabela à planilha (dias já fechados)</label></details>
+  <details class="card cx-more" id="crManW"><summary><span>Vendas Manuais</span><span class="ter" id="crManSum"></span></summary><div id="crMan"></div></details>
   <details class="card cx-more" id="crUnW"><summary><span>Vendas não trackeadas</span><span class="ter" id="crUnSum"></span></summary><div id="crUn"></div></details>
   <details class="card cx-more" id="crHeatW"><summary><span>Vendas por dia da semana × hora</span></summary><div id="crHeat"></div></details>`;
   const conf = document.getElementById('vConf');
-  if (conf) ['#crConcW', '#crUnW', '#crHeatW'].forEach(id => { const el = $c(id); if (el) conf.appendChild(el); });
+  if (conf) ['#crConcW', '#crManW', '#crUnW', '#crHeatW'].forEach(id => { const el = $c(id); if (el) conf.appendChild(el); });
   wire();
   const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); render(); });
   ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
@@ -823,7 +824,7 @@ function render(){
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
   VIEW = compute();
-  renderKpis(); renderConc(); renderTable(); renderAnalise(); renderUn(); renderHeat(); renderResumo();
+  renderKpis(); renderConc(); renderTable(); renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
 }
 function renderAlert(){
@@ -1520,6 +1521,36 @@ function creativeOptions(){
   VIEW.list.forEach(c => m[c.key] = c.label);
   return Object.entries(m).sort((a,b)=>a[1].localeCompare(b[1], 'pt-BR', {numeric:true}));
 }
+/* ---------- vendas manuais: só somam no faturamento (sem campanha/criativo) ---------- */
+function renderMan(){
+  const box = $c('#crMan'); if (!box) return;
+  const list = Object.values(SALES).filter(x => x.o === 'manual').sort((a, b) => b.at < a.at ? -1 : 1);
+  const cnt = {}; Object.values(SALES).forEach(x => { if (x.pr && !C.excludedProducts.includes(x.pr)) cnt[x.pr] = (cnt[x.pr] || 0) + 1; });
+  const prods = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  const now = new Date(), d = tToday(), h = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  $c('#crManSum').textContent = list.length ? `${list.length} venda(s) · ${M(list.reduce((a, x) => a + x.v, 0))}` : 'Nenhuma';
+  box.innerHTML = `<p class="note">Para Pix que chegou sem passar pela Leona (ex.: outra pessoa pagou, sem comprovante). Entra só no faturamento da oferta do painel — não mexe em campanha, criativo nem ROI por anúncio.</p>
+    <div class="man-f"><label>Valor (R$)<input id="manV" inputmode="decimal" placeholder="29,90"></label>
+      <label>Data<input id="manD" type="date" value="${d}"></label><label>Hora<input id="manH" type="time" value="${h}"></label>
+      <label class="w">Nome / Observação<input id="manN" placeholder="Ex.: Pix de Helio (sem comprovante)" maxlength="80"></label>
+      <label class="w">Produto<select id="manP">${prods.map(p => `<option>${esc(p)}</option>`).join('')}</select></label>
+      <button class="btn" type="button" data-manadd>Registrar Venda</button></div>
+    ${list.length ? `<div class="man-l">${list.map(x => `<div class="man-r"><span>${br(x.d)} ${String(x.h).padStart(2, '0')}h</span><span>${esc(x.nm || '—')}</span><b>${M(x.v)}</b><button class="t" data-mandel="${esc(x.id)}" title="Remover">✕</button></div>`).join('')}</div>` : ''}`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-manadd]')){
+    const v = num($c('#manV').value), d = $c('#manD').value, h = $c('#manH').value || '12:00';
+    if (!(v > 0) || !d) return toast('Informe valor e data.');
+    const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
+    const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:$c('#manN').value.trim() || 'Venda manual', product_name:$c('#manP').value, source:'manual'}, 'manual');
+    if (!s) return toast('Data inválida.');
+    SALES[s.id] = s; saveSales(); render(); try { window.renderMain?.(); } catch(_){}
+    toast(`Venda de ${M(v)} registrada no faturamento`); return;
+  }
+  const del = e.target.closest('[data-mandel]');
+  if (del){ const s = SALES[del.dataset.mandel]; if (!s || s.o !== 'manual') return; if (!confirm(`Remover a venda manual de ${M(s.v)}?`)) return;
+    delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
+});
 function renderUn(){
   const U = [...VIEW.un].sort((a,b)=>a.at<b.at?1:-1), MAN = [...VIEW.man].sort((a,b)=>a.at<b.at?1:-1);
   const box = $c('#crUn');

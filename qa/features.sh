@@ -32,5 +32,6 @@ hero.js|index.html|Topo: dia, hora e clima
 cursor-dot|mtmfx.js|Ponteiro em círculo
 .tg.t-rel|mtm.css|Cores das tags
 .cr-bulk|mtm.css|Barra de ações em massa
+renderMan|criativos.js|Vendas manuais (Conferência)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
