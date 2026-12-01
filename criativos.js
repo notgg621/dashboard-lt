@@ -82,7 +82,10 @@ const saveC = () => { LVV++; jset(CK, C); };
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
+const MAN_DEL = new Set(); /* vendas manuais apagadas nesta aba */
 function saveSales(){
+  /* outra aba pode ter registrado venda manual: nunca sobrescrever com a cópia velha desta aba */
+  try { const st = jget(VK) || {}; for (const id in st) if (id.startsWith('manual-') && !SALES[id] && !MAN_DEL.has(id)) SALES[id] = st[id]; } catch(_){}
   if (jset(VK, SALES)) return;
   // cheio: descarta vendas com mais de 400 dias e tenta de novo
   const lim = addDays(tToday(), -400);
@@ -1637,7 +1640,7 @@ document.addEventListener('click', e => {
   }
   const del = e.target.closest('[data-mandel]');
   if (del){ const s = SALES[del.dataset.mandel]; if (!s || s.o !== 'manual') return; if (!confirm(`Remover a venda manual de ${M(s.v)}?`)) return;
-    delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
+    MAN_DEL.add(del.dataset.mandel); delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
 });
 function renderUn(){
   const U = [...VIEW.un].sort((a,b)=>a.at<b.at?1:-1), MAN = [...VIEW.man].sort((a,b)=>a.at<b.at?1:-1);
