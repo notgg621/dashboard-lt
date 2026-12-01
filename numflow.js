@@ -92,7 +92,9 @@
     armed = false;
     const now = collect();
     let changed = 0;
-    const summary = [];
+    const SKIP_LBL = /pilha|gráfico|ativo|pausado|roas|meta|hoje|período/i;
+    const PRIO = l => /venda/i.test(l) ? 1 : /lucro/i.test(l) ? 2 : /faturamento/i.test(l) ? 3 : /conversa|lead/i.test(l) ? 4 : /gasto|invest/i.test(l) ? 5 : /clique/i.test(l) ? 6 : /impress/i.test(l) ? 7 : 8;
+    const byLbl = new Map();
     for (const [key, cur] of now){
       const prev = snap.get(key);
       if (!prev) continue;
@@ -105,14 +107,24 @@
       setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
+      const deltaTxt = fmtDelta(d, cur.txt);
       const chip = document.createElement('span');
       chip.className = `nf-chip ${good ? 'pos' : 'neg'}`;
-      chip.textContent = fmtDelta(d, cur.txt);
+      chip.textContent = deltaTxt;
       cur.el.insertAdjacentElement('afterend', chip);
       setTimeout(() => chip.remove(), 2400);
-      if (summary.length < 3 && cur.lbl) summary.push(`${cur.lbl}: ${chip.textContent}`);
+      const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
+      if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
+        byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
+      }
     }
     snap.clear();
+    const details = [...byLbl.values()].sort((a, b) => a.p - b.p).slice(0, 8);
+    if (details.length && window.NT?.push){
+      const top3 = details.slice(0, 3).map(x => `${x.delta} ${x.label}`);
+      const preview = top3.join(' · ');
+      window.NT.push({k:'info', title:'Atualização de dados', body:preview, plain:preview, details});
+    }
   }
 
   window.NF = { arm, play };

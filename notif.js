@@ -36,10 +36,14 @@
   const unread = () => st.list.filter(n => !n.read).length;
   const syncBell = () => { const n = unread(), b = bell.querySelector('b'); b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none'; bell.classList.toggle('has', !!n); };
 
-  const card = (n, banner) => `<div class="nt ${n.k} ${n.read ? '' : 'un'}" data-nid="${n.id}">
+  const card = (n, banner) => {
+    const hasDet = !banner && Array.isArray(n.details) && n.details.length > 0;
+    const detHTML = hasDet ? `<div class="nt-det">${n.details.map(d => `<div class="nt-dr"><span class="nt-dl">${esc(d.label)}</span><span class="nt-dv">${esc(d.from)} → <b>${esc(d.to)}</b></span><em class="nt-dd ${d.good?'pos':'neg'}">${esc(d.delta)}</em></div>`).join('')}</div>` : '';
+    return `<div class="nt ${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''}" data-nid="${n.id}">
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
-    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span></div><p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p></div>
+    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div><p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>${detHTML}</div>
     ${banner ? '<button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>`;
+  };
 
   function renderPanel(){
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
@@ -88,7 +92,7 @@
     if (a === 'clear'){ confirmClear(); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
-    const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
+    const c = e.target.closest('.nt'); if (c){ if (c.classList.contains('has-det')) c.classList.toggle('open'); const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
   });
   panel.addEventListener('input', e => {
     if (!e.target.hasAttribute('data-vol')) return;

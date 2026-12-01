@@ -647,7 +647,18 @@ html.th-graf #veil{height:calc(100vh / var(--z,1))!important;width:calc(100vw / 
 .sw input:checked+i{background:#f4f4f5}.sw input:checked+i::after{transform:translateX(12px);background:#0a0a0a}
 .ntp-l{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent;display:flex;flex-direction:column;gap:8px!important;margin:0 -6px;padding:4px 6px 18px}
 .ntp-l h4{font-size:11px!important;letter-spacing:0!important;text-transform:none!important;color:var(--ter);margin:8px 4px 2px!important;flex:none}
-.ntp-l .nt{flex:none!important;min-height:58px!important;background:rgba(255,255,255,.04)!important;box-shadow:none!important;border-color:rgba(255,255,255,.06)!important}
+.ntp-l .nt{flex:none!important;height:auto!important;min-height:58px!important;padding:12px 14px 12px 12px!important;align-items:start!important;background:rgba(255,255,255,.04)!important;box-shadow:none!important;border-color:rgba(255,255,255,.06)!important}
+.ntp-l .nt.has-det{cursor:pointer}
+.nt-chev{font-style:normal;font-size:11px;color:rgba(255,255,255,.4);transition:transform .2s var(--e);margin-left:2px}
+.nt.open .nt-chev{transform:rotate(180deg);color:#fff}
+.nt-det{display:none;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+.nt.open .nt-det{display:flex}
+.nt-dr{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.nt-dl{color:rgba(255,255,255,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt-dv{color:rgba(255,255,255,.45);white-space:nowrap}.nt-dv b{color:#f4f4f5;font-weight:600}
+.nt-dd{font-style:normal;font-weight:600;padding:1px 6px;border-radius:4px;font-size:10.5px;white-space:nowrap}
+.nt-dd.pos{background:rgba(134,227,174,.14);color:#86e3ae}
+.nt-dd.neg{background:rgba(241,154,154,.14);color:#f19a9a}
 .ntp-act .ntp-clr:hover{color:#f19a9a!important;background:rgba(241,154,154,.1)!important}
 .nt-cf{width:min(360px,90vw)!important;padding:22px!important;border-radius:16px!important;background:#131316!important;border:1px solid rgba(255,255,255,.1)!important}
 .nt-cf h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#fff}
