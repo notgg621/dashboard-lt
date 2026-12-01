@@ -1,0 +1,180 @@
+/* Feedback de mudança de dados (odômetro estilo NumberFlow — APENAS ao clicar em Atualizar)
+ * + Command Palette (Ctrl/Cmd+K) + Modo Privacidade (Ctrl/Cmd+Shift+P) */
+(() => {
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const COST_RE = /gasto|investido|cpa|cpv|cpc|cpl|cpm|custo/i;
+  let armed = false, snap = new Map();
+
+  const parseNum = txt => {
+    const s = String(txt || '').replace(/\s+/g, ' ').trim();
+    if (!s || s === '—' || s === 'N/A') return null;
+    const neg = /^-|^−|-\s*R\$/.test(s);
+    const cleaned = s.replace(/[^0-9,.-]/g, '').replace(/\./g, '').replace(',', '.');
+    const n = parseFloat(cleaned);
+    if (!Number.isFinite(n)) return null;
+    return neg && n > 0 ? -n : n;
+  };
+
+  const fmtDelta = (d, sample) => {
+    const abs = Math.abs(d), sgn = d > 0 ? '+' : '−';
+    if (/R\$/.test(sample)) return `${sgn}R$ ${abs.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
+    if (/%/.test(sample)) return `${sgn}${abs.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:2})}%`;
+    if (/x$/i.test(sample.trim())) return `${sgn}${abs.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}x`;
+    return `${sgn}${Math.round(abs).toLocaleString('pt-BR')}`;
+  };
+
+  const collect = () => {
+    const out = new Map();
+    const root = document.querySelector('.sec-b.on');
+    if (!root) return out;
+    const sel = '.ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td';
+    const els = [...root.querySelectorAll(sel)];
+    els.forEach((el, idx) => {
+      const txt = (el.textContent || '').trim();
+      const val = parseNum(txt);
+      if (val == null) return;
+      const box = el.closest('[data-cdet], .wgi, .ck-t, .kpi, .stat, tr');
+      const lbl = box?.querySelector('small, span, th, h4, .nmt')?.textContent?.trim()?.slice(0, 40) || '';
+      const key = `${el.tagName}|${lbl}|${idx}`;
+      out.set(key, { el, txt, val, lbl });
+    });
+    return out;
+  };
+
+  function rollElement(el, oldTxt, newTxt, delay){
+    if (RM.matches || oldTxt === newTxt) return;
+    const oldDigits = oldTxt.replace(/[^0-9]/g, '');
+    const chars = [...newTxt];
+    let di = 0;
+    const frag = document.createDocumentFragment();
+    for (const ch of chars){
+      if (/\d/.test(ch)){
+        const to = +ch;
+        const from = oldDigits[di] != null ? +oldDigits[di] : 0;
+        di++;
+        const wrap = document.createElement('span');
+        wrap.className = 'nf-d';
+        const col = document.createElement('span');
+        col.className = 'nf-c';
+        for (let n = 0; n <= 9; n++){
+          const s = document.createElement('i');
+          s.textContent = String(n);
+          col.appendChild(s);
+        }
+        col.style.transform = `translateY(-${from * 10}%)`;
+        wrap.appendChild(col);
+        frag.appendChild(wrap);
+        requestAnimationFrame(() => {
+          col.style.transitionDelay = delay + 'ms';
+          col.style.transform = `translateY(-${to * 10}%)`;
+        });
+      } else {
+        const s = document.createElement('span');
+        s.textContent = ch;
+        frag.appendChild(s);
+      }
+    }
+    el.textContent = '';
+    el.appendChild(frag);
+    setTimeout(() => { if (el.isConnected) el.textContent = newTxt; }, 850 + delay);
+  }
+
+  function arm(){
+    armed = true;
+    snap = collect();
+  }
+
+  function play(){
+    if (!armed) return;
+    armed = false;
+    const now = collect();
+    let changed = 0;
+    const summary = [];
+    for (const [key, cur] of now){
+      const prev = snap.get(key);
+      if (!prev) continue;
+      const d = cur.val - prev.val;
+      if (Math.abs(d) < 1e-6) continue;
+      const delay = Math.min(340, changed * 28);
+      changed++;
+      rollElement(cur.el, prev.txt, cur.txt, delay);
+      cur.el.classList.add('nf-flash');
+      setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
+      const isCost = COST_RE.test(cur.lbl);
+      const good = isCost ? d < 0 : d > 0;
+      const chip = document.createElement('span');
+      chip.className = `nf-chip ${good ? 'pos' : 'neg'}`;
+      chip.textContent = fmtDelta(d, cur.txt);
+      cur.el.insertAdjacentElement('afterend', chip);
+      setTimeout(() => chip.remove(), 2400);
+      if (summary.length < 3 && cur.lbl) summary.push(`${cur.lbl}: ${chip.textContent}`);
+    }
+    snap.clear();
+    if (changed && summary.length && window.NT?.push){
+      window.NT.push({k:'info', title:'Valores atualizados', body:summary.join(' · '), plain:summary.join(' · ')});
+    }
+  }
+
+  window.NF = { arm, play };
+
+  /* ---------- Modo Privacidade (Ctrl/Cmd+Shift+P) ---------- */
+  function togglePrivacy(force){
+    const on = force != null ? !!force : !document.body.classList.contains('is-priv');
+    document.body.classList.toggle('is-priv', on);
+    try { localStorage.setItem('painel-priv', on ? '1' : '0'); } catch(_) {}
+  }
+  try { if (localStorage.getItem('painel-priv') === '1') togglePrivacy(true); } catch(_) {}
+
+  /* ---------- Command Palette (Ctrl/Cmd+K) ---------- */
+  let cp = null;
+  const cmds = () => {
+    const base = [
+      {t:'Ir para Resumo', k:'Tela', fn:() => window.showScreen?.('sec-resumo')},
+      {t:'Ir para Campanhas', k:'Tela', fn:() => window.showScreen?.('sec-criativos')},
+      {t:'Ir para Análise de Criativos', k:'Tela', fn:() => window.showScreen?.('sec-analise')},
+      {t:'Ir para Lançamentos', k:'Tela', fn:() => window.showScreen?.('sec-lanc')},
+      {t:'Ir para Conferência', k:'Tela', fn:() => window.showScreen?.('sec-conf')},
+      {t:'Ir para Configurações', k:'Tela', fn:() => window.showScreen?.('sec-config')},
+      {t:'Atualizar dados (Meta + Leona)', k:'Ação', fn:() => document.getElementById('gRef')?.click()},
+      {t:'Alternar Modo Privacidade (ocultar R$)', k:'Ação', fn:() => togglePrivacy()},
+      {t:'Período: Hoje', k:'Período', fn:() => window.CR?.setPeriod?.('today')},
+      {t:'Período: 7 dias', k:'Período', fn:() => window.CR?.setPeriod?.('7')},
+      {t:'Período: 30 dias', k:'Período', fn:() => window.CR?.setPeriod?.('30')},
+    ];
+    const cres = (window.CR?.snap?.()?.top || []).slice(0, 12).map(c => ({
+      t: `Abrir dossiê: ${c.label}`, k: 'Criativo',
+      fn: () => { window.showScreen?.('sec-analise'); setTimeout(() => document.querySelector(`[data-cdet="${CSS.escape(c.key)}"]`)?.click(), 60); }
+    }));
+    return [...base, ...cres];
+  };
+  function openPalette(){
+    if (!cp){
+      cp = document.createElement('div');
+      cp.id = 'cmdPal';
+      cp.className = 'ov';
+      cp.innerHTML = `<div class="card modal cp-box" role="dialog" aria-modal="true" aria-label="Comandos"><input id="cpIn" placeholder="Ir para tela, período, criativo ou ação…" autocomplete="off"><div id="cpList"></div></div>`;
+      document.body.appendChild(cp);
+      cp.addEventListener('mousedown', e => { if (e.target === cp) cp.classList.remove('on'); });
+      cp.querySelector('#cpIn').addEventListener('input', renderCP);
+      cp.querySelector('#cpList').addEventListener('click', e => {
+        const b = e.target.closest('[data-cpi]'); if (!b) return;
+        const list = cp._items || []; const item = list[+b.dataset.cpi];
+        cp.classList.remove('on'); item?.fn();
+      });
+    }
+    cp.classList.add('on');
+    const inp = cp.querySelector('#cpIn'); inp.value = ''; renderCP(); setTimeout(() => inp.focus(), 20);
+  }
+  function renderCP(){
+    const q = (cp.querySelector('#cpIn').value || '').trim().toLowerCase();
+    const list = cmds().filter(x => !q || x.t.toLowerCase().includes(q) || x.k.toLowerCase().includes(q)).slice(0, 10);
+    cp._items = list;
+    cp.querySelector('#cpList').innerHTML = list.length
+      ? list.map((x, i) => `<button type="button" class="cp-i" data-cpi="${i}"><span>${x.t}</span><small>${x.k}</small></button>`).join('')
+      : `<div class="cp-empty">Nenhum comando encontrado</div>`;
+  }
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); openPalette(); }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p'){ e.preventDefault(); togglePrivacy(); }
+  });
+})();

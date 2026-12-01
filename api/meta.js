@@ -15,6 +15,14 @@ const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.fr
 const V = process.env.META_API_VERSION || 'v21.0';
 const G = 'https://graph.facebook.com/' + V + '/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const IDEMP = new Map();
+function checkIdemp(k){
+  if (!k) return null;
+  const now = Date.now();
+  for (const [key, v] of IDEMP) if (now - v.at > 60000) IDEMP.delete(key);
+  const hit = IDEMP.get(k);
+  return hit ? hit.res : null;
+}
 
 async function graph(path, token, opts = {}){
   const url = new URL(G + path);
@@ -47,6 +55,9 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ error:'Método não permitido.' });
 
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const idempKey = !b.dry ? String(req.headers['idempotency-key'] || b.idempotencyKey || '').slice(0, 80) : '';
+    const cached = checkIdemp(idempKey);
+    if (cached) return res.status(200).json(cached);
     const items = Array.isArray(b.items) ? b.items.slice(0, 50) : [];
     if (!['status', 'budget'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
     if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
@@ -66,6 +77,7 @@ module.exports = async (req, res) => {
           if (!b.dry){ await graph(id, token, {post:{status:b.value}}); await sleep(250); }
         } else {
           const cur = +o.daily_budget || 0, nv = Math.round(+it.cents);
+          if (!Number.isFinite(nv)) throw new Error('Valor inválido.');
           if (!cur) throw new Error(+o.lifetime_budget ? 'Orçamento vitalício: edite no Gerenciador.' : 'Sem orçamento diário neste nível (pode estar no conjunto).');
           if (!(nv >= 100)) throw new Error('Mínimo 1,00 por dia.');
           if (nv > MAX) throw new Error('Acima do limite de ' + (MAX / 100).toFixed(2) + ' por dia.');
@@ -78,7 +90,9 @@ module.exports = async (req, res) => {
       } catch (e){ row.error = e.message; }
       out.push(row);
     }
-    res.status(200).json({ op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString() });
+    const payload = { op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString() };
+    if (idempKey) IDEMP.set(idempKey, { at:Date.now(), res:payload });
+    res.status(200).json(payload);
   } catch (e){
     res.status(e.status || 500).json({ error:e.message || 'Erro' });
   }

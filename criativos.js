@@ -532,12 +532,15 @@ function addM(t, x, brl){
   t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3;
 }
 const addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; };
+const toCents = v => Math.round((+v || 0) * 100);
+const fromCents = c => Math.round(c) / 100;
 function met(t0, fs=1, fv=1){
-  const t = {...t0, sp:t0.sp*fs, sv:t0.sv*fv};
+  const sp = fromCents(toCents(t0.sp * fs)), sv = fromCents(toCents(t0.sv * fv));
+  const t = {...t0, sp, sv};
   return {...t, cpm:t.im?t.sp/t.im*1000:null, ctr:t.im?t.cl/t.im:null, hook:t.im&&t.v3?t.v3/t.im:null, hold:t.im&&t.th?t.th/t.im:null,
     r25:t.v3?t.p25/t.v3:null, r50:t.v3?t.p50/t.v3:null, r75:t.v3?t.p75/t.v3:null, r100:t.v3?t.p100/t.v3:null,
     avgT:t.v3?t.atW/t.v3:null, freq:t.rc?t.im/t.rc:null, cpc:t.cv?t.sp/t.cv:null, c2s:t.cv?t.sn/t.cv:null,
-    tk:t.sn?t.sv/t.sn:null, lu:t.sv-t.sp, roi:t.sp?t.sv/t.sp:null, cpv:t.sn?t.sp/t.sn:null};
+    tk:t.sn?t.sv/t.sn:null, lu:fromCents(toCents(sv) - toCents(sp)), roi:t.sp?t.sv/t.sp:null, cpv:t.sn?t.sp/t.sn:null};
 }
 function attrib(s){
   const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]);
@@ -663,18 +666,20 @@ function grade(k, v){
 
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
-let loadOn = false, SILENT = false, loadProg = null;
+let loadOn = false, SILENT = false, loadProg = null, loadGen = 0;
 async function loadCached(){
+  const gen = ++loadGen;
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   try {
     const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
+    if (gen !== loadGen) return; // descarta resposta obsoleta se o usuário trocou período rápido
     const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
     DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true};
-  } catch(_) { DATA ||= {rows:[], reach:{}, r, fr, at: Date.now(), stale:true}; }
+  } catch(_) { if (gen !== loadGen) return; DATA ||= {rows:[], reach:{}, r, fr, at: Date.now(), stale:true}; }
   render(); try { window.renderMain?.(); } catch(_){}
 }
-function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
+function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
 function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
   if (!window.NT?.status) return;
   if (t){
@@ -691,6 +696,7 @@ function note(t){ warns.push(t); renderAlert(); }
 
 async function refresh(force){
   if (busy){ pendingRefresh = pendingRefresh || force || 'p'; return; } busy = true; warns = []; errs = []; const t0 = performance.now();
+  if (force && !SILENT) try { window.NF?.arm?.(); } catch(_) {}
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   const nAcc = Math.max(1, accs.length);
@@ -734,7 +740,7 @@ async function refresh(force){
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
-  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} setTimeout(() => { try { window.NF?.play?.(); } catch(_){} }, 50); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }

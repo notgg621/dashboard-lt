@@ -1247,6 +1247,25 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 
 /* remover altura travada duplicada de scroll no Gerenciador */
 #vCriativos .mgr-tw{min-height:0!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important}
+
+/* ---------- Fase 7: Odômetro / NumberFlow + Fase 8: Privacidade & Command Palette ---------- */
+.nf-d{display:inline-block;overflow:hidden;height:1.1em;line-height:1.1em;vertical-align:bottom}
+.nf-c{display:flex;flex-direction:column;transition:transform .75s cubic-bezier(.22,1,.36,1);will-change:transform}
+.nf-c i{font-style:normal;display:block;height:1.1em;line-height:1.1em}
+.nf-flash{animation:nfPulse 2s ease-out}
+@keyframes nfPulse{0%{background:rgba(244,244,245,.14)}100%{background:transparent}}
+.nf-chip{display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;font-size:10.5px;font-weight:600;border-radius:4px;vertical-align:middle;animation:nfChip 2.4s ease forwards}
+.nf-chip.pos{background:rgba(134,227,174,.14);color:#86e3ae}
+.nf-chip.neg{background:rgba(241,154,154,.14);color:#f19a9a}
+@keyframes nfChip{0%{opacity:0;transform:translateY(3px)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
+body.is-priv .kpi .v,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv .an-spv{filter:blur(7px);transition:filter .2s}
+.cp-box{width:min(540px,92vw)!important;padding:14px!important;display:flex;flex-direction:column;gap:8px}
+#cpIn{height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font-size:14px;outline:none}
+#cpList{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto}
+.cp-i{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:#e4e4e7;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.cp-i:hover{background:rgba(255,255,255,.07);color:#fff}
+.cp-i small{font-size:11px;color:rgba(255,255,255,.42)}
+.cp-empty{padding:16px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.42)}
 .ov,.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
 html.th-graf:has(.ov.on),html.th-graf:has(.ov.on) body{overflow:hidden!important}
 .sec-b:not(#sec-resumo)>.sec-h{padding-top:18px!important;margin-bottom:18px!important}
