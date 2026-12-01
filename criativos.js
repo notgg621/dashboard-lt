@@ -444,10 +444,11 @@ async function leona(params, ov){
 }
 function normSale(x, origin){
   const st = String(x.status || x.sale_status || '').trim().toLowerCase();
-  if (st && /^(cancel|refund|chargeback|reembols|estorn|devol|recus|fail|void)/.test(st)) return null;
+  if (st && /^(cancel|refund|chargeback|reembols|estorn|devol|recus|fail|void|pend|wait|aguard|unpaid|expir|abert|gerad)/.test(st)) return null;
+  const v = +x.amount || 0; if (!(v > 0)) return null;
   const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
   const p = tzParts(dt);
-  return {id:String(x.id), v:+x.amount||0, cur:x.currency||'BRL', at, d:p.date, h:p.hour, w:p.wd, src:x.source||'',
+  return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, w:p.wd, src:x.source||'',
     sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api'};
 }
 const SDK = 'painel-criativos-sdone-v1';
@@ -2445,7 +2446,7 @@ window.CR = {
     const wk = Array.from({length:7}, () => ({n:0, v:0})); SL.forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
-    return {r, hours:hrs, uf, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    return {r, hours:hrs, uf, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;

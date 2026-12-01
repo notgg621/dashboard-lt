@@ -313,8 +313,8 @@
   function banner(n){
     const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');
     stack.prepend(el); while (stack.children.length > 4) stack.lastElementChild.remove();
-    let tm = setTimeout(() => hide(el), n.k === 'sale' ? 7000 : 9000);
-    el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 3000); });
+    let tm = setTimeout(() => hide(el), n.k === 'sale' ? 14000 : 18000);
+    el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 6000); });
   }
   let lastPushKey = '', lastPushAt = 0;
   function push(n, {silent = false, test = false} = {}){
@@ -360,7 +360,7 @@
     const cpa = D.A?.cac || 0;
     if (H >= 10 && h.vendas === 0 && cpa && h.inv > 2 * cpa) once('semvenda', {k:'warn', title:'Gasto sem venda hoje', body:`<b>${brl(h.inv)}</b> investidos e nenhuma venda até agora`, plain:`${brl(h.inv)} investidos e nenhuma venda`, sub:`CPA médio do período ${brl(cpa)}`});
     (D.ck.att || []).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
-    if (D.ck.esc3) once('esc:' + D.ck.esc3.key, {k:'up', title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3 dias <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> com ${D.ck.esc3.sn} vendas`, plain:`ROI 3 dias ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x`});
+    if (D.ck.esc3 && D.ck.esc3.sn > 0 && D.ck.esc3.roi >= 1) once('esc:' + D.ck.esc3.key + ':v2', {k:'up', title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3d <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> · ${D.ck.esc3.sn} venda${D.ck.esc3.sn > 1 ? 's' : ''}`, plain:`ROI 3d ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x · ${D.ck.esc3.sn} vendas`, sub:D.ck.esc3.camps > 1 ? `em ${D.ck.esc3.camps} campanhas` : ''});
   }
   function errors(errs){
     (errs || []).forEach(([src, msg]) => { if (/token|expir|OAuth|permiss/i.test(msg)) once('err:' + src, {k:'err', title:`${src}: precisa de atenção`, body:esc(msg).slice(0, 140)}); });
