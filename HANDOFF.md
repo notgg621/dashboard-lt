@@ -40,3 +40,9 @@ Plano completo: ver o prompt "PAPEL / AMBIENTE / FASES 0–7" (enviado ao usuár
 
 ## Observação Live Server
 A cópia local roda no Live Server, mas: (1) origem diferente → localStorage vazio (use Configurações → Exportar backup na produção e Importar no Live Server); (2) /api/* não existe no Live Server (Leona via proxy e edição na Meta só funcionam na Vercel ou com `vercel dev`).
+
+## Atualização 01/12 ~02h UTC (Claude)
+- Deploy voltou: ad3e3a3 publicado ("Deployment has completed"). Tudo acima está no ar.
+- Teste de prévia de orçamento: C3 lê e valida OK (#100 resolvido). C2 dá "(#10) Application does not have permission" → conta de outra BM; precisa adicionar o app/usuário do sistema na BM dona da C2. Não é bug de código.
+- Widgets: varredura headless de todos os tipos × tamanhos em 1440 e 1280: 0 estouros (grupos agora reorganizam colunas em resumo.js fit()).
+- Bug do usuário: lançamento de hoje salvo em OF4 (sem conta Meta) somava com OF1 rastreado → dobrava. Dado corrigido (movido para OF1, backup em painel-lt-v1-backup-2026-11-30) e o formulário agora bloqueia esse caso.
