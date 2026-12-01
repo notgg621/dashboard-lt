@@ -1273,11 +1273,11 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 #vCriativos .mgr-tw{min-height:0!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important}
 
 /* ---------- Fase 7: Odômetro / NumberFlow + Fase 8: Privacidade & Command Palette ---------- */
-.nf-d{display:inline-flex;align-items:flex-start;overflow:hidden;height:1.15em;line-height:1.15em;vertical-align:top;font-variant-numeric:tabular-nums}
-.nf-c{display:flex;flex-direction:column;transition:transform .78s cubic-bezier(.22,1,.36,1);will-change:transform}
-.nf-c i{font-style:normal;display:block;height:1.15em;line-height:1.15em;text-align:center}
+.nf-d{display:inline-flex;align-items:flex-start;overflow:hidden;height:1.15em;line-height:1.15em;vertical-align:baseline;font-variant-numeric:tabular-nums}
+.nf-c{display:flex;flex-direction:column;transition:transform 1.65s cubic-bezier(.16,1,.3,1);will-change:transform}
+.nf-n{display:block;height:1.15em;line-height:1.15em;text-align:center;font-style:normal;font-size:inherit;color:inherit;font-weight:inherit;margin:0;padding:0;vertical-align:baseline}
 .nf-flash{animation:nfPulse 2s ease-out}
-@keyframes nfPulse{0%{background:rgba(244,244,245,.14)}100%{background:transparent}}
+@keyframes nfPulse{0%{text-shadow:0 0 18px rgba(244,244,245,.45)}100%{text-shadow:none}}
 .nf-chip{display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;font-size:10.5px;font-weight:600;border-radius:4px;vertical-align:middle;animation:nfChip 2.4s ease forwards}
 .nf-chip.pos{background:rgba(134,227,174,.14);color:#86e3ae}
 .nf-chip.neg{background:rgba(241,154,154,.14);color:#f19a9a}

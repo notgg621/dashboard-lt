@@ -756,14 +756,14 @@ async function refresh(force){
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
-  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} setTimeout(() => { try { window.NF?.play?.(); } catch(_){} }, 450); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
 /* sincronização automática silenciosa em tempo real (a cada 60s e ao voltar para a aba) */
 function silentLiveSync(){
-  if (document.hidden || busy) return;
+  if (document.hidden || busy || window.NF?.isPlaying?.()) return;
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   if (!accs.length) return;
   if (Date.now() - (DATA?.at || 0) < 35e3) return;

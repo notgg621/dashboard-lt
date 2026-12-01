@@ -3,7 +3,7 @@
 (() => {
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const COST_RE = /gasto|investido|cpa|cpv|cpc|cpl|cpm|custo/i;
-  let armed = false, snap = new Map();
+  let armed = false, playingUntil = 0, snap = new Map();
 
   const parseNum = txt => {
     const s = String(txt || '').replace(/\s+/g, ' ').trim();
@@ -25,10 +25,9 @@
 
   const collect = () => {
     const out = new Map();
-    const root = document.querySelector('.sec-b.on');
-    if (!root) return out;
-    /* números do Resumo (widgets), Criativos, galeria e tabelas */
-    const sel = '.wg-body b, .wg-body .v, .wg-body td, .ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td';
+    const root = document.querySelector('.sec-b.on') || document.body;
+    /* números em todo o site: Resumo, Campanhas, Análise, Lançamentos, Conferência */
+    const sel = '.wg-body b, .wg-body .v, .wg-body td, .ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td, .tw td, .ua td';
     const seen = new Map();
     [...root.querySelectorAll(sel)].forEach(el => {
       if (el.querySelector('b, td, .v')) return;              /* só o elemento mais interno */
@@ -50,51 +49,61 @@
     const newDigits = newTxt.replace(/[^0-9]/g, '');
     if (!newDigits.length) return;
     const padOld = oldDigits.padStart(newDigits.length, '0').slice(-newDigits.length);
-    const chars = [...newTxt];
+    /* preserva <i>R$</i>, <em>−</em>, <small>, .sx — anima só os nós de texto com dígitos */
+    const textNodes = [];
+    const walk = node => {
+      for (const ch of [...node.childNodes]){
+        if (ch.nodeType === 3 && /\d/.test(ch.nodeValue)) textNodes.push(ch);
+        else if (ch.nodeType === 1) walk(ch);
+      }
+    };
+    walk(el);
+    if (!textNodes.length) return;
     let di = 0;
     const cols = [];
-    const frag = document.createDocumentFragment();
-    for (const ch of chars){
-      if (/\d/.test(ch)){
-        const to = +ch;
-        const from = +padOld[di++];
-        if (from === to){
-          const s = document.createElement('span');
-          s.textContent = ch;
-          frag.appendChild(s);
-          continue;
+    for (const tn of textNodes){
+      const frag = document.createDocumentFragment();
+      for (const ch of tn.nodeValue){
+        if (/\d/.test(ch)){
+          const to = +ch;
+          const from = +(padOld[di] ?? ch);
+          const dIdx = di++;
+          if (from === to){
+            frag.appendChild(document.createTextNode(ch));
+            continue;
+          }
+          const wrap = document.createElement('span');
+          wrap.className = 'nf-d';
+          const col = document.createElement('span');
+          col.className = 'nf-c';
+          for (let n = 0; n <= 9; n++){
+            const s = document.createElement('span');
+            s.className = 'nf-n';
+            s.textContent = String(n);
+            col.appendChild(s);
+          }
+          col.style.transform = `translate3d(0, -${from * 10}%, 0)`;
+          wrap.appendChild(col);
+          frag.appendChild(wrap);
+          cols.push([col, to, delay + Math.min(180, dIdx * 35)]);
+        } else {
+          frag.appendChild(document.createTextNode(ch));
         }
-        const wrap = document.createElement('span');
-        wrap.className = 'nf-d';
-        const col = document.createElement('span');
-        col.className = 'nf-c';
-        for (let n = 0; n <= 9; n++){
-          const s = document.createElement('i');
-          s.textContent = String(n);
-          col.appendChild(s);
-        }
-        col.style.transform = `translate3d(0, -${from * 10}%, 0)`;
-        wrap.appendChild(col);
-        frag.appendChild(wrap);
-        cols.push([col, to]);
-      } else {
-        const s = document.createElement('span');
-        s.textContent = ch;
-        frag.appendChild(s);
       }
+      tn.parentNode.replaceChild(frag, tn);
     }
     if (!cols.length) return;
-    el.textContent = '';
-    el.appendChild(frag);
     void el.offsetHeight;
     requestAnimationFrame(() => {
-      for (const [col, to] of cols){
-        col.style.transitionDelay = delay + 'ms';
+      for (const [col, to, dly] of cols){
+        col.style.transitionDelay = dly + 'ms';
         col.style.transform = `translate3d(0, -${to * 10}%, 0)`;
       }
     });
-    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 920 + delay);
+    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 2050 + delay);
   }
+
+  const lastDiff = new Map();
 
   function arm(){
     armed = true;
@@ -113,12 +122,28 @@
       const prev = snap.get(key);
       if (!prev) continue;
       const d = cur.val - prev.val;
-      if (Math.abs(d) < 1e-6) continue;
-      const delay = Math.min(340, changed * 28);
+      const realChange = Math.abs(d) >= 1e-6;
+      const cached = lastDiff.get(key);
+      let fromTxt = prev.txt, fromVal = prev.val;
+      if (realChange){
+        lastDiff.set(key, { txt: prev.txt, val: prev.val });
+      } else if (cached){
+        fromTxt = cached.txt;
+        fromVal = cached.val;
+      } else if (Math.abs(cur.val) >= 1e-6){
+        fromTxt = cur.txt.replace(/\d/g, '0');
+        fromVal = 0;
+      } else {
+        continue;
+      }
+      if (fromTxt === cur.txt) continue;
+      const delay = Math.min(280, changed * 28);
       changed++;
-      rollElement(cur.el, prev.txt, cur.txt, delay, cur.html);
+      playingUntil = Math.max(playingUntil, Date.now() + 2100 + delay);
+      rollElement(cur.el, fromTxt, cur.txt, delay, cur.html);
       cur.el.classList.add('nf-flash');
       setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
+      if (!realChange) continue;
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
@@ -131,7 +156,7 @@
       }
       const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
       if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
-        byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
+        byLbl.set(lbl.toLowerCase(), { label:lbl, from:fromTxt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
       }
     }
     const details = [...byLbl.values()].sort((a, b) => a.p - b.p);
@@ -168,6 +193,8 @@
   }
 
   window.NF = { arm, play };
+  window.NF.isArmed = () => armed;
+  window.NF.isPlaying = () => Date.now() < playingUntil;
 
   /* ---------- Modo Privacidade (Ctrl/Cmd+Shift+P) ---------- */
   function togglePrivacy(force){
