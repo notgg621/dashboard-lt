@@ -1140,7 +1140,25 @@ function wTargets(keys, kind){
     if (lv === 'set'){ const A = ADS[r.ids?.[0]]; return /^\d+$/.test(k) ? {id:k, name:r.name, cb:A?.ab || 0} : null; }
     const a = campOf(r); return a?.cid ? {id:a.cid, name:r.name, cb:a.cb} : null; }).filter(Boolean);
 }
+/* aplica direto (1 item, a pedido: sem janela de confirmação). O servidor valida tudo igual à prévia. */
+async function wApply(op, items, value){
+  const j = await metaW('POST', {op, items, value});
+  wLog(j); const done = j.results.filter(r => r.ok && !r.skip);
+  done.forEach(r => { for (const id in ADS){ const a = ADS[id];
+    if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (a.sid2 === r.id) a.sst = r.after; if (id === r.id) a.st = r.after; }
+    else { if (a.cid === r.id) a.cb = r.after; if (a.sid2 === r.id) a.ab = r.after; } } });
+  try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
+  LVV++; VIEW && render();
+  return j;
+}
 async function wRun(op, items, value, labelOf){
+  if (items.length === 1){
+    try { const j = await wApply(op, items, value), r = j.results[0] || {};
+      if (!r.ok) toast('Meta: ' + (r.error || 'não alterou'));
+      else if (op === 'budget' && !r.skip) toast(`Orçamento ${brl(toBRL(r.before))} → ${brl(toBRL(r.after))}`);
+    } catch(e){ toast('Meta: ' + e.message); VIEW && render(); }
+    return;
+  }
   let dry; try { dry = await metaW('POST', {op, items, value, dry:true}); } catch(e){ return toast('Meta: ' + e.message); }
   const okR = dry.results.filter(r => r.ok && !r.skip), bad = dry.results.filter(r => !r.ok), same = dry.results.filter(r => r.skip);
   const lines = okR.map(r => `<div class="wc-r"><span>${esc(r.name || r.id)}</span><b>${labelOf(r)}</b></div>`).join('')
@@ -1185,7 +1203,7 @@ function wBudgetAsk(keys, anchor){
 document.addEventListener('click', async e => {
   if (e.target.closest('#wPingB')){ const b = e.target.closest('#wPingB'); b.textContent = 'Testando…'; await wPing(); const el = document.getElementById('wSt');
     if (el) el.innerHTML = WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s)` : `<b>○ Não conectado</b> · ${esc(WR.err)}`; b.textContent = 'Testar conexão'; return; }
-  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
+  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.toggle('on'); s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
   const b = e.target.closest('[data-wbud]'); if (b){ e.stopPropagation(); return wBudgetAsk([b.dataset.wbud]); }
 }, true);
 

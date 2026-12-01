@@ -14,7 +14,7 @@ Dois agentes editam este repositório. Para nenhum apagar o trabalho do outro:
 
 ## Invariantes do produto
 - Dados do usuário (localStorage `painel-*`) nunca são apagados ou alterados por testes.
-- Meta e Leona: leitura. A única escrita é `api/meta.js` (liga/pausa e orçamento diário), sempre com prévia e confirmação; token só na Vercel.
+- Meta e Leona: leitura. A única escrita é `api/meta.js` (liga/pausa e orçamento diário), 1 item aplica direto no clique (a pedido, 30/11); em lote, prévia e confirmação; servidor valida limites sempre; token só na Vercel.
 - Nenhum segredo no código, no navegador do agente ou em commits.
 - Números só atualizam ao abrir e no botão Atualizar (sem auto-refresh).
 - Visual: preto/branco/cinza premium, verde/vermelho só para resultado, R$ em todo valor, Title Case, fonte Geist, ponteiro em círculo, sem laranja.
