@@ -1160,13 +1160,28 @@ async function wApply(op, items, value){
 }
 async function wRun(op, items, value, labelOf){
   if (items.length === 1){
+    const it = items[0], prev = [];
+    if (op === 'budget'){
+      for (const id in ADS){ const a = ADS[id];
+        if (a.cid === it.id){ prev.push([id,'cb',a.cb]); a.cb = it.cents; }
+        if (a.sid2 === it.id){ prev.push([id,'ab',a.ab]); a.ab = it.cents; }
+      }
+      LVV++; VIEW && render();
+    }
     try { const j = await wApply(op, items, value), r = j.results[0] || {};
-      const nm = r.name ? ` · ${r.name}` : '';
-      const okN = m => window.NT?.info ? NT.info(m, 'ok') : toast(m);
-      if (!r.ok) toast('Não alterou na Meta: ' + (r.error || 'erro desconhecido'));
-      else if (op === 'status') okN(`${r.after === 'ACTIVE' ? 'Ativada' : 'Pausada'} na Meta${nm}`);
-      else okN(r.skip ? `Orçamento já era ${brl(toBRL(r.after))}${nm}` : `Orçamento ${brl(toBRL(r.before))} → ${brl(toBRL(r.after))} na Meta${nm}`);
-    } catch(e){ toast('Meta: ' + e.message); VIEW && render(); }
+      const okN = (title, body) => window.NT?.push ? NT.push({k:'ok', title, body, sub:r.name || ''}) : toast(title);
+      if (!r.ok){
+        prev.forEach(([id,f,v]) => { if (ADS[id]) ADS[id][f] = v; });
+        if (prev.length){ LVV++; VIEW && render(); }
+        toast('Não alterou na Meta: ' + (r.error || 'erro'));
+      }
+      else if (op === 'status') okN(r.after === 'ACTIVE' ? 'Ativada na Meta' : 'Pausada na Meta', r.name || '');
+      else okN('Orçamento atualizado', r.skip ? `Já estava em ${brl(toBRL(r.after))}` : `${brl(toBRL(r.before))} → ${brl(toBRL(r.after))}`);
+    } catch(e){
+      prev.forEach(([id,f,v]) => { if (ADS[id]) ADS[id][f] = v; });
+      if (prev.length){ LVV++; VIEW && render(); }
+      toast('Meta: ' + e.message);
+    }
     return;
   }
   let dry; try { dry = await metaW('POST', {op, items, value, dry:true}); } catch(e){ return toast('Meta: ' + e.message); }
@@ -1202,7 +1217,7 @@ function wBudgetAsk(keys, anchor){
     ${t.length === 1 ? `<p class="wc-n">${esc(t[0].name)} · atual ${brl(cur)}</p>` : ''}
     <div class="wc-in"><span>R$</span><input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="10,00"></div>
     <p class="wc-n" id="wcU"></p>
-    <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="go">Revisar</button></div></div>`;
+    <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="go">${t.length === 1 ? 'Aplicar' : 'Revisar'}</button></div></div>`;
   m.classList.add('on');
   const inp = m.querySelector('#wcV'), upd = () => { const v = num(inp.value); m.querySelector('#wcU').textContent = v > 0 ? `≈ US$ ${(toUSDc(v) / 100).toFixed(2)} por dia na Meta (câmbio do dia + IOF)` : ''; };
   inp.addEventListener('input', upd); upd(); setTimeout(() => { inp.focus(); inp.select(); }, 60);

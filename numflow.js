@@ -113,9 +113,6 @@
       if (summary.length < 3 && cur.lbl) summary.push(`${cur.lbl}: ${chip.textContent}`);
     }
     snap.clear();
-    if (changed && summary.length && window.NT?.push){
-      window.NT.push({k:'info', title:'Valores atualizados', body:summary.join(' · '), plain:summary.join(' · ')});
-    }
   }
 
   window.NF = { arm, play };
