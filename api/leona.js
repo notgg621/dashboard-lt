@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Somente leitura (GET).' });
-  if (!rateOk(req, 60)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Muitas requisições. Tente em 1 minuto.' }); }
+  if (!rateOk(req, 150)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Muitas requisições. Tente em 1 minuto.' }); }
   try {
     let token = req.headers['x-leona-token'];
     if (process.env.LEONA_MCP_TOKEN) {
