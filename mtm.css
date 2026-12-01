@@ -12,8 +12,8 @@ html.th-graf{
   --pnbg:linear-gradient(180deg,rgba(22,22,24,.55),rgba(10,10,11,.55));
 }
 html.th-graf body{font-family:Geist,Inter,system-ui,-apple-system,Segoe UI,sans-serif!important;letter-spacing:-.006em}
-html.th-graf,html.th-graf body{background:#050506!important}
-html.th-graf body{background-image:none!important}
+html.th-graf{background:#050506!important}
+html.th-graf body{background:transparent!important;background-image:none!important}
 
 /* ---------- fundo: DarkVeil P&B + luzes MTM bem fracas ---------- */
 #veil{position:fixed;inset:0;z-index:-2;width:100vw;height:100vh;opacity:.16;pointer-events:none;filter:contrast(1.05)}
@@ -1287,16 +1287,75 @@ body.is-priv .kpi .v,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv 
 .rz-acts .wg-edit-btn{position:static!important;right:auto!important;top:auto!important}
 @media (max-width:820px){.rz-acts{position:static;margin:6px auto 0;justify-content:center}}
 
-/* ---------- Backgrounds 4K + Liquid / Blur / Degradê ---------- */
-#bgLayer{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden}
+/* ---------- Backgrounds 4K + Liquid / Blur / Degradê em todo o sistema ---------- */
+#bgLayer{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 #bgLayer .bg-solid,#bgLayer .bg-img,#bgLayer .bg-scrim{position:absolute;inset:0}
 #bgLayer .bg-img{background-size:cover;background-position:center;opacity:0;transform:scale(1.02);transition:opacity .55s var(--e),filter .35s var(--e),transform .35s var(--e)}
 #bgLayer .bg-img.on{opacity:1}
 #bgLayer[data-mode="blur"] .bg-img{filter:blur(18px);transform:scale(1.07)}
 #bgLayer[data-mode="liquid"] .bg-img{filter:blur(32px) saturate(185%) contrast(1.08);transform:scale(1.1)}
-#bgLayer .bg-scrim{background:radial-gradient(ellipse 100% 80% at 50% 20%,rgba(5,5,6,calc(var(--bg-dim,.58) * .65)) 0%,rgba(5,5,6,var(--bg-dim,.58)) 100%),linear-gradient(180deg,rgba(5,5,6,.28) 0%,rgba(5,5,6,.68) 100%)}
+#bgLayer .bg-scrim{background:radial-gradient(ellipse 100% 85% at 50% 25%,rgba(5,5,6,calc(var(--bg-dim,.64) * .88)) 0%,rgba(5,5,6,min(.98,calc(var(--bg-dim,.64) + .12))) 100%),linear-gradient(180deg,rgba(5,5,6,calc(var(--bg-dim,.64) * .72)) 0%,rgba(5,5,6,min(.98,calc(var(--bg-dim,.64) + .14))) 100%)}
 #bgLayer[data-mode="liquid"] .bg-scrim::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 25% 18%,rgba(255,255,255,.07),transparent 45%),radial-gradient(circle at 78% 72%,rgba(255,255,255,.045),transparent 50%);pointer-events:none}
-body.has-bg-photo #ambient{opacity:.25}
+body.has-bg-photo #ambient{opacity:.2}
+
+/* Liquid Glass / Blur / Degradê propagado para dock, menus, notificações, popups e abas */
+html.th-graf body[data-bg-mode="liquid"] .dk-p,
+html.th-graf body[data-bg-mode="liquid"] #offers,
+html.th-graf body[data-bg-mode="liquid"] #ntPanel,
+html.th-graf body[data-bg-mode="liquid"] #ntStack .nt,
+html.th-graf body[data-bg-mode="liquid"] .ntp-l .nt,
+html.th-graf body[data-bg-mode="liquid"] .wg-bar-ed,
+html.th-graf body[data-bg-mode="liquid"] .wg-lib,
+html.th-graf body[data-bg-mode="liquid"] .wg-pop,
+html.th-graf body[data-bg-mode="liquid"] .modal,
+html.th-graf body[data-bg-mode="liquid"] #crColsBox,
+html.th-graf body[data-bg-mode="liquid"] #tgPop{
+  background:linear-gradient(180deg,rgba(32,32,38,.56),rgba(16,16,20,.48))!important;
+  backdrop-filter:blur(36px) saturate(195%)!important;
+  -webkit-backdrop-filter:blur(36px) saturate(195%)!important;
+  border-color:rgba(255,255,255,.17)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 20px 50px rgba(0,0,0,.46)!important;
+}
+html.th-graf body[data-bg-mode="liquid"] .cr-table th.ck,
+html.th-graf body[data-bg-mode="liquid"] .cr-table td.ck,
+html.th-graf body[data-bg-mode="liquid"] .cr-table th.stc,
+html.th-graf body[data-bg-mode="liquid"] .cr-table td.stc,
+html.th-graf body[data-bg-mode="liquid"] .cr-table th.nm,
+html.th-graf body[data-bg-mode="liquid"] .cr-table td.nm,
+html.th-graf body[data-bg-mode="liquid"] .cr-bulk{
+  background:rgba(16,16,20,.72)!important;
+  backdrop-filter:blur(18px) saturate(160%);
+}
+html.th-graf body[data-bg-mode="blur"] .dk-p,
+html.th-graf body[data-bg-mode="blur"] #offers,
+html.th-graf body[data-bg-mode="blur"] #ntPanel,
+html.th-graf body[data-bg-mode="blur"] #ntStack .nt,
+html.th-graf body[data-bg-mode="blur"] .wg-bar-ed,
+html.th-graf body[data-bg-mode="blur"] .wg-lib,
+html.th-graf body[data-bg-mode="blur"] .wg-pop,
+html.th-graf body[data-bg-mode="blur"] .modal,
+html.th-graf body[data-bg-mode="blur"] #crColsBox,
+html.th-graf body[data-bg-mode="blur"] #tgPop{
+  background:rgba(18,18,22,.68)!important;
+  backdrop-filter:blur(24px) saturate(140%)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(140%)!important;
+  border-color:rgba(255,255,255,.11)!important;
+}
+html.th-graf body[data-bg-mode="grad"] .dk-p,
+html.th-graf body[data-bg-mode="grad"] #offers,
+html.th-graf body[data-bg-mode="grad"] #ntPanel,
+html.th-graf body[data-bg-mode="grad"] #ntStack .nt,
+html.th-graf body[data-bg-mode="grad"] .wg-bar-ed,
+html.th-graf body[data-bg-mode="grad"] .wg-lib,
+html.th-graf body[data-bg-mode="grad"] .wg-pop,
+html.th-graf body[data-bg-mode="grad"] .modal,
+html.th-graf body[data-bg-mode="grad"] #crColsBox,
+html.th-graf body[data-bg-mode="grad"] #tgPop{
+  background:rgba(12,12,15,.8)!important;
+  backdrop-filter:blur(18px)!important;
+  -webkit-backdrop-filter:blur(18px)!important;
+  border-color:rgba(255,255,255,.09)!important;
+}
 .bg-box{width:min(820px,94vw)!important;padding:22px 24px!important}
 .bg-ctrls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 0 16px;border-bottom:1px solid rgba(255,255,255,.07)}
 .bg-modes{display:flex;align-items:center;gap:10px}.bg-modes>span,.bg-dim>span{font-size:12px;color:rgba(255,255,255,.55)}

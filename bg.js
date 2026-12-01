@@ -31,7 +31,7 @@
     full: `https://images.unsplash.com/${slug}?w=2560&q=85&auto=format&fit=crop`
   }));
 
-  let st = { id:'grafite', mode:'liquid', dim:58 };
+  let st = { id:'grafite', mode:'liquid', dim:64 };
   try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(_) {} };
 
@@ -47,8 +47,10 @@
   function apply(){
     const s = SOLIDS.find(x => x.id === st.id);
     const p = PHOTOS.find(x => x.id === st.id);
-    layer.dataset.mode = st.mode || 'liquid';
-    scrimEl.style.setProperty('--bg-dim', (Math.max(20, Math.min(90, +st.dim || 58)) / 100).toFixed(2));
+    const mode = st.mode || 'liquid';
+    layer.dataset.mode = mode;
+    document.body.dataset.bgMode = mode;
+    scrimEl.style.setProperty('--bg-dim', (Math.max(20, Math.min(96, +st.dim || 64)) / 100).toFixed(2));
     if (s || !p){
       solidEl.style.background = (s || SOLIDS[0]).css;
       imgEl.classList.remove('on');
@@ -95,7 +97,7 @@
               <button type="button" data-bgm="liquid">Liquid (iPhone)</button>
             </div>
           </div>
-          <label class="bg-dim"><span>Escurecer</span><input type="range" id="bgDim" min="25" max="85" step="3" value="${st.dim}"><em id="bgDimV">${st.dim}%</em></label>
+          <label class="bg-dim"><span>Escurecer</span><input type="range" id="bgDim" min="20" max="96" step="2" value="${st.dim}"><em id="bgDimV">${st.dim}%</em></label>
         </div>
         <div class="bg-sec">Sólidos</div>
         <div class="bg-solids">${SOLIDS.map(s => `<button type="button" class="bg-sw" data-bgid="${s.id}" title="${s.name}"><i style="background:${s.css}"></i><span>${s.name}</span></button>`).join('')}</div>
