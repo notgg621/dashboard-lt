@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796129211">
-<link rel="stylesheet" href="mtm.css?v=1796129211">
+<link rel="stylesheet" href="criativos.css?v=1796138383">
+<link rel="stylesheet" href="mtm.css?v=1796138383">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -943,6 +943,13 @@ $('#form').onsubmit = e => {
       const other = S.offers.find(o => o.id !== offerId && (CRx.liveDay(o.id, date)?.rows || 0) > 0);
       if (other){ $('#fOffer').value = other.id; preview?.(); return toast(`${offerById(offerId)?.name || 'Essa oferta'} não tem conta Meta ligada e esse dia já é rastreado em ${other.name}. Troquei para ${other.name}: confira e salve de novo.`); }
     } }
+  /* dia já rastreado (Meta + Leona): o que passar do rastreado vira venda manual, que conta em vendas, ticket, CPA e conversão, sem anúncio */
+  { const lv = window.CR?.liveDay?.(offerId, date);
+    if (lv && window.CR?.addManual && fat > lv.fat + 0.009){
+      const diff = Math.round((fat - lv.fat) * 100) / 100, now = new Date(), today = date === new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+      const h = today ? String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') : '12:00';
+      if (window.CR.addManual(diff, date, h, 'Lançamento manual')) toast(`R$ ${diff.toFixed(2).replace('.', ',')} registrado como venda manual: conta em vendas, sem anúncio. Quando a venda real chegar, ela substitui sozinha.`);
+    } }
   if (editingId){
     S.entries = S.entries.filter(x=>x.id===editingId || !(x.offerId===offerId && x.date===date));
     const en = S.entries.find(x=>x.id===editingId); Object.assign(en,{offerId,date,inv,fat,savedAt:Date.now()});
@@ -1272,15 +1279,15 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796129211"></script>
-<script src="resumo.js?v=1796129211"></script>
-<script src="wg.js?v=1796129211"></script>
-<script src="mtmfx.js?v=1796129211"></script>
-<script src="notif.js?v=1796129211"></script>
-<script src="hero.js?v=1796129211"></script>
-<script src="bg.js?v=1796129211"></script>
-<script src="numflow.js?v=1796129211"></script>
-<script src="qa/audit.js?v=1796129211" defer></script>
+<script src="criativos.js?v=1796138383"></script>
+<script src="resumo.js?v=1796138383"></script>
+<script src="wg.js?v=1796138383"></script>
+<script src="mtmfx.js?v=1796138383"></script>
+<script src="notif.js?v=1796138383"></script>
+<script src="hero.js?v=1796138383"></script>
+<script src="bg.js?v=1796138383"></script>
+<script src="numflow.js?v=1796138383"></script>
+<script src="qa/audit.js?v=1796138383" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>

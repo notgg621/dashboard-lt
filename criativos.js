@@ -82,8 +82,37 @@ const saveC = () => { LVV++; jset(CK, C); };
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
-const MAN_DEL = new Set(); /* vendas manuais apagadas nesta aba */
+/* vendas manuais apagadas ou conciliadas: lembradas entre abas para nunca voltarem */
+const MDK = 'painel-man-del-v1', MCK = 'painel-man-conc-v1';
+const MAN_DEL = new Set(jget(MDK) || []);
+const manDel = id => { MAN_DEL.add(id); try { jset(MDK, [...MAN_DEL].slice(-500)); } catch(_){} };
+/* conciliação: quando a venda verdadeira chega (Leona), a manual equivalente sai sozinha.
+   Regra: mesmo valor (±R$ 0,01), até 12 h de diferença, e, se a manual tiver nome, o primeiro nome precisa bater. */
+function reconcile(){
+  const firstName = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0] || '';
+  const used = new Set(Object.values(SALES).filter(x => x.o === 'manual' && x.rec).map(x => x.rec));
+  const api = Object.values(SALES).filter(x => x.o !== 'manual');
+  const done = [];
+  for (const m of Object.values(SALES)){
+    if (m.o !== 'manual') continue;
+    const fm = m.nm && !/^(venda manual|lançamento manual)/i.test(m.nm) ? firstName(m.nm) : '';
+    const tm = Date.parse(m.at);
+    if (!m.ex && !fm) continue; /* manual antiga sem nome: sem como saber qual é a real */
+    const ex = new Set(m.ex || []);
+    const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - tm) <= 12 * 3600e3 && (!fm || firstName(a.nm) === fm))
+      .sort((a, b) => Math.abs(Date.parse(a.at) - tm) - Math.abs(Date.parse(b.at) - tm))[0];
+    if (!cand) continue;
+    used.add(cand.id); done.push({at:Date.now(), man:m.id, v:m.v, mn:m.nm || '', api:cand.id, an:cand.nm || '', d:m.d});
+    manDel(m.id); delete SALES[m.id];
+  }
+  if (done.length){
+    try { jset(MCK, [...done, ...(jget(MCK) || [])].slice(0, 100)); } catch(_){}
+    setTimeout(() => done.forEach(c => (window.NT?.info ? NT.info(`Venda manual de ${M(c.v)} conciliada com a venda real${c.an ? ' de ' + c.an.split(' ')[0] : ''}`, 'ok') : toast('Venda manual conciliada'))), 0);
+  }
+  return done.length;
+}
 function saveSales(){
+  reconcile();
   /* outra aba pode ter registrado venda manual: nunca sobrescrever com a cópia velha desta aba */
   try { const st = jget(VK) || {}; for (const id in st) if (id.startsWith('manual-') && !SALES[id] && !MAN_DEL.has(id)) SALES[id] = st[id]; } catch(_){}
   if (jset(VK, SALES)) return;
@@ -1640,7 +1669,7 @@ document.addEventListener('click', e => {
   }
   const del = e.target.closest('[data-mandel]');
   if (del){ const s = SALES[del.dataset.mandel]; if (!s || s.o !== 'manual') return; if (!confirm(`Remover a venda manual de ${M(s.v)}?`)) return;
-    MAN_DEL.add(del.dataset.mandel); delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
+    manDel(del.dataset.mandel); delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
 });
 function renderUn(){
   const U = [...VIEW.un].sort((a,b)=>a.at<b.at?1:-1), MAN = [...VIEW.man].sort((a,b)=>a.at<b.at?1:-1);
@@ -2403,6 +2432,7 @@ function addManual(v, d, h, n){
   const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
   const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:n || 'Venda manual', product_name:'', source:'manual'}, 'manual');
   if (!s) return null;
+  s.ex = Object.values(SALES).filter(x => x.o !== 'manual' && Math.abs(Date.parse(x.at) - Date.parse(s.at)) <= 12 * 3600e3).map(x => x.id); /* vendas reais que já existiam: nunca conciliam com esta */
   SALES[s.id] = s; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
   return s;
 }
@@ -2432,7 +2462,7 @@ function quickSale(){
     const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
     if (e.target.closest('#qsOk')) return go();
     const del = e.target.closest('[data-qsdel]');
-    if (del){ MAN_DEL.add(del.dataset.qsdel); delete SALES[del.dataset.qsdel]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} $q('#qsL').innerHTML = list(); }
+    if (del){ manDel(del.dataset.qsdel); delete SALES[del.dataset.qsdel]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} $q('#qsL').innerHTML = list(); }
   });
   el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
   setTimeout(() => $q('#qsV').focus(), 30);
@@ -2442,7 +2472,7 @@ addEventListener('keydown', e => {
 });
 
 window.CR = {
-  quickSale,
+  quickSale, addManual, reconcile,
   /* marca (só no painel) as campanhas que gastaram nas datas dadas: todas = "Testando"; as pausadas também = "Religar" */
   tagByDays(days){
     const cids = {};
