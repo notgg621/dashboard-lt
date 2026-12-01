@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1796091838">
-<link rel="stylesheet" href="mtm.css?v=1796091838">
+<link rel="stylesheet" href="criativos.css?v=1796091839">
+<link rel="stylesheet" href="mtm.css?v=1796091839">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -707,8 +707,10 @@ function renderRsDays(days){
 
 function renderMain(){
   const r = range(S.ui.period), list = scopedLive(), cur = inRange(list,r);
-  const a = agg(cur), p = r.prev ? agg(inRange(list,r.prev)) : null;
-  const hasPrev = p && inRange(list,r.prev).length>0;
+  const t = today(), isToday = r.start === t && r.end === t;
+  const st = isToday ? window.CR?.sameTimePrev?.(S.ui.offer) : null;
+  const a = agg(cur), p = st ? (st.loading ? null : st.pa) : (r.prev ? agg(inRange(list,r.prev)) : null);
+  const hasPrev = st ? !st.loading : (p && inRange(list,r.prev).length>0);
 
   const K = [
     ['Lucro', a.l, 'm', sign(a.l), hasPrev?delta(a.l,p.l,money):delta(0,null), `hero ${a.l>0?'is-pos':a.l<0?'is-neg':''}`],
@@ -728,7 +730,7 @@ function renderMain(){
   const days = byDay(cur).sort((a,b)=>a.date<b.date?-1:1);
   const nd = days.length, posD = days.filter(d=>d.l>0).length;
   const best = days.reduce((m,d)=>!m||d.l>m.l?d:m,null), worst = days.reduce((m,d)=>!m||d.l<m.l?d:m,null);
-  const t = today(), td = parseISO(t);
+  const td = parseISO(t);
   const mStart = iso(new Date(td.getFullYear(),td.getMonth(),1));
   const mDays = byDay(inRange(list,{start:mStart,end:t}));
   const mL = mDays.reduce((s,d)=>s+d.l,0), dim = new Date(td.getFullYear(),td.getMonth()+1,0).getDate();
@@ -1267,15 +1269,15 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="criativos.js?v=1796091838"></script>
-<script src="resumo.js?v=1796091838"></script>
-<script src="wg.js?v=1796091838"></script>
-<script src="mtmfx.js?v=1796091838"></script>
-<script src="notif.js?v=1796091838"></script>
-<script src="hero.js?v=1796091838"></script>
-<script src="bg.js?v=1796091838"></script>
-<script src="numflow.js?v=1796091838"></script>
-<script src="qa/audit.js?v=1796091838" defer></script>
+<script src="criativos.js?v=1796091839"></script>
+<script src="resumo.js?v=1796091839"></script>
+<script src="wg.js?v=1796091839"></script>
+<script src="mtmfx.js?v=1796091839"></script>
+<script src="notif.js?v=1796091839"></script>
+<script src="hero.js?v=1796091839"></script>
+<script src="bg.js?v=1796091839"></script>
+<script src="numflow.js?v=1796091839"></script>
+<script src="qa/audit.js?v=1796091839" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>

@@ -55,16 +55,24 @@
   /* ---------- camada de dados ---------- */
   function buildD(per){
     const P = per || S.ui.period, r = range(P), list = scopedLive(), cur = inRange(list, r), a = agg(cur);
-    const pl = r.prev ? inRange(list, r.prev) : [], pa = pl.length ? agg(pl) : null;
-    const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
+    const t = today(), isToday = r.start === t && r.end === t;
     const CRx = window.CR, ck = CRx?.ck?.(r) || null, cov = CRx?.cov?.() || {leads:'9999', meta:'9999'};
+    const st = isToday ? CRx?.sameTimePrev?.(S.ui.offer) : null;
+    let pa = null;
+    if (st){ pa = st.loading ? null : st.pa; }
+    else { const pl = r.prev ? inRange(list, r.prev) : []; pa = pl.length ? agg(pl) : null; }
+    const days = byDay(cur).sort((x, y) => x.date < y.date ? -1 : 1);
     /* X1 e tráfego calculados na hora para o período pedido (não espera a busca da Meta) */
     let X = CRx?.x1For?.(r.start, r.end) || null;
-    if (X && r.prev && !per){ const pb = r.prev.start >= cov.leads ? CRx.x1For(r.prev.start, r.prev.end) : null; X = {...X, B:pb ? pb.A : null, Tb:r.prev.start >= cov.meta && pb ? pb.Ta : null}; }
-    const t = today(), m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+    if (X && r.prev && !per){
+      if (st){ X = {...X, B: st.loading ? null : st.B, Tb: st.loading ? null : st.Tb}; }
+      else { const pb = r.prev.start >= cov.leads ? CRx.x1For(r.prev.start, r.prev.end) : null; X = {...X, B:pb ? pb.A : null, Tb:r.prev.start >= cov.meta && pb ? pb.Ta : null}; }
+    }
+    const m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
     const off = S.ui.offer === 'all' ? null : S.offers.find(o => o.id === S.ui.offer);
     return {
       r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta && X.Ta.im ? X.Ta : null, Tb:X?.Tb && X.Tb.im ? X.Tb : null, cpcL:X?.cpcL ?? null,
+      prevLabel: st && !st.loading ? st.label : 'Período Anterior',
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
       proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
       per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
@@ -76,9 +84,9 @@
   const SER = k => D => D.days.map(d => d[k]);
   const M = {
     lucro:{l:'Lucro', ic:'coin', g:'Resultado', f:'m', v:D => D.a.l, p:D => D.pa?.l, s:SER('l'), tone:D => D.a.l >= 0 ? 'pos' : 'neg', cls:D => sg(D.a.l),
-      tip:D => [['coin', 'Faturamento', fM(D.a.fat)], ['coin', 'Investido', fM(D.a.inv)], ['pct', 'Margem', D.a.fat ? fP(D.a.mg) : '—', D.a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', D.nd ? `${D.pos} de ${D.nd}` : '—'], D.pa && ['clock', 'Período Anterior', fM(D.pa.l)]]},
-    fat:{l:'Faturamento', ic:'cart', g:'Resultado', f:'m', v:D => D.a.fat, p:D => D.pa?.fat, s:SER('fat'), tip:D => [['cart', 'Média por Dia', fM(D.nd ? D.a.fat / D.nd : null)], D.pa && ['clock', 'Período Anterior', fM(D.pa.fat)]]},
-    inv:{l:'Investido', ic:'coin', g:'Resultado', f:'m', v:D => D.a.inv, p:D => D.pa?.inv, good:'down', s:SER('inv'), tip:D => [['coin', 'Média por Dia', fM(D.nd ? D.a.inv / D.nd : null)], ['pct', 'Do Faturamento', D.a.fat ? fP(D.a.inv / D.a.fat) : '—'], D.pa && ['clock', 'Período Anterior', fM(D.pa.inv)]]},
+      tip:D => [['coin', 'Faturamento', fM(D.a.fat)], ['coin', 'Investido', fM(D.a.inv)], ['pct', 'Margem', D.a.fat ? fP(D.a.mg) : '—', D.a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', D.nd ? `${D.pos} de ${D.nd}` : '—'], D.pa && ['clock', D.prevLabel, fM(D.pa.l)]]},
+    fat:{l:'Faturamento', ic:'cart', g:'Resultado', f:'m', v:D => D.a.fat, p:D => D.pa?.fat, s:SER('fat'), tip:D => [['cart', 'Média por Dia', fM(D.nd ? D.a.fat / D.nd : null)], D.pa && ['clock', D.prevLabel, fM(D.pa.fat)]]},
+    inv:{l:'Investido', ic:'coin', g:'Resultado', f:'m', v:D => D.a.inv, p:D => D.pa?.inv, good:'down', s:SER('inv'), tip:D => [['coin', 'Média por Dia', fM(D.nd ? D.a.inv / D.nd : null)], ['pct', 'Do Faturamento', D.a.fat ? fP(D.a.inv / D.a.fat) : '—'], D.pa && ['clock', D.prevLabel, fM(D.pa.inv)]]},
     roi:{l:'ROI', ic:'bolt', g:'Resultado', f:'x', v:D => D.a.inv ? D.a.roi : null, p:D => D.pa?.roi, s:SER('roi'), tone:D => D.a.roi >= 1 ? 'pos' : 'neg', cls:D => D.a.inv ? (D.a.roi >= 1 ? '' : 'neg') : '',
       tip:D => [['bolt', 'Agora', fX(D.a.roi), D.a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fM(D.a.fat - D.a.inv), D.a.fat >= D.a.inv ? 'pos' : 'neg']]},
     margem:{l:'Margem', ic:'pct', g:'Resultado', f:'p', v:D => D.a.fat ? D.a.mg : null, p:D => D.pa?.mg, cls:D => sg(D.a.mg), tip:D => [['coin', 'Lucro', fM(D.a.l)], ['cart', 'Faturamento', fM(D.a.fat)]], note:'Lucro ÷ Faturamento.'},
@@ -88,7 +96,7 @@
     dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
     melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.best?.l, cls:D => sg(D.best?.l), sub:D => D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
     pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.worst?.l, cls:D => sg(D.worst?.l), sub:D => D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
-    leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', 'Período Anterior', fN(D.B.L)]]},
+    leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', D.prevLabel, fN(D.B.L)]]},
     conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Clique → Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : '—']]},
     cpl:{l:'Custo por Lead', ic:'coin', g:'X1 WhatsApp', f:'m', v:D => D.A?.cpl, p:D => D.B?.cpl, good:'down', tip:D => [['coin', 'Agora', fM(D.A?.cpl)], D.A?.tk && ['target', 'Máximo no Empate', fM(D.A.tk * (D.A.conv || 0))]], note:'Ticket × Conversão = quanto o lead pode custar sem prejuízo.'},
     cpconv:{l:'Custo por Conversa', ic:'chat', g:'X1 WhatsApp', f:'m', v:D => D.T?.cpc, p:D => D.Tb?.cpc, good:'down', tip:D => [['coin', 'Gasto', fM(D.T?.sp)], ['chat', 'Conversas', fN(D.T?.cv)]]},

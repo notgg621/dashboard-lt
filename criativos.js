@@ -93,11 +93,11 @@ const MEM = jget(SS, sessionStorage) || {};   // {key: {at, ...payload}}
 const saveMem = () => { if (!jset(SS, MEM, sessionStorage)) { for (const k in MEM) delete MEM[k]; } };
 
 /* ---------- datas no fuso America/Sao_Paulo ---------- */
-const _fd = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', hourCycle:'h23', weekday:'short'});
+const _fd = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23', weekday:'short'});
 const _WD = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function tzParts(d){
   const p = {}; _fd.formatToParts(d).forEach(x => p[x.type] = x.value);
-  return {date:`${p.year}-${p.month}-${p.day}`, hour:(+p.hour)%24, wd:_WD.indexOf(p.weekday)};
+  return {date:`${p.year}-${p.month}-${p.day}`, hour:(+p.hour)%24, min:(+p.minute)%60, wd:_WD.indexOf(p.weekday)};
 }
 const tToday = () => tzParts(new Date()).date;
 const WDN = ['dom','seg','ter','qua','qui','sex','sáb'];
@@ -448,7 +448,7 @@ function normSale(x, origin){
   const v = +x.amount || 0; if (!(v > 0)) return null;
   const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
   const p = tzParts(dt);
-  return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, w:p.wd, src:x.source||'',
+  return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, m:p.min, w:p.wd, src:x.source||'',
     sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api'};
 }
 const SDK = 'painel-criativos-sdone-v1';
@@ -2255,27 +2255,34 @@ async function autoFor(date, offerId){
 }
 
 
-/* ---------- visão por hora (Hoje / Ontem): gasto Meta por hora + vendas Leona por hora ---------- */
+/* ---------- visão por hora (Hoje / Ontem): gasto + tráfego Meta por hora + vendas Leona por hora ---------- */
 async function hourly(date, offerId){
   const isAll = !offerId || offerId === 'all';
   const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
   if (!isAll && !off) return null;
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && (isAll || sameOffer(accOffer(a), off.name)));
   const isPanel = isAll || sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
-  const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0);
+  const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0), im = Array(24).fill(0), cl = Array(24).fill(0), cv = Array(24).fill(0);
   let ok = true;
   for (const a of accs){
-    const act = actId(a), key = `hr|${act}|${date}`, h = MEM[key];
+    const act = actId(a), key = `hr2|${act}|${date}`, h = MEM[key];
     let rows = h && (date < t || Date.now() - h.at < 5*60e3) ? h.rows : null;
     if (!rows){
       try {
         const list = await gall(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:date, until:date}),
-          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
-        rows = list.map(x => ({h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0, sp: +x.spend || 0, cur: x.account_currency || 'USD'}));
+          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,impressions,inline_link_clicks,actions,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
+        rows = list.map(x => ({
+          h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0,
+          sp: +x.spend || 0, im: +x.impressions || 0, cl: +x.inline_link_clicks || 0,
+          cv: av(x.actions, CONV), cur: x.account_currency || 'USD'
+        }));
         MEM[key] = {at: Date.now(), rows}; saveMem();
       } catch(e){ ok = false; rows = h ? h.rows : []; }
     }
-    for (const x of rows) inv[x.h] += x.cur === 'BRL' ? x.sp : x.sp * rateFor(date) * iof;
+    for (const x of rows){
+      inv[x.h] += x.cur === 'BRL' ? x.sp : x.sp * rateFor(date) * iof;
+      im[x.h] += x.im || 0; cl[x.h] += x.cl || 0; cv[x.h] += x.cv || 0;
+    }
   }
   const accIds = new Set(accs.map(a => a.id));
   for (const sl of Object.values(SALES)){
@@ -2283,7 +2290,7 @@ async function hourly(date, offerId){
     const at = attrib(sl), acc = at && at.acc;
     if (acc ? accIds.has(acc) : isPanel){ fat[sl.h] += sl.v; n[sl.h]++; }
   }
-  return {inv, fat, n, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
+  return {inv, fat, n, im, cl, cv, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
 
 /* ---------- leads novos (contatos da Leona) ---------- */
@@ -2301,7 +2308,7 @@ function addLeads(list){
   for (const l of list || []){
     if (!l.c) continue;
     const p = tzParts(new Date(l.c));
-    NL.by[l.id] = {d:p.date, h:p.hour, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
+    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
     if (!(l.id <= (NL.max || 0))) allKnown = false;
     NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
     if (!oldest || p.date < oldest) oldest = p.date;
@@ -2465,6 +2472,62 @@ window.CR = {
     }
     const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
+  },
+  sameTimePrev(offerId){
+    const isAll = !offerId || offerId === 'all';
+    const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
+    if (!isAll && !off) return null;
+    const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && (isAll || sameOffer(accOffer(a), off.name)));
+    if (!accs.length) return null;
+    const now = tzParts(new Date()), nowH = now.hour, nowM = now.min, nowMin = nowH * 60 + nowM;
+    const prev = addDays(now.date, -1), iof = iofF(), rate = rateFor(prev);
+    const missing = accs.some(a => !MEM[`hr2|${actId(a)}|${prev}`]);
+    if (missing){
+      const fk = `${prev}|${offerId || 'all'}`;
+      if (!window._stTried) window._stTried = new Set();
+      if (!window._stTried.has(fk)){
+        window._stTried.add(fk);
+        hourly(prev, offerId).then(() => window.renderMain?.()).catch(() => {});
+      }
+      return {loading:true};
+    }
+    const frac = Math.max(1, nowM + 1) / 60;
+    let sp = 0, im = 0, cl = 0, cv = 0;
+    for (const a of accs){
+      const rows = MEM[`hr2|${actId(a)}|${prev}`]?.rows || [];
+      for (const x of rows){
+        if (x.h > nowH) continue;
+        const w = x.h < nowH ? 1 : frac;
+        sp += (x.cur === 'BRL' ? x.sp : x.sp * rate * iof) * w;
+        im += (x.im || 0) * w; cl += (x.cl || 0) * w; cv += (x.cv || 0) * w;
+      }
+    }
+    im = Math.round(im); cl = Math.round(cl); cv = Math.round(cv);
+    const accIds = new Set(accs.map(a => a.id)), isPanel = isAll || sameOffer(off.name, C.offer.panelName);
+    let fat = 0, sv = 0;
+    for (const sl of Object.values(SALES)){
+      if (sl.d !== prev || C.excludedProducts.includes(sl.pr)) continue;
+      const at = attrib(sl), acc = at && at.acc;
+      if (!(acc ? accIds.has(acc) : isPanel)) continue;
+      const sm = sl.m != null ? sl.h * 60 + sl.m : (sl.at ? (() => { const p = tzParts(new Date(sl.at)); return p.hour * 60 + p.min; })() : sl.h * 60);
+      if (sm <= nowMin){ fat += sl.v; sv++; }
+    }
+    let L = 0;
+    for (const l of Object.values(NL.by)){
+      if (l.d !== prev) continue;
+      if (l.m != null){ if (l.h * 60 + l.m <= nowMin) L++; }
+      else if (l.h < nowH) L++;
+      else if (l.h === nowH) L += frac;
+    }
+    L = Math.round(L);
+    const lu = fat - sp, roi = sp ? fat / sp : 0, mg = fat ? lu / fat : 0;
+    const label = `Ontem até ${String(nowH).padStart(2,'0')}:${String(nowM).padStart(2,'0')}`;
+    return {
+      loading:false, label,
+      pa:{inv:sp, fat, l:lu, roi, mg},
+      B:{L, S:sv, fat, sp, cpl:L ? sp / L : null, conv:L ? sv / L : null, tk:sv ? fat / sv : null, cac:sv ? sp / sv : null, roas:sp ? fat / sp : null},
+      Tb:{sp, im, cl, cv, cpm:im ? sp / im * 1000 : null, ctr:im ? cl / im : null, cpc:cv ? sp / cv : null}
+    };
   },
   salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
   async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
