@@ -37,5 +37,6 @@ window.NF = { arm, play }|numflow.js|Animação dos números que mudaram ao Atua
 async function wApply|criativos.js|Liga/pausa e orçamento de 1 item direto no clique, sem confirmação (a pedido)
 LVV++|criativos.js|Tabela atualiza na hora após editar status/orçamento/tags
 function decide(o)|criativos.js|Recomendação discreta (escalar/observar/cortar...) ao lado de cada campanha/conjunto/anúncio
+ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

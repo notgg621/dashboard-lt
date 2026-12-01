@@ -23,6 +23,7 @@
     err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
   };
   const IC_SLIDERS = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>';
+  const IC_TRASH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
   const IC_PLAY = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M7 5.5v13l11-6.5z"/></svg>';
 
   /* ---------- interface ---------- */
@@ -46,6 +47,7 @@
     const nTot = st.list.length;
     const volPct = Math.round((st.vol ?? 0.85) * 100);
     panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · histórico fixo` : 'Tudo em dia'}</small></div><div class="ntp-act">
+        ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
         <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
@@ -57,12 +59,33 @@
       </div></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n, false)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes ficam registrados aqui.</p>'}</div>`;
   }
+  function confirmClear(){
+    let ov = document.getElementById('ntConfirm');
+    if (!ov){
+      ov = document.createElement('div'); ov.id = 'ntConfirm'; ov.className = 'ov';
+      ov.innerHTML = `<div class="card modal nt-cf" role="dialog" aria-modal="true" aria-label="Limpar notificações">
+        <h4>Limpar notificações?</h4>
+        <p id="ntCfTxt"></p>
+        <div class="nt-cf-a"><button type="button" class="btn ghost" data-ntc="no">Cancelar</button><button type="button" class="btn" data-ntc="yes">Limpar tudo</button></div>
+      </div>`;
+      document.body.appendChild(ov);
+      ov.addEventListener('mousedown', e => { if (e.target === ov) ov.classList.remove('on'); });
+      ov.addEventListener('click', e => {
+        const b = e.target.closest('[data-ntc]'); if (!b) return;
+        ov.classList.remove('on');
+        if (b.dataset.ntc === 'yes'){ st.list = []; st.seen = {}; save(); syncBell(); renderPanel(); }
+      });
+    }
+    ov.querySelector('#ntCfTxt').textContent = `Remover ${st.list.length} registro${st.list.length > 1 ? 's' : ''} do histórico.`;
+    ov.classList.add('on');
+  }
   bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); if (on) optsOpen = false; panel.classList.toggle('on', on); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
-  document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target)) panel.classList.remove('on'); });
-  addEventListener('keydown', e => { if (e.key === 'Escape') panel.classList.remove('on'); });
+  document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target) && !e.target.closest('#ntConfirm')) panel.classList.remove('on'); });
+  addEventListener('keydown', e => { if (e.key === 'Escape'){ document.getElementById('ntConfirm')?.classList.remove('on'); panel.classList.remove('on'); } });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
+    if (a === 'clear'){ confirmClear(); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
     const c = e.target.closest('.nt'); if (c){ const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }

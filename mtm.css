@@ -645,9 +645,14 @@ html.th-graf #veil{height:calc(100vh / var(--z,1))!important;width:calc(100vw / 
 .sw i{position:relative;width:30px;height:18px;border-radius:999px;background:rgba(255,255,255,.12);transition:background .25s var(--e);flex:none}
 .sw i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);transition:transform .25s var(--e)}
 .sw input:checked+i{background:#f4f4f5}.sw input:checked+i::after{transform:translateX(12px);background:#0a0a0a}
-.ntp-l{gap:6px!important}
-.ntp-l h4{font-size:11px!important;letter-spacing:0!important;text-transform:none!important;color:var(--ter);margin:8px 4px 2px!important}
-.ntp-l .nt{background:rgba(255,255,255,.04)!important;box-shadow:none!important;border-color:rgba(255,255,255,.06)!important}
+.ntp-l{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent;display:flex;flex-direction:column;gap:8px!important;margin:0 -6px;padding:4px 6px 18px}
+.ntp-l h4{font-size:11px!important;letter-spacing:0!important;text-transform:none!important;color:var(--ter);margin:8px 4px 2px!important;flex:none}
+.ntp-l .nt{flex:none!important;min-height:58px!important;background:rgba(255,255,255,.04)!important;box-shadow:none!important;border-color:rgba(255,255,255,.06)!important}
+.ntp-act .ntp-clr:hover{color:#f19a9a!important;background:rgba(241,154,154,.1)!important}
+.nt-cf{width:min(360px,90vw)!important;padding:22px!important;border-radius:16px!important;background:#131316!important;border:1px solid rgba(255,255,255,.1)!important}
+.nt-cf h4{margin:0 0 6px;font-size:16px;font-weight:600;color:#fff}
+.nt-cf p{margin:0 0 18px;font-size:13px;color:rgba(255,255,255,.58);line-height:1.45}
+.nt-cf-a{display:flex;justify-content:flex-end;gap:8px}
 .ntp-l .nt.un::after{right:10px!important;bottom:auto!important;top:50%!important;margin-top:-3px;width:6px!important;height:6px!important;background:#f4f4f5!important}
 .ntp-l .nt.un .nt-r1{padding-right:12px}
 
