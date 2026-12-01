@@ -789,7 +789,7 @@ async function refresh(force){
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
-  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }

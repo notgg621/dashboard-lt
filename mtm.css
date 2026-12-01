@@ -1498,3 +1498,16 @@ html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)
 .qs-v:focus-within{border-color:rgba(255,255,255,.22)}
 .qs-c{grid-template-columns:repeat(3,1fr)}
 .qs-m{grid-template-columns:1fr 1fr 1fr}
+
+/* Cartão de Anúncios */
+.cd-v{display:flex;flex-direction:column;gap:2px;margin:6px 0 10px}
+.cd-v b{font-size:30px;font-weight:700;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}
+.cd-v.neg b{color:var(--neg,#f87171)}
+.cd-v span{font-size:12px;color:rgba(255,255,255,.5)}
+.cd-r{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06);color:rgba(255,255,255,.6)}
+.cd-r b{color:#fff;font-weight:600;font-variant-numeric:tabular-nums}.cd-r b.neg{color:var(--neg,#f87171)}
+.cd-hint{font-size:12.5px;color:rgba(255,255,255,.55);line-height:1.5;margin:6px 0 10px}
+.cd-f{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:10px}
+.cd-f input{all:unset;box-sizing:border-box;min-width:0;padding:7px 10px;border-radius:10px;font-size:12.5px;color:#fff;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.cd-f button{all:unset;cursor:pointer;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;color:rgba(255,255,255,.85);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);white-space:nowrap}
+.cd-f button:hover{background:rgba(255,255,255,.12);color:#fff}

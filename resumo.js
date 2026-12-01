@@ -192,6 +192,28 @@
       return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 
+  /* Cartão de Anúncios: saldo estimado (cartao.js) */
+  W.cartao = (el) => {
+    const C = window.CARD; if (!C){ el.innerHTML = head('Cartão de Anúncios', 'Carregando…'); return; }
+    const s = C.state(), us = v => v == null ? '—' : 'US$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+    const form = `<div class="cd-f"><input class="cd-in" inputmode="decimal" placeholder="US$ 0,00"><button data-cardact="rec">+ Recarga</button><button data-cardact="saldo">Ajustar Saldo</button></div>`;
+    if (!s.configurado){ el.innerHTML = head('Cartão de Anúncios', 'Configurar') + `<p class="cd-hint">Informe o saldo atual do cartão uma vez. Depois o painel desconta as cobranças reais da Meta sozinho.</p>` + form; return; }
+    const brl = s.fx && s.livre != null ? ` · ≈ ${fM(s.livre * s.fx)}` : '';
+    el.innerHTML = head('Cartão de Anúncios', s.err ? 'Sem conexão com a Meta' : 'Estimado') + `
+      <div class="cd-v ${s.baixo ? 'neg' : ''}"><b>${us(s.livre)}</b><span>disponível${brl}</span></div>
+      <div class="cd-r"><span>Dura no ritmo atual</span><b class="${s.baixo ? 'neg' : ''}">${s.duracao == null ? '—' : '~' + s.duracao.toFixed(1).replace('.', ',') + ' dia(s)'}</b></div>
+      <div class="cd-r"><span>A cobrar na Meta</span><b>${us(s.pend)}</b></div>
+      <div class="cd-r"><span>Ritmo de cobrança</span><b>${s.ritmo ? us(s.ritmo) + '/dia' : '—'}</b></div>` + form;
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-cardact]'); if (!b || !window.CARD) return;
+    const inp = b.closest('.wg-body, .wgi, body').querySelector('.cd-in'), v = inp?.value;
+    const ok = b.dataset.cardact === 'rec' ? CARD.addRecarga(v) : CARD.setSaldo(v);
+    const say = m => window.NT?.info ? NT.info(m, ok ? 'ok' : 'info') : window.toast?.(m);
+    say(ok ? (b.dataset.cardact === 'rec' ? 'Recarga registrada no cartão' : 'Saldo do cartão ajustado') : 'Digite o valor em US$');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList?.contains('cd-in')) e.target.parentElement.querySelector('[data-cardact="rec"]').click(); });
+
   W.dinheiro = (el, D) => {
     const mx = D.ck?.mix; if (!mx){ el.innerHTML = head('Para Onde Foi o Dinheiro', 'Carregando…'); return; }
     const tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
@@ -280,6 +302,7 @@
     semana:{n:'Vendas por Dia da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
     funil:{n:'Funil', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
     estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
+    cartao:{n:'Cartão de Anúncios', ic:'coin', g:'Operação', sizes:[[3, 4], [6, 3], [3, 5]], render:W.cartao, uniq:true},
     dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
     hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
     criativos:{n:'Ranking de Criativos', ic:'list', g:'Criativos', sizes:[[3, 5], [3, 6], [6, 5], [6, 6]], render:W.criativos},
