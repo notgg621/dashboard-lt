@@ -86,6 +86,9 @@ const saveLeads = () => jset(LK, LEADS);
 const MDK = 'painel-man-del-v1', MCK = 'painel-man-conc-v1';
 const MAN_DEL = new Set(jget(MDK) || []);
 const manDel = id => { MAN_DEL.add(id); try { jset(MDK, [...MAN_DEL].slice(-500)); } catch(_){} };
+/* tira da memória as manuais apagadas/conciliadas (inclusive por outra aba) */
+const dropDeleted = () => { try { for (const id of (jget(MDK) || [])) MAN_DEL.add(id); } catch(_){} for (const id of MAN_DEL) if (SALES[id]) delete SALES[id]; };
+dropDeleted();
 /* conciliação: quando a venda verdadeira chega (Leona), a manual equivalente sai sozinha.
    Regra: mesmo valor (±R$ 0,01), até 12 h de diferença, e, se a manual tiver nome, o primeiro nome precisa bater. */
 function reconcile(){
@@ -112,7 +115,7 @@ function reconcile(){
   return done.length;
 }
 function saveSales(){
-  reconcile();
+  dropDeleted(); reconcile();
   /* outra aba pode ter registrado venda manual: nunca sobrescrever com a cópia velha desta aba */
   try { const st = jget(VK) || {}; for (const id in st) if (id.startsWith('manual-') && !SALES[id] && !MAN_DEL.has(id)) SALES[id] = st[id]; } catch(_){}
   if (jset(VK, SALES)) return;
