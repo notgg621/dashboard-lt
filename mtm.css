@@ -560,10 +560,10 @@ body.wg-editing .grid-stack-item:hover>.ui-resizable-se{opacity:1}
 .wgi.plain .gp-d .dl{font-size:12.5px}
 
 /* ===== notificações estilo macOS ===== */
-#ntBell{position:fixed;top:16px;right:20px;z-index:500;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--hair2);background:rgba(18,18,20,.65);backdrop-filter:blur(18px);color:var(--mut);transition:all .25s var(--e)}
-#ntBell:hover{color:#fff;border-color:rgba(244,244,245,.4)}
+#ntBell{position:fixed;top:18px;right:22px;z-index:500;display:grid;place-items:center;width:34px;height:34px;border-radius:0;border:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;color:rgba(255,255,255,.65);transition:color .2s var(--e),transform .18s var(--e)}
+#ntBell:hover{color:#fff;transform:scale(1.06)}
 #ntBell.has{color:#f4f4f5}
-#ntBell b{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#ff453a;color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px #0a0706}
+#ntBell b{position:absolute;top:-1px;right:-2px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ff453a;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center;box-shadow:0 0 0 2px #050506}
 #ntBell.has svg{animation:ring 1.2s var(--e) 1}
 @keyframes ring{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(7deg)}80%{transform:rotate(-4deg)}}
 .wg-edit-btn{right:56px!important}
@@ -1266,7 +1266,6 @@ body.is-priv .kpi .v,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv 
 .cp-i:hover{background:rgba(255,255,255,.07);color:#fff}
 .cp-i small{font-size:11px;color:rgba(255,255,255,.42)}
 .cp-empty{padding:16px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.42)}
-.sec-b:not(.on){content-visibility:auto;contain-intrinsic-size:1px 900px}
 .cg-c{content-visibility:auto;contain-intrinsic-size:330px 420px}
 .ov,.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
 html.th-graf:has(.ov.on),html.th-graf:has(.ov.on) body{overflow:hidden!important}
