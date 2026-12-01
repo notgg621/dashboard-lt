@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Checagem de regressão: cada linha = "marcador|arquivo|descrição". Se algum sumir, o push NÃO deve ser feito.
+# Rode antes de todo push:  bash qa/features.sh
+cd "$(dirname "$0")/.."
+fail=0
+while IFS='|' read -r m f d; do
+  [ -z "$m" ] || [[ "$m" == \#* ]] && continue
+  grep -qF -- "$m" "$f" 2>/dev/null || { echo "FALTANDO: $d  ($m em $f)"; fail=1; }
+done <<'LIST'
+tagByDays|criativos.js|Tags automáticas por dias com gasto
+tagPop(|criativos.js|Popover de tags (Religar/Testando/…)
+data-selall|criativos.js|Seleção múltipla na tabela
+amLinkMany|criativos.js|Editar selecionados no Gerenciador
+lvKey(|criativos.js|Níveis Campanhas/Conjuntos/Anúncios
+creGallery|criativos.js|Análise de Criativos (galeria)
+PRESETS = [|criativos.js|Presets de colunas (Resultado/Funil/Vídeo)
+quickPeriod|criativos.js|Troca de período sem nova busca
+SILENT|criativos.js|Busca de vendas em segundo plano silenciosa
+cfgTabs|criativos.js|Configurações em 2 colunas
+wPing|criativos.js|Edição na Meta: teste de conexão
+wBudgetAsk|criativos.js|Edição na Meta: orçamento
+wStatus(|criativos.js|Edição na Meta: liga/pausa
+toUSDc|criativos.js|Conversão R$→US$ no orçamento
+function fit(body)|resumo.js|Widgets: encaixe por tamanho
+status(id, title|notif.js|Avisos de sistema como notificação
+sSale|notif.js|Escolha do som de venda
+safeEq|api/meta.js|api/meta: chave do painel (constant-time)
+dry|api/meta.js|api/meta: modo simulação
+META_MAX_STEP|api/meta.js|api/meta: limite de aumento
+safeEq|api/leona.js|api/leona: chave do painel
+hero.js|index.html|Topo: dia, hora e clima
+cursor-dot|mtmfx.js|Ponteiro em círculo
+.tg.t-rel|mtm.css|Cores das tags
+.cr-bulk|mtm.css|Barra de ações em massa
+LIST
+[ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

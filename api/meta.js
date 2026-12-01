@@ -76,8 +76,12 @@ module.exports = async (req, res) => {
       const row = { id, ok:false };
       try {
         if (!id) throw new Error('ID inválido.');
-        const o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget,account{currency}'}});
-        row.name = o.name; row.currency = o.account?.currency || '';
+        /* campanha, conjunto ou anúncio: só campos comuns aos três (o nó genérico não tem "account") */
+        let o;
+        try { o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); }
+        catch (e){ if (e.code !== 100) throw e; o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status'}}); }
+        row.name = o.name;
+        try { row.currency = (await graph('act_' + o.account_id, token, {q:{fields:'currency'}})).currency || ''; } catch(_){ row.currency = ''; }
         if (!allowed.includes(String(o.account_id))) throw new Error('Conta não liberada para edição.');
         if (b.op === 'status'){
           row.before = o.status; row.after = b.value;
