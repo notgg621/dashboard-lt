@@ -6,12 +6,20 @@
 const { handle } = require('./_leona-core');
 const crypto = require('crypto');
 const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const RL_WIN = new Map();
+function rateOk(req, limit = 60){
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'anon').split(',')[0].trim();
+  const now = Date.now(), rec = RL_WIN.get(ip);
+  if (!rec || now - rec.t > 60000){ RL_WIN.set(ip, {t:now, n:1}); return true; }
+  return ++rec.n <= limit;
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Somente leitura (GET).' });
+  if (!rateOk(req, 60)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error: 'Muitas requisições. Tente em 1 minuto.' }); }
   try {
     let token = req.headers['x-leona-token'];
     if (process.env.LEONA_MCP_TOKEN) {

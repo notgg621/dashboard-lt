@@ -1,3 +1,5 @@
+@layer legacy, theme;
+@layer legacy {
 /* Aba Criativos — usa os mesmos tokens do painel (index.html :root) */
 :root{--amber:#d4d4d8;--orange:#d4d4d8;--c-spend:#d4d4d8;--c-rev:#16a34a}
 
@@ -849,3 +851,5 @@ body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
 .ck-pb i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8a8a91,#fff)}
 .ck-now .r2{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
 #ckPeriodo:empty{display:none}
+
+}

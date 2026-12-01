@@ -1,3 +1,5 @@
+@layer legacy, theme;
+@layer theme {
 /* =====================================================================
    MADE TO MARS · tema único da dash (carregado por último)
    Paleta do site: fundo #050506 · sky #D4D4D8 · sand #F4F4F5 · gold #A1A1AA · clay #3F3F46 · brown #27272A
@@ -1266,6 +1268,8 @@ body.is-priv .kpi .v,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv 
 .cp-i:hover{background:rgba(255,255,255,.07);color:#fff}
 .cp-i small{font-size:11px;color:rgba(255,255,255,.42)}
 .cp-empty{padding:16px;text-align:center;font-size:12.5px;color:rgba(255,255,255,.42)}
+.sec-b:not(.on){content-visibility:auto;contain-intrinsic-size:1px 900px}
+.cg-c{content-visibility:auto;contain-intrinsic-size:330px 420px}
 .ov,.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
 html.th-graf:has(.ov.on),html.th-graf:has(.ov.on) body{overflow:hidden!important}
 .sec-b:not(#sec-resumo)>.sec-h{padding-top:18px!important;margin-bottom:18px!important}
@@ -1313,3 +1317,5 @@ html.th-graf #offers .chip .ed:hover{opacity:1;color:#fff}
 html.th-graf #offers .chip.add{padding:0 12px;color:rgba(255,255,255,.54)}
 html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)!important}
 @media (hover:none){html.th-graf #offers .chip.on .ed{opacity:.65;transform:scale(1)}}
+
+}

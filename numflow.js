@@ -137,6 +137,15 @@
       {t:'Ir para Configurações', k:'Tela', fn:() => window.showScreen?.('sec-config')},
       {t:'Atualizar dados (Meta + Leona)', k:'Ação', fn:() => document.getElementById('gRef')?.click()},
       {t:'Alternar Modo Privacidade (ocultar R$)', k:'Ação', fn:() => togglePrivacy()},
+      {t:'Exportar tabela atual em CSV', k:'Ação', fn:() => window.CR?.exportCSV?.()},
+      {t:'Anotar decisão de hoje (Diário)', k:'Diário', fn:() => {
+        const txt = prompt('Decisão / anotação para hoje:'); if (!txt?.trim()) return;
+        const k = 'painel-notes', d = new Date().toLocaleDateString('sv-SE');
+        let all = {}; try { all = JSON.parse(localStorage.getItem(k) || '{}'); } catch(_) {}
+        (all[d] ||= []).push({at:new Date().toISOString(), text:txt.trim()});
+        try { localStorage.setItem(k, JSON.stringify(all)); } catch(_) {}
+        window.NT?.push?.({k:'info', title:'Anotação salva', body:txt.trim(), plain:txt.trim()});
+      }},
       {t:'Período: Hoje', k:'Período', fn:() => window.CR?.setPeriod?.('today')},
       {t:'Período: 7 dias', k:'Período', fn:() => window.CR?.setPeriod?.('7')},
       {t:'Período: 30 dias', k:'Período', fn:() => window.CR?.setPeriod?.('30')},
@@ -173,8 +182,21 @@
       ? list.map((x, i) => `<button type="button" class="cp-i" data-cpi="${i}"><span>${x.t}</span><small>${x.k}</small></button>`).join('')
       : `<div class="cp-empty">Nenhum comando encontrado</div>`;
   }
+  /* ---------- Focus Trap & Return-to-Trigger para modais (.ov.on) ---------- */
+  let lastTrigger = null;
+  document.addEventListener('click', e => { if (!e.target.closest('.ov')) lastTrigger = e.target.closest('button,a,[tabindex]'); }, true);
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); openPalette(); }
-    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p'){ e.preventDefault(); togglePrivacy(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); openPalette(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p'){ e.preventDefault(); togglePrivacy(); return; }
+    const ov = document.querySelector('.ov.on');
+    if (!ov) return;
+    if (e.key === 'Escape'){ ov.classList.remove('on'); lastTrigger?.focus?.(); return; }
+    if (e.key === 'Tab'){
+      const f = [...ov.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+    }
   });
 })();

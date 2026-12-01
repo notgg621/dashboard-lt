@@ -15,6 +15,13 @@ const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.fr
 const V = process.env.META_API_VERSION || 'v21.0';
 const G = 'https://graph.facebook.com/' + V + '/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const RL_WIN = new Map();
+function rateOk(req, limit = 30){
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'anon').split(',')[0].trim();
+  const now = Date.now(), rec = RL_WIN.get(ip);
+  if (!rec || now - rec.t > 60000){ RL_WIN.set(ip, {t:now, n:1}); return true; }
+  return ++rec.n <= limit;
+}
 const IDEMP = new Map();
 function checkIdemp(k){
   if (!k) return null;
@@ -39,6 +46,7 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (req.method === 'OPTIONS') return res.status(204).end();
+  if (!rateOk(req, 30)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error:'Limite de requisições atingido. Aguarde 1 minuto.' }); }
   const token = process.env.META_WRITE_TOKEN, key = process.env.PAINEL_KEY;
   const allowed = String(process.env.META_ACCOUNTS || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
   const MAX = Math.round(+(process.env.META_MAX_DAILY || 500) * 100), STEP = +(process.env.META_MAX_STEP || 3);

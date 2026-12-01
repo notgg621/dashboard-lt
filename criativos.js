@@ -264,7 +264,10 @@ function metaUsage(r){
   }
   return {top, regain};
 }
+const INFLIGHT = new Map();
 async function gget(url, label){
+  if (INFLIGHT.has(url)) return INFLIGHT.get(url);
+  const p = (async () => {
   for (let a=0; a<8; a++){
     let r, j;
     try { r = await fetch(url); j = await r.json(); }
@@ -288,6 +291,9 @@ async function gget(url, label){
     const err = new Error(msg); err.code = e.code; err.raw = e.message; throw err;
   }
   throw new Error('a Meta continua limitando — tente "Atualizar" daqui a alguns minutos');
+  })();
+  INFLIGHT.set(url, p);
+  try { return await p; } finally { INFLIGHT.delete(url); }
 }
 async function gall(url, label){
   const out = []; let u = url, n = 0;
@@ -773,6 +779,7 @@ function shell(){
         <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
         <label class="ut-f in"><span id="crStaLbl">Status</span><select id="crStaSel"></select></label>
         <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
+        <button class="ut-ib" id="crCsvBtn" type="button" title="Exportar tabela em CSV"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg></button>
       </div>
       <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
@@ -1396,8 +1403,11 @@ function renderAnalise(){
     renderCmpBar();
   }
 }
+let _lvCache = { key:'', out:null };
 function levelRows(forceLv){
   const {fs, fv} = VIEW, lv = forceLv || C.level || 'camp';
+  const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length].join('|');
+  if (_lvCache.key === mKey && _lvCache.out) return _lvCache.out.slice();
   let out;
   if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
     active:Object.keys(c.ads).some(id=>ADS[id]?.st==='ACTIVE'), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c}));
@@ -1427,7 +1437,8 @@ function levelRows(forceLv){
   if (C.tagF) out = out.filter(o => tagsOf(lv, o.key).includes(C.tagF));
   const q = (C.q||'').trim().toLowerCase();
   if (q) out = out.filter(o => o.name.toLowerCase().includes(q));
-  return out;
+  _lvCache = { key: mKey, out };
+  return out.slice();
 }
 function renderTable(){
   if (!['camp','set','ad'].includes(C.level)){ C.level = 'camp'; saveC(); }
@@ -1853,14 +1864,17 @@ function openCfg(keep){
       </div>
 
       <h4>Oferta</h4>
-      <div class="note">Define qual oferta do painel recebe a conciliação e filtra campanhas específicas.</div>
+      <div class="note">Define qual oferta do painel recebe a conciliação, filtros de campanha e custos para cálculo de lucro líquido real.</div>
       <div class="cfg-card">
         <div class="grid g3">
           <div class="f"><label for="cfgOffer">Oferta principal (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.id===panelOffer()?.id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
           <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
           <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
+          ${inp('cfgGwFee', 'Taxa gateway (%)', String(C.offer.gwFee ?? 4.99).replace('.',','), '4,99')}
+          ${inp('cfgGwFix', 'Taxa fixa por venda (R$)', String(C.offer.gwFixed ?? 1).replace('.',','), '1,00')}
+          ${inp('cfgTax', 'Imposto sobre receita (%)', String(C.offer.taxPct ?? 0).replace('.',','), '6,0')}
         </div>
-        <div class="cfg-hint">Se rodar mais de uma oferta na mesma conta de anúncio, use <b>Campanha NÃO contém</b> para isolar o gasto desta oferta.</div>
+        <div class="cfg-hint">Break-even ROAS estimado: <b>${(1 / Math.max(0.1, 1 - ((+C.offer.gwFee||0) + (+C.offer.taxPct||0))/100)).toFixed(2).replace('.',',')}x</b>. Use <b>Campanha NÃO contém</b> se rodar outra oferta na mesma conta.</div>
       </div>
 
       <h4>Regras de classificação</h4>
@@ -1957,6 +1971,9 @@ function readCfg(){
   const iof = num($c('#cfgIof').value); if (!isNaN(iof)) C.fx.iof = iof;
   C.offer.panelName = $c('#cfgOffer').value || C.offer.panelName;
   { const po = S.offers.find(o => o.name === C.offer.panelName); if (po) C.offer.panelId = po.id; }
+  { const g1 = num($c('#cfgGwFee')?.value); if (!isNaN(g1)) C.offer.gwFee = g1;
+    const g2 = num($c('#cfgGwFix')?.value); if (!isNaN(g2)) C.offer.gwFixed = g2;
+    const g3 = num($c('#cfgTax')?.value); if (!isNaN(g3)) C.offer.taxPct = g3; }
   linkOffers();
   C.offer.campInclude = $c('#cfgCInc').value; C.offer.campExclude = $c('#cfgCExc').value;
   C.excludedProducts = [...document.querySelectorAll('[data-prod]')].filter(x=>!x.checked).map(x=>x.dataset.prod);
@@ -2347,6 +2364,36 @@ window.CR = {
   salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
   async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
+  exportCSV(){
+    if (!VIEW) return toast('Sem dados para exportar');
+    const rows = levelRows(), cols = visCols();
+    const hdr = ['Nome','Status',...cols.map(c=>c.t)];
+    const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [hdr.map(escCsv).join(';')];
+    rows.forEach(r => lines.push([r.name, r.active?'Ativo':'Pausado', ...cols.map(c => c.k==='bud' ? (r.bud?.v ?? '') : (r.m[c.k] ?? ''))].map(escCsv).join(';')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], {type:'text/csv;charset=utf-8'}));
+    a.download = `dashboard-${C.level||'camp'}-${tToday()}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast('CSV exportado');
+  },
+  fuzz(n = 50){
+    const failures = [];
+    if (!DATA || !DATA.rows?.length || !VIEW) return { tested:0, failures };
+    const ds = [...new Set(DATA.rows.map(x => x.d))].sort();
+    if (!ds.length) return { tested:0, failures };
+    const orig = {...DATA.r};
+    for (let i = 0; i < n; i++){
+      const a = ds[Math.floor(Math.random() * ds.length)], b = ds[Math.floor(Math.random() * ds.length)];
+      DATA.r = {start: a <= b ? a : b, end: a <= b ? b : a};
+      const v = compute();
+      const sumCre = v.list.reduce((s, c) => s + c.t.sp, 0);
+      const sumDay = v.list.reduce((s, c) => s + sumDays(c, DATA.r.start, DATA.r.end).sp, 0);
+      if (Math.abs(sumCre - sumDay) > 0.05) failures.push(`Fuzz[${DATA.r.start}..${DATA.r.end}] sumCre(${sumCre.toFixed(2)}) != sumDay(${sumDay.toFixed(2)})`);
+    }
+    DATA.r = orig;
+    return { tested:n, failures };
+  },
   restore(b){
     if (!b || typeof b!=='object') return;
     if (b.config){ C = merge(DEF(), b.config); saveC(); }
@@ -2371,6 +2418,7 @@ document.addEventListener('click', e => {
   const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);
     if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
   const pre = t.closest('[data-cpre]'); if (pre){ C.preset = pre.dataset.cpre; saveC(); return VIEW && renderTable(); }
+  if (t.closest('#crCsvBtn')){ return CR.exportCSV(); }
   const lvb = t.closest('[data-clevel]'); if (lvb){ SEL.clear(); C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
   if (!t.closest('#crColsBox')) $c('#crColsBox')?.classList.remove('on');
 });
