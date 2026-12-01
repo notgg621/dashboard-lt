@@ -118,12 +118,36 @@
         byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
       }
     }
+    const details = [...byLbl.values()].sort((a, b) => a.p - b.p);
     snap.clear();
-    const details = [...byLbl.values()].sort((a, b) => a.p - b.p).slice(0, 8);
     if (details.length && window.NT?.push){
-      const top3 = details.slice(0, 3).map(x => `${x.delta} ${x.label}`);
-      const preview = top3.join(' · ');
-      window.NT.push({k:'info', title:'Atualização de dados', body:preview, plain:preview, details});
+      const GROUPS = [
+        { k:'gasto', title:'Gasto', match:/^(gasto|investido)$/i, deriv:/cpm|cpa|custo.*venda|roi/i },
+        { k:'cliques', title:'Cliques', match:/^cliques/i, deriv:/ctr|cpc|conversa|hook/i },
+        { k:'conversas', title:'Conversas', match:/^(conversas|leads)$/i, deriv:/custo.*conversa|cpl|conv.*venda|vendas/i },
+        { k:'vendas', title:'Resultado', match:/^(vendas|lucro|faturamento)$/i, deriv:/faturamento|lucro|roi|ticket/i },
+        { k:'impr', title:'Impressões', match:/^impress/i, deriv:/hook|hold|cpm/i },
+      ];
+      const used = new Set();
+      const pushGrp = (primary, derivs) => {
+        const sub = derivs.slice(0, 3);
+        const preview = sub.length ? sub.map(x => `${x.label} ${x.delta}`).join(' · ') : `${primary.from} → ${primary.to}`;
+        window.NT.push({
+          k: primary.good ? 'up' : 'info',
+          title: `${primary.label} ${primary.delta}`,
+          body: preview,
+          plain: preview,
+          details: sub.length ? sub : [primary]
+        }, {silent: true});
+      };
+      for (const g of GROUPS){
+        const prim = details.find(x => !used.has(x.label) && g.match.test(x.label));
+        if (!prim) continue;
+        used.add(prim.label);
+        const derivs = details.filter(x => x !== prim && g.deriv.test(x.label));
+        derivs.forEach(x => used.add(x.label));
+        pushGrp(prim, derivs);
+      }
     }
   }
 

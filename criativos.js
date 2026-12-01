@@ -1191,18 +1191,31 @@ async function wRun(op, items, value, labelOf){
     + (same.length ? `<div class="wc-r mut"><span>${same.length} já ${same.length > 1 ? 'estão' : 'está'} assim</span><b>sem mudança</b></div>` : '');
   if (!okR.length) return wConfirm('Nada pra alterar', lines || '<p class="wc-n">Nenhum item válido.</p>', 'Fechar', async () => {});
   wConfirm(`Confirmar ${okR.length} alteraç${okR.length > 1 ? 'ões' : 'ão'}`, lines, 'Confirmar na Meta', async () => {
+    const send = items.filter(i => okR.some(r => r.id === String(i.id)));
+    const prev = [];
+    send.forEach(it => { for (const id in ADS){ const a = ADS[id];
+      if (op === 'status'){
+        if (a.cid === String(it.id)){ prev.push([id,'cst',a.cst]); a.cst = value; }
+        if (a.sid2 === String(it.id)){ prev.push([id,'sst',a.sst]); a.sst = value; }
+        if (id === String(it.id)){ prev.push([id,'st',a.st]); a.st = value; }
+      } else {
+        if (a.cid === String(it.id)){ prev.push([id,'cb',a.cb]); a.cb = it.cents; }
+        if (a.sid2 === String(it.id)){ prev.push([id,'ab',a.ab]); a.ab = it.cents; }
+      } } });
+    LVV++; VIEW && render();
     try {
-      const j = await metaW('POST', {op, items:items.filter(i => okR.some(r => r.id === String(i.id))), value});
-      wLog(j); const done = j.results.filter(r => r.ok && !r.skip);
-      done.forEach(r => { for (const id in ADS){ const a = ADS[id];
-        if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (a.sid2 === r.id) a.sst = r.after; if (id === r.id) a.st = r.after; }
-        else { if (a.cid === r.id) a.cb = r.after; if (a.sid2 === r.id) a.ab = r.after; } } });
+      const j = await metaW('POST', {op, items:send, value});
+      wLog(j); const done = j.results.filter(r => r.ok && !r.skip), fail = j.results.filter(r => !r.ok);
+      fail.forEach(r => prev.forEach(([id,f,v]) => { const a = ADS[id]; if (a && (a.cid === r.id || a.sid2 === r.id || id === r.id)) a[f] = v; }));
+      if (fail.length){ LVV++; VIEW && render(); }
       try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
-      LVV++; /* status/orçamento mudou: a tabela não pode usar a versão em cache */
-      const fail = j.results.filter(r => !r.ok);
-      toast(fail.length ? `${done.length} alterada(s), ${fail.length} com erro` : `${done.length} alteraç${done.length > 1 ? 'ões feitas' : 'ão feita'} na Meta`);
-      VIEW && render();
-    } catch(e){ toast('Meta: ' + e.message); }
+      const msg = fail.length ? `${done.length} aplicada(s), ${fail.length} sem permissão/erro` : `${done.length} alteraç${done.length > 1 ? 'ões aplicadas' : 'ão aplicada'}`;
+      window.NT?.push ? NT.push({k:fail.length?'warn':'ok', title:op==='status'?'Status atualizado':'Orçamento atualizado', body:msg}) : toast(msg);
+    } catch(e){
+      prev.forEach(([id,f,v]) => { if (ADS[id]) ADS[id][f] = v; });
+      LVV++; VIEW && render();
+      toast('Meta: ' + e.message);
+    }
   });
 }
 function wStatus(keys, value){

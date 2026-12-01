@@ -70,8 +70,13 @@ module.exports = async (req, res) => {
     if (!['status', 'budget'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
     if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
 
-    const out = [];
-    for (const it of items){
+    const curCache = new Map();
+    const getCur = async aid => {
+      if (!aid) return '';
+      if (!curCache.has(aid)) curCache.set(aid, graph('act_' + aid, token, {q:{fields:'currency'}}).then(x => x.currency || '').catch(() => ''));
+      return curCache.get(aid);
+    };
+    const runOne = async it => {
       const id = String(it.id || '').replace(/\D/g, '');
       const row = { id, ok:false };
       try {
@@ -81,12 +86,12 @@ module.exports = async (req, res) => {
         try { o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); }
         catch (e){ if (e.code !== 100) throw e; o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status'}}); }
         row.name = o.name;
-        try { row.currency = (await graph('act_' + o.account_id, token, {q:{fields:'currency'}})).currency || ''; } catch(_){ row.currency = ''; }
+        row.currency = await getCur(o.account_id);
         if (!allowed.includes(String(o.account_id))) throw new Error('Conta não liberada para edição.');
         if (b.op === 'status'){
           row.before = o.status; row.after = b.value;
-          if (o.status === b.value){ row.ok = true; row.skip = true; out.push(row); continue; }
-          if (!b.dry){ await graph(id, token, {post:{status:b.value}}); await sleep(250); }
+          if (o.status === b.value){ row.ok = true; row.skip = true; return row; }
+          if (!b.dry) await graph(id, token, {post:{status:b.value}});
         } else {
           const cur = +o.daily_budget || 0, nv = Math.round(+it.cents);
           if (!Number.isFinite(nv)) throw new Error('Valor inválido.');
@@ -95,12 +100,20 @@ module.exports = async (req, res) => {
           if (nv > MAX) throw new Error('Acima do limite de ' + (MAX / 100).toFixed(2) + ' por dia.');
           if (nv > cur * STEP) throw new Error('Aumento maior que ' + STEP + 'x de uma vez.');
           row.before = cur; row.after = nv;
-          if (nv === cur){ row.ok = true; row.skip = true; out.push(row); continue; }
-          if (!b.dry){ await graph(id, token, {post:{daily_budget:String(nv)}}); await sleep(250); }
+          if (nv === cur){ row.ok = true; row.skip = true; return row; }
+          if (!b.dry) await graph(id, token, {post:{daily_budget:String(nv)}});
         }
         row.ok = true; row.dry = !!b.dry;
-      } catch (e){ row.error = e.message; }
-      out.push(row);
+      } catch (e){
+        row.error = (e.code === 10 || e.code === 200 || e.code === 294)
+          ? 'Sem permissão nesta conta (atribua ao Usuário do Sistema com ads_management).'
+          : e.message;
+      }
+      return row;
+    };
+    const out = [];
+    for (let i = 0; i < items.length; i += 8){
+      out.push(...await Promise.all(items.slice(i, i + 8).map(runOne)));
     }
     const payload = { op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString() };
     if (idempKey) IDEMP.set(idempKey, { at:Date.now(), res:payload });
