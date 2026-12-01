@@ -302,13 +302,13 @@ async function gall(url, label){
   while (u && n++ < 300){ const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null; }
   return out;
 }
-const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','inline_link_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
+const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','clicks','inline_link_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
 const F_VID = ['video_thruplay_watched_actions','video_p25_watched_actions','video_p50_watched_actions','video_p75_watched_actions','video_p100_watched_actions','video_avg_time_watched_actions'];
 const av = (arr, t) => { const x = (arr||[]).find(a=>a.action_type===t); return x ? +x.value || 0 : 0; };
 const avSum = arr => (arr||[]).reduce((s,a)=>s+(+a.value||0), 0);
 function normRow(x, acc){
   return {ad:x.ad_id, n:x.ad_name, acc:acc.id, camp:x.campaign_name, cid:x.campaign_id, set:x.adset_name, obj:x.objective,
-    cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0, cl:+x.inline_link_clicks||0,
+    cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0, cl:Math.max(+x.inline_link_clicks||0, av(x.actions,'link_click')), clt:+x.clicks||0,
     cv:av(x.actions,CONV), v3:av(x.actions,'video_view'), th:avSum(x.video_thruplay_watched_actions),
     p25:avSum(x.video_p25_watched_actions), p50:avSum(x.video_p50_watched_actions), p75:avSum(x.video_p75_watched_actions),
     p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions)};
@@ -334,7 +334,8 @@ const IDB = (() => {
   };
 })();
 const RECENT_DAYS = 2;          // últimos dias sempre rebuscados (a Meta ainda ajusta os números)
-const RECENT_TTL = 20*60e3;     // e no máximo a cada 20 min
+const LIVE_TTL = 45e3;          // hoje: tempo quase real (45s) para bater com a Meta/UTMify
+const RECENT_TTL = 3*60e3;      // ontem: reconsulta a cada 3 min
 function dayList(a, b){ const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; }
 function chunks(days){
   const out = []; let cur = null;
@@ -352,7 +353,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   const have = await IDB.getMany(keys).catch(() => ({}));
   const need = days.filter(d => { const h = have[act + '|' + d];
     if (!h) return true;
-    if (d === t) return force || Date.now() - h.at > RECENT_TTL;
+    if (d === t) return force || Date.now() - h.at > LIVE_TTL;
     if (d >= recentFrom) return force || Date.now() - h.at > RECENT_TTL;
     return false; });
   if (offline){
@@ -385,7 +386,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   let reach = {};
   if (daysBetween(r.start, r.end) <= 92){
     const rk = `reach|${act}|${r.start}|${r.end}`;
-    const fresh = MEM[rk] && (r.end < recentFrom || Date.now() - MEM[rk].at < RECENT_TTL);
+    const fresh = MEM[rk] && (r.end < recentFrom || Date.now() - MEM[rk].at < (r.end >= t ? LIVE_TTL : RECENT_TTL));
     if (fresh) reach = MEM[rk].reach;
     else try {
       const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:r.start, until:r.end}), limit:200, fields:'ad_id,reach'}, token), acc.label);
@@ -456,7 +457,7 @@ let SDONE = jget(SDK) || {};
 async function fetchSales(fr, force, progCb){
   const t = tToday(), recentFrom = addDays(t, -1), forceFrom = addDays(t, -7);
   const key = `leona|${fr.start}|${fr.end}`;
-  if (!force && MEM[key] && Date.now() - MEM[key].at < RECENT_TTL){ progCb?.(1); return; }
+  if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)){ progCb?.(1); return; }
   const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || (force && d >= forceFrom) || !SDONE[d]);
   if (!miss.length){ progCb?.(1); return; }
   const rs = miss[0], re = miss[miss.length-1];
@@ -760,6 +761,17 @@ async function refresh(force){
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
+/* sincronização automática silenciosa em tempo real (a cada 60s e ao voltar para a aba) */
+function silentLiveSync(){
+  if (document.hidden || busy) return;
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
+  if (!accs.length) return;
+  if (Date.now() - (DATA?.at || 0) < 35e3) return;
+  SILENT = true;
+  refresh(false).finally(() => { SILENT = false; });
+}
+setInterval(silentLiveSync, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) silentLiveSync(); });
 
 /* ---------- render ---------- */
 function shell(){
@@ -2266,7 +2278,7 @@ async function hourly(date, offerId){
   let ok = true;
   for (const a of accs){
     const act = actId(a), key = `hr2|${act}|${date}`, h = MEM[key];
-    let rows = h && (date < t || Date.now() - h.at < 5*60e3) ? h.rows : null;
+    let rows = h && (date < t || Date.now() - h.at < LIVE_TTL) ? h.rows : null;
     if (!rows){
       try {
         const list = await gall(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:date, until:date}),
