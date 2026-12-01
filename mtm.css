@@ -1332,3 +1332,6 @@ html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)
 .wg-body.fit2 .gp-m .spk{display:none!important}
 .wgi.card .wg-body.fit2 .gp-m>b{margin:5px 0 2px}
 .wgi.card .wg-body.fit3 .gp-m{padding:5px 8px!important}
+
+/* chave de status enquanto confere na Meta */
+.wsw.busy{opacity:.45;pointer-events:none;transition:opacity .15s}

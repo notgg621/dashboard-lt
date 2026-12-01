@@ -76,9 +76,10 @@ let ADS = jget(AK) || {};
 let LEADS = jget(LK) || {};
 let NL = jget(NLK) || {by:{}, from:null, max:0};
 const saveNL = () => { try { const lim = addDays(tToday(), -130); for (const k in NL.by) if (NL.by[k].d < lim) delete NL.by[k]; jset(NLK, NL); } catch(_){} };
-const saveC = () => jset(CK, C);
+var LVV = 0; /* versão de status/tags/orçamento: muda a chave do cache da tabela */
+const saveC = () => { LVV++; jset(CK, C); };
 const saveSec = () => jset(SK, SEC);
-const saveAds = () => jset(AK, ADS);
+const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
 function saveSales(){
   if (jset(VK, SALES)) return;
@@ -1154,6 +1155,7 @@ async function wRun(op, items, value, labelOf){
         if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (a.sid2 === r.id) a.sst = r.after; if (id === r.id) a.st = r.after; }
         else { if (a.cid === r.id) a.cb = r.after; if (a.sid2 === r.id) a.ab = r.after; } } });
       try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
+      LVV++; /* status/orçamento mudou: a tabela não pode usar a versão em cache */
       const fail = j.results.filter(r => !r.ok);
       toast(fail.length ? `${done.length} alterada(s), ${fail.length} com erro` : `${done.length} alteraç${done.length > 1 ? 'ões feitas' : 'ão feita'} na Meta`);
       VIEW && render();
@@ -1162,7 +1164,7 @@ async function wRun(op, items, value, labelOf){
 }
 function wStatus(keys, value){
   const t = wTargets(keys); if (!t.length) return toast('Nada selecionado que dê pra alterar.');
-  wRun('status', t.map(x => ({id:x.id})), value, r => r.after === 'ACTIVE' ? 'Ligar' : 'Pausar');
+  return wRun('status', t.map(x => ({id:x.id})), value, r => r.after === 'ACTIVE' ? 'Ligar' : 'Pausar');
 }
 function wBudgetAsk(keys, anchor){
   const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário nesse nível (pode estar na campanha ou no conjunto).');
@@ -1183,7 +1185,7 @@ function wBudgetAsk(keys, anchor){
 document.addEventListener('click', async e => {
   if (e.target.closest('#wPingB')){ const b = e.target.closest('#wPingB'); b.textContent = 'Testando…'; await wPing(); const el = document.getElementById('wSt');
     if (el) el.innerHTML = WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s)` : `<b>○ Não conectado</b> · ${esc(WR.err)}`; b.textContent = 'Testar conexão'; return; }
-  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); return wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE'); }
+  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
   const b = e.target.closest('[data-wbud]'); if (b){ e.stopPropagation(); return wBudgetAsk([b.dataset.wbud]); }
 }, true);
 
@@ -1407,7 +1409,7 @@ function renderAnalise(){
 let _lvCache = { key:'', out:null };
 function levelRows(forceLv){
   const {fs, fv} = VIEW, lv = forceLv || C.level || 'camp';
-  const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length].join('|');
+  const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length, LVV, Object.keys(SALES).length, VIEW?.list?.length].join('|');
   if (_lvCache.key === mKey && _lvCache.out) return _lvCache.out.slice();
   let out;
   if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
