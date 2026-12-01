@@ -1157,8 +1157,11 @@ async function wApply(op, items, value){
 async function wRun(op, items, value, labelOf){
   if (items.length === 1){
     try { const j = await wApply(op, items, value), r = j.results[0] || {};
-      if (!r.ok) toast('Meta: ' + (r.error || 'não alterou'));
-      else if (op === 'budget' && !r.skip) toast(`Orçamento ${brl(toBRL(r.before))} → ${brl(toBRL(r.after))}`);
+      const nm = r.name ? ` · ${r.name}` : '';
+      const okN = m => window.NT?.info ? NT.info(m, 'ok') : toast(m);
+      if (!r.ok) toast('Não alterou na Meta: ' + (r.error || 'erro desconhecido'));
+      else if (op === 'status') okN(`${r.after === 'ACTIVE' ? 'Ativada' : 'Pausada'} na Meta${nm}`);
+      else okN(r.skip ? `Orçamento já era ${brl(toBRL(r.after))}${nm}` : `Orçamento ${brl(toBRL(r.before))} → ${brl(toBRL(r.after))} na Meta${nm}`);
     } catch(e){ toast('Meta: ' + e.message); VIEW && render(); }
     return;
   }
@@ -1206,7 +1209,7 @@ function wBudgetAsk(keys, anchor){
 document.addEventListener('click', async e => {
   if (e.target.closest('#wPingB')){ const b = e.target.closest('#wPingB'); b.textContent = 'Testando…'; await wPing(); const el = document.getElementById('wSt');
     if (el) el.innerHTML = WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) liberada(s)` : `<b>○ Não conectado</b> · ${esc(WR.err)}`; b.textContent = 'Testar conexão'; return; }
-  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.toggle('on'); s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
+  const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.toggle('on'); { const sp = s.querySelector('span'); if (sp) sp.textContent = s.classList.contains('on') ? 'Ativo' : 'Pausado'; } s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
   const b = e.target.closest('[data-wbud]'); if (b){ e.stopPropagation(); return wBudgetAsk([b.dataset.wbud]); }
 }, true);
 
@@ -1432,7 +1435,7 @@ function decide(o){
   const AD = VIEW?.AD; if (!AD || !DATA) return null;
   const days = {};
   for (const id of new Set(o.ids)) for (const [d, t] of Object.entries(AD[id] || {})) addT(days[d] ||= zero(), t);
-  const end = DATA.r.end, has = Object.keys(days).some(d => d >= addDays(end, -6) && (days[d].sp > 0 || days[d].sn > 0));
+  const end = DATA.r.end, has = Object.keys(days).some(d => d >= addDays(end, -2) && (days[d].sp > 0 || days[d].sn > 0)); /* sem gasto nos últimos 3 dias: nada a decidir */
   if (!has) return null;
   const c = {days, m:o.m};
   c.l3 = met(sumDays(c, addDays(end, -2), end)); c.p3 = met(sumDays(c, addDays(end, -5), addDays(end, -3)));
