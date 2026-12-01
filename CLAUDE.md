@@ -9,7 +9,8 @@ Dois agentes editam este repositório. Para nenhum apagar o trabalho do outro:
 5. Ao criar uma funcionalidade nova, **adicione um marcador dela em `qa/features.sh`** (marcador|arquivo|descrição).
 6. Ao substituir uma funcionalidade de propósito (o usuário pediu), atualize o marcador e cite no commit: "substitui X por Y a pedido".
 7. Commits pequenos, mensagem em português dizendo o que mudou. Um assunto por commit.
-8. Cache-bust: ao mudar JS/CSS, atualize os `?v=` no index.html.
+8. **Limite de deploy da Vercel (plano Hobby: ~100 por dia).** Cada push na main = 1 deploy. Em 30/11 o limite estourou e os últimos commits ficaram sem publicar ("Deployment rate limited — retry in 24 hours"). Por isso: agrupe o trabalho em commits locais e faça **push em lote** (no máximo 1 push a cada ~30 min, ou ao terminar um bloco). Confira o status do deploy depois do push: `gh api repos/notgg621/dashboard-lt/commits/<sha>/statuses --jq '.[0].description'`.
+9. Cache-bust: ao mudar JS/CSS, atualize os `?v=` no index.html.
 
 ## Invariantes do produto
 - Dados do usuário (localStorage `painel-*`) nunca são apagados ou alterados por testes.
