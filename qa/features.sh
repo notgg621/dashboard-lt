@@ -38,6 +38,7 @@ async function wApply|criativos.js|Liga/pausa e orçamento de 1 item direto no c
 LVV++|criativos.js|Tabela atualiza na hora após editar status/orçamento/tags
 function decide(o)|criativos.js|Recomendação discreta (escalar/observar/cortar...) ao lado de cada campanha/conjunto/anúncio
 MAN_DEL = new Set|criativos.js|Venda manual não some quando outra aba salva vendas
+function quickSale|criativos.js|Botão + no dock e tecla V: registrar venda manual rápida (só faturamento)
 ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 bgModal|bg.js|Seletor de Backgrounds 4K com filtro Liquid/Blur
 LIST

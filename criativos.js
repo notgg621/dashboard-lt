@@ -2397,7 +2397,52 @@ function liveDay(offerId, d){
   return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, rows};
 }
 /* ---------- backup (chamado pelo index.html) ---------- */
+
+/* ---------- Venda rápida: registrar uma venda que não entrou sozinha (só faturamento) ---------- */
+function addManual(v, d, h, n){
+  const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
+  const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:n || 'Venda manual', product_name:'', source:'manual'}, 'manual');
+  if (!s) return null;
+  SALES[s.id] = s; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
+  return s;
+}
+function quickSale(){
+  document.getElementById('qs')?.remove();
+  const now = new Date(), pad = x => String(x).padStart(2, '0');
+  const d0 = tToday(), h0 = pad(now.getHours()) + ':' + pad(now.getMinutes());
+  const el = document.createElement('div'); el.id = 'qs'; el.className = 'qs-ov';
+  const today = () => Object.values(SALES).filter(x => x.o === 'manual' && x.d === tToday()).sort((a, b) => a.at < b.at ? 1 : -1);
+  const list = () => today().map(x => `<div class="qs-r"><span>${esc(x.nm || 'Venda manual')}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`).join('');
+  el.innerHTML = `<div class="qs" role="dialog" aria-label="Registrar Venda">
+    <div class="qs-h">Registrar Venda<small>Entra só no faturamento</small></div>
+    <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+    <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
+    <div class="qs-m"><input id="qsN" placeholder="Nome (opcional)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
+    <button class="qs-ok" id="qsOk">Registrar</button>
+    <div class="qs-l" id="qsL">${list()}</div></div>`;
+  document.body.appendChild(el);
+  const $q = sel => el.querySelector(sel), close = () => el.remove();
+  const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
+    const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, $q('#qsN').value.trim());
+    if (!s) return toast('Data inválida.');
+    (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada no faturamento`, 'ok') : toast(`Venda de ${M(v)} registrada`));
+    $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
+  el.addEventListener('click', e => {
+    if (e.target === el) return close();
+    const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
+    if (e.target.closest('#qsOk')) return go();
+    const del = e.target.closest('[data-qsdel]');
+    if (del){ MAN_DEL.add(del.dataset.qsdel); delete SALES[del.dataset.qsdel]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} $q('#qsL').innerHTML = list(); }
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  setTimeout(() => $q('#qsV').focus(), 30);
+}
+addEventListener('keydown', e => {
+  if ((e.key === 'v' || e.key === 'V') && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { e.preventDefault(); quickSale(); }
+});
+
 window.CR = {
+  quickSale,
   /* marca (só no painel) as campanhas que gastaram nas datas dadas: todas = "Testando"; as pausadas também = "Religar" */
   tagByDays(days){
     const cids = {};
