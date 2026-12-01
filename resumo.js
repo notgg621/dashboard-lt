@@ -309,6 +309,14 @@
     const over = () => { const b = body.getBoundingClientRect(); if (!b.height) return false; let o = false;
       for (const e of body.querySelectorAll('*')){ const r = e.getBoundingClientRect(); if (r.height && (r.bottom > b.bottom + 1 || r.right > b.right + 1)){ o = true; break; } } return o; };
     if (!over()) return;
+    /* grupos: reorganiza colunas antes de esconder conteúdo (1 linha se couber; senão 2×2) */
+    const gp = body.querySelector('.gp');
+    if (gp){ const n = gp.children.length, cur = +getComputedStyle(gp).getPropertyValue('--gc') || n;
+      gp.style.removeProperty('--gc');
+      const opts = [n, Math.ceil(n / 2)].filter(c => body.clientWidth / c >= 118);
+      for (const c of opts){ if (c === cur) continue; gp.style.setProperty('--gc', c); if (!over()) return; }
+      if (opts.length) gp.style.setProperty('--gc', opts[0]); /* nenhuma coube: fica com a mais baixa e segue nos níveis */
+    }
     body.classList.add('fit1'); if (!over()) return;
     let rows = [...body.querySelectorAll(ROWS)];
     while (rows.length > 3 && over()){ rows.pop().remove(); }
