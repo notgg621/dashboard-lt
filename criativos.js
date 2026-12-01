@@ -302,13 +302,14 @@ async function gall(url, label){
   while (u && n++ < 300){ const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null; }
   return out;
 }
-const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','clicks','inline_link_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
+const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','clicks','inline_link_clicks','outbound_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
 const F_VID = ['video_thruplay_watched_actions','video_p25_watched_actions','video_p50_watched_actions','video_p75_watched_actions','video_p100_watched_actions','video_avg_time_watched_actions'];
 const av = (arr, t) => { const x = (arr||[]).find(a=>a.action_type===t); return x ? +x.value || 0 : 0; };
 const avSum = arr => (arr||[]).reduce((s,a)=>s+(+a.value||0), 0);
 function normRow(x, acc){
   return {ad:x.ad_id, n:x.ad_name, acc:acc.id, camp:x.campaign_name, cid:x.campaign_id, set:x.adset_name, obj:x.objective,
-    cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0, cl:Math.max(+x.inline_link_clicks||0, av(x.actions,'link_click')), clt:+x.clicks||0,
+    cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0,
+    cl:Math.max(+x.inline_link_clicks||0, av(x.actions,'link_click'), avSum(x.outbound_clicks)), clt:+x.clicks||0,
     cv:av(x.actions,CONV), v3:av(x.actions,'video_view'), th:avSum(x.video_thruplay_watched_actions),
     p25:avSum(x.video_p25_watched_actions), p50:avSum(x.video_p50_watched_actions), p75:avSum(x.video_p75_watched_actions),
     p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions)};
@@ -536,9 +537,9 @@ function importSales(text, filename){
 }
 
 /* ---------- agregação ---------- */
-const zero = () => ({sp:0, im:0, cl:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
+const zero = () => ({sp:0, im:0, cl:0, clt:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
 function addM(t, x, brl){
-  t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
+  t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.clt+=(x.clt||0); t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
   t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3;
 }
 const addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; };
@@ -1080,7 +1081,8 @@ const COLS = [
   {k:'lu', t:'Lucro', f:nz(M), cls:sgn, h:'faturamento − gastos'},
   {k:'roi', t:'ROI', f:v=>ok(v)?v.toFixed(2).replace('.',','):NA, h:'faturamento ÷ gastos'},
   {k:'cpv', t:'CPA', f:nz(M), h:'custo por venda'},
-  {k:'cl', t:'Cliques', h:'cliques no link'},
+  {k:'cl', t:'Cliques', h:'cliques no link / saída'},
+  {k:'clt', t:'Cliques (Todos)', f:nz(I), h:'todos os cliques no anúncio (Meta clicks)'},
   {k:'cpcl', t:'CPC', f:nz(M), h:'gastos ÷ cliques no link'},
   {k:'ctr', t:'CTR', f:nz(v=>P(v,2)), h:'cliques no link ÷ impressões'},
   {k:'cpc', t:'Custo / Conversa', f:nz(M), h:'gastos ÷ conversas iniciadas'},
@@ -2282,10 +2284,11 @@ async function hourly(date, offerId){
     if (!rows){
       try {
         const list = await gall(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:date, until:date}),
-          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,impressions,inline_link_clicks,actions,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
+          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
         rows = list.map(x => ({
           h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0,
-          sp: +x.spend || 0, im: +x.impressions || 0, cl: +x.inline_link_clicks || 0,
+          sp: +x.spend || 0, im: +x.impressions || 0,
+          cl: Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click'), avSum(x.outbound_clicks)),
           cv: av(x.actions, CONV), cur: x.account_currency || 'USD'
         }));
         MEM[key] = {at: Date.now(), rows}; saveMem();

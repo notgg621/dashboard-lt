@@ -94,12 +94,12 @@
     }
     if (!cols.length) return;
     void el.offsetHeight;
-    requestAnimationFrame(() => {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       for (const [col, to, dly] of cols){
         col.style.transitionDelay = dly + 'ms';
         col.style.transform = `translate3d(0, -${to * 10}%, 0)`;
       }
-    });
+    }));
     setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 2050 + delay);
   }
 
