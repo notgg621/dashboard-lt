@@ -47,14 +47,23 @@
   function rollElement(el, oldTxt, newTxt, delay, html){
     if (RM.matches || oldTxt === newTxt) return;
     const oldDigits = oldTxt.replace(/[^0-9]/g, '');
+    const newDigits = newTxt.replace(/[^0-9]/g, '');
+    if (!newDigits.length) return;
+    const padOld = oldDigits.padStart(newDigits.length, '0').slice(-newDigits.length);
     const chars = [...newTxt];
     let di = 0;
+    const cols = [];
     const frag = document.createDocumentFragment();
     for (const ch of chars){
       if (/\d/.test(ch)){
         const to = +ch;
-        const from = oldDigits[di] != null ? +oldDigits[di] : 0;
-        di++;
+        const from = +padOld[di++];
+        if (from === to){
+          const s = document.createElement('span');
+          s.textContent = ch;
+          frag.appendChild(s);
+          continue;
+        }
         const wrap = document.createElement('span');
         wrap.className = 'nf-d';
         const col = document.createElement('span');
@@ -64,22 +73,27 @@
           s.textContent = String(n);
           col.appendChild(s);
         }
-        col.style.transform = `translateY(-${from * 10}%)`;
+        col.style.transform = `translate3d(0, -${from * 10}%, 0)`;
         wrap.appendChild(col);
         frag.appendChild(wrap);
-        requestAnimationFrame(() => {
-          col.style.transitionDelay = delay + 'ms';
-          col.style.transform = `translateY(-${to * 10}%)`;
-        });
+        cols.push([col, to]);
       } else {
         const s = document.createElement('span');
         s.textContent = ch;
         frag.appendChild(s);
       }
     }
+    if (!cols.length) return;
     el.textContent = '';
     el.appendChild(frag);
-    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1000 + delay);
+    void el.offsetHeight;
+    requestAnimationFrame(() => {
+      for (const [col, to] of cols){
+        col.style.transitionDelay = delay + 'ms';
+        col.style.transform = `translate3d(0, -${to * 10}%, 0)`;
+      }
+    });
+    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 920 + delay);
   }
 
   function arm(){
@@ -108,11 +122,13 @@
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
-      const chip = document.createElement('span');
-      chip.className = `nf-chip ${good ? 'pos' : 'neg'}`;
-      chip.textContent = deltaTxt;
-      cur.el.insertAdjacentElement('afterend', chip);
-      setTimeout(() => chip.remove(), 2400);
+      if (!cur.el.closest('td')){
+        const chip = document.createElement('span');
+        chip.className = `nf-chip ${good ? 'pos' : 'neg'}`;
+        chip.textContent = deltaTxt;
+        cur.el.insertAdjacentElement('afterend', chip);
+        setTimeout(() => chip.remove(), 2400);
+      }
       const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
       if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
         byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
