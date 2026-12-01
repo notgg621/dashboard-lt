@@ -1342,3 +1342,16 @@ html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)
 .dc-escalar i{background:var(--pos,#4ade80);box-shadow:0 0 6px rgba(74,222,128,.45)}.dc-escalar{color:rgba(255,255,255,.8)}
 .dc-cortar i{background:var(--neg,#f87171);box-shadow:0 0 6px rgba(248,113,113,.4)}.dc-cortar{color:rgba(255,255,255,.8)}
 .dc-observar i{background:#d4d4d8}.dc-fadiga i{background:#a1a1aa}.dc-aquecendo i{background:#52525b}
+
+/* recomendação antes do nome (v2): coluna fixa, mais visível; tags do usuário viram ícones discretos */
+.nm-pre{display:inline-flex;align-items:center;gap:6px;flex:none;width:136px;margin-right:12px}
+.nm-pre .dc{margin-left:0;min-width:92px;justify-content:flex-start;height:24px;font-size:12px;font-weight:600;letter-spacing:.005em;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.035);color:rgba(255,255,255,.78)}
+.nm-pre .dc i{width:7px;height:7px}
+.nm-pre .dc-escalar{color:#86efac;border-color:rgba(74,222,128,.32);background:rgba(74,222,128,.08);box-shadow:0 0 14px -4px rgba(74,222,128,.55),inset 0 0 0 .5px rgba(74,222,128,.12)}
+.nm-pre .dc-cortar{color:#fca5a5;border-color:rgba(248,113,113,.32);background:rgba(248,113,113,.08);box-shadow:0 0 14px -4px rgba(248,113,113,.5),inset 0 0 0 .5px rgba(248,113,113,.12)}
+.nm-pre .dc-observar{color:#e4e4e7;border-color:rgba(228,228,231,.18)}
+.nm-pre .dc-fadiga{color:#d4d4d8}
+.nm-pre .dc-aquecendo{color:#a1a1aa;background:transparent}
+.tgi{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;color:rgba(255,255,255,.42);flex:none;transition:color .15s,background .15s}
+.tgi:hover{color:#fff;background:rgba(255,255,255,.06)}
+.tgm{font-size:11px;color:rgba(255,255,255,.4);white-space:nowrap;flex:none}

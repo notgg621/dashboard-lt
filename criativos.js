@@ -41,7 +41,7 @@ const DEF = () => ({
   leona: {proxy: ''},
   offer: {panelName: 'X1 CRO', source: 'leona', campInclude: '', campExclude: ''},
   excludedProducts: [],
-  rules: {cortarGasto:15, escalarRoi:1.5, escalarVendas:2, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1},
+  rules: {cortarGasto:15, cortarRoi:0.7, escalarRoi:1.5, escalarVendas:2, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1},
   limits: {hook:[30,20], hold:[10,5], ctr:[1.5,0.8], c2s:[15,8], roi:[1.5,1], cpc:[3,6], cpv:[20,30]},
   links: {sale:{}, source:{}},
   backupTokens: false,
@@ -57,6 +57,7 @@ function merge(d, v){
   return o;
 }
 let C = merge(DEF(), jget(CK) || {});
+C.rules.cortarRoi ??= 0.7;
 /* migração única: IDs reais das contas (C2 Dolar new / C3 / C4 NOVA) e BM correta */
 (() => {
   const real = {c2:['1995157254477940','BM Secundária'], c3:['1441961457798893','BM 3'], c4:['2333141714146471','BM 3']};
@@ -655,8 +656,11 @@ function classify(c){
   // cortar só com evidência forte: 3 dias sem venda, gasto acima do limite E acima de 1,5 ticket médio,
   // e sem estar dando lucro nos últimos 7 dias (um criativo que vendeu na semana não vira "cortar" por 2 dias fracos)
   const w7 = met(sumDays(c, addDays(end, -6), end)), tk = w7.sn ? w7.sv / w7.sn : 0;
-  if (w.sp >= Math.max(cut, tk * 1.5) && w.sn === 0 && !(ok(w7.roi) && w7.roi >= 1)) return ['cortar', `${M0(w.sp)} em 3 dias sem venda`];
-  if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s)`];
+  /* CPA máximo = ticket médio (empate). Gastou acima disso sem retorno = prejuízo confirmado */
+  const cpaMax = tk || (w.sn ? w.sv / w.sn : 0) || cut, roiCut = R.cortarRoi ?? 0.7, protegido = ok(w7.roi) && w7.roi >= 1.2;
+  if (w.sp >= Math.max(cut, cpaMax * 1.5) && w.sn === 0 && !protegido) return ['cortar', `${M0(w.sp)} em 3 dias sem venda (CPA máx ${M0(cpaMax)})`];
+  if (w.sn > 0 && ok(w.roi) && w.roi < roiCut && w.sp >= cpaMax * 2 && !protegido) return ['cortar', `ROI 3d ${X(w.roi)} · CPA ${M0(w.sp / w.sn)} (máx ${M0(cpaMax)})`];
+  if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s) · ROI 7d ${X(w7.roi || 0)}`];
   if (ok(c.bf.roi) && c.bf.roi >= R.fadigaRoiBom){
     const a = c.l3, b = c.p3, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
     if (drop >= R.fadigaCtrQueda/100 && ok(m.freq) && m.freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(m.freq)}`];
@@ -1252,6 +1256,8 @@ document.addEventListener('click', e => {
 /* ---------- tags locais (só no painel; não mexe na Meta) ---------- */
 const TAG_PRE = ['Religar', 'Testando', 'Escalar Depois', 'Observar'];
 const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + key] || [];
+const TGI = {Testando:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/>', Religar:'<path d="M12 3v8"/><path d="M6.4 7.4a8 8 0 1 0 11.2 0"/>'};
+const tagMini = t => TGI[t] ? `<span class="tgi" data-fp="${esc('<div class="tp-t">' + t + '</div>')}" aria-label="${esc(t)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${TGI[t]}</svg></span>` : `<span class="tgm">${esc(t)}</span>`;
 const tagCls = t => ({'Religar':'rel', 'Testando':'tes', 'Escalar Depois':'esc', 'Observar':'obs'})[t] || 'oth';
 const amLink = (lv, r) => {
   const id = r.ids?.[0] || (r.c ? Object.keys(r.c.ads)[0] : null), a = id && ADS[id]; if (!a) return '';
@@ -1515,7 +1521,7 @@ function renderTable(){
     const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : WR.ok && ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${r.active?'on':''}" data-wst="${esc(r.key)}" title="${r.active?'Pausar':'Ligar'} na Meta"><i></i><span>${r.active?'Ativo':'Pausado'}</span></button>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
     let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
-      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}</span>${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}<span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
+      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}${r.kind !== 'cre' ? `<span class="nm-pre">${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}</span><span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
     if (ex) h += subRows(r.c, cols);
     return h;
   }).join('');
@@ -1951,7 +1957,7 @@ function openCfg(keep){
       <div class="note">Critérios automáticos para classificar cada criativo. Prioridade: <b>Cortar → Fadiga → Escalar → Aquecendo → Observar</b>.</div>
       <div class="cfg-card">
         <div class="cfg-ch"><i class="sdot cortar"></i>Cortar</div>
-        <div class="grid">${inp('ru-cortarGasto','Gasto mínimo sem vendas (R$)', R.cortarGasto)}</div>
+        <div class="grid">${inp('ru-cortarGasto','Gasto mínimo sem vendas (R$)', R.cortarGasto)}${inp('ru-cortarRoi','ROI 3d abaixo de (com gasto ≥ 2 CPA)', String(R.cortarRoi ?? 0.7).replace('.',','))}</div>
       </div>
       <div class="cfg-card">
         <div class="cfg-ch"><i class="sdot escalar"></i>Escalar</div>
