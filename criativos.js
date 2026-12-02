@@ -230,7 +230,15 @@ function crRange(){
   const n = +p || 7; return {start:addDays(t,-(n-1)), end:t};
 }
 /* busca ao menos 6 dias para a regra de fadiga (3d × 3d anteriores) */
-const fetchRange = r => ({start: r.start < addDays(r.end,-5) ? r.start : addDays(r.end,-5), end:r.end});
+/* intervalo buscado na Meta: sempre vai até HOJE (o Resumo e o Lucro por Dia dependem disso, mesmo com a aba Campanhas em "Ontem")
+   e cobre o período do Resumo; o filtro da tabela continua sendo r */
+const fetchRange = r => {
+  const hoje = tToday(), end = r.end > hoje ? r.end : hoje;
+  const per = String((typeof S !== 'undefined' && S.ui && S.ui.period) || ''), n = /^\d+$/.test(per) ? +per : per === 'yesterday' ? 2 : 1;
+  let start = addDays(end, -Math.max(5, Math.min(n, 120) - 1));
+  if (r.start < start) start = r.start;
+  return {start, end};
+};
 const panelOffer = () => (C.offer.panelId && S.offers.find(o=>o.id===C.offer.panelId)) || S.offers.find(o=>normOf(o.name)===normOf(C.offer.panelName)) || findOfferByName(C.offer.panelName);
 
 /* ---------- câmbio ---------- */
