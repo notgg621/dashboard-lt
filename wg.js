@@ -181,6 +181,7 @@
     grid.on('dragstop', () => pushHist());
     grid.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
     const saved = load();
+    lastD = lastD || RZ()?.buildD?.();
     build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
     const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
   }
