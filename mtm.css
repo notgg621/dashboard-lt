@@ -1197,16 +1197,26 @@ html.th-graf .cg-rt i,html.th-graf .wk-b i{background:linear-gradient(0deg,rgba(
 @media (max-width:980px){.an-spot{grid-template-columns:repeat(2,minmax(0,1fr))}.an-sp+.an-sp{border-left:0}.an-sp{border-bottom:1px solid rgba(255,255,255,.06);padding-left:0}}
 @media (max-width:600px){.an-spot{grid-template-columns:1fr}}
 
-/* aba dedicada: Configurações (#sec-config) — limpo e sem cards */
-#sec-config{padding-top:18px!important}
-#vConfig{display:flex;flex-direction:column;border-radius:0;overflow:visible;border:0;background:transparent;box-shadow:none;min-height:calc(100vh / var(--z,1) - 160px);min-height:calc(100dvh / var(--z,1) - 160px)}
-#vConfig .m-head{display:flex;align-items:center;justify-content:space-between;padding:0 0 18px;border-bottom:1px solid rgba(255,255,255,.07);background:transparent}
-#vConfig .m-head h3{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0;color:#fff}
+/* aba dedicada: Configurações (#sec-config) — centralizada em vidro elegante */
+#sec-config{padding:24px 0 112px!important;max-width:1120px;margin:0 auto}
+#vConfig{display:flex;flex-direction:column;border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.024);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 24px 60px -24px rgba(0,0,0,.75);min-height:calc(100vh / var(--z,1) - 180px);min-height:calc(100dvh / var(--z,1) - 180px)}
+#vConfig .m-head{display:flex;align-items:center;justify-content:space-between;padding:22px 28px 18px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.015)}
+#vConfig .m-head h3{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:0;color:#fff}
 #vConfig .cfg.cfg2{flex:1;min-height:0}
-#vConfig .cfg-nav{background:transparent;padding:20px 14px 20px 0}
-#vConfig .cfg-b{padding:24px 0 24px 34px}
-#vConfig>.mrow{display:flex;justify-content:flex-end;padding:18px 0 0;border-top:1px solid rgba(255,255,255,.07);background:transparent}
+#vConfig .cfg-nav{background:rgba(0,0,0,.18);padding:18px 14px;border-right:1px solid rgba(255,255,255,.06)}
+#vConfig .cfg-b{padding:24px 30px 28px}
+#vConfig>.mrow{display:flex;justify-content:flex-end;padding:16px 28px;border-top:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.015)}
 #vConfig>.mrow .r{display:flex;gap:10px}
+#vConfig .acc-card{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+/* Vendas (#sec-lanc) & Conferência (#sec-conf) centralizadas e refinadas */
+#sec-lanc,#sec-conf{max-width:1120px;margin:0 auto}
+#sec-lanc>.sec-h,#sec-conf>.sec-h{flex-direction:column!important;align-items:center!important;text-align:center!important;justify-content:center!important;gap:4px!important}
+#sec-lanc .perbar,#sec-conf .perbar{justify-content:center!important;margin:0 auto 22px!important}
+html.th-graf #sec-lanc .card,html.th-graf #sec-conf .card{border:1px solid rgba(255,255,255,.08)!important;background:rgba(255,255,255,.025)!important;border-radius:20px!important;padding:22px 26px!important;margin-bottom:16px!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#sec-conf .conc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+#sec-conf .conc-b{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px 18px}
+#sec-conf .cx-sum{padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:12px}
+@media (max-width:780px){#sec-conf .conc-g{grid-template-columns:1fr}#vConfig .cfg-b{padding:18px}}
 /* ---------- sistema unificado sem cards, diagramação e scroll únicos ---------- */
 html.th-graf .wrap{max-width:1380px!important;margin:0 auto!important;padding:12px 28px 112px!important}
 html.th-graf .sec-b:not(#sec-resumo)>.sec-h{padding:18px 0 14px!important;margin:0 0 18px!important;border-bottom:1px solid rgba(255,255,255,.07);display:flex!important;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1262,8 +1272,17 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 .nf-chip.pos{background:rgba(134,227,174,.14);color:#86e3ae}
 .nf-chip.neg{background:rgba(241,154,154,.14);color:#f19a9a}
 @keyframes nfChip{0%{opacity:0;transform:translateY(3px)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
-body.is-priv .kpi .v,body.is-priv .stat .v,body.is-priv .gp-m>b,body.is-priv .mt-v,body.is-priv .hj-v,body.is-priv .hj-s b,body.is-priv .fn-t b,body.is-priv .cr-r>b,body.is-priv .att-r b,body.is-priv .fd-r b,body.is-priv .uf-r b,body.is-priv .ch-acc b,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv .cg-m b,body.is-priv .an-spv,body.is-priv .an-tot b,body.is-priv .cr-table td:not(.ck):not(.stc):not(.nm),body.is-priv .tw td:not(:first-child),body.is-priv .ua td:not(:first-child),body.is-priv .man-r b,body.is-priv .cd-hv b,body.is-priv .cd-r b,body.is-priv .cd-hi b,body.is-priv .nt p b,body.is-priv .nt-dv b{filter:blur(7px);transition:filter .2s;user-select:none}
-.cp-box{width:min(540px,92vw)!important;padding:14px!important;display:flex;flex-direction:column;gap:8px}
+body.is-priv .kpi .v,body.is-priv .stat .v,body.is-priv .gp-m>b,body.is-priv .mt-v,body.is-priv .hj-v,body.is-priv .hj-s b,body.is-priv .fn-t b,body.is-priv .cr-r>b,body.is-priv .att-r b,body.is-priv .fd-r b,body.is-priv .uf-r b,body.is-priv .ch-acc b,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv .cg-m b,body.is-priv .an-spv,body.is-priv .an-tot b,body.is-priv .cr-table td:not(.ck):not(.stc):not(.nm),body.is-priv .tw td:not(:first-child),body.is-priv .ua td:not(:first-child),body.is-priv .man-r b,body.is-priv #vendasCard td.vd-v,body.is-priv .cd-hv b,body.is-priv .cd-r b,body.is-priv .cd-hi b,body.is-priv .nt p b,body.is-priv .nt-dv b{filter:blur(7px);transition:filter .2s;user-select:none}
+.cp-box{width:min(560px,92vw)!important;padding:18px!important;display:flex;flex-direction:column;gap:10px}
+.cp-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cp-hd b{display:block;font-size:15px;font-weight:600;color:#fff}
+.cp-hd small{display:block;font-size:11.5px;color:var(--ter);margin-top:2px}
+.cp-row{display:flex;align-items:center;gap:6px}
+.cp-row .cp-i{flex:1;min-width:0}
+.cp-bind{height:26px;padding:0 9px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:rgba(255,255,255,.55);font:inherit;font-size:11px;font-weight:600;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.cp-bind:hover{background:rgba(255,255,255,.1);color:#fff}
+.cp-bind.has{color:#f4f4f5;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
+.cp-bind.cap{border-color:#86e3ae;color:#86e3ae;background:rgba(134,227,174,.12)}
 #cpIn{height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font-size:14px;outline:none}
 #cpList{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto}
 .cp-i{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:#e4e4e7;font:inherit;font-size:13px;text-align:left;cursor:pointer}
@@ -1514,6 +1533,19 @@ html.th-graf .qs-m input{height:38px;padding:0 10px;border-radius:10px!important
 .cd-hi b{color:#f4f4f5;font-variant-numeric:tabular-nums}
 /* popup do cartão: botões numa linha só */
 [data-popcard]{white-space:nowrap}
+
+/* aba Vendas */
+.vd-bar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.vd-seg{display:inline-flex;gap:3px;padding:3px;border-radius:999px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.vd-seg button{height:30px;padding:0 13px;border-radius:999px;font-size:12.5px;font-weight:500;color:rgba(255,255,255,.6);transition:background .15s,color .15s}
+.vd-seg button:hover{color:#fff}
+.vd-seg button.on{background:rgba(244,244,245,.14);color:#fff;font-weight:600}
+.vd-q{height:34px;padding:0 12px;border-radius:10px!important;font-size:12.5px;min-width:190px}
+.vd-sum{margin-left:auto;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}.vd-sum b{color:#fff;font-weight:600}
+.vd-bdg{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(255,255,255,.06);color:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.09)}
+.vd-bdg.man{background:rgba(245,158,11,.12);color:#fbbf24;border-color:rgba(245,158,11,.25)}
+.vd-del{width:26px;height:26px;border-radius:7px;display:inline-grid;place-items:center;color:rgba(255,255,255,.4);font-size:15px}.vd-del:hover{color:#f87171;background:rgba(248,113,113,.1)}
+@media (max-width:700px){.vd-sum{margin-left:0;width:100%}.vd-q{flex:1;min-width:140px}}
 
 /* auditoria técnica: scroll lock em modais, fallback color-mix, performance mobile e reduced-motion */
 .ov,.modal{overscroll-behavior:contain}

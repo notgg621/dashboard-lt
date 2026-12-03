@@ -205,33 +205,34 @@
   }
   try { if (localStorage.getItem('painel-priv') === '1') togglePrivacy(true); } catch(_) {}
 
-  /* ---------- Command Palette (Ctrl/Cmd+K) ---------- */
-  let cp = null;
+  /* ---------- Command Palette & Atalhos Rápidos (Ctrl/Cmd+K) ---------- */
+  let cp = null, capturingId = null;
+  const SC_KEY = 'painel-shortcuts-v1';
+  const DEF_SC = { 'go-resumo':'1', 'go-camp':'2', 'go-analise':'3', 'go-vendas':'4', 'go-conf':'5', 'go-cfg':'6', 'act-sale':'v' };
+  let SC = { ...DEF_SC };
+  try { const s = JSON.parse(localStorage.getItem(SC_KEY) || 'null'); if (s && typeof s === 'object') SC = { ...DEF_SC, ...s }; } catch(_) {}
+  const saveSC = () => { try { localStorage.setItem(SC_KEY, JSON.stringify(SC)); } catch(_) {} };
+
   const cmds = () => {
     const base = [
-      {t:'Ir para Resumo', k:'Tela', fn:() => window.showScreen?.('sec-resumo')},
-      {t:'Ir para Campanhas', k:'Tela', fn:() => window.showScreen?.('sec-criativos')},
-      {t:'Ir para Análise de Criativos', k:'Tela', fn:() => window.showScreen?.('sec-analise')},
-      {t:'Ir para Lançamentos', k:'Tela', fn:() => window.showScreen?.('sec-lanc')},
-      {t:'Ir para Conferência', k:'Tela', fn:() => window.showScreen?.('sec-conf')},
-      {t:'Ir para Configurações', k:'Tela', fn:() => window.showScreen?.('sec-config')},
-      {t:'Atualizar dados (Meta + Leona)', k:'Ação', fn:() => document.getElementById('gRef')?.click()},
-      {t:'Alternar Modo Privacidade (ocultar R$)', k:'Ação', fn:() => togglePrivacy()},
-      {t:'Exportar tabela atual em CSV', k:'Ação', fn:() => window.CR?.exportCSV?.()},
-      {t:'Anotar decisão de hoje (Diário)', k:'Diário', fn:() => {
-        const txt = prompt('Decisão / anotação para hoje:'); if (!txt?.trim()) return;
-        const k = 'painel-notes', d = new Date().toLocaleDateString('sv-SE');
-        let all = {}; try { all = JSON.parse(localStorage.getItem(k) || '{}'); } catch(_) {}
-        (all[d] ||= []).push({at:new Date().toISOString(), text:txt.trim()});
-        try { localStorage.setItem(k, JSON.stringify(all)); } catch(_) {}
-        window.NT?.push?.({k:'info', title:'Anotação salva', body:txt.trim(), plain:txt.trim()});
-      }},
-      {t:'Período: Hoje', k:'Período', fn:() => window.CR?.setPeriod?.('today')},
-      {t:'Período: 7 dias', k:'Período', fn:() => window.CR?.setPeriod?.('7')},
-      {t:'Período: 30 dias', k:'Período', fn:() => window.CR?.setPeriod?.('30')},
+      {id:'go-resumo', t:'Ir para Resumo', k:'Tela', fn:() => window.showScreen?.('sec-resumo')},
+      {id:'go-camp', t:'Ir para Campanhas', k:'Tela', fn:() => window.showScreen?.('sec-criativos')},
+      {id:'go-analise', t:'Ir para Análise de Criativos', k:'Tela', fn:() => window.showScreen?.('sec-analise')},
+      {id:'go-vendas', t:'Ir para Vendas', k:'Tela', fn:() => window.showScreen?.('sec-lanc')},
+      {id:'go-conf', t:'Ir para Conferência', k:'Tela', fn:() => window.showScreen?.('sec-conf')},
+      {id:'go-cfg', t:'Ir para Configurações', k:'Tela', fn:() => window.showScreen?.('sec-config')},
+      {id:'act-sale', t:'Registrar Venda rápida', k:'Ação', fn:() => window.CR?.quickSale?.()},
+      {id:'act-card', t:'Abrir Cartão de Anúncios', k:'Ação', fn:() => window.CARD?.open?.()},
+      {id:'act-bg', t:'Abrir Backgrounds & Tema', k:'Ação', fn:() => window.BG?.open?.()},
+      {id:'act-ref', t:'Atualizar dados (Meta + Leona)', k:'Ação', fn:() => document.getElementById('gRef')?.click()},
+      {id:'act-priv', t:'Alternar Modo Privacidade (ocultar R$)', k:'Ação', fn:() => togglePrivacy()},
+      {id:'act-csv', t:'Exportar tabela atual em CSV', k:'Ação', fn:() => window.CR?.exportCSV?.()},
+      {id:'act-p0', t:'Período: Hoje', k:'Período', fn:() => window.CR?.setPeriod?.('today')},
+      {id:'act-p7', t:'Período: 7 dias', k:'Período', fn:() => window.CR?.setPeriod?.('7')},
+      {id:'act-p30', t:'Período: 30 dias', k:'Período', fn:() => window.CR?.setPeriod?.('30')},
     ];
-    const cres = (window.CR?.snap?.()?.top || []).slice(0, 12).map(c => ({
-      t: `Abrir dossiê: ${c.label}`, k: 'Criativo',
+    const cres = (window.CR?.snap?.()?.top || []).slice(0, 10).map(c => ({
+      id:'cre-' + c.key, t: `Abrir dossiê: ${c.label}`, k: 'Criativo',
       fn: () => { window.showScreen?.('sec-analise'); setTimeout(() => document.querySelector(`[data-cdet="${CSS.escape(c.key)}"]`)?.click(), 60); }
     }));
     return [...base, ...cres];
@@ -241,27 +242,60 @@
       cp = document.createElement('div');
       cp.id = 'cmdPal';
       cp.className = 'ov';
-      cp.innerHTML = `<div class="card modal cp-box" role="dialog" aria-modal="true" aria-label="Comandos"><input id="cpIn" placeholder="Ir para tela, período, criativo ou ação…" autocomplete="off"><div id="cpList"></div></div>`;
+      cp.innerHTML = `<div class="card modal cp-box" role="dialog" aria-modal="true" aria-label="Comandos e Atalhos">
+        <div class="cp-hd"><div><b>Comandos & Atalhos</b><small>Clique em uma tecla para configurar o atalho rápido</small></div><button class="cd-x" type="button" id="cpX" aria-label="Fechar">×</button></div>
+        <input id="cpIn" placeholder="Buscar tela, período, criativo ou ação…" autocomplete="off">
+        <div id="cpList"></div>
+      </div>`;
       document.body.appendChild(cp);
-      cp.addEventListener('mousedown', e => { if (e.target === cp) cp.classList.remove('on'); });
-      cp.querySelector('#cpIn').addEventListener('input', renderCP);
+      cp.addEventListener('mousedown', e => { if (e.target === cp){ capturingId = null; cp.classList.remove('on'); } });
+      cp.querySelector('#cpX').addEventListener('click', () => { capturingId = null; cp.classList.remove('on'); });
+      cp.querySelector('#cpIn').addEventListener('input', () => { capturingId = null; renderCP(); });
       cp.querySelector('#cpList').addEventListener('click', e => {
+        const kb = e.target.closest('[data-cpk]');
+        if (kb){ e.stopPropagation(); capturingId = capturingId === kb.dataset.cpk ? null : kb.dataset.cpk; renderCP(); return; }
         const b = e.target.closest('[data-cpi]'); if (!b) return;
         const list = cp._items || []; const item = list[+b.dataset.cpi];
-        cp.classList.remove('on'); item?.fn();
+        capturingId = null; cp.classList.remove('on'); item?.fn();
       });
     }
+    capturingId = null;
     cp.classList.add('on');
     const inp = cp.querySelector('#cpIn'); inp.value = ''; renderCP(); setTimeout(() => inp.focus(), 20);
   }
   function renderCP(){
     const q = (cp.querySelector('#cpIn').value || '').trim().toLowerCase();
-    const list = cmds().filter(x => !q || x.t.toLowerCase().includes(q) || x.k.toLowerCase().includes(q)).slice(0, 10);
+    const list = cmds().filter(x => !q || x.t.toLowerCase().includes(q) || x.k.toLowerCase().includes(q)).slice(0, 12);
     cp._items = list;
     cp.querySelector('#cpList').innerHTML = list.length
-      ? list.map((x, i) => `<button type="button" class="cp-i" data-cpi="${i}"><span>${x.t}</span><small>${x.k}</small></button>`).join('')
+      ? list.map((x, i) => {
+          const k = SC[x.id], cap = capturingId === x.id;
+          const kbtn = !x.id.startsWith('cre-') ? `<button type="button" class="cp-bind ${k ? 'has' : ''} ${cap ? 'cap' : ''}" data-cpk="${x.id}" title="Clique para definir ou limpar tecla">${cap ? 'Tecla…' : (k ? k.toUpperCase() : '+ Atalho')}</button>` : '';
+          return `<div class="cp-row"><button type="button" class="cp-i" data-cpi="${i}"><span>${x.t}</span><small>${x.k}</small></button>${kbtn}</div>`;
+        }).join('')
       : `<div class="cp-empty">Nenhum comando encontrado</div>`;
   }
+  window.addEventListener('keydown', e => {
+    if (capturingId && cp?.classList.contains('on')){
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape'){ capturingId = null; return renderCP(); }
+      if (e.key === 'Backspace' || e.key === 'Delete'){ delete SC[capturingId]; saveSC(); capturingId = null; return renderCP(); }
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey){
+        const ch = e.key.toLowerCase();
+        for (const id in SC) if (SC[id] === ch) delete SC[id];
+        SC[capturingId] = ch; saveSC(); capturingId = null; return renderCP();
+      }
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
+    if (document.querySelector('.ov.on, .qs-ov')) return;
+    const ch = e.key.toLowerCase();
+    const hitId = Object.keys(SC).find(id => SC[id] === ch);
+    if (!hitId || hitId === 'act-sale') return; /* 'v' já tratado por quickSale */
+    const cmd = cmds().find(x => x.id === hitId);
+    if (cmd){ e.preventDefault(); cmd.fn(); }
+  }, true);
   /* ---------- Focus Trap & Return-to-Trigger para modais (.ov.on) ---------- */
   let lastTrigger = null;
   document.addEventListener('click', e => { if (!e.target.closest('.ov')) lastTrigger = e.target.closest('button,a,[tabindex]'); }, true);

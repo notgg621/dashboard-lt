@@ -2703,6 +2703,20 @@ window.CR = {
     };
   },
   salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
+  salesList(a, b, offerId){
+    const isAll = !offerId || offerId === 'all';
+    const off = isAll ? null : S.offers.find(o => o.id === offerId);
+    const accs = off ? new Set(C.accounts.filter(x => sameOffer(accOffer(x), off.name)).map(x => x.id)) : null;
+    const isPanel = isAll || (off && sameOffer(off.name, C.offer.panelName));
+    return Object.values(SALES).filter(sl => {
+      if (sl.d < a || sl.d > b || C.excludedProducts.includes(sl.pr)) return false;
+      if (isAll) return true;
+      const at = attrib(sl), acc = at && at.acc;
+      return acc ? accs?.has(acc) : isPanel;
+    }).sort((x, y) => (y.at || y.d).localeCompare(x.at || x.d))
+      .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:sl.pr || '', cr:attrib(sl)?.l || '', manual:sl.o === 'manual', src:sl.src || ''}));
+  },
+  delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   exportCSV(){
