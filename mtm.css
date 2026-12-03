@@ -1180,17 +1180,16 @@ html.th-graf .cg-rt i,html.th-graf .wk-b i{background:linear-gradient(0deg,rgba(
 /* aba dedicada: Análise de Criativos (#sec-analise) */
 #vAnalise .top{display:none}
 #sec-analise .perbar{margin:0 0 22px!important;justify-content:center!important}
-.an-spot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-bottom:18px;border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07)}
-.an-sp{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 18px;border-radius:0;border:0;background:transparent;text-align:left;cursor:pointer;transition:background .18s}
-.an-sp:first-child{padding-left:0}
+.an-spot{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;margin:0 auto 22px;max-width:1180px;border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07)}
+.an-sp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:20px 18px;border-radius:0;border:0;background:transparent;text-align:center;cursor:pointer;transition:background .18s}
 .an-sp+.an-sp{border-left:1px solid rgba(255,255,255,.07)}
 .an-sp:hover{background:rgba(255,255,255,.025)}
 .an-sp.warn .an-spv{color:#fcd34d}
 .an-sp.empty{cursor:default;opacity:.55}.an-sp.empty:hover{background:transparent}
-.an-sp small{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:rgba(255,255,255,.45)}
-.an-sp b{font-size:15px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.an-spv{font-size:20px;font-weight:700;color:#f4f4f5;font-variant-numeric:tabular-nums;margin-top:2px}
-.an-sp em{font-style:normal;font-size:11.5px;color:rgba(255,255,255,.48)}
+.an-sp small{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.45)}
+.an-sp b{font-size:14px;font-weight:600;color:rgba(255,255,255,.88);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.an-spv{font-size:clamp(22px,1.8vw,28px);font-weight:700;letter-spacing:-.03em;color:#f4f4f5;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.1}
+.an-sp em{font-style:normal;font-size:12px;color:rgba(255,255,255,.48)}
 .an-tool{padding:12px 0!important;border-bottom:1px solid rgba(255,255,255,.06);gap:10px!important}
 .an-tool .chips{display:flex;gap:6px;flex-wrap:wrap}
 #vAnalise .ut-box.is-cre{border-radius:0;border:0;background:transparent;overflow:visible}

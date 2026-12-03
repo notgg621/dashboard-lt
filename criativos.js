@@ -857,6 +857,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) sile
 /* ---------- render ---------- */
 function shell(){
   const v = $c('#vCriativos');
+  const pb = document.getElementById('perBar');
+  if (pb && v.contains(pb)) document.getElementById('tabs')?.prepend(pb);
   v.innerHTML = `
   <div class="top">
     <div class="chips" id="crAccChips"></div>
@@ -1558,7 +1560,7 @@ function renderAnalise(){
     ${spCard('Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${bestLu.m.sn} vendas · ROI ${X(bestLu.m.roi)}` : '')}
     ${spCard('Melhor ROI', bestRoi, `<span class="pos">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${bestRoi.m.sn} vendas · ${M(bestRoi.m.lu)}` : '')}
     ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
-    ${spCard('Pedindo Atenção', att, att ? M(att.c.w3?.sp || att.m.sp) : '', att ? `${CLS[att.cls[0]][1]} · ${att.c.w3?.sn||0} vendas (3d)` : '', 'warn')}
+    ${att ? spCard('Pedindo Atenção', att, M(att.c.w3?.sp || att.m.sp), `${CLS[att.cls[0]][1]} · ${att.c.w3?.sn||0} vendas (3d)`, 'warn') : ''}
   </div>`;
 
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
@@ -1572,10 +1574,12 @@ function renderAnalise(){
   </div>`;
   const activeEl = document.activeElement?.id === 'anQ';
   const curPos = activeEl ? document.activeElement.selectionStart : null;
+  const bar = document.getElementById('perBar');
+  if (bar && host.contains(bar)) document.getElementById('tabs')?.prepend(bar);
   host.innerHTML = `<div class="top"></div>${spot}<div class="ut-box is-cre">${filterRow}${creGallery(L, allCre)}</div>`;
   if (activeEl){ const inp = $c('#anQ'); if (inp){ inp.focus(); if (curPos != null) inp.setSelectionRange(curPos, curPos); } }
   if (document.body.dataset.screen === 'sec-analise'){
-    const bar = document.getElementById('perBar'), top = host.querySelector('.top');
+    const top = host.querySelector('.top');
     if (bar && top && top.nextElementSibling !== bar) top.after(bar);
     renderCmpBar();
   }
