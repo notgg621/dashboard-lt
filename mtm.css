@@ -1262,7 +1262,7 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 .nf-chip.pos{background:rgba(134,227,174,.14);color:#86e3ae}
 .nf-chip.neg{background:rgba(241,154,154,.14);color:#f19a9a}
 @keyframes nfChip{0%{opacity:0;transform:translateY(3px)}12%,75%{opacity:1;transform:none}100%{opacity:0}}
-body.is-priv .kpi .v,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv .an-spv{filter:blur(7px);transition:filter .2s}
+body.is-priv .kpi .v,body.is-priv .stat .v,body.is-priv .gp-m>b,body.is-priv .mt-v,body.is-priv .hj-v,body.is-priv .hj-s b,body.is-priv .fn-t b,body.is-priv .cr-r>b,body.is-priv .att-r b,body.is-priv .fd-r b,body.is-priv .uf-r b,body.is-priv .ch-acc b,body.is-priv .ck-hero b,body.is-priv .cg-hm b,body.is-priv .cg-m b,body.is-priv .an-spv,body.is-priv .an-tot b,body.is-priv .cr-table td:not(.ck):not(.stc):not(.nm),body.is-priv .tw td:not(:first-child),body.is-priv .ua td:not(:first-child),body.is-priv .man-r b,body.is-priv .cd-hv b,body.is-priv .cd-r b,body.is-priv .cd-hi b,body.is-priv .nt p b,body.is-priv .nt-dv b{filter:blur(7px);transition:filter .2s;user-select:none}
 .cp-box{width:min(540px,92vw)!important;padding:14px!important;display:flex;flex-direction:column;gap:8px}
 #cpIn{height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#fff;font-size:14px;outline:none}
 #cpList{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto}
