@@ -2501,12 +2501,14 @@ function liveDay(offerId, d){
 /* ---------- backup (chamado pelo index.html) ---------- */
 
 /* ---------- Venda rápida: registrar uma venda que não entrou sozinha (só faturamento) ---------- */
-function addManual(v, d, h, n){
+function addManual(v, d, h, n, cre){
   const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
   const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:n || 'Venda manual', product_name:'', source:'manual'}, 'manual');
   if (!s) return null;
   s.ex = Object.values(SALES).filter(x => x.o !== 'manual' && Math.abs(Date.parse(x.at) - Date.parse(s.at)) <= 12 * 3600e3).map(x => x.id); /* vendas reais que já existiam: nunca conciliam com esta */
-  SALES[s.id] = s; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
+  SALES[s.id] = s;
+  if (cre?.k){ C.links.sale[s.id] = {k:cre.k, l:cre.l || cre.k}; saveC(); }
+  saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
   return s;
 }
 function quickSale(){
@@ -2515,20 +2517,27 @@ function quickSale(){
   const d0 = tToday(), h0 = pad(now.getHours()) + ':' + pad(now.getMinutes());
   const el = document.createElement('div'); el.id = 'qs'; el.className = 'qs-ov';
   const today = () => Object.values(SALES).filter(x => x.o === 'manual' && x.d === tToday()).sort((a, b) => a.at < b.at ? 1 : -1);
-  const list = () => today().map(x => `<div class="qs-r"><span>${esc(x.nm || 'Venda manual')}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`).join('');
+  const cres = [...(VIEW?.list || [])].sort((a, b) => (b.t?.sp || 0) - (a.t?.sp || 0)).slice(0, 40);
+  const creOpts = `<option value="">Criativo (opcional · só faturamento)</option>` + cres.map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+  const list = () => today().map(x => {
+    const lk = attrib(x);
+    return `<div class="qs-r"><span>${esc(x.nm || 'Venda manual')}${lk?.l ? ` · <em class="ter">${esc(lk.l)}</em>` : ''}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`;
+  }).join('');
   el.innerHTML = `<div class="qs" role="dialog" aria-modal="true" aria-label="Registrar Venda">
-    <div class="qs-h">Registrar Venda<small>Entra só no faturamento</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
+    <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
     <div class="qs-m"><input id="qsN" placeholder="Nome (opcional)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
+    <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts}</select>
     <button class="qs-ok" id="qsOk">Registrar</button>
     <div class="qs-l" id="qsL">${list()}</div></div>`;
   document.body.appendChild(el);
   const $q = sel => el.querySelector(sel), close = () => el.remove();
   const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
-    const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, $q('#qsN').value.trim());
+    const cSel = $q('#qsC'), cre = cSel?.value ? {k:cSel.value, l:cSel.options[cSel.selectedIndex]?.textContent || cSel.value} : null;
+    const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, $q('#qsN').value.trim(), cre);
     if (!s) return toast('Data inválida.');
-    (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada no faturamento`, 'ok') : toast(`Venda de ${M(v)} registrada`));
+    (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada${cre ? ` em ${cre.l}` : ' no faturamento'}`, 'ok') : toast(`Venda de ${M(v)} registrada`));
     $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
     if (e.target === el || e.target.closest('#qsX')) return close();
