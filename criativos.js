@@ -118,12 +118,22 @@ function saveSales(){
   dropDeleted(); reconcile();
   /* outra aba pode ter registrado venda manual: nunca sobrescrever com a cópia velha desta aba */
   try { const st = jget(VK) || {}; for (const id in st) if (id.startsWith('manual-') && !SALES[id] && !MAN_DEL.has(id)) SALES[id] = st[id]; } catch(_){}
-  if (jset(VK, SALES)) return;
+  if (jset(VK, SALES)){ window.SYNC?.emit?.('sales'); return; }
   // cheio: descarta vendas com mais de 400 dias e tenta de novo
   const lim = addDays(tToday(), -400);
   for (const id in SALES) if (SALES[id].d < lim) delete SALES[id];
   if (!jset(VK, SALES)) note('Armazenamento do navegador cheio — vendas antigas não foram salvas.');
+  else window.SYNC?.emit?.('sales');
 }
+window.SYNC?.on?.('sales', () => {
+  try {
+    const st = jget(VK) || {};
+    for (const id in SALES) delete SALES[id];
+    Object.assign(SALES, st);
+    const md = jget(MDK); MAN_DEL.clear(); if (Array.isArray(md)) md.forEach(x => MAN_DEL.add(String(x)));
+    dropDeleted(); render(); window.renderMain?.();
+  } catch(_) {}
+});
 const MEM = jget(SS, sessionStorage) || {};   // {key: {at, ...payload}}
 const saveMem = () => { if (!jset(SS, MEM, sessionStorage)) { for (const k in MEM) delete MEM[k]; } };
 
@@ -692,12 +702,27 @@ function compute(){
 
 /* ---------- classificação ---------- */
 const CLS = {cortar:['🔴','Cortar',0], fadiga:['🟠','Fadiga',1], escalar:['🟢','Escalar',2], observar:['🟡','Observar',3], aquecendo:['🔵','Aquecendo',4]};
+function fatigueInfo(c){
+  const a = c.l3, b = c.p3, m = c.m;
+  if (!a || !b) return null;
+  const hookDrop = b.hook && ok(a.hook) ? (b.hook - a.hook) / b.hook : 0;
+  const ctrDrop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr) / b.ctr : 0;
+  const c2sDrop = b.c2s && ok(a.c2s) ? (b.c2s - a.c2s) / b.c2s : 0;
+  if (hookDrop >= .20 || (ctrDrop >= .22 && ok(m.freq) && m.freq >= 1.8)){
+    return { type:'Fadiga de Hook', action:'Trocar os 3s iniciais (hook)', sar:c.w3?.sp || 0 };
+  }
+  if (c2sDrop >= .25 || (a.sp > 0 && (a.roi || 0) < 1)){
+    return { type:'Fadiga de Oferta/CTA', action:'Testar novo CTA ou rotacionar conjunto', sar:c.w3?.sp || 0 };
+  }
+  return null;
+}
 function classify(c){
   /* decisão SEMPRE pela janela dos últimos 3 dias (independe do filtro de período):
      evita "cortar" um criativo só porque o dia acabou de começar */
   const R = C.rules, t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
   const w = met(sumDays(c, addDays(end, -2), end)), m = c.m;
   c.w3 = w;
+  c.fatInfo = fatigueInfo(c);
   const cut = R.cortarGasto;
   // cortar só com evidência forte: 3 dias sem venda, gasto acima do limite E acima de 1,5 ticket médio,
   // e sem estar dando lucro nos últimos 7 dias (um criativo que vendeu na semana não vira "cortar" por 2 dias fracos)
@@ -1062,7 +1087,7 @@ function renderMix(){
   const cut = act.filter(c => c.cls?.[0] === 'cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
   const fad = act.filter(c => c.cls?.[0] === 'fadiga')[0];
   const rec = [esc3 ? `<span class="rc pos">↑ Escalar <b>${esc(esc3.label)}</b>: ROI 3d ${X(esc3.w3.roi || 0)} com ${esc3.w3.sn} vendas</span>` : '',
-    fad ? `<span class="rc warn">↘ Perdendo força: <b>${esc(fad.label)}</b> (${esc(fad.cls[1])})</span>` : '',
+    fad ? `<span class="rc warn">↘ ${esc(fad.fatInfo?.type || 'Perdendo força')}: <b>${esc(fad.label)}</b> (${esc(fad.cls[1])})${fad.fatInfo?.action ? ` · ${esc(fad.fatInfo.action)}` : ''}</span>` : '',
     cut ? `<span class="rc neg">✕ Cortar <b>${esc(cut.label)}</b>: ${esc(cut.cls[1])}</span>` : ''].filter(Boolean).join('');
   el.innerHTML = `<div class="mx-h"><h3>Para onde foi o dinheiro</h3><span class="ter">gasto do período por resultado do criativo · lucro rastreado <b class="${sv - tot >= 0 ? 'pos' : 'neg'}">${M(sv - (ok + bad + none))}</b></span></div>
     <div class="mx-bar">${seg(ok, 'g')}${seg(bad, 'y')}${seg(none, 'r')}</div>
@@ -2531,7 +2556,7 @@ window.CR = {
     }
     return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
   },
-  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr|')) delete MEM[k]; await refresh(true); },
+  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr')) delete MEM[k]; await refresh(true); },
   updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
     if (!DATA || !VIEW) return null;

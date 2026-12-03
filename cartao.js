@@ -8,7 +8,13 @@
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(_){} };
   const DEF = {saldo:null, at:0, recargas:[], accs:null, alertaDias:1.5, alertaUsd:30, cache:null, avisadoEm:0};
   let S = Object.assign({}, DEF, jget(K) || {});
-  const save = () => jset(K, S);
+  const save = () => { jset(K, S); window.SYNC?.emit?.('cartao'); };
+  window.SYNC?.on?.('cartao', () => {
+    S = Object.assign({}, DEF, jget(K) || {});
+    try { window.renderMain?.(); } catch(_) {}
+    const ov = document.getElementById('cardOv');
+    if (ov?.classList.contains('on')) renderModal(ov);
+  });
   let busy = false;
 
   const cfg = () => jget('painel-criativos-v1') || {};

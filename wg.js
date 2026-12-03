@@ -126,7 +126,7 @@
     h += `<div class="wp-ac">${it.t !== 'stack' && !C.uniq && it.t !== 'group' ? '<button data-x="stk">Transformar em Pilha</button>' : ''}<button data-x="del" class="neg">Remover</button></div>`;
     menu.innerHTML = h; menu.classList.add('on');
     const r = btn.getBoundingClientRect(), z = parseFloat(document.documentElement.style.zoom) || 1;
-    let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 10) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
+    let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 84) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
     menu.style.left = x + 'px'; menu.style.top = y + 'px';
   }
   const closeMenu = () => { menu.classList.remove('on'); menuEl = null; };
