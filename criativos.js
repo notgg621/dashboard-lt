@@ -1174,14 +1174,16 @@ function renderResumo(){
 /* ---------- tabela estilo gerenciador: nível, colunas escolhíveis, total ---------- */
 const NA = '<span class="na">N/A</span>';
 const nz = f => v => ok(v) ? f(v) : NA;
+const roiCls = v => { const [hi, lo] = C.limits?.roi || [1.5, 1]; return v >= hi ? 'roi-opt' : v >= lo ? 'roi-ok' : 'roi-bad'; };
+const cpaCls = v => { const [, lo] = C.limits?.cpv || [20, 30]; return v <= lo ? 'cpa-ok' : 'cpa-bad'; };
 const COLS = [
   {k:'bud', t:'Orçamento', h:'orçamento da campanha (CBO) ou soma dos conjuntos, convertido para R$ pela cotação de hoje'},
   {k:'sp', t:'Gastos', f:nz(M)},
   {k:'sn', t:'Vendas', f:nz(I)},
   {k:'sv', t:'Faturamento', f:nz(M), h:'vendas ligadas ao anúncio'},
   {k:'lu', t:'Lucro', f:nz(M), cls:sgn, h:'faturamento − gastos'},
-  {k:'roi', t:'ROI', f:v=>ok(v)?v.toFixed(2).replace('.',','):NA, h:'faturamento ÷ gastos'},
-  {k:'cpv', t:'CPA', f:nz(M), h:'custo por venda'},
+  {k:'roi', t:'ROI', f:v=>ok(v)?v.toFixed(2).replace('.',','):NA, cls:roiCls, pill:1, h:'faturamento ÷ gastos'},
+  {k:'cpv', t:'CPA', f:nz(M), cls:cpaCls, pill:1, h:'custo por venda'},
   {k:'cl', t:'Cliques', h:'cliques no link / saída'},
   {k:'clt', t:'Cliques (Todos)', f:nz(I), h:'todos os cliques no anúncio (Meta clicks)'},
   {k:'cpcl', t:'CPC', f:nz(M), h:'gastos ÷ cliques no link'},
@@ -1199,10 +1201,10 @@ const COLS = [
   {k:'r25', t:'Retenção 25/50/75/100', h:'% das views de 3s que chegaram a 25/50/75/100% do vídeo'},
   {k:'accs', t:'Conta'},
 ];
-const DEF_COLS = ['bud','sp','sn','sv','lu','roi','cpv','cl','cpcl','ctr','cpc','cpm','hook'];
+const DEF_COLS = ['bud','sp','sn','sv','lu','roi','cpv','tk','im','cl','ctr','cpcl','cpm','cv','cpc','c2s','hook','hold','r25','freq'];
 const LEVELS = [['camp','Campanhas'],['set','Conjuntos'],['ad','Anúncios']];
-const PRESETS = [['res','Resultado',['bud','sp','sn','sv','lu','roi','cpv','tk']],['fun','Funil',['sp','im','cl','ctr','cpcl','cpm','cv','cpc','c2s','sn','cpv']],['vid','Vídeo',['sp','hook','hold','r25','ctr','freq','cpm']],['cus','Minhas Colunas',null]];
-const visCols = () => { const pr = PRESETS.find(p => p[0] === C.preset && p[2]); const ks = (pr ? pr[2] : C.cols && C.cols.length ? C.cols : DEF_COLS).filter(k => COLS.some(c=>c.k===k)); return ks.map(k => COLS.find(c=>c.k===k)); };
+const PRESETS = [['all','Todas',DEF_COLS],['cus','Minhas Colunas',null]];
+const visCols = () => { const useCus = C.preset === 'cus' && C.cols && C.cols.length; const ks = (useCus ? C.cols : DEF_COLS).filter(k => COLS.some(c=>c.k===k)); return ks.map(k => COLS.find(c=>c.k===k)); };
 const money0 = v => M(v/100 * (rateFor(tToday()) || 0) * iofF()); // orçamento vem em centavos de dólar → R$ do dia
 function setBud(adIds){ const A = ADS[adIds.find(i => ADS[i]?.ab || ADS[i]?.abl)]; return A ? {v:A.ab || A.abl, kind:A.ab ? 'Diário' : 'Total'} : (budgetOf(adIds) ? {...budgetOf(adIds), kind:'Campanha'} : null); }
 function budgetOf(adIds){
@@ -1222,8 +1224,9 @@ function cellsFor(m, cols, r, isSub){
     if (col.k==='bud'){ const b = r?.bud, ed = WR.ok && !isSub && b && b.kind === 'Diário' && ((r?.kind === 'camp' && campOf(r)?.cb) || (r?.kind === 'set' && /^\d+$/.test(r.key))); return `<td class="bud ${ed ? 'bud-ed' : ''}" ${ed ? `data-wbud="${esc(r.key)}" title="Clique pra mudar o orçamento"` : ''}>${b ? `${money0(b.v)}${b.kind ? `<small>${b.kind}</small>` : ''}` : NA}</td>`; }
     if (col.k==='cl') return `<td>${m.cl ? I(m.cl) : (m.im ? '0' : NA)}</td>`;
     const v = col.k==='cpcl' ? (m.cl ? m.sp/m.cl : null) : (col.k==='cpv' && !(m.sp>0)) ? null : m[col.k];
-    const cl = (col.cls && !isSub && ok(v) && Math.abs(v) >= 0.005) ? col.cls(v) : '';
-    return `<td class="${cl}">${col.f(v)}</td>`;
+    const cl = (col.cls && ok(v) && (col.pill || (!isSub && Math.abs(v) >= 0.005))) ? col.cls(v) : '';
+    const out = col.f(v);
+    return col.pill && cl ? `<td><span class="cr-m ${cl}">${out}</span></td>` : `<td class="${cl}">${out}</td>`;
   }).join('');
 }
 /* ---------- edição limitada na Meta (liga/desliga + orçamento diário) via /api/meta ---------- */
@@ -1670,7 +1673,7 @@ function renderTable(){
   { const used = {}; Object.entries(C.tags || {}).forEach(([k, ts]) => { if (k.startsWith(lv + ':')) ts.forEach(t => used[t] = (used[t] || 0) + 1); });
     if (C.tagF && !used[C.tagF]) C.tagF = '';
     $c('#crTagF').innerHTML = Object.keys(used).length ? `<span class="tgf-l">Tags</span>` + Object.entries(used).map(([t, n]) => `<button data-tgf="${esc(t)}" class="tg t-${tagCls(t)} ${C.tagF===t?'on':''}">${esc(t)} <i>${n}</i></button>`).join('') + (C.tagF ? `<button class="tgf-x" data-tgf="">Limpar</button>` : '') : ''; }
-  $c('#crPreset').innerHTML = PRESETS.map(([v,t]) => `<button data-cpre="${v}" class="${(C.preset||'cus')===v?'on':''}">${t}</button>`).join('');
+  $c('#crPreset').innerHTML = ''; $c('#crPreset').hidden = true;
   $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('');
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
   $c('#vCriativos .ut-box')?.classList.remove('is-cre');
