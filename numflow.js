@@ -43,64 +43,73 @@
     return out;
   };
 
-  function rollElement(el, oldTxt, newTxt, delay, html){
-    if (RM.matches || oldTxt === newTxt) return;
-    const oldDigits = oldTxt.replace(/[^0-9]/g, '');
-    const newDigits = newTxt.replace(/[^0-9]/g, '');
-    if (!newDigits.length) return;
-    const padOld = oldDigits.padStart(newDigits.length, '0').slice(-newDigits.length);
-    /* preserva <i>R$</i>, <em>−</em>, <small>, .sx — anima só os nós de texto com dígitos */
-    const textNodes = [];
-    const walk = node => {
-      for (const ch of [...node.childNodes]){
-        if (ch.nodeType === 3 && /\d/.test(ch.nodeValue)) textNodes.push(ch);
-        else if (ch.nodeType === 1) walk(ch);
+  const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
+
+  function animateValue(el, fromVal, toVal, curTxt, delay, html){
+    if (RM.matches || Math.abs(toVal - fromVal) < 1e-6) return;
+    const isMoney = /R\$/.test(curTxt);
+    const isPct = /%/.test(curTxt);
+    const isX = /x$/i.test(curTxt.trim());
+    const decMatch = curTxt.match(/,(\d+)/);
+    const dec = decMatch ? decMatch[1].length : 0;
+    const cntSpan = el.querySelector('[data-cnt]');
+    const smallEl = el.querySelector('small');
+    const emEl = el.querySelector('em');
+    const sxEl = el.querySelector('.sx');
+
+    const startAt = performance.now() + delay;
+    const dur = 1100;
+
+    function renderVal(v){
+      if (!el.isConnected) return;
+      if (isMoney && cntSpan && smallEl){
+        const neg = v < -0.004;
+        const abs = Math.abs(v);
+        const fixed = abs.toFixed(2);
+        const [intP, decP] = fixed.split('.');
+        cntSpan.textContent = (+intP).toLocaleString('pt-BR');
+        smallEl.textContent = ',' + decP;
+        if (emEl) emEl.textContent = neg ? '−' : '';
+        return;
+      }
+      if (cntSpan && !smallEl && !sxEl){
+        cntSpan.textContent = Math.round(v).toLocaleString('pt-BR');
+        return;
+      }
+      if (isMoney){
+        const neg = v < -0.004 ? '−' : '';
+        const abs = Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+        el.textContent = `${neg}R$ ${abs}`;
+        return;
+      }
+      if (isPct){
+        const txt = v.toLocaleString('pt-BR', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+        if (sxEl && el.firstChild?.nodeType === 3) el.firstChild.nodeValue = txt;
+        else el.textContent = txt + '%';
+        return;
+      }
+      if (isX){
+        const txt = v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+        if (sxEl && el.firstChild?.nodeType === 3) el.firstChild.nodeValue = txt;
+        else el.textContent = txt + 'x';
+        return;
+      }
+      el.textContent = dec ? v.toLocaleString('pt-BR', {minimumFractionDigits:dec, maximumFractionDigits:dec}) : Math.round(v).toLocaleString('pt-BR');
+    }
+
+    renderVal(fromVal);
+    const step = now => {
+      if (!el.isConnected) return;
+      if (now < startAt){ requestAnimationFrame(step); return; }
+      const p = Math.min(1, (now - startAt) / dur);
+      if (p < 1){
+        renderVal(fromVal + (toVal - fromVal) * easeOutQuart(p));
+        requestAnimationFrame(step);
+      } else {
+        el.innerHTML = html;
       }
     };
-    walk(el);
-    if (!textNodes.length) return;
-    let di = 0;
-    const cols = [];
-    for (const tn of textNodes){
-      const frag = document.createDocumentFragment();
-      for (const ch of tn.nodeValue){
-        if (/\d/.test(ch)){
-          const to = +ch;
-          const from = +(padOld[di] ?? ch);
-          const dIdx = di++;
-          if (from === to){
-            frag.appendChild(document.createTextNode(ch));
-            continue;
-          }
-          const wrap = document.createElement('span');
-          wrap.className = 'nf-d';
-          const col = document.createElement('span');
-          col.className = 'nf-c';
-          for (let n = 0; n <= 9; n++){
-            const s = document.createElement('span');
-            s.className = 'nf-n';
-            s.textContent = String(n);
-            col.appendChild(s);
-          }
-          col.style.transform = `translate3d(0, -${from * 10}%, 0)`;
-          wrap.appendChild(col);
-          frag.appendChild(wrap);
-          cols.push([col, to, delay + Math.min(180, dIdx * 35)]);
-        } else {
-          frag.appendChild(document.createTextNode(ch));
-        }
-      }
-      tn.parentNode.replaceChild(frag, tn);
-    }
-    if (!cols.length) return;
-    void el.offsetHeight;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      for (const [col, to, dly] of cols){
-        col.style.transitionDelay = dly + 'ms';
-        col.style.transform = `translate3d(0, -${to * 10}%, 0)`;
-      }
-    }));
-    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1450 + delay);
+    requestAnimationFrame(step);
   }
 
   const lastDiff = new Map();
@@ -139,23 +148,16 @@
       if (fromTxt === cur.txt) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
-      const delay = Math.min(200, changed * 22);
+      const delay = Math.min(160, changed * 18);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 1500 + delay);
-      rollElement(cur.el, fromTxt, cur.txt, delay, cur.html);
+      playingUntil = Math.max(playingUntil, Date.now() + 1250 + delay);
+      animateValue(cur.el, fromVal, cur.val, cur.txt, delay, cur.html);
       cur.el.classList.add('nf-flash');
-      setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
+      setTimeout(() => cur.el.classList.remove('nf-flash'), 1400);
       if (!realChange) continue;
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
-      if (!cur.el.closest('td')){
-        const chip = document.createElement('span');
-        chip.className = `nf-chip ${good ? 'pos' : 'neg'}`;
-        chip.textContent = deltaTxt;
-        cur.el.insertAdjacentElement('afterend', chip);
-        setTimeout(() => chip.remove(), 2400);
-      }
       const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
       if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
         byLbl.set(lbl.toLowerCase(), { label:lbl, from:fromTxt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
