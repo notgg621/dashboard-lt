@@ -2571,7 +2571,8 @@ window.CR = {
   async refreshNow(){
     SILENT = false;
     try { window.NF?.arm?.(); } catch(_) {}
-    for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr')) delete MEM[k];
+    const t = tToday();
+    for (const k in MEM) if (k.startsWith('leona|') || (k.startsWith('hr') && k.endsWith('|' + t))) delete MEM[k];
     if (busy && activeRefresh){ pendingRefresh = true; await activeRefresh; return; }
     await refresh(true);
   },

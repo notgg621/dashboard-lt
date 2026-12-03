@@ -26,8 +26,8 @@
   const collect = () => {
     const out = new Map();
     const root = document.querySelector('.sec-b.on') || document.body;
-    /* números em todo o site: Resumo, Campanhas, Análise, Lançamentos, Conferência */
-    const sel = '.wg-body b, .wg-body .v, .wg-body td, .ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td, .tw td, .ua td';
+    /* números em todo o site: Resumo, deltas, Campanhas, Análise, Lançamentos, Conferência */
+    const sel = '.wg-body b, .wg-body .v, .wg-body td, .gp-d .dl, .mt-d .dl, .ck-hero b, .ck-t b, .ck-now b, .kpi .v, .stat .v, .cg-hm b, .cg-m b, .an-spv, .cr-table tbody td, .cr-table tfoot td, .tw td, .ua td';
     const seen = new Map();
     [...root.querySelectorAll(sel)].forEach(el => {
       if (el.querySelector('b, td, .v')) return;              /* só o elemento mais interno */
@@ -73,6 +73,9 @@
           }
           const wrap = document.createElement('span');
           wrap.className = 'nf-d';
+          const ph = document.createElement('span');
+          ph.className = 'nf-ph'; ph.setAttribute('aria-hidden', 'true');
+          ph.textContent = to;
           const col = document.createElement('span');
           col.className = 'nf-c';
           const a = document.createElement('span'); a.className = 'nf-n';
@@ -90,7 +93,7 @@
             col.style.transform = 'translate3d(0, -50%, 0)';
             cols.push([col, '0%']);
           }
-          wrap.appendChild(col);
+          wrap.append(ph, col);
           frag.appendChild(wrap);
         } else {
           frag.appendChild(document.createTextNode(ch));
