@@ -29,7 +29,6 @@ dry|api/meta.js|api/meta: modo simulação
 META_MAX_STEP|api/meta.js|api/meta: limite de aumento
 safeEq|api/leona.js|api/leona: chave do painel
 hero.js|index.html|Topo: dia, hora e clima
-cursor-dot|mtmfx.js|Ponteiro em círculo
 .tg.t-rel|mtm.css|Cores das tags
 .cr-bulk|mtm.css|Barra de ações em massa
 renderMan|criativos.js|Vendas manuais (Conferência)
