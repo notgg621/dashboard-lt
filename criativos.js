@@ -1181,7 +1181,7 @@ const COLS = [
   {k:'sp', t:'Gastos', f:nz(M)},
   {k:'sn', t:'Vendas', f:nz(I)},
   {k:'sv', t:'Faturamento', f:nz(M), h:'vendas ligadas ao anúncio'},
-  {k:'lu', t:'Lucro', f:nz(M), cls:sgn, h:'faturamento − gastos'},
+  {k:'lu', t:'Lucro', f:nz(M), cls:sgn, pill:1, h:'faturamento − gastos'},
   {k:'roi', t:'ROI', f:v=>ok(v)?v.toFixed(2).replace('.',','):NA, cls:roiCls, pill:1, h:'faturamento ÷ gastos'},
   {k:'cpv', t:'CPA', f:nz(M), cls:cpaCls, pill:1, h:'custo por venda'},
   {k:'cl', t:'Cliques', h:'cliques no link / saída'},

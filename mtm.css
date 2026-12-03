@@ -1258,11 +1258,10 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 /* remover altura travada duplicada de scroll no Gerenciador */
 #vCriativos .mgr-tw{min-height:0!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important}
 .cr-m{display:inline-block;padding:2px 7px;border-radius:6px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
-.cr-m.roi-opt{background:rgba(134,227,174,.11);color:#86e3ae}
+.cr-m.pos,.cr-m.roi-opt{background:rgba(134,227,174,.11);color:#86e3ae}
 .cr-m.roi-ok{background:rgba(252,211,77,.11);color:#fcd34d}
-.cr-m.roi-bad{background:rgba(241,154,154,.11);color:#f19a9a}
+.cr-m.neg,.cr-m.roi-bad,.cr-m.cpa-bad{background:rgba(241,154,154,.11);color:#f19a9a}
 .cr-m.cpa-ok{background:rgba(125,211,252,.11);color:#7dd3fc}
-.cr-m.cpa-bad{background:rgba(241,154,154,.11);color:#f19a9a}
 
 /* ---------- Transição suave de números + Privacidade & Command Palette ---------- */
 .nf-up{animation:nfUp .48s cubic-bezier(.22,1,.36,1) both,nfPulse .95s ease-out both}
