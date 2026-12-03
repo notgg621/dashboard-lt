@@ -63,6 +63,31 @@ module.exports = async (req, res) => {
     if (req.method !== 'POST') return res.status(405).json({ error:'Método não permitido.' });
 
     const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    if (b.op === 'capi'){
+      const pixelId = String(b.pixelId || process.env.META_PIXEL_ID || '').replace(/\D/g, '');
+      const val = +b.value;
+      if (!pixelId) return res.status(400).json({ error:'Informe o Pixel / Dataset ID em Configurações.' });
+      if (!(val > 0)) return res.status(400).json({ error:'Valor inválido para Purchase.' });
+      const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+      let ph = String(b.phone || '').replace(/\D/g, '');
+      if (ph.length >= 10 && ph.length <= 11) ph = '55' + ph;
+      const fn = String(b.name || '').trim().toLowerCase().split(/\s+/)[0] || '';
+      const userData = { country: [sha('br')] };
+      if (ph.length >= 10) userData.ph = [sha(ph)];
+      if (fn) userData.fn = [sha(fn)];
+      const ev = {
+        event_name: 'Purchase',
+        event_time: Math.floor((+b.eventTime || Date.now()) / 1000),
+        event_id: String(b.eventId || ('man_' + Date.now())),
+        action_source: 'website',
+        user_data: userData,
+        custom_data: { value: +val.toFixed(2), currency: String(b.currency || 'BRL') }
+      };
+      if (b.adId){ ev.custom_data.content_ids = [String(b.adId)]; ev.custom_data.content_type = 'product'; }
+      const capiToken = process.env.META_CAPI_TOKEN || token;
+      const j = await graph(pixelId + '/events', capiToken, { post: { data: JSON.stringify([ev]) } });
+      return res.status(200).json({ ok:true, events_received:j.events_received || 1, fbtrace_id:j.fbtrace_id || '' });
+    }
     const idempKey = !b.dry ? String(req.headers['idempotency-key'] || b.idempotencyKey || '').slice(0, 80) : '';
     const cached = checkIdemp(idempKey);
     if (cached) return res.status(200).json(cached);

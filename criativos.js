@@ -537,18 +537,37 @@ async function fetchSales(fr, force, progCb){
 }
 async function loadLeads(sales){
   const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && !LEADS[n]))];
-  let i = 0, done = 0, fail = null;
+  const todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual').map(s => s.nm))];
+  let i = 0, j = 0, done = 0, fail = null, dirtySales = false;
+  const total = Math.max(1, todo.length + todoNames.length);
   const worker = async () => {
     while (i < todo.length){
       const n = todo[i++];
       try { const r = await leona({op:'lead', number:n}); LEADS[n] = r.found ? {c:r.created_at, a:r.primeiro_anuncio, u:r.ultimo_anuncio, s:r.source_id} : {none:1}; }
-      catch(e){ fail = e; if (/token|proxy/i.test(e.message)) { i = todo.length; } }
-      done++; if (!busy) setLoad(true, done / Math.max(1, todo.length));
+      catch(e){ fail = e; if (/token|proxy/i.test(e.message)) { i = todo.length; j = todoNames.length; } }
+      done++; if (!busy) setLoad(true, done / total);
+    }
+    while (j < todoNames.length){
+      const nm = todoNames[j++];
+      try {
+        const r = await leona({op:'findLead', query:nm});
+        const c = (r.customers || []).find(x => x.phone && x.source_id) || (r.customers || [])[0];
+        if (c){
+          if (c.phone) LEADS[c.phone] = {c:c.created_at, a:c.primeiro_anuncio, u:c.ultimo_anuncio, s:c.source_id};
+          for (const s of sales) if (!s.ln && s.nm === nm){
+            if (c.phone) s.ln = c.phone;
+            if (!s.sid && c.source_id) s.sid = c.source_id;
+            dirtySales = true;
+          }
+        }
+      } catch(e){ fail = e; if (/token|proxy/i.test(e.message)) { j = todoNames.length; } }
+      done++; if (!busy) setLoad(true, done / total);
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
+  if (dirtySales) saveSales();
   saveLeads(); if (!busy) setLoad('');
-  if (fail && done < todo.length) throw fail;
+  if (fail && done < total) throw fail;
 }
 
 /* ---------- importação CSV/JSON da Leona (plano C) ---------- */
@@ -2149,11 +2168,12 @@ function openCfg(keep){
         return L.length ? '<div class="cfg-ch">Histórico de alterações</div>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<div class="cfg-hint" style="margin:0">Nenhuma alteração feita pelo painel ainda.</div>'; })()}</div>
 
       <h4>Avançado</h4>
-      <div class="note">Versão da Graph API da Meta, backup de tokens e limpeza de vínculos manuais.</div>
+      <div class="note">Versão da Graph API, Meta CAPI (Pixel/Dataset), backup de tokens e limpeza de vínculos manuais.</div>
       <div class="cfg-card">
         <div class="grid">
           <div class="f"><label for="cfgVer">Versão da Graph API</label><input id="cfgVer" value="${esc(C.apiVersion)}"></div>
-          <div class="f" style="grid-column:span 2"><label>Segurança do backup</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> Incluir tokens no "Exportar backup"</label></div>
+          <div class="f"><label for="cfgPix">Pixel / Dataset ID (Meta CAPI)</label><input id="cfgPix" value="${esc(C.pixelId || '')}" placeholder="Ex.: 123456789012345"></div>
+          <div class="f"><label>Segurança do backup</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> Incluir tokens no "Exportar backup"</label></div>
           <div class="f"><label>Vínculos</label><button class="t" type="button" id="cfgClrLinks" style="width:100%">Limpar ${Object.keys(C.links.sale).length + Object.keys(C.links.source).length} vínculo(s)</button></div>
         </div>
       </div>
@@ -2204,6 +2224,7 @@ function readCfg(){
   for (const k in C.rules){ const v = num($c('#ru-'+k).value); if (!isNaN(v)) C.rules[k] = v; }
   for (const k in C.limits) [0,1].forEach(i => { const v = num($c(`#lm-${k}-${i}`).value); if (!isNaN(v)) C.limits[k][i] = v; });
   C.apiVersion = /^v\d+\.\d+$/.test($c('#cfgVer').value.trim()) ? $c('#cfgVer').value.trim() : C.apiVersion;
+  C.pixelId = $c('#cfgPix').value.replace(/\D/g, '');
   C.backupTokens = $c('#cfgBkTok').checked;
   saveC(); saveSec();
 }
@@ -2501,10 +2522,12 @@ function liveDay(offerId, d){
 /* ---------- backup (chamado pelo index.html) ---------- */
 
 /* ---------- Venda rápida: registrar uma venda que não entrou sozinha (só faturamento) ---------- */
-function addManual(v, d, h, n, cre){
+function addManual(v, d, h, n, cre, meta){
   const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
   const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:n || 'Venda manual', product_name:'', source:'manual'}, 'manual');
   if (!s) return null;
+  if (meta?.phone) s.ln = meta.phone;
+  if (meta?.sid) s.sid = meta.sid;
   s.ex = Object.values(SALES).filter(x => x.o !== 'manual' && Math.abs(Date.parse(x.at) - Date.parse(s.at)) <= 12 * 3600e3).map(x => x.id); /* vendas reais que já existiam: nunca conciliam com esta */
   SALES[s.id] = s;
   if (cre?.k){ C.links.sale[s.id] = {k:cre.k, l:cre.l || cre.k}; saveC(); }
@@ -2527,17 +2550,52 @@ function quickSale(){
     <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
-    <div class="qs-m"><input id="qsN" placeholder="Nome (opcional)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
+    <div class="qs-m"><input id="qsN" placeholder="Nome (busca na Leona)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
     <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts}</select>
+    <div class="qs-hint" id="qsHint" hidden></div>
+    ${C.pixelId ? `<label class="qs-capi"><input type="checkbox" id="qsCapi" checked> Enviar Purchase para Meta Ads (CAPI)</label>` : ''}
     <button class="qs-ok" id="qsOk">Registrar</button>
     <div class="qs-l" id="qsL">${list()}</div></div>`;
   document.body.appendChild(el);
   const $q = sel => el.querySelector(sel), close = () => el.remove();
+  let matched = null, findT = null, findSeq = 0;
+  $q('#qsN').addEventListener('input', () => {
+    clearTimeout(findT);
+    const q = $q('#qsN').value.trim(), hint = $q('#qsHint');
+    matched = null;
+    if (q.length < 3 || (!SEC.leona && !SEC.panelKey)) { hint.hidden = true; hint.textContent = ''; return; }
+    hint.hidden = false; hint.textContent = 'Buscando lead na Leona...';
+    const seq = ++findSeq;
+    findT = setTimeout(async () => {
+      try {
+        const r = await leona({op:'findLead', query:q});
+        if (seq !== findSeq || !el.isConnected) return;
+        const cs = r.customers || [];
+        const c = cs.find(x => x.source_id && ADS[x.source_id]?.k) || cs.find(x => x.source_id) || cs[0];
+        if (!c) { hint.textContent = 'Nenhum lead encontrado na Leona'; return; }
+        matched = { name: c.name || q, phone: c.phone || '', sid: c.source_id || '' };
+        const k = matched.sid && ADS[matched.sid]?.k;
+        const cSel = $q('#qsC');
+        if (k && [...cSel.options].some(o => o.value === k)) cSel.value = k;
+        const creLbl = k && cSel.value === k ? (cSel.options[cSel.selectedIndex]?.textContent || k) : (matched.sid ? `ad ${matched.sid}` : 'sem anúncio');
+        hint.textContent = `Leona: ${matched.name}${matched.phone ? ' · ••' + matched.phone.slice(-4) : ''} · ${creLbl}`;
+      } catch(_) {
+        if (seq === findSeq && el.isConnected) { hint.hidden = true; hint.textContent = ''; }
+      }
+    }, 320);
+  });
   const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
     const cSel = $q('#qsC'), cre = cSel?.value ? {k:cSel.value, l:cSel.options[cSel.selectedIndex]?.textContent || cSel.value} : null;
-    const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, $q('#qsN').value.trim(), cre);
+    const nm = $q('#qsN').value.trim(), meta = matched, sendCapi = !!($q('#qsCapi')?.checked && C.pixelId);
+    const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, nm, cre, meta);
     if (!s) return toast('Data inválida.');
     (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada${cre ? ` em ${cre.l}` : ' no faturamento'}`, 'ok') : toast(`Venda de ${M(v)} registrada`));
+    if (sendCapi){
+      metaW('POST', {op:'capi', pixelId:C.pixelId, value:v, currency:'BRL', eventId:s.id, phone:meta?.phone || '', name:nm, adId:meta?.sid || ''})
+        .then(() => window.NT?.info ? NT.info(`Purchase de ${M(v)} enviado à Meta (CAPI)`, 'ok') : toast('Purchase enviado à Meta (CAPI)'))
+        .catch(e => window.NT?.info ? NT.info(`Meta CAPI: ${e.message}`, 'warn') : toast(`Meta CAPI: ${e.message}`));
+    }
+    matched = null; $q('#qsHint').hidden = true; $q('#qsHint').textContent = '';
     $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
     if (e.target === el || e.target.closest('#qsX')) return close();

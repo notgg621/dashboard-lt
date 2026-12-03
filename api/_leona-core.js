@@ -107,9 +107,27 @@ async function handle(q, token) {
     const r = await callTool(token, 'list_customers', { limit: 100, page, compact: false, skip_total_count: true });
     const leads = (r.customers || []).map(c => {
       const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');
-      return { id: c.id, c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph.slice(-11) };
+      return { id: c.id, n: c.name || c.customer_name || c.push_name || '', c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph.slice(-11) };
     });
     return { leads, has_more: !!r.pagination?.has_more, page };
+  }
+  if (op === 'findLead') {
+    const query = String(q.query || '').trim();
+    if (query.length < 2 || query.length > 80) throw httpErr(400, 'busca inválida');
+    const r = await callTool(token, 'list_customers', { search: query, limit: 8, compact: false });
+    const customers = (r.customers || []).map(c => {
+      const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');
+      return {
+        id: c.id,
+        name: c.name || c.customer_name || c.push_name || '',
+        phone: ph,
+        created_at: c.created_at || null,
+        source_id: c.source_id || null,
+        primeiro_anuncio: cf.primeiro_anuncio || null,
+        ultimo_anuncio: cf.ultimo_anuncio || null,
+      };
+    });
+    return { customers };
   }
   throw httpErr(400, 'op desconhecida');
 }
