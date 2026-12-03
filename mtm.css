@@ -1258,14 +1258,14 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 /* remover altura travada duplicada de scroll no Gerenciador */
 #vCriativos .mgr-tw{min-height:0!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important}
 
-/* ---------- Fase 7: Odômetro / NumberFlow + Fase 8: Privacidade & Command Palette ---------- */
-.nf-d{position:relative;display:inline-block;overflow:hidden;vertical-align:text-bottom;line-height:1;font-variant-numeric:tabular-nums}
-.nf-ph{visibility:hidden;display:inline-block}
-.nf-c{position:absolute;left:0;top:0;width:100%;height:200%;display:flex;flex-direction:column;transition:transform 1.35s cubic-bezier(.22,1,.36,1);will-change:transform}
-.nf-n{display:block;height:50%;line-height:1;text-align:center;font-style:normal;font-size:inherit;color:inherit;font-weight:inherit;margin:0;padding:0}
+/* ---------- Transição suave de números + Privacidade & Command Palette ---------- */
+.nf-up{animation:nfUp .48s cubic-bezier(.22,1,.36,1) both,nfPulse .95s ease-out both}
+.nf-dn{animation:nfDn .48s cubic-bezier(.22,1,.36,1) both,nfPulse .95s ease-out both}
+@keyframes nfUp{0%{opacity:.6;transform:translateY(3px)}100%{opacity:1;transform:none}}
+@keyframes nfDn{0%{opacity:.6;transform:translateY(-3px)}100%{opacity:1;transform:none}}
 .fn-t b{white-space:nowrap}
-.nf-flash{animation:nfPulse 2s ease-out}
-@keyframes nfPulse{0%{text-shadow:0 0 18px rgba(244,244,245,.45)}100%{text-shadow:none}}
+.nf-flash{animation:nfPulse .95s ease-out}
+@keyframes nfPulse{0%{text-shadow:0 0 14px rgba(244,244,245,.32)}100%{text-shadow:none}}
 .nf-chip{display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;font-size:10.5px;font-weight:600;border-radius:4px;vertical-align:middle;animation:nfChip 2.4s ease forwards}
 .nf-chip.pos{background:rgba(134,227,174,.14);color:#86e3ae}
 .nf-chip.neg{background:rgba(241,154,154,.14);color:#f19a9a}

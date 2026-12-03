@@ -43,76 +43,65 @@
     return out;
   };
 
-  function slideDigits(el, oldTxt, newTxt, goUp, delay, html){
-    if (RM.matches || oldTxt === newTxt) return;
-    const oldDigits = oldTxt.replace(/[^0-9]/g, '');
-    const newDigits = newTxt.replace(/[^0-9]/g, '');
-    if (!newDigits.length) return;
-    const padOld = oldDigits.padStart(newDigits.length, '0').slice(-newDigits.length);
-    const textNodes = [];
-    const walk = node => {
-      for (const ch of [...node.childNodes]){
-        if (ch.nodeType === 3 && /\d/.test(ch.nodeValue)) textNodes.push(ch);
-        else if (ch.nodeType === 1) walk(ch);
+  const rafMap = new WeakMap();
+
+  const findDigitNodes = el => {
+    const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) if (/\d/.test(n.nodeValue)) out.push(n);
+    return out;
+  };
+
+  const makeFormatter = origNodeTxt => {
+    const m = origNodeTxt.match(/^([^\d\-−+]*)([\-−+]?\s*(?:R\$\s*)?[\-−+]?)([\d.,]+)(.*)$/);
+    if (!m) return null;
+    const lead = m[1] || '', curPrefix = /R\$/.test(m[2]) ? 'R$ ' : '', tail = m[4] || '';
+    const decMatch = m[3].match(/,(\d+)$/);
+    const dec = decMatch ? decMatch[1].length : 0;
+    return v => {
+      const neg = v < -1e-9;
+      const abs = Math.abs(v);
+      const num = abs.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+      return `${lead}${neg ? '−' : ''}${curPrefix}${num}${tail}`;
+    };
+  };
+
+  function flowNumber(el, fromVal, toVal, delay){
+    const prevRaf = rafMap.get(el);
+    if (prevRaf) cancelAnimationFrame(prevRaf);
+    if (RM.matches) return;
+
+    el.classList.remove('nf-up', 'nf-dn');
+    void el.offsetWidth;
+    el.style.animationDelay = delay + 'ms';
+    el.classList.add(toVal >= fromVal ? 'nf-up' : 'nf-dn');
+    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 1000 + delay);
+
+    const nodes = findDigitNodes(el);
+    if (nodes.length !== 1) return;
+    const tn = nodes[0], origTxt = tn.nodeValue;
+    const fmt = makeFormatter(origTxt);
+    if (!fmt) return;
+
+    const dur = 580;
+    const tStart = performance.now() + delay;
+    tn.nodeValue = fmt(fromVal);
+
+    const step = now => {
+      if (!el.isConnected || !tn.isConnected) { rafMap.delete(el); return; }
+      if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
+      const p = Math.min(1, (now - tStart) / dur);
+      const e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      if (p < 1) {
+        tn.nodeValue = fmt(fromVal + (toVal - fromVal) * e);
+        rafMap.set(el, requestAnimationFrame(step));
+      } else {
+        tn.nodeValue = origTxt;
+        rafMap.delete(el);
       }
     };
-    walk(el);
-    if (!textNodes.length) return;
-    let di = 0;
-    const cols = [];
-    for (const tn of textNodes){
-      const frag = document.createDocumentFragment();
-      for (const ch of tn.nodeValue){
-        if (/\d/.test(ch)){
-          const to = ch;
-          const from = padOld[di] ?? ch;
-          di++;
-          if (from === to){
-            frag.appendChild(document.createTextNode(ch));
-            continue;
-          }
-          const wrap = document.createElement('span');
-          wrap.className = 'nf-d';
-          const ph = document.createElement('span');
-          ph.className = 'nf-ph'; ph.setAttribute('aria-hidden', 'true');
-          ph.textContent = to;
-          const col = document.createElement('span');
-          col.className = 'nf-c';
-          const a = document.createElement('span'); a.className = 'nf-n';
-          const b = document.createElement('span'); b.className = 'nf-n';
-          if (goUp){
-            /* subindo: [from, to], inicia em 0% (from) -> -50% (to) */
-            a.textContent = from; b.textContent = to;
-            col.append(a, b);
-            col.style.transform = 'translate3d(0, 0%, 0)';
-            cols.push([col, '-50%']);
-          } else {
-            /* descendo (ex: 7 -> 6): [to, from], inicia em -50% (from) -> 0% (to) */
-            a.textContent = to; b.textContent = from;
-            col.append(a, b);
-            col.style.transform = 'translate3d(0, -50%, 0)';
-            cols.push([col, '0%']);
-          }
-          wrap.append(ph, col);
-          frag.appendChild(wrap);
-        } else {
-          frag.appendChild(document.createTextNode(ch));
-        }
-      }
-      tn.parentNode.replaceChild(frag, tn);
-    }
-    if (!cols.length) return;
-    void el.offsetHeight;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      for (const [col, target] of cols){
-        col.style.transitionDelay = delay + 'ms';
-        col.style.transform = `translate3d(0, ${target}, 0)`;
-      }
-    }));
-    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1550 + delay);
+    rafMap.set(el, requestAnimationFrame(step));
   }
-
-  const lastDiff = new Map();
 
   function arm(){
     armed = true;
@@ -131,33 +120,19 @@
       const prev = snap.get(key);
       if (!prev) continue;
       const d = cur.val - prev.val;
-      const realChange = Math.abs(d) >= 1e-6;
-      const cached = lastDiff.get(key);
-      let fromTxt = prev.txt, fromVal = prev.val;
-      if (realChange){
-        lastDiff.set(key, { txt: prev.txt, val: prev.val });
-      } else if (cached){
-        fromTxt = cached.txt;
-        fromVal = cached.val;
-      } else {
-        continue;
-      }
-      if (fromTxt === cur.txt) continue;
+      if (Math.abs(d) < 1e-6 || prev.txt === cur.txt) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
-      const delay = Math.min(160, changed * 18);
+      const delay = Math.min(110, changed * 14);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 1600 + delay);
-      slideDigits(cur.el, fromTxt, cur.txt, cur.val >= fromVal, delay, cur.html);
-      cur.el.classList.add('nf-flash');
-      setTimeout(() => cur.el.classList.remove('nf-flash'), 1400);
-      if (!realChange) continue;
+      playingUntil = Math.max(playingUntil, Date.now() + 720 + delay);
+      flowNumber(cur.el, prev.val, cur.val, delay);
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
       const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
       if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
-        byLbl.set(lbl.toLowerCase(), { label:lbl, from:fromTxt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
+        byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, good, p:PRIO(lbl) });
       }
     }
     const details = [...byLbl.values()].sort((a, b) => a.p - b.p);
