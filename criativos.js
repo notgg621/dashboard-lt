@@ -2516,8 +2516,8 @@ function quickSale(){
   const el = document.createElement('div'); el.id = 'qs'; el.className = 'qs-ov';
   const today = () => Object.values(SALES).filter(x => x.o === 'manual' && x.d === tToday()).sort((a, b) => a.at < b.at ? 1 : -1);
   const list = () => today().map(x => `<div class="qs-r"><span>${esc(x.nm || 'Venda manual')}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`).join('');
-  el.innerHTML = `<div class="qs" role="dialog" aria-label="Registrar Venda">
-    <div class="qs-h">Registrar Venda<small>Entra só no faturamento</small></div>
+  el.innerHTML = `<div class="qs" role="dialog" aria-modal="true" aria-label="Registrar Venda">
+    <div class="qs-h">Registrar Venda<small>Entra só no faturamento</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
     <div class="qs-m"><input id="qsN" placeholder="Nome (opcional)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
@@ -2531,7 +2531,7 @@ function quickSale(){
     (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada no faturamento`, 'ok') : toast(`Venda de ${M(v)} registrada`));
     $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
-    if (e.target === el) return close();
+    if (e.target === el || e.target.closest('#qsX')) return close();
     const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
     if (e.target.closest('#qsOk')) return go();
     const del = e.target.closest('[data-qsdel]');
