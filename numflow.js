@@ -43,73 +43,70 @@
     return out;
   };
 
-  const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
-
-  function animateValue(el, fromVal, toVal, curTxt, delay, html){
-    if (RM.matches || Math.abs(toVal - fromVal) < 1e-6) return;
-    const isMoney = /R\$/.test(curTxt);
-    const isPct = /%/.test(curTxt);
-    const isX = /x$/i.test(curTxt.trim());
-    const decMatch = curTxt.match(/,(\d+)/);
-    const dec = decMatch ? decMatch[1].length : 0;
-    const cntSpan = el.querySelector('[data-cnt]');
-    const smallEl = el.querySelector('small');
-    const emEl = el.querySelector('em');
-    const sxEl = el.querySelector('.sx');
-
-    const startAt = performance.now() + delay;
-    const dur = 1100;
-
-    function renderVal(v){
-      if (!el.isConnected) return;
-      if (isMoney && cntSpan && smallEl){
-        const neg = v < -0.004;
-        const abs = Math.abs(v);
-        const fixed = abs.toFixed(2);
-        const [intP, decP] = fixed.split('.');
-        cntSpan.textContent = (+intP).toLocaleString('pt-BR');
-        smallEl.textContent = ',' + decP;
-        if (emEl) emEl.textContent = neg ? '−' : '';
-        return;
-      }
-      if (cntSpan && !smallEl && !sxEl){
-        cntSpan.textContent = Math.round(v).toLocaleString('pt-BR');
-        return;
-      }
-      if (isMoney){
-        const neg = v < -0.004 ? '−' : '';
-        const abs = Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
-        el.textContent = `${neg}R$ ${abs}`;
-        return;
-      }
-      if (isPct){
-        const txt = v.toLocaleString('pt-BR', {minimumFractionDigits:dec, maximumFractionDigits:dec});
-        if (sxEl && el.firstChild?.nodeType === 3) el.firstChild.nodeValue = txt;
-        else el.textContent = txt + '%';
-        return;
-      }
-      if (isX){
-        const txt = v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
-        if (sxEl && el.firstChild?.nodeType === 3) el.firstChild.nodeValue = txt;
-        else el.textContent = txt + 'x';
-        return;
-      }
-      el.textContent = dec ? v.toLocaleString('pt-BR', {minimumFractionDigits:dec, maximumFractionDigits:dec}) : Math.round(v).toLocaleString('pt-BR');
-    }
-
-    renderVal(fromVal);
-    const step = now => {
-      if (!el.isConnected) return;
-      if (now < startAt){ requestAnimationFrame(step); return; }
-      const p = Math.min(1, (now - startAt) / dur);
-      if (p < 1){
-        renderVal(fromVal + (toVal - fromVal) * easeOutQuart(p));
-        requestAnimationFrame(step);
-      } else {
-        el.innerHTML = html;
+  function slideDigits(el, oldTxt, newTxt, goUp, delay, html){
+    if (RM.matches || oldTxt === newTxt) return;
+    const oldDigits = oldTxt.replace(/[^0-9]/g, '');
+    const newDigits = newTxt.replace(/[^0-9]/g, '');
+    if (!newDigits.length) return;
+    const padOld = oldDigits.padStart(newDigits.length, '0').slice(-newDigits.length);
+    const textNodes = [];
+    const walk = node => {
+      for (const ch of [...node.childNodes]){
+        if (ch.nodeType === 3 && /\d/.test(ch.nodeValue)) textNodes.push(ch);
+        else if (ch.nodeType === 1) walk(ch);
       }
     };
-    requestAnimationFrame(step);
+    walk(el);
+    if (!textNodes.length) return;
+    let di = 0;
+    const cols = [];
+    for (const tn of textNodes){
+      const frag = document.createDocumentFragment();
+      for (const ch of tn.nodeValue){
+        if (/\d/.test(ch)){
+          const to = ch;
+          const from = padOld[di] ?? ch;
+          di++;
+          if (from === to){
+            frag.appendChild(document.createTextNode(ch));
+            continue;
+          }
+          const wrap = document.createElement('span');
+          wrap.className = 'nf-d';
+          const col = document.createElement('span');
+          col.className = 'nf-c';
+          const a = document.createElement('span'); a.className = 'nf-n';
+          const b = document.createElement('span'); b.className = 'nf-n';
+          if (goUp){
+            /* subindo: [from, to], inicia em 0% (from) -> -50% (to) */
+            a.textContent = from; b.textContent = to;
+            col.append(a, b);
+            col.style.transform = 'translate3d(0, 0%, 0)';
+            cols.push([col, '-50%']);
+          } else {
+            /* descendo (ex: 7 -> 6): [to, from], inicia em -50% (from) -> 0% (to) */
+            a.textContent = to; b.textContent = from;
+            col.append(a, b);
+            col.style.transform = 'translate3d(0, -50%, 0)';
+            cols.push([col, '0%']);
+          }
+          wrap.appendChild(col);
+          frag.appendChild(wrap);
+        } else {
+          frag.appendChild(document.createTextNode(ch));
+        }
+      }
+      tn.parentNode.replaceChild(frag, tn);
+    }
+    if (!cols.length) return;
+    void el.offsetHeight;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const [col, target] of cols){
+        col.style.transitionDelay = delay + 'ms';
+        col.style.transform = `translate3d(0, ${target}, 0)`;
+      }
+    }));
+    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1550 + delay);
   }
 
   const lastDiff = new Map();
@@ -139,9 +136,6 @@
       } else if (cached){
         fromTxt = cached.txt;
         fromVal = cached.val;
-      } else if (Math.abs(cur.val) >= 1e-6){
-        fromTxt = cur.txt.replace(/\d/g, '0');
-        fromVal = 0;
       } else {
         continue;
       }
@@ -150,8 +144,8 @@
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
       const delay = Math.min(160, changed * 18);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 1250 + delay);
-      animateValue(cur.el, fromVal, cur.val, cur.txt, delay, cur.html);
+      playingUntil = Math.max(playingUntil, Date.now() + 1600 + delay);
+      slideDigits(cur.el, fromTxt, cur.txt, cur.val >= fromVal, delay, cur.html);
       cur.el.classList.add('nf-flash');
       setTimeout(() => cur.el.classList.remove('nf-flash'), 1400);
       if (!realChange) continue;
