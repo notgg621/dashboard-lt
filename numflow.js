@@ -288,4 +288,5 @@
       else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
     }
   });
+  window.NF.openPalette = openPalette;
 })();
