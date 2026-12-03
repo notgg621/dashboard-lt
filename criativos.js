@@ -1320,18 +1320,39 @@ function wStatus(keys, value){
 function wBudgetAsk(keys, anchor){
   const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário nesse nível (pode estar na campanha ou no conjunto).');
   const cur = t.length === 1 ? toBRL(t[0].cb) : null;
+  const presets = [20, 40, 60, 100, 150, 250];
   let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
-  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true"><h3>Orçamento diário${t.length > 1 ? ` · ${t.length} campanhas` : ''}</h3>
-    ${t.length === 1 ? `<p class="wc-n">${esc(t[0].name)} · atual ${brl(cur)}</p>` : ''}
-    <div class="wc-in"><span>R$</span><input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="10,00"></div>
-    <p class="wc-n" id="wcU"></p>
+  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true">
+    <div class="wc-hd"><h3>Orçamento diário${t.length > 1 ? ` · ${t.length} campanhas` : ''}</h3><button class="cd-x" type="button" data-wc="x" aria-label="Fechar">×</button></div>
+    ${t.length === 1 ? `<p class="wc-n">${esc(t[0].name)} · atual <b>${brl(cur)}</b></p>` : ''}
+    <div class="wc-in"><span>R$</span><input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="20,00"></div>
+    <div class="wc-sug">${presets.map(p => `<button type="button" data-wcp="${p}">R$ ${p}</button>`).join('')}</div>
+    <div class="wc-meta"><span id="wcU"></span><span id="wcCard"></span></div>
     <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="go">${t.length === 1 ? 'Aplicar' : 'Revisar'}</button></div></div>`;
   m.classList.add('on');
-  const inp = m.querySelector('#wcV'), upd = () => { const v = num(inp.value); m.querySelector('#wcU').textContent = v > 0 ? `≈ US$ ${(toUSDc(v) / 100).toFixed(2)} por dia na Meta (câmbio do dia + IOF)` : ''; };
+  const inp = m.querySelector('#wcV');
+  const cs = window.CARD?.state?.();
+  const cEl = m.querySelector('#wcCard');
+  if (cEl && cs?.configurado && cs.livre != null){
+    const dur = cs.duracao != null ? ` (~${cs.duracao.toFixed(1).replace('.', ',')}d)` : '';
+    cEl.className = cs.baixo ? 'neg' : '';
+    cEl.textContent = `Cartão: US$ ${cs.livre.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}${dur}`;
+  }
+  const upd = () => {
+    const v = num(inp.value);
+    m.querySelector('#wcU').textContent = v > 0 ? `≈ US$ ${(toUSDc(v) / 100).toFixed(2)}/dia na Meta` : '';
+    m.querySelectorAll('[data-wcp]').forEach(b => b.classList.toggle('on', Math.abs(v - (+b.dataset.wcp)) < 0.01));
+  };
   inp.addEventListener('input', upd); upd(); setTimeout(() => { inp.focus(); inp.select(); }, 60);
   const go = () => { const v = num(inp.value); if (!(v > 0)) return; const c = toUSDc(v); m.classList.remove('on'); wRun('budget', t.map(x => ({id:x.id, cents:c})), null, r => `${brl(toBRL(r.before))} → ${brl(toBRL(r.after))}`); };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-  m.onclick = e => { const a = e.target.closest('[data-wc]')?.dataset.wc; if (e.target === m || a === 'x') m.classList.remove('on'); if (a === 'go') go(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') m.classList.remove('on'); });
+  m.onclick = e => {
+    const p = e.target.closest('[data-wcp]');
+    if (p){ inp.value = String((+p.dataset.wcp).toFixed(2)).replace('.', ','); upd(); inp.focus(); return; }
+    const a = e.target.closest('[data-wc]')?.dataset.wc;
+    if (e.target === m || a === 'x') m.classList.remove('on');
+    if (a === 'go') go();
+  };
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('#wPingB')){ const b = e.target.closest('#wPingB'); b.textContent = 'Testando…'; await wPing(); const el = document.getElementById('wSt');
