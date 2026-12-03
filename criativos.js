@@ -264,6 +264,12 @@ function rateFor(d){
   return prev ? D[prev] : (+C.fx.rate || 0);
 }
 const ymd = s => s.replace(/-/g,'');
+const fto = (url, opts = {}, ms = 15000) => {
+  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const tm = ac ? setTimeout(() => ac.abort(), ms) : 0;
+  return fetch(url, ac ? {...opts, signal: ac.signal} : opts).finally(() => clearTimeout(tm));
+};
+
 async function fetchFxDaily(start, end){
   if (!C.fx.auto && C.fx.rate) return;
   C.fx.daily ||= {};
@@ -277,7 +283,7 @@ async function fetchFxDaily(start, end){
   try {
     const n = Math.min(400, need.length + 10);
     const u = `https://economia.awesomeapi.com.br/json/daily/USD-BRL/${n}?start_date=${ymd(need[0] || t)}&end_date=${ymd(end)}`;
-    const arr = await (await fetch(u)).json();
+    const arr = await (await fto(u)).json();
     if (Array.isArray(arr)) for (const q of arr){
       const v = parseFloat(q.bid), ts = +q.timestamp;
       if (!(v > 0) || !ts) continue;
@@ -293,7 +299,7 @@ async function fetchFx(force){
   if (!C.fx.auto && C.fx.rate) return;
   if (!force && C.fx.rate && Date.now() - (C.fx.fetchedAt||0) < 6*3600e3) return;
   try {
-    const j = await (await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL')).json();
+    const j = await (await fto('https://economia.awesomeapi.com.br/json/last/USD-BRL')).json();
     const v = parseFloat(j.USDBRL.bid);
     if (v>0){ C.fx.rate = +v.toFixed(4); C.fx.fetchedAt = Date.now(); C.fx.src = j.USDBRL.create_date || ''; saveC(); }
   } catch(e){ warns.push('Cotação automática indisponível — usando a última salva. Dá pra editar em Configurações.'); }
@@ -325,7 +331,7 @@ async function gget(url, label){
   const p = (async () => {
   for (let a=0; a<8; a++){
     let r, j;
-    try { r = await fetch(url); j = await r.json(); }
+    try { r = await fto(url); j = await r.json(); }
     catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
     const u = metaUsage(r);
     if (!j.error){
@@ -491,7 +497,7 @@ async function leona(params, ov){
   if (tk) h['x-leona-token'] = tk;
   if (pk) h['x-painel-key'] = pk;
   let r;
-  try { r = await fetch((ov?.url || proxyUrl()) + '?' + new URLSearchParams(params), {headers:h}); }
+  try { r = await fto((ov?.url || proxyUrl()) + '?' + new URLSearchParams(params), {headers:h}); }
   catch(e){ throw new Error('o proxy da Leona não respondeu — rode "node leona-proxy.js" na pasta do painel (ou use Importar vendas)'); }
   const j = await r.json().catch(()=>({error:'resposta inválida do proxy'}));
   if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
@@ -779,9 +785,12 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
+let busyAt = 0, activeRefresh = null;
 async function refresh(force){
-  if (busy){ pendingRefresh = pendingRefresh || force || 'p'; return; } busy = true; warns = []; errs = []; const t0 = performance.now();
+  if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
+  busy = true; busyAt = Date.now(); warns = []; errs = []; const t0 = performance.now();
   if (force && !SILENT) try { window.NF?.arm?.(); } catch(_) {}
+  const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   const nAcc = Math.max(1, accs.length);
@@ -825,8 +834,11 @@ async function refresh(force){
     DATA = {rows, reach, r, fr, at:Date.now()};
     await resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
-  busy = false; setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
-  if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; return refresh(f); }
+  })();
+  activeRefresh = run;
+  try { await run; } finally { busy = false; activeRefresh = null; }
+  setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
@@ -2556,7 +2568,13 @@ window.CR = {
     }
     return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
   },
-  async refreshNow(){ for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr')) delete MEM[k]; await refresh(true); },
+  async refreshNow(){
+    SILENT = false;
+    try { window.NF?.arm?.(); } catch(_) {}
+    for (const k in MEM) if (k.startsWith('leona|') || k.startsWith('hr')) delete MEM[k];
+    if (busy && activeRefresh){ pendingRefresh = true; await activeRefresh; return; }
+    await refresh(true);
+  },
   updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
     if (!DATA || !VIEW) return null;

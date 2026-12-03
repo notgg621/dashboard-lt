@@ -337,8 +337,7 @@
   const ROWS = '.uf-r,.fd-r,.cr-r,.att-r,.tp-r';
   function fit(body){
     body.classList.remove('fit1', 'fit2', 'fit3');
-    const over = () => { const b = body.getBoundingClientRect(); if (!b.height) return false; let o = false;
-      for (const e of body.querySelectorAll('*')){ const r = e.getBoundingClientRect(); if (r.height && (r.bottom > b.bottom + 1 || r.right > b.right + 1)){ o = true; break; } } return o; };
+    const over = () => body.clientHeight > 0 && (body.scrollHeight > body.clientHeight + 1 || body.scrollWidth > body.clientWidth + 1);
     if (!over()) return;
     /* grupos: reorganiza colunas antes de esconder conteúdo (1 linha se couber; senão 2×2) */
     const gp = body.querySelector('.gp');

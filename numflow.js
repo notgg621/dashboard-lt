@@ -100,7 +100,7 @@
         col.style.transform = `translate3d(0, -${to * 10}%, 0)`;
       }
     }));
-    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 2050 + delay);
+    setTimeout(() => { if (el.isConnected) el.innerHTML = html; }, 1450 + delay);
   }
 
   const lastDiff = new Map();
@@ -137,9 +137,11 @@
         continue;
       }
       if (fromTxt === cur.txt) continue;
-      const delay = Math.min(280, changed * 28);
+      const rect = cur.el.getBoundingClientRect();
+      if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
+      const delay = Math.min(200, changed * 22);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 2100 + delay);
+      playingUntil = Math.max(playingUntil, Date.now() + 1500 + delay);
       rollElement(cur.el, fromTxt, cur.txt, delay, cur.html);
       cur.el.classList.add('nf-flash');
       setTimeout(() => cur.el.classList.remove('nf-flash'), 2100);
