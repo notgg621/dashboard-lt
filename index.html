@@ -12,8 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1796235000">
-<link rel="stylesheet" href="mtm.css?v=1796235000">
+<link rel="stylesheet" href="criativos.css?v=1796235400">
+<link rel="stylesheet" href="mtm.css?v=1796235400">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -569,12 +569,13 @@ function range(p){
 const scoped = () => S.ui.offer==='all' ? S.entries : S.entries.filter(e=>e.offerId===S.ui.offer);
 /* hoje = dia em andamento: usa o maior entre o lançado e o vivo (Meta/Leona); dias fechados = só planilha */
 function scopedLive(){
-  /* dia em andamento ou lançamento parcial (salvo antes do dia acabar): usa o maior entre lançado e Meta/Leona */
+  /* dia em andamento, lançamento parcial ou dia recente sem lançamento manual: usa o maior entre lançado e Meta/Leona */
   const t = today(), base = scoped(), offs = S.ui.offer==='all' ? S.offers : S.offers.filter(o=>o.id===S.ui.offer);
   const CRx = window.CR, partial = e => e && CRx?.isPartial ? CRx.isPartial(e) : (e && e.date === t);
-  const out = [];
+  const out = [], seen = new Set();
   for (const e of base){
     if (e.date === t) continue;
+    seen.add(e.offerId + '|' + e.date);
     if (!partial(e)){ out.push(e); continue; }
     const lv = CRx?.liveDay?.(e.offerId, e.date);
     if (!lv || !lv.rows){ out.push(e); continue; }
@@ -586,7 +587,22 @@ function scopedLive(){
     if (!e && !lv) continue;
     const inv = Math.max(e?.inv||0, lv?.inv||0), fat = Math.max(e?.fat||0, lv?.fat||0);
     if (!e && !inv && !fat) continue;
+    seen.add(o.id + '|' + t);
     out.push({...(e||{id:'live-'+o.id, offerId:o.id, date:t}), inv, fat, live: !!lv && (inv !== (e?.inv||0) || fat !== (e?.fat||0))});
+  }
+  /* dias anteriores cobertos pela Meta+Leona que ainda não foram salvos manualmente em Lançamentos */
+  const fr = CRx?.range?.();
+  if (fr?.start && fr?.end && CRx?.liveDay){
+    const end = fr.end < t ? fr.end : addDays(t, -1);
+    for (let d = fr.start; d <= end; d = addDays(d, 1)){
+      for (const o of offs){
+        if (seen.has(o.id + '|' + d)) continue;
+        const lv = CRx.liveDay(o.id, d);
+        if (!lv || (!lv.inv && !lv.fat)) continue;
+        seen.add(o.id + '|' + d);
+        out.push({id:'live-'+o.id+'-'+d, offerId:o.id, date:d, inv:lv.inv, fat:lv.fat, live:true});
+      }
+    }
   }
   return out;
 }
@@ -1283,17 +1299,17 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="sync.js?v=1796235000"></script>
-<script src="criativos.js?v=1796235000"></script>
-<script src="cartao.js?v=1796235000"></script>
-<script src="resumo.js?v=1796235000"></script>
-<script src="wg.js?v=1796235000"></script>
-<script src="mtmfx.js?v=1796235000"></script>
-<script src="notif.js?v=1796235000"></script>
-<script src="hero.js?v=1796235000"></script>
-<script src="bg.js?v=1796235000"></script>
-<script src="numflow.js?v=1796235000"></script>
-<script src="qa/audit.js?v=1796235000" defer></script>
+<script src="sync.js?v=1796235400"></script>
+<script src="criativos.js?v=1796235400"></script>
+<script src="cartao.js?v=1796235400"></script>
+<script src="resumo.js?v=1796235400"></script>
+<script src="wg.js?v=1796235400"></script>
+<script src="mtmfx.js?v=1796235400"></script>
+<script src="notif.js?v=1796235400"></script>
+<script src="hero.js?v=1796235400"></script>
+<script src="bg.js?v=1796235400"></script>
+<script src="numflow.js?v=1796235400"></script>
+<script src="qa/audit.js?v=1796235400" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>
