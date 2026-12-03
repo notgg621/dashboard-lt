@@ -44,11 +44,11 @@
     const s = money(Math.abs(v)).replace(/^R\$\s?/, ''), [i, c] = s.split(','), n = parseInt(i.replace(/\./g, ''), 10), from = key ? (PREV[key] ?? 0) : n; if (key) PREV[key] = n;
     return `${v < 0 ? '<em>−</em>' : ''}<i>R$</i><span data-cnt="${n}" data-from="${from}">${i}</span><small>,${c}</small>`;
   };
-  const spark = (vals, tone) => {
+  const spark = (vals, tone, elKey) => {
     if (!vals || vals.length < 3) return '';
     const Wd = 120, H = 30, mn = Math.min(0, ...vals), mx = Math.max(...vals, 1e-9), rg = mx - mn || 1;
     const d = vals.map((v, i) => (i ? 'L' : 'M') + (i / (vals.length - 1) * Wd).toFixed(1) + ' ' + (H - 3 - (v - mn) / rg * (H - 6)).toFixed(1)).join(' ');
-    const id = 'sg' + Math.random().toString(36).slice(2, 7);
+    const id = 'sg' + (elKey || vals.length);
     return `<svg class="spk ${tone || ''}" viewBox="0 0 ${Wd} ${H}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${d} L${Wd} ${H} L0 ${H}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`;
   };
 
