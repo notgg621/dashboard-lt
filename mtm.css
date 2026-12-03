@@ -1525,13 +1525,22 @@ html.th-graf .qs-cre{width:100%;min-width:0;max-width:100%;height:38px;padding:0
 .cd-head small{display:block;font-size:12px;color:var(--ter);margin-top:2px}
 .cd-x{all:unset;cursor:pointer;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;color:var(--mut);font-size:18px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
 .cd-x:hover{background:rgba(255,255,255,.1);color:#fff}
-.cd-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);margin-bottom:12px}
-.cd-hv{display:flex;flex-direction:column;gap:2px}
+.cd-hero{display:flex;flex-direction:column;gap:12px;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08);margin-bottom:12px}
+.cd-hero-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cd-hv{display:flex;flex-direction:column;gap:3px}
 .cd-hv b{font-size:28px;font-weight:700;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
 .cd-hero.neg .cd-hv b{color:var(--neg,#f87171)}
 .cd-hv span{font-size:12px;color:var(--mut)}
-.cd-pill{padding:5px 10px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(134,227,174,.12);color:#86e3ae;border:1px solid rgba(134,227,174,.25);white-space:nowrap}
+.cd-bar{height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.cd-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,rgba(255,255,255,.55),#f4f4f5);transition:width .35s var(--e)}
+.cd-hero.neg .cd-bar i{background:linear-gradient(90deg,rgba(241,154,154,.55),#f19a9a)}
+.cd-pill{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(255,255,255,.08);color:#f4f4f5;border:1px solid rgba(255,255,255,.16);white-space:nowrap}
 .cd-pill.neg{background:rgba(241,154,154,.14);color:#f19a9a;border-color:rgba(241,154,154,.28)}
+.cd-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.cd-stat{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;gap:3px}
+.cd-stat span{font-size:11px;color:var(--ter)}
+.cd-stat b{font-size:14px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+.cd-stat b.neg{color:#f19a9a}
 .cd-rows{margin-bottom:14px}
 .cd-acts{display:grid;grid-template-columns:1fr auto auto;gap:8px;margin-top:12px}
 .cd-acts .cd-in{height:38px;padding:0 12px;font-size:13px}
@@ -1570,3 +1579,16 @@ html.th-graf .qs-cre{width:100%;min-width:0;max-width:100%;height:38px;padding:0
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+/* Padrão único de espaçamento no topo, hero refinado e posição única do filtro em todas as abas */
+html.th-graf .hdr{padding:18px 0 0!important;margin:0 0 18px!important}
+html.th-graf .rz-hero{padding:0!important;gap:0!important;margin:0!important}
+html.th-graf .rz-hero .greet-sub{display:inline-flex!important;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px!important;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);font-size:12.5px!important;color:rgba(255,255,255,.6)!important;margin:0!important}
+html.th-graf .rz-hero .greet-sub b{color:#f4f4f5;font-weight:500}
+html.th-graf .hs-time{font-variant-numeric:tabular-nums;color:rgba(255,255,255,.82);font-weight:500}
+html.th-graf .hs-chip{display:inline-flex;align-items:center;gap:6px;color:rgba(255,255,255,.68)}
+html.th-graf .hs-chip svg{color:rgba(255,255,255,.78);flex:none}
+html.th-graf .hs-chip b{color:#fff;font-weight:600}
+html.th-graf .sec-b:not(#sec-resumo)>.sec-h{padding:0 0 14px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.07);display:flex!important;flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;text-align:left!important;gap:12px!important;flex-wrap:wrap}
+html.th-graf .sec-b:not(#sec-resumo)>.sec-h h2{font-size:22px!important;font-weight:600!important;letter-spacing:-.02em;margin:0!important;color:#fff}
+html.th-graf .perbar,#sec-resumo .perbar,#sec-analise .perbar,#sec-lanc .perbar,#sec-conf .perbar{display:flex!important;justify-content:center!important;margin:22px 0 24px!important}

@@ -48,36 +48,56 @@
     try {
       const since7 = Date.now() - 7 * 864e5, since = Math.min(since7, S.at || since7);
       const res = await Promise.all(A.map(async a => {
-        const [ch, b] = await Promise.all([charges(a, since), fetch(G(a.act, {fields:'balance,currency'}, a.token)).then(r => r.json())]);
-        return {ch, pend:(+b.balance || 0) / 100, cur:b.currency || 'USD'};
+        const [ch, b, ins] = await Promise.all([
+          charges(a, since),
+          fetch(G(a.act, {fields:'balance,currency'}, a.token)).then(r => r.json()),
+          fetch(G(a.act + '/insights', {date_preset:'today', fields:'spend'}, a.token)).then(r => r.json()).catch(() => ({data:[]}))
+        ]);
+        const spendToday = +((ins.data && ins.data[0]?.spend) || 0);
+        return {ch, pend:(+b.balance || 0) / 100, spendToday, cur:b.currency || 'USD'};
       }));
       const ch = res.flatMap(r => r.ch).sort((a, b) => b.at - a.at);
       const seen = new Set(), uniq = ch.filter(c => !c.tx || (!seen.has(c.tx) && seen.add(c.tx)));
-      S.cache = {at:Date.now(), charges:uniq.slice(0, 200), pend:res.reduce((s, r) => s + r.pend, 0), err:''};
+      S.cache = {
+        at: Date.now(),
+        charges: uniq.slice(0, 200),
+        pend: res.reduce((s, r) => s + r.pend, 0),
+        spendToday: res.reduce((s, r) => s + r.spendToday, 0),
+        err: ''
+      };
     } catch(e){ S.cache = {...(S.cache || {}), at:Date.now(), err:e.message}; }
     busy = false; save(); alertIfLow(); try { window.renderMain?.(); } catch(_){}
   }
 
   function state(){
-    const c = S.cache || {charges:[], pend:0};
+    const c = S.cache || {charges:[], pend:0, spendToday:0};
     const since = S.at || 0;
     const after = (c.charges || []).filter(x => x.at > since);
     const cobrado = after.reduce((s, x) => s + x.v, 0);
     const rec = (S.recargas || []).filter(r => r.at > since).reduce((s, r) => s + r.v, 0);
     const saldo = S.saldo == null ? null : S.saldo - cobrado + rec;
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const horasHoje = Math.max(0.5, (Date.now() - startOfDay) / 3600e3);
+    const gastoHoje = c.spendToday || 0;
+    const ritmoHoje = gastoHoje > 0 ? (gastoHoje / horasHoje) * 24 : 0;
     const w7 = (c.charges || []).filter(x => x.at > Date.now() - 7 * 864e5);
-    const dias = Math.max(1, Math.min(7, (Date.now() - Math.min(...w7.map(x => x.at), Date.now())) / 864e5));
-    const ritmo = w7.length ? w7.reduce((s, x) => s + x.v, 0) / dias : 0;
+    const dias7 = Math.max(1, Math.min(7, (Date.now() - Math.min(...w7.map(x => x.at), Date.now())) / 864e5));
+    const ritmo7d = w7.length ? w7.reduce((s, x) => s + x.v, 0) / dias7 : 0;
+    const ritmo = ritmoHoje > 0 ? ritmoHoje : ritmo7d;
     const livre = saldo == null ? null : saldo - (c.pend || 0);
-    const duracao = livre != null && ritmo > 0 ? livre / ritmo : null;
+    const duracao = livre != null && ritmo > 0 ? Math.max(0, livre / ritmo) : null;
+    const acabaEm = duracao != null ? new Date(Date.now() + duracao * 864e5) : null;
+    const baseTotal = S.saldo != null ? Math.max(1, S.saldo + rec) : 1;
+    const pct = livre != null ? Math.max(0, Math.min(100, (livre / baseTotal) * 100)) : 0;
     const baixo = livre != null && (livre < (S.alertaUsd || 0) || (duracao != null && duracao < (S.alertaDias || 0)));
-    return {saldo, livre, pend:c.pend || 0, cobrado, rec, ritmo, duracao, baixo, fx:fx(), at:c.at || 0, err:c.err || '', ultimas:after.slice(0, 5), configurado:S.saldo != null};
+    return {saldo, livre, pend:c.pend || 0, cobrado, rec, gastoHoje, ritmo, ritmoHoje, duracao, acabaEm, pct, baixo, fx:fx(), at:c.at || 0, err:c.err || '', ultimas:after.slice(0, 4), configurado:S.saldo != null};
   }
 
   function alertIfLow(){
     const s = state(); if (!s.baixo || Date.now() - (S.avisadoEm || 0) < 6 * 3600e3) return;
     S.avisadoEm = Date.now(); save();
-    const msg = `Cartão de anúncios baixo: US$ ${s.livre.toFixed(2).replace('.', ',')}${s.duracao != null ? ` · dura ~${s.duracao.toFixed(1).replace('.', ',')} dia(s)` : ''}. Recarregue.`;
+    const msg = `Cartão de anúncios baixo: US$ ${s.livre.toFixed(2).replace('.', ',')}${s.duracao != null ? ` · dura ${fmtDur(s.duracao)}` : ''}. Recarregue.`;
     try { window.NT?.info ? NT.info(msg, 'info') : window.toast?.(msg); } catch(_){}
   }
 
@@ -89,33 +109,58 @@
   const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const us = v => v == null ? '—' : 'US$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
   const brl = v => v == null ? '' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const fmtDur = d => {
+    if (d == null) return '—';
+    const h = Math.round(d * 24);
+    if (h < 1) return '< 1h';
+    if (h < 24) return `~${h}h`;
+    const dias = Math.floor(h / 24), remH = h % 24;
+    return dias < 4 && remH ? `~${dias}d ${remH}h` : `~${d.toFixed(1).replace('.', ',')} dias`;
+  };
+  const fmtEnd = dt => {
+    if (!dt) return '—';
+    const now = new Date(), sameDay = dt.toDateString() === now.toDateString();
+    const tom = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toDateString() === dt.toDateString();
+    const hh = dt.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+    if (sameDay) return `Hoje, ${hh}`;
+    if (tom) return `Amanhã, ${hh}`;
+    return dt.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'2-digit'}) + `, ${hh}`;
+  };
 
   function renderModal(ov){
     const s = state();
     const conv = s.fx && s.livre != null ? `≈ ${brl(s.livre * s.fx)}` : '';
-    const dur = s.duracao == null ? '—' : `~${s.duracao.toFixed(1).replace('.', ',')} dia(s)`;
+    const dur = fmtDur(s.duracao);
+    const end = fmtEnd(s.acabaEm);
     const hist = (s.ultimas || []).map(x => `<div class="cd-hi"><span>${esc(x.acc)} · ${new Date(x.at).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'})}</span><b>${us(x.v)}</b></div>`).join('');
     ov.querySelector('.cd-body').innerHTML = `
       <div class="cd-head">
-        <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Saldo estimado · Meta Ads' : 'Configuração inicial')}</small></div>
+        <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Controle em US$ · ritmo de gasto de hoje' : 'Informe o saldo atual após a recarga')}</small></div>
         <button class="cd-x" type="button" aria-label="Fechar">×</button>
       </div>
-      ${!s.configurado ? `<p class="cd-hint">Informe o saldo atual do cartão (ex.: Lotus) uma vez. Depois o painel desconta automaticamente cada cobrança real da Meta.</p>` : `
+      ${!s.configurado ? `<p class="cd-hint">Sempre que recarregar o cartão, informe o saldo total em dólares (ex.: <b>100</b>). O painel calcula quanto tempo dura no ritmo de gasto de hoje e desconta as cobranças da Meta.</p>` : `
         <div class="cd-hero ${s.baixo ? 'neg' : ''}">
-          <div class="cd-hv"><b>${us(s.livre)}</b><span>disponível ${conv}</span></div>
-          <span class="cd-pill ${s.baixo ? 'neg' : ''}">${s.baixo ? 'Saldo baixo' : dur}</span>
+          <div class="cd-hero-top">
+            <div class="cd-hv"><b>${us(s.livre)}</b><span>disponível livre ${conv}</span></div>
+            <span class="cd-pill ${s.baixo ? 'neg' : ''}">${s.baixo ? 'Saldo baixo' : dur}</span>
+          </div>
+          <div class="cd-bar"><i style="width:${s.pct.toFixed(1)}%"></i></div>
+        </div>
+        <div class="cd-grid">
+          <div class="cd-stat"><span>Duração (ritmo hoje)</span><b class="${s.baixo ? 'neg' : ''}">${dur}</b></div>
+          <div class="cd-stat"><span>Previsão de término</span><b>${end}</b></div>
+          <div class="cd-stat"><span>Gasto hoje (Meta)</span><b>${us(s.gastoHoje)}</b></div>
+          <div class="cd-stat"><span>Ritmo do dia</span><b>${s.ritmo ? us(s.ritmo) + '/dia' : '—'}</b></div>
         </div>
         <div class="cd-rows">
-          <div class="cd-r"><span>Dura no ritmo atual</span><b class="${s.baixo ? 'neg' : ''}">${dur}</b></div>
-          <div class="cd-r"><span>A cobrar na Meta</span><b>${us(s.pend)}</b></div>
-          <div class="cd-r"><span>Ritmo de cobrança</span><b>${s.ritmo ? us(s.ritmo) + '/dia' : '—'}</b></div>
-          <div class="cd-r"><span>Cobrado desde o ajuste</span><b>${us(s.cobrado)}</b></div>
+          <div class="cd-r"><span>A cobrar na Meta (pendente)</span><b>${us(s.pend)}</b></div>
+          <div class="cd-r"><span>Cobrado no cartão desde o ajuste</span><b>${us(s.cobrado)}</b></div>
           ${s.rec ? `<div class="cd-r"><span>Recargas somadas</span><b>+${us(s.rec)}</b></div>` : ''}
         </div>`}
       <div class="cd-acts">
-        <input class="cd-in" inputmode="decimal" placeholder="Valor em US$ (ex: 115,00)">
-        <button class="btn" type="button" data-popcard="rec">+ Recarga</button>
-        <button class="btn ghost" type="button" data-popcard="saldo">Ajustar Saldo</button>
+        <input class="cd-in" inputmode="decimal" placeholder="Saldo atual em US$ (ex: 100,00)">
+        <button class="btn" type="button" data-popcard="saldo">Definir Saldo</button>
+        <button class="btn ghost" type="button" data-popcard="rec">+ Somar</button>
       </div>
       <div class="cd-al">
         <span>Alertar abaixo de</span>
@@ -151,7 +196,7 @@
       });
       ov.addEventListener('keydown', e => {
         if (e.key === 'Escape') ov.classList.remove('on');
-        if (e.key === 'Enter' && e.target.classList.contains('cd-in')) ov.querySelector('[data-popcard="rec"]')?.click();
+        if (e.key === 'Enter' && e.target.classList.contains('cd-in')) ov.querySelector('[data-popcard="saldo"]')?.click();
       });
     }
     renderModal(ov);

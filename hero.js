@@ -20,8 +20,8 @@
     const d = new Date(), wd = cap(d.toLocaleDateString('pt-BR', {weekday:'long'})), dd = d.toLocaleDateString('pt-BR', {day:'numeric', month:'long'});
     const hh = d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
     let w = '';
-    if (wx && wx.t != null){ const [lbl, k] = WMO(wx.c); w = `<span class="hs-sep"></span><span class="hs-w">${svg(k)}<b>${Math.round(wx.t)}°C</b>${lbl}${wx.city ? ` · ${wx.city}` : ''}</span>`; }
-    e.innerHTML = `<span><b>${wd}</b>, ${dd}</span><span class="hs-sep"></span><span>${hh}</span>${w}`;
+    if (wx && wx.t != null){ const [lbl, k] = WMO(wx.c); w = `<span class="hs-chip">${svg(k)}<b>${Math.round(wx.t)}°C</b><span>${lbl}${wx.city ? ` · ${wx.city}` : ''}</span></span>`; }
+    e.innerHTML = `<span class="hs-date"><b>${wd}</b>, ${dd}</span><span class="hs-sep"></span><span class="hs-time">${hh}</span>${w ? `<span class="hs-sep"></span>${w}` : ''}`;
   }
   async function loc(){
     try { const c = JSON.parse(localStorage.getItem(KEY + '-loc') || 'null'); if (c) return c; } catch(_){}
