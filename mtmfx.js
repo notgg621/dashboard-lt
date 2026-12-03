@@ -1,22 +1,4 @@
-/* Efeitos leves: ponteiro, barra de rolagem, entrada com blur. (Fundos animados removidos por desempenho.) */
-
-
-/* ponteiro: anel que segue o mouse (rAF só enquanto se move) */
-(function cursorFx(){
-  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
-  const dot = document.createElement('div'); dot.id = 'cursor-dot'; document.body.append(dot);
-  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches, K = RM ? 1 : .45;
-  let dx = 0, dy = 0, tx = 0, ty = 0, raf = 0, on = false, lastT = null;
-  const z = () => parseFloat(document.documentElement.style.zoom) || 1;
-  const tick = () => { dx += (tx - dx) * K; dy += (ty - dy) * K; dot.style.transform = `translate3d(${dx}px,${dy}px,0)`;
-    raf = (Math.abs(tx - dx) + Math.abs(ty - dy) > .3) ? requestAnimationFrame(tick) : 0; };
-  document.addEventListener('mousemove', e => { const k = z(); tx = e.clientX / k; ty = e.clientY / k;
-    if (!on){ on = true; dx = tx; dy = ty; dot.style.display = 'block'; }
-    if (!raf) raf = requestAnimationFrame(tick);
-    if (e.target !== lastT){ lastT = e.target; dot.classList.toggle('hov', !!e.target.closest?.('button,a,[data-fp],[data-rsgo],input,select,.chip,.dk-i')); } }, {passive:true});
-  document.addEventListener('mouseleave', () => { on = false; dot.style.display = 'none'; cancelAnimationFrame(raf); raf = 0; });
-  document.addEventListener('mousedown', () => dot.classList.add('down')); document.addEventListener('mouseup', () => dot.classList.remove('down'));
-})();
+/* Efeitos leves: barra de rolagem, entrada com blur. (Ponteiro nativo do sistema.) */
 
 /* barra de progresso de rolagem (gradiente Mars) */
 (function scrollBar(){
