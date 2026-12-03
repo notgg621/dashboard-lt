@@ -86,8 +86,8 @@
 .hm-scale i{width:14px;height:10px;border-radius:2px;display:inline-block}
 
 /* modais grandes */
-.modal.wide{max-width:1040px;max-height:calc((100vh - 40px) / var(--z,1));overflow:auto}
-.modal.mid{max-width:760px;max-height:calc((100vh - 40px) / var(--z,1));overflow:auto}
+.modal.wide{max-width:1040px;max-height:calc((100vh - 40px) / var(--z,1));max-height:calc((100dvh - 40px) / var(--z,1));overflow:auto}
+.modal.mid{max-width:760px;max-height:calc((100vh - 40px) / var(--z,1));max-height:calc((100dvh - 40px) / var(--z,1));overflow:auto}
 .m-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
 .m-head h3{margin-bottom:4px}
 .m-x{width:32px;height:32px;border-radius:8px;color:var(--mut);font-size:18px;flex:none}
@@ -305,8 +305,8 @@
 /* ===== v5: página única com menu lateral ===== */
 :root{--side:232px}
 body::before{display:none}
-.app{display:grid;grid-template-columns:var(--side) 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px;padding:22px 14px;border-right:1px solid var(--line);background:#0c0c0e}
+.app{display:grid;grid-template-columns:var(--side) 1fr;min-height:100vh;min-height:100dvh}
+.side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:24px;padding:22px 14px;border-right:1px solid var(--line);background:#0c0c0e}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 8px;font-size:15px;letter-spacing:-.01em}
 .brand .mark{display:inline-flex;align-items:flex-end;gap:3px;width:28px;height:28px;padding:6px 6px 5px;border-radius:8px;background:#22c55e}
 .brand .mark i{flex:1;border-radius:2px;background:#052e16}
@@ -350,7 +350,7 @@ body::before{display:none}
 .sec-b+.sec-b{margin-top:0;border-top:0;padding-top:24px}
 /* tela de criativos: só o gerenciador, ocupando a tela como a Utmify */
 #vCriativos #crStrip{display:none}
-body[data-screen="sec-criativos"] .mgr-tw{max-height:calc(100vh / var(--z,1) - 290px)}
+body[data-screen="sec-criativos"] .mgr-tw{max-height:calc(100vh / var(--z,1) - 290px);max-height:calc(100dvh / var(--z,1) - 290px)}
 body[data-screen="sec-criativos"] #offers,body[data-screen="sec-analise"] #offers,body[data-screen="sec-config"] #offers,body[data-screen="sec-conf"] #offers{visibility:hidden}
 /* Resumo */
 .rs-grid3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:16px;margin-bottom:16px}

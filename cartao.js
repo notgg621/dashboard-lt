@@ -124,7 +124,7 @@
     if (!ov){
       ov = document.createElement('div');
       ov.id = 'cardOv'; ov.className = 'ov';
-      ov.innerHTML = `<div class="modal cd-modal" role="dialog" aria-label="Cartão de Anúncios"><div class="cd-body"></div></div>`;
+      ov.innerHTML = `<div class="modal cd-modal" role="dialog" aria-modal="true" aria-label="Cartão de Anúncios"><div class="cd-body"></div></div>`;
       document.body.appendChild(ov);
       ov.addEventListener('click', e => {
         if (e.target === ov || e.target.closest('.cd-x')) { ov.classList.remove('on'); return; }

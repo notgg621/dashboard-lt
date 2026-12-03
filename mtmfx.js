@@ -31,7 +31,10 @@
   const SEL = '#rzKpi .kp, .rz-x1, .pn, #sec-criativos .ut, #sec-lanc .card, #sec-conf .card';
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('is-visible'); io.unobserve(e.target); } }), {threshold:.08, rootMargin:'0px 0px -6% 0px'});
   const scan = () => document.querySelectorAll(SEL).forEach((el, i) => { if (el.dataset.reveal != null) return; el.dataset.reveal = el.classList.contains('pn') ? 'card' : ''; el.style.setProperty('--rd', (i % 4) * 90 + 'ms'); io.observe(el); });
-  scan(); let sq = 0; new MutationObserver(() => { if (!sq) sq = setTimeout(() => { sq = 0; scan(); }, 250); }).observe(document.body, {childList:true, subtree:true});
+  scan(); let sq = 0; new MutationObserver(ms => {
+    if (!ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && !n.classList?.contains('nf-d') && !n.classList?.contains('nf-chip')))) return;
+    if (!sq) sq = setTimeout(() => { sq = 0; scan(); }, 250);
+  }).observe(document.body, {childList:true, subtree:true});
   /* ao trocar de tela, reanima o que está visível */
   new MutationObserver(() => document.querySelectorAll('.sec-b.on [data-reveal]').forEach(el => { el.classList.remove('is-visible'); void el.offsetWidth; const r = el.getBoundingClientRect(); if (r.top < innerHeight) requestAnimationFrame(() => el.classList.add('is-visible')); else io.observe(el); }))
     .observe(document.body, {attributes:true, attributeFilter:['data-screen']});
