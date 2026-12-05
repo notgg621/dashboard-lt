@@ -638,7 +638,7 @@ function attrib(s){
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:s.sid};
   return null;
 }
-const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && (!C.product || s.pr===C.product));
+const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr));
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
 function compute(){
@@ -666,7 +666,6 @@ function compute(){
   }
   const kS = d => fsD[d] || 1, kV = d => fvD[d] || 1;
   for (const x of rows){
-    if (C.account!=='all' && x.acc!==C.account) continue;
     if (!passObj(x.obj)) continue;
     const kk = ckey(x.n), brl = toBrl(x) * kS(x.d), c = getC(kk.k, kk.l);
     addM(c.days[x.d] ||= zero(), x, brl);
@@ -686,7 +685,6 @@ function compute(){
     const at = attrib(s);
     if (!at){ if (inP) un.push(s); continue; }
     if (at.manual && inP) man.push(s);
-    if (C.account!=='all' && at.acc!==C.account) continue;
     if (at.ad && ADS[at.ad] && (!passObj(ADS[at.ad].o) || ADS[at.ad].c && !passCamp(ADS[at.ad].c))) continue;
     const sv = s.v * kV(s.d);
     const c = getC(at.k, at.l), dd = c.days[s.d] ||= zero(); dd.sn++; dd.sv += sv;
@@ -712,8 +710,6 @@ function compute(){
   }
   // lista final
   let list = Object.values(cr).filter(c => c.t.im>0 || c.t.sp>0 || c.t.sn>0);
-  if (C.status==='active') list = list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st==='ACTIVE'));
-  if (C.status==='paused') list = list.filter(c => !Object.keys(c.ads).some(id => ADS[id]?.st==='ACTIVE'));
   list.forEach(c => {
     c.m = met(c.t, fs, fv);
     c.l3 = met(sumDays(c, addDays(r.end,-2), r.end), fs, fv);
@@ -918,10 +914,10 @@ function shell(){
   const conf = document.getElementById('vConf');
   if (conf) ['#crConcW', '#crManW', '#crUnW', '#crHeatW'].forEach(id => { const el = $c(id); if (el) conf.appendChild(el); });
   wire();
-  const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); render(); });
+  const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); VIEW && renderTable(); });
   ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
   $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); quickPeriod(); });
-  $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; C.account = b.dataset.a; saveC(); render(); });
+  $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; C.account = b.dataset.a; saveC(); $c('#crAccChips').querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === C.account)); VIEW && renderTable(); });
   let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
   $c('#crUnBadge').addEventListener('click', () => { const d = $c('#crUnW'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); });
   ['#crConcW', '#crUnW'].forEach(id => { const d = $c(id); if (d) d.open = true; });
@@ -1629,9 +1625,17 @@ function levelRows(forceLv){
   else {
     const g = {};
     for (const c of VIEW.list) for (const a of Object.values(c.ads)){
+      if (C.account !== 'all' && a.acc !== C.account) continue;
       const A = ADS[a.ad], key = lvKey(lv, a.ad, a.acc, a.camp, a.set);
       const o = g[key] ||= {key, kind:lv, name:lvName(lv, A, a.n, a.camp, a.set), sub:lvSub(lv, A, a.camp), thumb:A?.th||'', t:zero(), accs:new Set(), act:false, ids:[]};
-      addT(o.t, a.t); if (a.acc) o.accs.add(accLabel(a.acc)); o.ids.push(a.ad);
+      if (C.product){
+        const ps = (a.sales || []).filter(s => s.pr === C.product);
+        const clone = {...a.t, sn:ps.length, sv:ps.reduce((s, x) => s + x.v, 0)};
+        addT(o.t, clone);
+      } else {
+        addT(o.t, a.t);
+      }
+      if (a.acc) o.accs.add(accLabel(a.acc)); o.ids.push(a.ad);
       if (lvOn(lv, A)) o.act = true;
       if (!o.thumb) o.thumb = A?.th || '';
     }
@@ -1643,7 +1647,7 @@ function levelRows(forceLv){
       if (!g[key]) g[key] = {key, kind:lv, name:lvName(lv, A, A.n, A.c, A.sn2), sub:lvSub(lv, A, A.c), thumb:A.th||'', t:zero(), accs:new Set([accLabel(A.a)]), act:on, ids:[id], idle:true};
       else if (!g[key].ids.includes(id)) g[key].ids.push(id);
     }
-    out = Object.values(g).filter(o => o.t.sp>0 || o.t.sn>0 || o.idle).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
+    out = Object.values(g).filter(o => (C.product ? o.t.sn > 0 : (o.t.sp>0 || o.t.sn>0 || o.idle))).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
     out.forEach(o => { o.dec = decide(o); });
     if (!C.tagF){
       if (C.status==='active') out = out.filter(o => o.active);
@@ -2713,7 +2717,7 @@ window.CR = {
       const Sw = salesIn(lf, b).length;
       A.cpl = L.length ? spw / L.length : null; A.conv = L.length ? Sw / L.length : null; A.partialFrom = lf;
     }
-    const t = zero(); (VIEW?.list || []).forEach(c => addT(t, sumDays(c, a, b))); const Ta = met(t);
+    const t = zero(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) addM(t, x, x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
   sameTimePrev(offerId){
