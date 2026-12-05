@@ -1259,9 +1259,10 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
   html.th-graf #vCriativos .kpis .card+.card,html.th-graf #vCriativos .stats .card+.card{border-left:0!important;border-top:1px solid rgba(255,255,255,.06)!important}
 }
 
-/* Campanhas: tabela com scroll interno suave (~7-8 linhas) sem sobrar barra externa inútil */
-body[data-screen="sec-criativos"] .wrap,body[data-screen="sec-config"] .wrap{padding-bottom:66px!important}
-#vCriativos .mgr-tw{min-height:0!important;max-height:min(450px,50vh)!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
+/* Campanhas: tabela com scroll interno suave (~7 linhas) sem sobrar barra externa */
+body[data-screen="sec-criativos"] .wrap,body[data-screen="sec-config"] .wrap{padding-bottom:52px!important}
+body[data-screen="sec-criativos"] .perbar{margin:10px 0 12px!important}
+#vCriativos .mgr-tw{min-height:0!important;max-height:min(420px,47vh)!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
 /* Scrollbar discreta estilo macOS */
 #vCriativos .mgr-tw,.cfg-b,.qs-l,.nt-list{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
 #vCriativos .mgr-tw::-webkit-scrollbar,.cfg-b::-webkit-scrollbar,.qs-l::-webkit-scrollbar,.nt-list::-webkit-scrollbar{width:6px;height:6px}
