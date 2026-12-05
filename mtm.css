@@ -693,7 +693,7 @@ body:has(#ntPanel.on) #ntStack{right:366px!important;transition:right .38s var(-
 #vCriativos .ut-badge.on{display:inline-flex!important;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1)!important;color:rgba(255,255,255,.82)!important;font-size:12px;font-weight:500}
 #vCriativos .mgr-tw{overflow-x:auto;overflow-y:visible;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent}
 .cr-table{border-collapse:separate!important;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;background:transparent!important}
-.cr-table th{position:sticky;top:0;z-index:3;background:rgba(14,14,18,.52)!important;backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);height:42px;padding:0 14px!important;font-size:11px!important;font-weight:600!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:rgba(255,255,255,.46)!important;border-bottom:1px solid rgba(255,255,255,.1)!important;white-space:nowrap;text-align:right}
+.cr-table th{position:sticky;top:0;z-index:4;background:rgba(14,14,17,.98)!important;backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);height:42px;padding:0 14px!important;font-size:11px!important;font-weight:600!important;letter-spacing:.04em!important;text-transform:uppercase!important;color:rgba(255,255,255,.46)!important;border-bottom:1px solid rgba(255,255,255,.1)!important;white-space:nowrap;text-align:right}
 .cr-table th.on{color:#fff!important}
 .cr-table td{height:54px;padding:0 14px!important;font-size:13px;border-bottom:1px solid rgba(255,255,255,.05)!important;white-space:nowrap;text-align:right;color:rgba(255,255,255,.88);background:transparent!important;transition:background .15s var(--e)}
 .cr-table tbody tr:hover td{background:rgba(255,255,255,.04)!important}
@@ -701,13 +701,13 @@ body:has(#ntPanel.on) #ntStack{right:366px!important;transition:right .38s var(-
 .cr-table th.ck,.cr-table td.ck{background:transparent!important;box-shadow:none!important}
 .cr-table th.stc,.cr-table td.stc{position:static;width:78px;min-width:78px;text-align:left!important;background:transparent!important}
 .cr-table th.nm,.cr-table td.nm{position:static;min-width:260px;max-width:360px;text-align:left!important;background:transparent!important;box-shadow:none!important;border-right:1px solid rgba(255,255,255,.05)}
-.cr-table th.stc,.cr-table th.nm{position:sticky;top:0;z-index:3;background:rgba(14,14,18,.52)!important}
+.cr-table th.stc,.cr-table th.nm{position:sticky;top:0;z-index:4;background:rgba(14,14,17,.98)!important}
 .cr-table tbody tr:hover td.stc,.cr-table tbody tr:hover td.nm{background:rgba(255,255,255,.04)!important}
 .cr-table tr.sel td{background:rgba(255,255,255,.055)!important}
 .cr-table tr.sel td.ck{box-shadow:inset 2px 0 0 rgba(255,255,255,.75)!important}
 .cr-table tr.sel td.stc,.cr-table tr.sel td.nm{background:rgba(255,255,255,.055)!important}
-.cr-table tfoot td{position:sticky;bottom:0;z-index:3;height:50px;background:rgba(14,14,18,.86)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-top:1px solid rgba(255,255,255,.12)!important;border-bottom:0!important;font-weight:600;color:#fff}
-.cr-table tfoot td.stc,.cr-table tfoot td.nm{z-index:3;background:rgba(14,14,18,.86)!important}
+.cr-table tfoot td{position:sticky;bottom:0;z-index:4;height:50px;background:rgba(16,16,20,.98)!important;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border-top:1px solid rgba(255,255,255,.12)!important;border-bottom:0!important;font-weight:600;color:#fff}
+.cr-table tfoot td.stc,.cr-table tfoot td.nm{z-index:4;background:rgba(16,16,20,.98)!important}
 .cr-table td.bud-ed:hover{background:rgba(255,255,255,.08)!important;border-radius:8px}
 .cr-table .na{color:rgba(255,255,255,.22)!important}
 .cr-table td small,.cr-table td .ter{color:rgba(255,255,255,.42)!important;font-size:11px}
@@ -1259,8 +1259,14 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
   html.th-graf #vCriativos .kpis .card+.card,html.th-graf #vCriativos .stats .card+.card{border-left:0!important;border-top:1px solid rgba(255,255,255,.06)!important}
 }
 
-/* scroll interno na tabela de Campanhas (~8 linhas visíveis + cabeçalho e total fixos) */
-#vCriativos .mgr-tw{min-height:0!important;max-height:min(524px,62vh)!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
+/* Campanhas: sem scroll externo na página, apenas scroll interno adaptativo na tabela */
+body[data-screen="sec-criativos"]{height:calc(100vh / var(--z,1));height:calc(100dvh / var(--z,1));overflow:hidden}
+body[data-screen="sec-criativos"] .wrap{height:100%;display:flex;flex-direction:column;padding-bottom:74px!important;overflow:hidden}
+body[data-screen="sec-criativos"] .hdr,body[data-screen="sec-criativos"] #sec-criativos>.sec-h,body[data-screen="sec-criativos"] #sec-criativos .perbar{flex:none}
+body[data-screen="sec-criativos"] #sec-criativos.on{flex:1;min-height:0;display:flex!important;flex-direction:column;padding-bottom:0!important}
+body[data-screen="sec-criativos"] #vCriativos,body[data-screen="sec-criativos"] #vCriativos .ut,body[data-screen="sec-criativos"] #vCriativos .ut-box{flex:1;min-height:0;display:flex;flex-direction:column}
+body[data-screen="sec-criativos"] #vCriativos>.kpis,body[data-screen="sec-criativos"] #vCriativos>.stats,body[data-screen="sec-criativos"] #vCriativos>.cr-alert,body[data-screen="sec-criativos"] #vCriativos>.cr-load,body[data-screen="sec-criativos"] #vCriativos .ut-tabs,body[data-screen="sec-criativos"] #vCriativos .ut-tool,body[data-screen="sec-criativos"] #vCriativos .cr-bulk,body[data-screen="sec-criativos"] #vCriativos .cr-legend{flex:none}
+#vCriativos .mgr-tw{flex:1;min-height:180px!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
 .cr-m{display:inline-block;font-weight:600;font-variant-numeric:tabular-nums}
 .cr-m.pos,.cr-m.roi-opt{color:#86e3ae;text-shadow:0 0 12px rgba(134,227,174,.28)}
 .cr-m.roi-ok{color:#fcd34d;text-shadow:0 0 12px rgba(252,211,77,.28)}
