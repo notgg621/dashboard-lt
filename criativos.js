@@ -1263,8 +1263,9 @@ function wTargets(keys, kind){
     const a = campOf(r); return a?.cid ? {id:a.cid, name:r.name, cb:a.cb} : null; }).filter(Boolean);
 }
 /* aplica direto (1 item, a pedido: sem janela de confirmação). O servidor valida tudo igual à prévia. */
+const accTokensMap = () => { const m = {}; (C.accounts || []).forEach(a => { const id = actId(a).replace(/^act_/, ''); if (id && SEC.tokens?.[a.id]) m[id] = SEC.tokens[a.id]; }); return m; };
 async function wApply(op, items, value){
-  const j = await metaW('POST', {op, items, value});
+  const j = await metaW('POST', {op, items, value, tokens:accTokensMap()});
   wLog(j); const done = j.results.filter(r => r.ok && !r.skip);
   done.forEach(r => { for (const id in ADS){ const a = ADS[id];
     if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (a.sid2 === r.id) a.sst = r.after; if (id === r.id) a.st = r.after; }
@@ -1299,7 +1300,7 @@ async function wRun(op, items, value, labelOf){
     }
     return;
   }
-  let dry; try { dry = await metaW('POST', {op, items, value, dry:true}); } catch(e){ return toast('Meta: ' + e.message); }
+  let dry; try { dry = await metaW('POST', {op, items, value, dry:true, tokens:accTokensMap()}); } catch(e){ return toast('Meta: ' + e.message); }
   const okR = dry.results.filter(r => r.ok && !r.skip), bad = dry.results.filter(r => !r.ok), same = dry.results.filter(r => r.skip);
   const lines = okR.map(r => `<div class="wc-r"><span>${esc(r.name || r.id)}</span><b>${labelOf(r)}</b></div>`).join('')
     + bad.map(r => `<div class="wc-r err"><span>${esc(r.name || r.id)}</span><b>${esc(r.error)}</b></div>`).join('')

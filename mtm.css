@@ -1200,22 +1200,23 @@ html.th-graf .cg-rt i,html.th-graf .wk-b i{background:linear-gradient(0deg,rgba(
 
 /* aba dedicada: Configurações (#sec-config) — centralizada em vidro elegante */
 #sec-config{padding:24px 0 112px!important;max-width:1120px;margin:0 auto}
-#vConfig{display:flex;flex-direction:column;border-radius:22px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.024);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:0 24px 60px -24px rgba(0,0,0,.75);min-height:calc(100vh / var(--z,1) - 180px);min-height:calc(100dvh / var(--z,1) - 180px)}
-#vConfig .m-head{display:flex;align-items:center;justify-content:space-between;padding:22px 28px 18px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.015)}
+#vConfig{display:flex;flex-direction:column;border-radius:0;overflow:visible;border:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;min-height:calc(100vh / var(--z,1) - 180px);min-height:calc(100dvh / var(--z,1) - 180px)}
+#vConfig .m-head{display:flex;align-items:center;justify-content:space-between;padding:0 0 18px;border-bottom:1px solid rgba(255,255,255,.07);background:transparent}
 #vConfig .m-head h3{font-size:20px;font-weight:600;letter-spacing:-.02em;margin:0;color:#fff}
 #vConfig .cfg.cfg2{flex:1;min-height:0}
-#vConfig .cfg-nav{background:rgba(0,0,0,.18);padding:18px 14px;border-right:1px solid rgba(255,255,255,.06)}
-#vConfig .cfg-b{padding:24px 30px 28px}
-#vConfig>.mrow{display:flex;justify-content:flex-end;padding:16px 28px;border-top:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.015)}
+#vConfig .cfg-nav{background:transparent;padding:18px 16px 18px 0;border-right:1px solid rgba(255,255,255,.07)}
+#vConfig .cfg-b{padding:24px 0 28px 32px}
+#vConfig>.mrow{display:flex;justify-content:flex-end;padding:18px 0 0;border-top:1px solid rgba(255,255,255,.07);background:transparent}
 #vConfig>.mrow .r{display:flex;gap:10px}
-#vConfig .acc-card{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+#vConfig .acc-card,#vConfig .cfg-how,#vConfig .w-card,#crCfgBox .cfg-how,#crCfgBox .w-card{background:transparent!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.07)!important;border-radius:0!important;padding:16px 0!important;margin-bottom:0!important}
+#vConfig .w-card.is-ok,#crCfgBox .w-card.is-ok{background:transparent!important;border-color:rgba(255,255,255,.07)!important}
 /* Vendas (#sec-lanc) & Conferência (#sec-conf) centralizadas e refinadas */
 #sec-lanc,#sec-conf{max-width:1120px;margin:0 auto}
 #sec-lanc>.sec-h,#sec-conf>.sec-h{flex-direction:column!important;align-items:center!important;text-align:center!important;justify-content:center!important;gap:4px!important}
 #sec-lanc .perbar,#sec-conf .perbar{justify-content:center!important;margin:0 auto 22px!important}
 html.th-graf #sec-lanc .card,html.th-graf #sec-conf .card{border:1px solid rgba(255,255,255,.08)!important;background:rgba(255,255,255,.025)!important;border-radius:20px!important;padding:22px 26px!important;margin-bottom:16px!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
-#sec-conf .conc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
-#sec-conf .conc-b{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:14px;padding:16px 18px}
+#sec-conf .conc-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:14px 0}
+#sec-conf .conc-b{background:transparent;border:0;border-bottom:1px solid rgba(255,255,255,.06);border-radius:0;padding:12px 0}
 #sec-conf .cx-sum{padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);font-size:12px}
 @media (max-width:780px){#sec-conf .conc-g{grid-template-columns:1fr}#vConfig .cfg-b{padding:18px}}
 /* ---------- sistema unificado sem cards, diagramação e scroll únicos ---------- */

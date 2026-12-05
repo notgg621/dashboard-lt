@@ -101,6 +101,14 @@ module.exports = async (req, res) => {
       if (!curCache.has(aid)) curCache.set(aid, graph('act_' + aid, token, {q:{fields:'currency'}}).then(x => x.currency || '').catch(() => ''));
       return curCache.get(aid);
     };
+    const envToks = {};
+    const rawMap = process.env.META_WRITE_TOKENS || '';
+    if (rawMap){
+      try { Object.assign(envToks, JSON.parse(rawMap)); } catch(_){
+        rawMap.split(',').forEach(p => { const [k, v] = p.split(':').map(s => s.trim()); if (k && v) envToks[k.replace(/\D/g, '')] = v; });
+      }
+    }
+    const reqToks = (b.tokens && typeof b.tokens === 'object') ? b.tokens : {};
     const runOne = async it => {
       const id = String(it.id || '').replace(/\D/g, '');
       const row = { id, ok:false };
@@ -109,14 +117,37 @@ module.exports = async (req, res) => {
         /* campanha, conjunto ou anúncio: só campos comuns aos três (o nó genérico não tem "account") */
         let o;
         try { o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); }
-        catch (e){ if (e.code !== 100) throw e; o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status'}}); }
+        catch (e){
+          if (e.code === 10 || e.code === 200 || e.code === 294){
+            let found = null;
+            for (const tk of [...new Set([...Object.values(envToks), ...Object.values(reqToks)])]){
+              if (!tk || tk === token) continue;
+              try { found = await graph(id, tk, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); break; } catch(_){}
+            }
+            if (!found) throw e;
+            o = found;
+          } else if (e.code !== 100) throw e;
+          else o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status'}});
+        }
         row.name = o.name;
         row.currency = await getCur(o.account_id);
         if (!allowed.includes(String(o.account_id))) throw new Error('Conta não liberada para edição.');
+        const accId = String(o.account_id);
+        const wTok = envToks[accId] || token;
+        const fbTok = typeof reqToks[accId] === 'string' ? reqToks[accId] : '';
+        const postWithFallback = async post => {
+          try { return await graph(id, wTok, {post}); }
+          catch (e){
+            if ((e.code === 10 || e.code === 200 || e.code === 294) && fbTok && fbTok !== wTok){
+              return await graph(id, fbTok, {post});
+            }
+            throw e;
+          }
+        };
         if (b.op === 'status'){
           row.before = o.status; row.after = b.value;
           if (o.status === b.value){ row.ok = true; row.skip = true; return row; }
-          if (!b.dry) await graph(id, token, {post:{status:b.value}});
+          if (!b.dry) await postWithFallback({status:b.value});
         } else {
           const cur = +o.daily_budget || 0, nv = Math.round(+it.cents);
           if (!Number.isFinite(nv)) throw new Error('Valor inválido.');
@@ -126,12 +157,12 @@ module.exports = async (req, res) => {
           if (nv > cur * STEP) throw new Error('Aumento maior que ' + STEP + 'x de uma vez.');
           row.before = cur; row.after = nv;
           if (nv === cur){ row.ok = true; row.skip = true; return row; }
-          if (!b.dry) await graph(id, token, {post:{daily_budget:String(nv)}});
+          if (!b.dry) await postWithFallback({daily_budget:String(nv)});
         }
         row.ok = true; row.dry = !!b.dry;
       } catch (e){
         row.error = (e.code === 10 || e.code === 200 || e.code === 294)
-          ? 'Sem permissão nesta conta (atribua ao Usuário do Sistema com ads_management).'
+          ? `Sem permissão na conta ${row.name ? '' : id + ' '}(BM diferente do META_WRITE_TOKEN? Gere token com ads_management nesta BM).`
           : e.message;
       }
       return row;
