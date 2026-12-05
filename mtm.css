@@ -1259,14 +1259,14 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
   html.th-graf #vCriativos .kpis .card+.card,html.th-graf #vCriativos .stats .card+.card{border-left:0!important;border-top:1px solid rgba(255,255,255,.06)!important}
 }
 
-/* Campanhas e Configurações: sem scroll externo na página, apenas scroll interno adaptativo */
-body[data-screen="sec-criativos"],body[data-screen="sec-config"]{height:calc(100vh / var(--z,1));height:calc(100dvh / var(--z,1));overflow:hidden}
-body[data-screen="sec-criativos"] .wrap,body[data-screen="sec-config"] .wrap{height:100%;display:flex;flex-direction:column;padding-bottom:74px!important;overflow:hidden}
-body[data-screen="sec-criativos"] .hdr,body[data-screen="sec-criativos"] #sec-criativos>.sec-h,body[data-screen="sec-criativos"] #sec-criativos .perbar,body[data-screen="sec-config"] .hdr{flex:none}
-body[data-screen="sec-criativos"] #sec-criativos.on,body[data-screen="sec-config"] #sec-config.on{flex:1;min-height:0;display:flex!important;flex-direction:column;padding-bottom:0!important}
-body[data-screen="sec-criativos"] #vCriativos,body[data-screen="sec-criativos"] #vCriativos .ut,body[data-screen="sec-criativos"] #vCriativos .ut-box{flex:1;min-height:0;display:flex;flex-direction:column}
-body[data-screen="sec-criativos"] #vCriativos>.kpis,body[data-screen="sec-criativos"] #vCriativos>.stats,body[data-screen="sec-criativos"] #vCriativos>.cr-alert,body[data-screen="sec-criativos"] #vCriativos>.cr-load,body[data-screen="sec-criativos"] #vCriativos .ut-tabs,body[data-screen="sec-criativos"] #vCriativos .ut-tool,body[data-screen="sec-criativos"] #vCriativos .cr-bulk,body[data-screen="sec-criativos"] #vCriativos .cr-legend{flex:none}
-#vCriativos .mgr-tw{flex:1;min-height:180px!important;max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
+/* Campanhas: tabela com scroll interno suave (~8 linhas) sem travar o scroll da página */
+#vCriativos .mgr-tw{min-height:0!important;max-height:min(520px,58vh)!important;height:auto!important;overflow-x:auto!important;overflow-y:auto!important}
+/* Scrollbar discreta estilo macOS */
+#vCriativos .mgr-tw,.cfg-b,.qs-l,.nt-list{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.16) transparent}
+#vCriativos .mgr-tw::-webkit-scrollbar,.cfg-b::-webkit-scrollbar,.qs-l::-webkit-scrollbar,.nt-list::-webkit-scrollbar{width:6px;height:6px}
+#vCriativos .mgr-tw::-webkit-scrollbar-thumb,.cfg-b::-webkit-scrollbar-thumb,.qs-l::-webkit-scrollbar-thumb,.nt-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:999px}
+#vCriativos .mgr-tw::-webkit-scrollbar-thumb:hover,.cfg-b::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28)}
+#vCriativos .mgr-tw::-webkit-scrollbar-track,.cfg-b::-webkit-scrollbar-track,.qs-l::-webkit-scrollbar-track,.nt-list::-webkit-scrollbar-track{background:transparent}
 .cr-m{display:inline-block;font-weight:600;font-variant-numeric:tabular-nums}
 .cr-m.pos,.cr-m.roi-opt{color:#86e3ae;text-shadow:0 0 12px rgba(134,227,174,.28)}
 .cr-m.roi-ok{color:#fcd34d;text-shadow:0 0 12px rgba(252,211,77,.28)}
