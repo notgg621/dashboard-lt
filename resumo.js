@@ -161,7 +161,7 @@
   W.funil = (el, D) => {
     const T = D.T, A = D.A;
     if (!T){ el.innerHTML = head('Funil', 'Carregando…'); return; }
-    const st = [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.S ?? T.sn, 'cart']];
+    const st = [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ...(T.lpv > 0 ? [['Vis. de Página', T.lpv, 'eye']] : []), ['Conversas', T.cv, 'chat'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.S ?? T.sn, 'cart']];
     const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
     el.innerHTML = head('Funil', D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
       return `<div class="fn-r"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
@@ -183,7 +183,7 @@
 
   W.semana = (el, D) => {
     const wk = D.ck?.wk || Array.from({length:7}, () => ({n:0, v:0})), ord = [1, 2, 3, 4, 5, 6, 0], N = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], mx = Math.max(1, ...wk.map(w => w.n)), best = ord.reduce((b, i) => wk[i].n > wk[b].n ? i : b, 1);
-    el.innerHTML = head('Vendas por Dia da Semana', D.per) + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
+    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 7d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
   };
 
   W.estados = (el, D) => {

@@ -1269,7 +1269,6 @@ html.th-graf .d-box{border-top:1px solid rgba(255,255,255,.07)!important;padding
 
 /* Campanhas: máximo de campanhas visíveis na tela (~12-14 linhas) sem sobrar barra externa */
 body[data-screen="sec-criativos"] .wrap,body[data-screen="sec-config"] .wrap{padding-bottom:52px!important}
-body[data-screen="sec-criativos"] .hdr{margin:0!important;padding:0!important}
 body[data-screen="sec-criativos"] .perbar{margin:8px 0 8px!important}
 body[data-screen="sec-criativos"] #vCriativos .top{flex-direction:row!important;justify-content:space-between!important;align-items:center!important;margin:0 0 8px!important;gap:10px!important}
 body[data-screen="sec-criativos"] #vCriativos .ut-tabs{margin:0 0 8px!important}
@@ -1428,14 +1427,14 @@ html.th-graf select{line-height:normal!important;white-space:nowrap;text-overflo
 }
 
 /* ---------- barra de ofertas: dock glassmórfico com indicador deslizante ---------- */
-html.th-graf #offers{position:relative;display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:none;flex-wrap:nowrap!important;justify-content:flex-start!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
+html.th-graf #offers{position:relative;display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:none;flex-wrap:nowrap!important;justify-content:flex-start!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
 html.th-graf #offers::-webkit-scrollbar{display:none}
-#offers .off-ind{position:absolute;top:4px;left:0;height:32px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1px solid color-mix(in srgb,var(--oc,#f4f4f5) 42%,rgba(255,255,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 20px -8px color-mix(in srgb,var(--oc,#f4f4f5) 55%,transparent);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s,opacity .2s}
-html.th-graf #offers .chip{position:relative;z-index:1;height:32px;padding:0 13px;border-radius:999px;border:1px solid transparent!important;background:transparent!important;color:rgba(255,255,255,.58);font-size:13px;font-weight:500;letter-spacing:-.005em;gap:7px;white-space:nowrap;flex-shrink:0;transition:color .22s var(--e),background .2s var(--e),transform .14s var(--e)}
+#offers .off-ind{position:absolute;top:3px;left:0;height:28px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1px solid color-mix(in srgb,var(--oc,#f4f4f5) 42%,rgba(255,255,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 20px -8px color-mix(in srgb,var(--oc,#f4f4f5) 55%,transparent);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s,opacity .2s}
+html.th-graf #offers .chip{position:relative;z-index:1;height:28px;padding:0 11px;border-radius:999px;border:1px solid transparent!important;background:transparent!important;color:rgba(255,255,255,.58);font-size:12px;font-weight:500;letter-spacing:-.005em;gap:6px;white-space:nowrap;flex-shrink:0;transition:color .22s var(--e),background .2s var(--e),transform .14s var(--e)}
 html.th-graf #offers .chip:hover{color:#fff;background:rgba(255,255,255,.045)!important}
 html.th-graf #offers .chip:active{transform:scale(.97)}
 html.th-graf #offers .chip.on{background:transparent!important;border-color:transparent!important;color:#fff!important;font-weight:600;box-shadow:none!important}
-html.th-graf #offers .chip .dot{width:7px;height:7px;border-radius:50%;transition:transform .25s var(--e),box-shadow .25s var(--e)}
+html.th-graf #offers .chip .dot{width:6px;height:6px;border-radius:50%;transition:transform .25s var(--e),box-shadow .25s var(--e)}
 html.th-graf #offers .chip.on .dot{transform:scale(1.15);box-shadow:0 0 10px var(--oc,currentColor)}
 html.th-graf #offers .chip .ed{opacity:0;font-size:12px;color:rgba(255,255,255,.5);margin-left:1px;transform:scale(.85);transition:opacity .18s var(--e),transform .18s var(--e),color .18s}
 html.th-graf #offers .chip:hover .ed,html.th-graf #offers .chip.on:hover .ed{opacity:.85;transform:scale(1)}
@@ -1649,8 +1648,8 @@ html body main#tabs{padding-top:var(--pg-y)!important;padding-bottom:calc(var(--
 html body #tabs .sec-b{padding-top:0!important;margin-top:0!important}
 html body #tabs .sec-b>:last-child,html body #tabs #gs{margin-bottom:0!important}
 /* seletor de ofertas só existe no Resumo — fora dele não ocupa espaço */
-body:not([data-screen="sec-resumo"]) #tabs>.hdr{display:none!important}
-html body #tabs>.hdr{padding:0!important;margin:0 0 var(--s3)!important}
+body[data-screen="sec-config"] #tabs>.hdr{display:none!important}
+html body #tabs>.hdr{padding:0!important;margin:0 0 10px!important}
 /* cabeçalho das páginas: linhas separadas por --s3, cabeçalho → conteúdo = --pg-y */
 html body #tabs .sec-b:not(#sec-resumo)>.sec-h{padding:0 0 var(--s3)!important;margin:0!important}
 html body #tabs #perBar{margin:var(--s3) 0 var(--pg-y)!important}

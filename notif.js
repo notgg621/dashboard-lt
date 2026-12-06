@@ -235,7 +235,8 @@
         return saleBufs[url];
       } catch(_){ return null; }
       finally { delete saleLoading[url]; }
-    })();
+      window.NT = { ...window.NT, ding };
+})();
     return saleLoading[url];
   }
   async function playSale(id = st.sSale){
@@ -343,7 +344,8 @@
     fresh.sort((a, b) => (a.d + String(a.h).padStart(2, '0')).localeCompare(b.d + String(b.h).padStart(2, '0')));
     const today = new Date().toISOString().slice(0, 10);
     fresh.forEach((s, i) => {
-      const ts = (() => { const d = new Date(s.d + 'T' + String(s.h).padStart(2, '0') + ':30:00-03:00'); return Math.min(Date.now(), +d || Date.now()); })();
+      const ts = (() => { const d = new Date(s.d + 'T' + String(s.h).padStart(2, '0') + ':30:00-03:00'); return Math.min(Date.now(), +d || Date.now());   window.NT = { ...window.NT, ding };
+})();
       const loud = i >= fresh.length - 3; /* banner só para as 3 mais recentes; o resto vai direto para a central */
       push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), ts, count:fresh.length}, {silent:!loud});
     });
@@ -445,4 +447,5 @@
   window.NT = {sales, check, errors, push, demo, status, info};
   syncBell();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
+  window.NT = { ...window.NT, ding };
 })();
