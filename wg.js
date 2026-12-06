@@ -174,6 +174,23 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); goHist(e.shiftKey ? 1 : -1); }
   });
 
+  /* ---------- reordenar métricas dentro do grupo (modo Personalizar): arraste uma métrica sobre outra e elas trocam de lugar ---------- */
+  let mv = null;
+  const mvTo = e => { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.gp-m[data-k]'); return t && mv && mv.el.contains(t) && t !== mv.src ? t : null; };
+  const mvEnd = () => { if (!mv) return; mv.src.classList.remove('mv-src'); mv.el.querySelectorAll('.mv-to').forEach(x => x.classList.remove('mv-to')); document.body.classList.remove('mv-on'); mv = null; };
+  document.addEventListener('pointerdown', e => {
+    if (!editing || e.button) return; const m = e.target.closest('.wg-body .gp-m[data-k]'); if (!m) return;
+    const el = m.closest('.grid-stack-item'); if (!el || el._it?.t !== 'group') return;
+    e.preventDefault(); e.stopPropagation(); mv = {el, k:m.dataset.k, src:m}; m.classList.add('mv-src'); document.body.classList.add('mv-on');
+  }, true);
+  document.addEventListener('pointermove', e => { if (!mv) return; mv.el.querySelectorAll('.mv-to').forEach(x => x.classList.remove('mv-to')); mvTo(e)?.classList.add('mv-to'); });
+  document.addEventListener('pointerup', e => {
+    if (!mv) return; const {el, k} = mv, t = mvTo(e); mvEnd(); if (!t) return;
+    const it = el._it, ms = [...(optsOf(it).ms || [])], a = ms.indexOf(k), b = ms.indexOf(t.dataset.k); if (a < 0 || b < 0) return;
+    [ms[a], ms[b]] = [ms[b], ms[a]]; it.o = {...it.o, ms}; renderOne(el, lastD); pushHist();
+  });
+  document.addEventListener('pointercancel', mvEnd);
+
   /* ---------- iniciar ---------- */
   function init(){
     grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:true, staticGrid:true,

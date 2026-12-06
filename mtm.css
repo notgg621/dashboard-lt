@@ -1611,3 +1611,10 @@ html body .ut-box .cr-bulk.on{background:#141416!important;backdrop-filter:none!
 /* tags escritas antes do nome */
 .nm-pre{width:auto!important;min-width:116px}
 .nm-pre .tg{margin:0;height:20px;font-size:10.5px;font-weight:600}
+
+/* mover métricas dentro do grupo no modo Personalizar */
+body.wg-editing .wg-body .gp-m[data-k]{cursor:grab;border-radius:12px;outline:1px dashed rgba(255,255,255,.14);outline-offset:-4px;transition:outline-color .15s,background .15s}
+body.wg-editing .wg-body .gp-m[data-k]:hover{outline-color:rgba(255,255,255,.35)}
+body.mv-on,body.mv-on *{cursor:grabbing!important;user-select:none}
+.gp-m.mv-src{opacity:.45}
+.gp-m.mv-to{outline:1.5px solid rgba(255,255,255,.7)!important;background:rgba(255,255,255,.06)}
