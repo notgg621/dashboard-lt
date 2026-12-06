@@ -16,12 +16,14 @@
     const mapP = { vendasX1:'vendasDirect', x1:'direct' };
     const n = { ...it };
     if (mapT[n.t]) n.t = mapT[n.t];
+    if (n.o?.p && mapP[n.o.p]) n.o = { ...n.o, p:mapP[n.o.p] };
     if (n.pack && mapP[n.pack]) n.pack = mapP[n.pack];
-    if (Array.isArray(n.items)) n.items = n.items.map(sub => ({ ...sub, ...(mapT[sub.t] ? {t:mapT[sub.t]} : {}) }));
+    if (Array.isArray(n.items)) n.items = n.items.map(sub => ({ ...sub, ...(mapT[sub.t] ? {t:mapT[sub.t]} : {}), ...(sub.o?.p && mapP[sub.o.p] ? {o:{...sub.o, p:mapP[sub.o.p]}} : {}) }));
+    if (Array.isArray(n.o?.items)) n.o = { ...n.o, items:n.o.items.map(sub => ({ ...sub, ...(mapT[sub.t] ? {t:mapT[sub.t]} : {}), ...(sub.o?.p && mapP[sub.o.p] ? {o:{...sub.o, p:mapP[sub.o.p]}} : {}) })) };
     return n;
   });
   const slot = () => `${dev()}::${curOffer()}`;
-  const load = () => { const v = readAll(); if (v[slot()]) return v[slot()]; const base = v[dev()] || v.desktop || null; return isDirectOffer() ? directify(base || RZ().DEFAULT) : base; };
+  const load = () => { const v = readAll(); const raw = v[slot()] || v[dev()] || v.desktop || null; return isDirectOffer() ? directify(raw || RZ().DEFAULT) : raw; };
   const store = items => { try { const v = readAll(); v[slot()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
   const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));

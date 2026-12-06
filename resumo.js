@@ -200,7 +200,7 @@
 
   W.semana = (el, D) => {
     const wk = D.ck?.wk || Array.from({length:7}, () => ({n:0, v:0})), ord = [1, 2, 3, 4, 5, 6, 0], N = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], mx = Math.max(1, ...wk.map(w => w.n)), best = ord.reduce((b, i) => wk[i].n > wk[b].n ? i : b, 1);
-    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 7d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
+    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 60d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
   };
 
   W.estados = (el, D) => {
