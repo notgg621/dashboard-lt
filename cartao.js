@@ -1,68 +1,65 @@
-/* Cartão de Anúncios: saldo estimado do cartão (ex.: Lotus) sem API do banco.
-   Saldo = saldo informado − cobranças reais da Meta no cartão desde então + recargas.
-   Cobranças reais: atividades "ad_account_billing_charge" de cada conta (Graph API, só leitura).
-   "A cobrar": campo balance da conta (gasto ainda não cobrado). Atualiza ao abrir e no Atualizar. */
+/* Cartão de Anúncios: saldo estimado baseado somente no gasto das contas Meta.
+   Saldo = saldo informado − gasto acumulado desde o ajuste + recargas.
+   Escopo: Todas as contas (padrão) ou Conta da oferta ativa. */
 (() => {
   const K = 'painel-cartao-v1';
   const jget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(_){ return null; } };
   const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(_){} };
-  const DEF = {saldo:null, at:0, recargas:[], accs:null, alertaDias:1.5, alertaUsd:30, cache:null, avisadoEm:0};
+  const DEF = {saldo:null, at:0, spendAtSet:0, recargas:[], scope:'all', alertaDias:1.5, alertaUsd:30, cache:null, avisadoEm:0};
   let S = Object.assign({}, DEF, jget(K) || {});
   const save = () => { jset(K, S); window.SYNC?.emit?.('cartao'); };
   window.SYNC?.on?.('cartao', () => {
     S = Object.assign({}, DEF, jget(K) || {});
     try { window.renderMain?.(); } catch(_) {}
     const ov = document.getElementById('cardOv');
-    if (ov?.classList.contains('on')) renderModal(ov);
+    if (ov?.classList.contains('on') && !ov.contains(document.activeElement)) renderModal(ov);
   });
   let busy = false;
 
   const cfg = () => jget('painel-criativos-v1') || {};
   const sec = () => jget('painel-criativos-secrets-v1') || {};
+  const activeOffer = () => {
+    const lt = jget('painel-lt-v1') || {};
+    const id = lt.ui?.offer;
+    return id && id !== 'all' ? (lt.offers || []).find(o => o.id === id) || null : null;
+  };
   const accounts = () => {
     const C = cfg(), T = sec().tokens || {};
-    return (C.accounts || []).filter(a => a.act && T[a.id] && (!S.accs || S.accs.includes(a.id)))
+    const off = S.scope === 'offer' ? activeOffer() : null;
+    const allow = off && Array.isArray(off.accounts) && off.accounts.length ? off.accounts : null;
+    return (C.accounts || []).filter(a => a.act && T[a.id] && (!allow || allow.includes(a.id)))
       .map(a => ({id:a.id, label:a.label, act:'act_' + String(a.act).replace(/^act_/, ''), token:T[a.id]}));
   };
   const G = (path, params, token) => `https://graph.facebook.com/${cfg().apiVersion || 'v26.0'}/${path}?` + new URLSearchParams({...params, access_token:token});
   const fx = () => { const C = cfg(); return (+C.fx?.rate || 0) * (1 + (+C.fx?.iof || 0) / 100); };
+  const ymd = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
-  async function charges(a, since){
-    const out = []; let url = G(`${a.act}/activities`, {since:Math.floor(since / 1000), limit:500, fields:'event_type,event_time,extra_data'}, a.token);
-    for (let i = 0; i < 8 && url; i++){
-      const r = await fetch(url).then(r => r.json());
-      if (r.error) throw new Error(`${a.label}: ${r.error.message}`);
-      for (const x of r.data || []){
-        if (x.event_type !== 'ad_account_billing_charge') continue;
-        let e = {}; try { e = JSON.parse(x.extra_data || '{}'); } catch(_){}
-        const v = (+e.new_value || 0) / 100; if (v > 0) out.push({at:Date.parse(x.event_time), v, cur:e.currency || 'USD', acc:a.label, tx:e.transaction_id || ''});
-      }
-      url = r.paging?.next || null;
-    }
-    return out;
+  async function insSpend(a, params){
+    const r = await fetch(G(a.act + '/insights', {...params, fields:'spend'}, a.token)).then(r => r.json());
+    if (r.error) throw new Error(`${a.label}: ${r.error.message}`);
+    return +((r.data && r.data[0]?.spend) || 0);
   }
 
-  async function refresh(){
-    if (busy || (S.cache?.at && Date.now() - S.cache.at < 60e3)) return; const A = accounts(); if (!A.length) return;
+  async function refresh(force){
+    if (busy || (!force && S.cache?.at && Date.now() - S.cache.at < 60e3)) return;
+    const A = accounts(); if (!A.length) return;
     busy = true;
     try {
-      const since7 = Date.now() - 7 * 864e5, since = Math.min(since7, S.at || since7);
+      const sinceYmd = ymd(S.at || Date.now()), todayYmd = ymd(Date.now());
       const res = await Promise.all(A.map(async a => {
-        const [ch, b, ins] = await Promise.all([
-          charges(a, since),
-          fetch(G(a.act, {fields:'balance,currency'}, a.token)).then(r => r.json()),
-          fetch(G(a.act + '/insights', {date_preset:'today', fields:'spend'}, a.token)).then(r => r.json()).catch(() => ({data:[]}))
+        const [spendToday, spendSinceDay, spend7d] = await Promise.all([
+          insSpend(a, {date_preset:'today'}).catch(() => 0),
+          S.at ? insSpend(a, {time_range:JSON.stringify({since:sinceYmd, until:todayYmd})}).catch(() => 0) : Promise.resolve(0),
+          insSpend(a, {date_preset:'last_7d'}).catch(() => 0)
         ]);
-        const spendToday = +((ins.data && ins.data[0]?.spend) || 0);
-        return {ch, pend:(+b.balance || 0) / 100, spendToday, cur:b.currency || 'USD'};
+        return {spendToday, spendSinceDay, spend7d};
       }));
-      const ch = res.flatMap(r => r.ch).sort((a, b) => b.at - a.at);
-      const seen = new Set(), uniq = ch.filter(c => !c.tx || (!seen.has(c.tx) && seen.add(c.tx)));
       S.cache = {
         at: Date.now(),
-        charges: uniq.slice(0, 200),
-        pend: res.reduce((s, r) => s + r.pend, 0),
+        scope: S.scope,
         spendToday: res.reduce((s, r) => s + r.spendToday, 0),
+        spendSinceDay: res.reduce((s, r) => s + r.spendSinceDay, 0),
+        spend7d: res.reduce((s, r) => s + r.spend7d, 0),
         err: ''
       };
     } catch(e){ S.cache = {...(S.cache || {}), at:Date.now(), err:e.message}; }
@@ -70,28 +67,24 @@
   }
 
   function state(){
-    const c = S.cache || {charges:[], pend:0, spendToday:0};
+    const c = S.cache || {spendToday:0, spendSinceDay:0, spend7d:0};
     const since = S.at || 0;
-    const after = (c.charges || []).filter(x => x.at > since);
-    const cobrado = after.reduce((s, x) => s + x.v, 0);
+    const gastoDesdeAjuste = S.saldo == null ? 0 : Math.max(0, (c.spendSinceDay || 0) - (S.spendAtSet || 0));
     const rec = (S.recargas || []).filter(r => r.at > since).reduce((s, r) => s + r.v, 0);
-    const saldo = S.saldo == null ? null : S.saldo - cobrado + rec;
+    const livre = S.saldo == null ? null : S.saldo + rec - gastoDesdeAjuste;
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const horasHoje = Math.max(0.5, (Date.now() - startOfDay) / 3600e3);
     const gastoHoje = c.spendToday || 0;
     const ritmoHoje = gastoHoje > 0 ? (gastoHoje / horasHoje) * 24 : 0;
-    const w7 = (c.charges || []).filter(x => x.at > Date.now() - 7 * 864e5);
-    const dias7 = Math.max(1, Math.min(7, (Date.now() - Math.min(...w7.map(x => x.at), Date.now())) / 864e5));
-    const ritmo7d = w7.length ? w7.reduce((s, x) => s + x.v, 0) / dias7 : 0;
+    const ritmo7d = (c.spend7d || 0) / 7;
     const ritmo = ritmoHoje > 0 ? ritmoHoje : ritmo7d;
-    const livre = saldo == null ? null : saldo - (c.pend || 0);
     const duracao = livre != null && ritmo > 0 ? Math.max(0, livre / ritmo) : null;
     const acabaEm = duracao != null ? new Date(Date.now() + duracao * 864e5) : null;
     const baseTotal = S.saldo != null ? Math.max(1, S.saldo + rec) : 1;
     const pct = livre != null ? Math.max(0, Math.min(100, (livre / baseTotal) * 100)) : 0;
     const baixo = livre != null && (livre < (S.alertaUsd || 0) || (duracao != null && duracao < (S.alertaDias || 0)));
-    return {saldo, livre, pend:c.pend || 0, cobrado, rec, gastoHoje, ritmo, ritmoHoje, duracao, acabaEm, pct, baixo, fx:fx(), at:c.at || 0, err:c.err || '', ultimas:after.slice(0, 4), configurado:S.saldo != null};
+    return {saldo:livre, livre, gastoDesdeAjuste, rec, gastoHoje, ritmo, ritmoHoje, duracao, acabaEm, pct, baixo, fx:fx(), at:S.at || 0, err:c.err || '', configurado:S.saldo != null};
   }
 
   function alertIfLow(){
@@ -102,9 +95,18 @@
   }
 
   const num = v => +String(v || '').replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
-  function setSaldo(v){ v = num(v); if (!(v >= 0)) return false; S.saldo = v; S.at = Date.now(); S.recargas = []; S.avisadoEm = 0; save(); try { window.renderMain?.(); } catch(_){} return true; }
+  function setSaldo(v){
+    v = num(v); if (!(v >= 0)) return false;
+    S.saldo = v; S.at = Date.now(); S.spendAtSet = S.cache?.spendToday || 0;
+    S.recargas = []; S.avisadoEm = 0;
+    if (S.cache) S.cache.spendSinceDay = S.spendAtSet;
+    save(); try { window.renderMain?.(); } catch(_){}
+    refresh(true).catch(() => {});
+    return true;
+  }
   function addRecarga(v){ v = num(v); if (!(v > 0)) return false; S.recargas.push({v, at:Date.now()}); S.avisadoEm = 0; save(); try { window.renderMain?.(); } catch(_){} return true; }
   function setAlerta(dias, usd){ if (num(dias) >= 0) S.alertaDias = num(dias); if (num(usd) >= 0) S.alertaUsd = num(usd); save(); }
+  function setScope(sc){ S.scope = sc === 'offer' ? 'offer' : 'all'; save(); refresh(true).then(() => { const ov = document.getElementById('cardOv'); if (ov?.classList.contains('on')) renderModal(ov); }).catch(() => {}); }
 
   const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   const us = v => v == null ? '—' : 'US$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
@@ -128,20 +130,24 @@
   };
 
   function renderModal(ov){
-    const s = state();
+    const s = state(), off = activeOffer();
     const conv = s.fx && s.livre != null ? `≈ ${brl(s.livre * s.fx)}` : '';
     const dur = fmtDur(s.duracao);
     const end = fmtEnd(s.acabaEm);
-    const hist = (s.ultimas || []).map(x => `<div class="cd-hi"><span>${esc(x.acc)} · ${new Date(x.at).toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'})}</span><b>${us(x.v)}</b></div>`).join('');
+    const sc = S.scope === 'offer' && off ? 'offer' : 'all';
     ov.querySelector('.cd-body').innerHTML = `
       <div class="cd-head">
-        <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Controle em US$ · ritmo de gasto de hoje' : 'Informe o saldo atual após a recarga')}</small></div>
+        <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Baseado somente no gasto · ritmo de hoje' : 'Informe o saldo atual após a recarga')}</small></div>
         <button class="cd-x" type="button" aria-label="Fechar">×</button>
       </div>
-      ${!s.configurado ? `<p class="cd-hint">Sempre que recarregar o cartão, informe o saldo total em dólares (ex.: <b>100</b>). O painel calcula quanto tempo dura no ritmo de gasto de hoje e desconta as cobranças da Meta.</p>` : `
+      <div class="cd-scope" style="display:flex;gap:6px;margin:-4px 0 12px">
+        <button class="btn ${sc === 'all' ? '' : 'ghost'}" type="button" data-scope="all" style="flex:1;padding:6px 10px;font-size:12px">Todas as contas</button>
+        <button class="btn ${sc === 'offer' ? '' : 'ghost'}" type="button" data-scope="offer" ${off ? '' : 'disabled title="Selecione uma oferta no topo"'} style="flex:1;padding:6px 10px;font-size:12px">${off ? esc(off.name) : 'Conta da oferta'}</button>
+      </div>
+      ${!s.configurado ? `<p class="cd-hint">Sempre que recarregar o cartão, informe o saldo total em dólares (ex.: <b>80</b>). O painel desconta somente o gasto das contas a partir desse momento.</p>` : `
         <div class="cd-hero ${s.baixo ? 'neg' : ''}">
           <div class="cd-hero-top">
-            <div class="cd-hv"><b>${us(s.livre)}</b><span>disponível livre ${conv}</span></div>
+            <div class="cd-hv"><b>${us(s.livre)}</b><span>disponível ${conv}</span></div>
             <span class="cd-pill ${s.baixo ? 'neg' : ''}">${s.baixo ? 'Saldo baixo' : dur}</span>
           </div>
           <div class="cd-bar"><i style="width:${s.pct.toFixed(1)}%"></i></div>
@@ -153,12 +159,11 @@
           <div class="cd-stat"><span>Ritmo do dia</span><b>${s.ritmo ? us(s.ritmo) + '/dia' : '—'}</b></div>
         </div>
         <div class="cd-rows">
-          <div class="cd-r"><span>A cobrar na Meta (pendente)</span><b>${us(s.pend)}</b></div>
-          <div class="cd-r"><span>Cobrado no cartão desde o ajuste</span><b>${us(s.cobrado)}</b></div>
+          <div class="cd-r"><span>Gasto desde o ajuste</span><b>${us(s.gastoDesdeAjuste)}</b></div>
           ${s.rec ? `<div class="cd-r"><span>Recargas somadas</span><b>+${us(s.rec)}</b></div>` : ''}
         </div>`}
       <div class="cd-acts">
-        <input class="cd-in" inputmode="decimal" placeholder="Saldo atual em US$ (ex: 100,00)">
+        <input class="cd-in" inputmode="decimal" placeholder="Saldo atual em US$ (ex: 80,00)">
         <button class="btn" type="button" data-popcard="saldo">Definir Saldo</button>
         <button class="btn ghost" type="button" data-popcard="rec">+ Somar</button>
       </div>
@@ -166,8 +171,7 @@
         <span>Alertar abaixo de</span>
         <input class="cd-ai" data-al="dias" inputmode="decimal" value="${S.alertaDias}"> <small>dias ou</small>
         <small>US$</small> <input class="cd-ai" data-al="usd" inputmode="decimal" value="${S.alertaUsd}">
-      </div>
-      ${hist ? `<div class="cd-hist"><small>Últimas cobranças Meta</small>${hist}</div>` : ''}`;
+      </div>`;
   }
 
   function open(){
@@ -179,6 +183,8 @@
       document.body.appendChild(ov);
       ov.addEventListener('click', e => {
         if (e.target === ov || e.target.closest('.cd-x')) { ov.classList.remove('on'); return; }
+        const scBtn = e.target.closest('[data-scope]');
+        if (scBtn){ setScope(scBtn.dataset.scope); renderModal(ov); return; }
         const btn = e.target.closest('[data-popcard]');
         if (!btn) return;
         const inp = ov.querySelector('.cd-in'), v = inp?.value;
@@ -215,7 +221,6 @@
     refresh().then(() => { if (ov.classList.contains('on') && !ov.contains(document.activeElement)) renderModal(ov); }).catch(() => {});
   }
 
-  window.CARD = {refresh, state, setSaldo, addRecarga, setAlerta, open, get cfg(){ return {alertaDias:S.alertaDias, alertaUsd:S.alertaUsd}; }};
-  /* ao abrir; o Atualizar chama CARD.refresh() junto com a Meta */
+  window.CARD = {refresh, state, setSaldo, addRecarga, setAlerta, setScope, open, get cfg(){ return {alertaDias:S.alertaDias, alertaUsd:S.alertaUsd, scope:S.scope}; }};
   setTimeout(refresh, 2500);
 })();
