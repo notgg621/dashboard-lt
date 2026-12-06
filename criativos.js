@@ -1449,15 +1449,27 @@ function wStatus(keys, value){
 function wBudgetAsk(keys, anchor){
   const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário nesse nível (pode estar na campanha ou no conjunto).');
   const cur = t.length === 1 ? toBRL(t[0].cb) : null;
-  const presets = [20, 40, 60, 100, 150, 250];
+  const presets = [8, 20, 50, 100, 200, 300, 500];
   let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
-  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true">
-    <div class="wc-hd"><h3>Orçamento diário${t.length > 1 ? ` · ${t.length} campanhas` : ''}</h3><button class="cd-x" type="button" data-wc="x" aria-label="Fechar">×</button></div>
-    ${t.length === 1 ? `<p class="wc-n">${esc(t[0].name)} · atual <b>${brl(cur)}</b></p>` : ''}
-    <div class="wc-in"><span>R$</span><input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="20,00"></div>
-    <div class="wc-sug">${presets.map(p => `<button type="button" data-wcp="${p}">R$ ${p}</button>`).join('')}</div>
-    <div class="wc-meta"><span id="wcU"></span><span id="wcCard"></span></div>
-    <div class="wc-a"><button class="btn ghost" data-wc="x">Cancelar</button><button class="btn" data-wc="go">${t.length === 1 ? 'Aplicar' : 'Revisar'}</button></div></div>`;
+  m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:420px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
+    <div class="wc-hd" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
+      <div>
+        <h3 style="margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em">Orçamento diário${t.length > 1 ? ` · ${t.length} itens` : ''}</h3>
+        ${t.length === 1 ? `<p class="wc-n" style="margin:4px 0 0;font-size:12px;color:var(--sec)">${esc(t[0].name)} · atual <b style="color:#fff">${brl(cur)}</b></p>` : `<p class="wc-n" style="margin:4px 0 0;font-size:12px;color:var(--sec)">Aplicar novo valor diário para ${t.length} selecionados</p>`}
+      </div>
+      <button class="cd-x" type="button" data-wc="x" aria-label="Fechar" style="width:28px;height:28px;border-radius:8px;flex-shrink:0">×</button>
+    </div>
+    <div class="wc-in" style="display:flex;align-items:center;gap:8px;padding:12px 16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);margin-bottom:14px">
+      <span style="font-size:16px;font-weight:500;color:var(--sec)">R$</span>
+      <input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="20,00" style="width:100%;background:none;border:0;outline:0;color:#fff;font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums">
+    </div>
+    <div class="wc-sug" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">${presets.map(p => `<button type="button" data-wcp="${p}" style="flex:1 1 auto;min-width:52px;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;transition:.15s">R$ ${p}</button>`).join('')}</div>
+    <div class="wc-meta" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--sec);padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.025);margin-bottom:18px"><span id="wcU"></span><span id="wcCard"></span></div>
+    <div class="wc-a" style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn ghost" data-wc="x" style="flex:1;padding:10px 14px;border-radius:12px">Cancelar</button>
+      <button class="btn" data-wc="go" style="flex:1.4;padding:10px 14px;border-radius:12px;font-weight:600">${t.length === 1 ? 'Aplicar' : 'Revisar'}</button>
+    </div>
+  </div>`;
   m.classList.add('on');
   const inp = m.querySelector('#wcV');
   const cs = window.CARD?.state?.();
@@ -1491,7 +1503,18 @@ document.addEventListener('click', async e => {
 }, true);
 
 /* ---------- seleção múltipla ---------- */
-const SEL = new Set(); let LASTL = [], SEL_LV = null;
+const SEL = new Set(); let LASTL = [], SEL_LV = null, LAST_SEL = null;
+function syncSelUI(){
+  document.querySelectorAll('[data-sel]').forEach(c => { const on = SEL.has(c.dataset.sel); c.checked = on; c.closest('tr')?.classList.toggle('sel', on); });
+  const all = document.querySelector('[data-selall]'); if (all) all.checked = !!(LASTL.length && LASTL.every(r => SEL.has(r.key)));
+  bulkBar();
+}
+function selectRange(fromKey, toKey, on){
+  const i1 = LASTL.findIndex(r => r.key === fromKey), i2 = LASTL.findIndex(r => r.key === toKey);
+  if (i1 < 0 || i2 < 0) return false;
+  for (let i = Math.min(i1, i2); i <= Math.max(i1, i2); i++){ on ? SEL.add(LASTL[i].key) : SEL.delete(LASTL[i].key); }
+  return true;
+}
 function bulkBar(){
   const b = $c('#crBulk'); if (!b) return; const n = SEL.size, lv = C.level || 'camp';
   b.classList.toggle('on', !!n); b.closest('.ut-box')?.classList.toggle('bulk', !!n); if (!n) return;
@@ -1512,12 +1535,34 @@ function amLinkMany(lv, rows){
   return lv === 'camp' ? `${base}campaigns?act=${acts[0]}&selected_campaign_ids=${ids}` : lv === 'set' ? `${base}adsets?act=${acts[0]}&selected_adset_ids=${ids}` : `${base}ads?act=${acts[0]}&selected_ad_ids=${ids}`;
 }
 document.addEventListener('change', e => {
-  const c = e.target.closest?.('[data-sel]'); if (c){ c.checked ? SEL.add(c.dataset.sel) : SEL.delete(c.dataset.sel); c.closest('tr')?.classList.toggle('sel', c.checked); bulkBar();
-    const all = document.querySelector('[data-selall]'); if (all) all.checked = LASTL.length && LASTL.every(r => SEL.has(r.key)); return; }
-  if (e.target.matches?.('[data-selall]')){ if (e.target.checked) LASTL.forEach(r => SEL.add(r.key)); else SEL.clear(); VIEW && renderTable(); }
+  const c = e.target.closest?.('[data-sel]'); if (c){ c.checked ? SEL.add(c.dataset.sel) : SEL.delete(c.dataset.sel); LAST_SEL = c.dataset.sel; syncSelUI(); return; }
+  if (e.target.matches?.('[data-selall]')){ if (e.target.checked) LASTL.forEach(r => SEL.add(r.key)); else SEL.clear(); LAST_SEL = null; VIEW && renderTable(); }
 });
 document.addEventListener('click', e => {
+  const ck = e.target.closest?.('[data-sel]');
+  if (ck && e.shiftKey && LAST_SEL != null){
+    e.stopPropagation();
+    selectRange(LAST_SEL, ck.dataset.sel, ck.checked);
+    LAST_SEL = ck.dataset.sel;
+    syncSelUI();
+    window.getSelection?.()?.removeAllRanges?.();
+    return;
+  }
   if (e.target.closest('td.ck,th.ck')){ e.stopPropagation(); return; }
+  if ((e.shiftKey || e.ctrlKey || e.metaKey) && !e.target.closest('button,a,input,select,.sw')){
+    const tr = e.target.closest('tr');
+    const c = tr?.querySelector('[data-sel]');
+    if (c){
+      e.preventDefault(); e.stopPropagation();
+      const k = c.dataset.sel;
+      if (e.shiftKey && LAST_SEL != null) selectRange(LAST_SEL, k, true);
+      else SEL.has(k) ? SEL.delete(k) : SEL.add(k);
+      LAST_SEL = k;
+      syncSelUI();
+      window.getSelection?.()?.removeAllRanges?.();
+      return;
+    }
+  }
   const b = e.target.closest('[data-bk]'); if (!b) return; const lv = C.level || 'camp';
   if (b.dataset.bk === 'clr'){ SEL.clear(); return VIEW && renderTable(); }
   if (b.dataset.bk === 'untag'){ [...SEL].forEach(k => delete (C.tags ||= {})[lv + ':' + k]); saveC(); return VIEW && renderTable(); }

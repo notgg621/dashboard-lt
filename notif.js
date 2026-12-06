@@ -52,6 +52,7 @@
     const volPct = Math.round((st.vol ?? 0.85) * 100);
     panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · histórico fixo` : 'Tudo em dia'}</small></div><div class="ntp-act">
         ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
+        <button data-a="mute" class="${!st.sound ? 'on' : ''}" data-tip="${st.sound ? 'Silenciar sons' : 'Ativar sons'}">${st.sound ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'}</button>
         <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
@@ -91,6 +92,7 @@
     const a = e.target.closest('[data-a]')?.dataset.a;
     const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
     if (a === 'clear'){ confirmClear(); return; }
+    if (a === 'mute'){ st.sound = !st.sound; save(); renderPanel(); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
     const c = e.target.closest('.nt'); if (c){ if (c.classList.contains('has-det')) c.classList.toggle('open'); const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
