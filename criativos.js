@@ -1704,6 +1704,7 @@ function renderTable(){
   const foot = `<tr class="tot"><td class="ck"></td><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', set:'Conjunto', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
   LASTL = L; for (const k of [...SEL]) if (!L.some(r => r.key === k)) SEL.delete(k); bulkBar();
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+  { const tb = $c('#crTable'), pre = [...tb.querySelectorAll('.nm-pre')]; pre.forEach(x => x.style.width = 'auto'); const w = Math.max(0, ...pre.map(x => x.scrollWidth)); tb.style.setProperty('--nmpre', w ? w + 'px' : '0px'); pre.forEach(x => x.style.width = ''); } /* nomes alinhados: coluna de tags com a largura da maior */
 }
 function openCols(keep){
   const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);

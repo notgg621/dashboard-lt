@@ -1,0 +1,38 @@
+# Padrão de design — Painel LT
+
+Regras para Claude e Antigravity. O bloco "DESIGN SYSTEM" no fim do `mtm.css` é a fonte da verdade. Mudança visual nova usa estes tokens; nada de margem solta em px.
+
+## Espaçamento (tokens)
+| Token | Valor | Uso |
+|---|---|---|
+| `--s1` | 4px | ícone ↔ texto, dentro de chips |
+| `--s2` | 8px | entre chips/botões da mesma linha |
+| `--s3` | 12px | entre linhas do cabeçalho e entre blocos/cards empilhados |
+| `--s4` | 16px | padding interno de cards |
+| `--s5` | 24px | separação entre seções grandes |
+| `--pg-y` | 20px | margem do topo da página **e** do fim do conteúdo até o dock (sempre iguais) |
+
+- O espaço do dock é medido em tempo real (`--dock-space`, no `index.html`). Nunca fixar `padding-bottom` na mão.
+- O último elemento de cada página não tem margem embaixo.
+- O cabeçalho da página segue esta ordem: título → (linha `--s3`) → filtros de período → (`--pg-y`) → conteúdo.
+- O seletor de ofertas só aparece no Resumo. Nas outras abas ele não ocupa espaço.
+
+## Alinhamento
+- Linhas de tabela: checkbox, chave liga/desliga, tags e nome ficam centralizados na vertical da linha (`vertical-align: middle`; nada de `display:flex` em `td`).
+- Coluna de tags antes do nome tem a largura da maior tag da tabela, para os nomes começarem todos na mesma linha.
+
+## Cores
+- Preto, branco e cinza premium. Verde e vermelho só para resultado (lucro, ROI). Sem laranja.
+- Tags (escritas, nunca só ícone): Testando = azul, Religar = amarelo, Escalar Depois = verde, Observar = lilás. Decisão do dia: Escalar (verde), Cortar (vermelho), Observar/Fadiga/Aquecendo (cinza).
+
+## Texto e números
+- Fonte Geist, Title Case nos rótulos, R$ em todo valor monetário.
+
+## Ícones do dock
+- Cada item tem um ícone próprio. Não repetir: Campanhas = megafone, Análise = gráfico de barras, Backgrounds = paleta.
+
+## Checklist antes de publicar uma mudança visual
+1. Conferir topo e fim da página: as duas margens iguais (`--pg-y`).
+2. Conferir uma linha da tabela: checkbox, chave e nome no mesmo eixo.
+3. Nenhum botão coberto por outro elemento (testar o clique).
+4. Rodar `bash qa/features.sh`.

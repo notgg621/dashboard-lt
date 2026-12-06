@@ -1609,7 +1609,8 @@ html.th-graf .perbar,#sec-resumo .perbar,#sec-analise .perbar,#sec-lanc .perbar,
 html body .ut-box .cr-bulk.on{background:#141416!important;backdrop-filter:none!important;z-index:30}
 .cr-bulk.on{pointer-events:auto}
 /* tags escritas antes do nome */
-.nm-pre{width:auto!important;min-width:116px}
+.nm-pre{width:var(--nmpre,auto)!important;min-width:0}
+.nm-pre:empty{margin-right:8px}
 .nm-pre .tg{margin:0;height:20px;font-size:10.5px;font-weight:600}
 
 /* mover métricas dentro do grupo no modo Personalizar */
@@ -1618,3 +1619,33 @@ body.wg-editing .wg-body .gp-m[data-k]:hover{outline-color:rgba(255,255,255,.35)
 body.mv-on,body.mv-on *{cursor:grabbing!important;user-select:none}
 .gp-m.mv-src{opacity:.45}
 .gp-m.mv-to{outline:1.5px solid rgba(255,255,255,.7)!important;background:rgba(255,255,255,.06)}
+
+/* =====================================================================
+   DESIGN SYSTEM — regras únicas (06/12). Ver DESIGN.md. Fica no fim do
+   arquivo para valer sobre as camadas antigas. Não criar espaçamento
+   solto fora destes tokens.
+   ===================================================================== */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--pg-y:20px}
+/* página: margem do topo = distância do fim do conteúdo até o dock */
+html body main#tabs{padding-top:var(--pg-y)!important;padding-bottom:calc(var(--dock-space,92px) + var(--pg-y))!important}
+html body #tabs .sec-b{padding-top:0!important;margin-top:0!important}
+html body #tabs .sec-b>:last-child,html body #tabs #gs{margin-bottom:0!important}
+/* seletor de ofertas só existe no Resumo — fora dele não ocupa espaço */
+body:not([data-screen="sec-resumo"]) #tabs>.hdr{display:none!important}
+html body #tabs>.hdr{padding:0!important;margin:0 0 var(--s3)!important}
+/* cabeçalho das páginas: linhas separadas por --s3, cabeçalho → conteúdo = --pg-y */
+html body #tabs .sec-b:not(#sec-resumo)>.sec-h{padding:0 0 var(--s3)!important;margin:0!important}
+html body #tabs #perBar{margin:var(--s3) 0 var(--pg-y)!important}
+html body #tabs #sec-resumo .rz-hero{margin:0!important;padding:0!important}
+html body #tabs #sec-resumo .greet-sub{margin:0!important}
+html body #tabs #gs{margin-top:0!important}
+/* blocos de conteúdo empilhados: sempre --s3 entre eles */
+html body #vConf>*+*,html body #sec-lanc>.card+.card,html body #sec-lanc>.card+form,html body #sec-lanc>form{margin-top:var(--s3)!important}
+html body #vConf>*{margin-bottom:0!important}
+
+/* tabela de campanhas: checkbox, chave e nome no mesmo eixo */
+html body .cr-table th.ck,html body .cr-table td.ck{display:table-cell!important;vertical-align:middle!important;text-align:center!important;padding:0!important}
+html body .cr-table td.ck input,html body .cr-table th.ck input{display:block!important;margin:0 auto!important;top:0!important;vertical-align:middle}
+html body .cr-table td.stc{vertical-align:middle!important}
+html body .cr-table td.stc>.wsw{display:flex!important;align-items:center;padding:0!important;height:20px}
+html body .cr-table td.stc>.wsw i{flex:none}
