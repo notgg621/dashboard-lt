@@ -396,7 +396,7 @@ body[data-screen="sec-criativos"] .wrap{max-width:none}
 .perbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 20px}
 #vCriativos .top{margin-bottom:14px}
 #crRefresh{display:none!important}
-body[data-screen="sec-criativos"] .hdr,body[data-screen="sec-conf"] .hdr{display:none}
+
 
 /* v9 efeitos (Vibe Codes adaptados) */
 @property --ga{syntax:"<angle>";initial-value:0deg;inherits:false}
