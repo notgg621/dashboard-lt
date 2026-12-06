@@ -24,8 +24,7 @@ const PER = [['today','Hoje'],['yesterday','Ontem'],['2','2d'],['3','3d'],['7','
 const OBJ = [['all','Todos'],['conv','Conversas'],['sales','Compras por msg'],['other','Outros']];
 const STA = [['all','Todos'],['active','Ativos']];
 
-/* Fontes de venda por oferta. Hoje só a Leona (X1 CRO).
-   Futuro: DIRECT CRO LATAM via Cakto → adicionar { cakto: fetchCakto } e mapear a oferta. */
+/* Fontes de venda por oferta (Leona, Hotmart, Cakto ou outro checkout). */
 const SALES_SOURCES = { leona: true, cakto: null };
 
 const DEF = () => ({
@@ -177,7 +176,7 @@ function passCamp(name){
 const accById = id => C.accounts.find(a=>a.id===id);
 /* oferta de cada conta (C4 = LATAM por padrão em configs antigas sem o campo) */
 const offerName = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)?.name) || null;
-const accOffer = a => a ? (a.offerId && offerName(a.offerId) != null ? offerName(a.offerId) : a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO')) : '';
+const accOffer = a => a ? (a.offerId && offerName(a.offerId) != null ? offerName(a.offerId) : (a.offer || '')) : '';
 /* ligação conta/painel → oferta pelo ID (renomear a oferta não desconecta mais) */
 const normOf = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function findOfferByName(n){
@@ -196,7 +195,7 @@ function linkOffers(){
   // contas
   C.accounts.forEach(a => {
     if (a.offerId && S.offers.some(o => o.id === a.offerId)) return;
-    const legacy = a.offer != null ? a.offer : (String(a.label).toUpperCase()==='C4' ? 'DIRECT CRO LATAM' : 'X1 CRO');
+    const legacy = a.offer || '';
     if (legacy === '') return; // conta marcada para todas as ofertas
     const o = findOfferByName(legacy) || (String(a.label).toUpperCase() !== 'C4' && po ? po : null);
     if (o){ a.offerId = o.id; ch = true; }
@@ -1174,7 +1173,7 @@ function renderResumo(){
   const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
   const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
   const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
-  if (box('rsSub')) box('rsSub').textContent = `${per} · totais da planilha; funil e criativos da oferta X1 CRO (Meta + Leona)`;
+  if (box('rsSub')) box('rsSub').textContent = `${per} · totais da planilha; funil e criativos de ${panelOffer()?.name || C.offer.panelName || 'todas as ofertas'} (Meta + vendas)`;
   // funil
   const steps = [['Impressões', T.im], ['Cliques no link', T.cl], ['Conversas no WhatsApp', T.cv], ['Vendas rastreadas', T.sn]];
   const mx = Math.max(1, T.im);
@@ -2209,7 +2208,7 @@ function openCfg(keep){
         <div class="grid g3">
           <div class="f"><label for="cfgOffer">Oferta principal (conciliação)</label><select id="cfgOffer">${S.offers.map(o => `<option ${o.id===panelOffer()?.id?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
           <div class="f"><label for="cfgCInc">Campanha contém (vírgula)</label><input id="cfgCInc" value="${esc(C.offer.campInclude)}" placeholder="vazio = todas"></div>
-          <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: LATAM"></div>
+          <div class="f"><label for="cfgCExc">Campanha NÃO contém</label><input id="cfgCExc" value="${esc(C.offer.campExclude)}" placeholder="ex.: Teste"></div>
           ${inp('cfgGwFee', 'Taxa gateway (%)', String(C.offer.gwFee ?? 4.99).replace('.',','), '4,99')}
           ${inp('cfgGwFix', 'Taxa fixa por venda (R$)', String(C.offer.gwFixed ?? 1).replace('.',','), '1,00')}
           ${inp('cfgTax', 'Imposto sobre receita (%)', String(C.offer.taxPct ?? 0).replace('.',','), '6,0')}
@@ -2411,7 +2410,7 @@ function wireModals(){
     }
     if (t.id==='cfgSave'){ readCfg(); $c('#crCfg')?.classList.remove('on'); toast('Configurações salvas'); for (const k in MEM) if (k.startsWith('meta|')) delete MEM[k]; saveMem(); return loadCached(); }
     if (t.id==='cfgAddAcc'){
-      const id = 'a' + uid(); C.accounts.push({id, label:'C' + (C.accounts.length+2), bm:'', act:''});
+      const id = 'a' + uid(); C.accounts.push({id, label:'C' + (C.accounts.length+1), bm:'', act:'', offer:''});
       const keep = [...document.querySelectorAll('[data-accrow]')].map(r => [r.dataset.accrow, Object.fromEntries([...r.querySelectorAll('[data-af]')].map(i=>[i.dataset.af, i.value]))]);
       openCfg(true); keep.forEach(([rid, vals]) => { const r = document.querySelector(`[data-accrow="${rid}"]`); if (r) for (const f in vals) r.querySelector(`[data-af="${f}"]`).value = vals[f]; });
       return;
