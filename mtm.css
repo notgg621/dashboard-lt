@@ -1330,7 +1330,6 @@ body.has-bg-photo #ambient{opacity:.2}
 
 /* Liquid Glass / Blur / Degradê propagado para dock, menus, notificações, popups e abas */
 html.th-graf body[data-bg-mode="liquid"] .dk-p,
-html.th-graf body[data-bg-mode="liquid"] #offers,
 html.th-graf body[data-bg-mode="liquid"] #ntPanel,
 html.th-graf body[data-bg-mode="liquid"] #ntStack .nt,
 html.th-graf body[data-bg-mode="liquid"] .ntp-l .nt,
@@ -1351,7 +1350,6 @@ html.th-graf body[data-bg-mode="liquid"] .cr-bulk{
   backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);
 }
 html.th-graf body[data-bg-mode="blur"] .dk-p,
-html.th-graf body[data-bg-mode="blur"] #offers,
 html.th-graf body[data-bg-mode="blur"] #ntPanel,
 html.th-graf body[data-bg-mode="blur"] #ntStack .nt,
 html.th-graf body[data-bg-mode="blur"] .wg-bar-ed,
@@ -1366,7 +1364,6 @@ html.th-graf body[data-bg-mode="blur"] #tgPop{
   border-color:rgba(255,255,255,.11)!important;
 }
 html.th-graf body[data-bg-mode="grad"] .dk-p,
-html.th-graf body[data-bg-mode="grad"] #offers,
 html.th-graf body[data-bg-mode="grad"] #ntPanel,
 html.th-graf body[data-bg-mode="grad"] #ntStack .nt,
 html.th-graf body[data-bg-mode="grad"] .wg-bar-ed,
@@ -1431,7 +1428,7 @@ html.th-graf select{line-height:normal!important;white-space:nowrap;text-overflo
 }
 
 /* ---------- barra de ofertas: dock glassmórfico com indicador deslizante ---------- */
-html.th-graf #offers{position:relative;display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:rgba(255,255,255,.032);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 14px 36px -14px rgba(0,0,0,.75);flex-wrap:nowrap!important;justify-content:flex-start!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
+html.th-graf #offers{position:relative;display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.07);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:none;flex-wrap:nowrap!important;justify-content:flex-start!important;max-width:100%;overflow-x:auto;scrollbar-width:none}
 html.th-graf #offers::-webkit-scrollbar{display:none}
 #offers .off-ind{position:absolute;top:4px;left:0;height:32px;border-radius:999px;pointer-events:none;z-index:0;opacity:0;background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.045));border:1px solid color-mix(in srgb,var(--oc,#f4f4f5) 42%,rgba(255,255,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 6px 20px -8px color-mix(in srgb,var(--oc,#f4f4f5) 55%,transparent);transition:transform .38s cubic-bezier(.22,1,.36,1),width .38s cubic-bezier(.22,1,.36,1),border-color .3s,box-shadow .3s,opacity .2s}
 html.th-graf #offers .chip{position:relative;z-index:1;height:32px;padding:0 13px;border-radius:999px;border:1px solid transparent!important;background:transparent!important;color:rgba(255,255,255,.58);font-size:13px;font-weight:500;letter-spacing:-.005em;gap:7px;white-space:nowrap;flex-shrink:0;transition:color .22s var(--e),background .2s var(--e),transform .14s var(--e)}
