@@ -44,6 +44,7 @@ W.cartao = (el)|resumo.js|Widget Cartão de Anúncios
 vira venda manual, que conta em vendas|index.html|Lançamento acima do rastreado vira venda manual (conta em vendas, sem anúncio)
 ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 bgModal|bg.js|Seletor de Backgrounds 4K com filtro Liquid/Blur
+function fitTable()|criativos.js|Tabela de campanhas termina --pg-y acima do dock
 DESIGN SYSTEM|mtm.css|Tokens de espaçamento únicos (ver DESIGN.md)
 --dock-space|index.html|Margem do fim da página até o dock medida em tempo real
 --nmpre|criativos.js|Nomes alinhados: coluna de tags com a largura da maior

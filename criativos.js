@@ -1660,6 +1660,18 @@ function levelRows(forceLv){
   _lvCache = { key: mKey, out };
   return out.slice();
 }
+/* tabela termina exatamente --pg-y acima do dock (rola por dentro), em qualquer tela/zoom */
+function fitTable(){
+  const tw = $c('#crTable'), lg = document.querySelector('#vCriativos .cr-legend'); if (!tw || !tw.offsetParent) return;
+  if (tw.closest('.ut-box')?.classList.contains('is-cre')){ tw.style.maxHeight = ''; return; }
+  const r = tw.getBoundingClientRect(), k = r.width / (tw.offsetWidth || 1) || 1, cs = getComputedStyle(document.documentElement);
+  const dock = parseFloat(cs.getPropertyValue('--dock-space')) || 92, pg = parseFloat(cs.getPropertyValue('--pg-y')) || 20;
+  const lgH = lg ? lg.offsetHeight + (parseFloat(getComputedStyle(lg).marginTop) || 0) : 0;
+  const top = (r.top + scrollY) / k, avail = innerHeight / k - top - dock - pg - lgH;
+  tw.style.setProperty('max-height', Math.max(320, Math.floor(avail)) + 'px', 'important');
+}
+addEventListener('resize', () => { clearTimeout(fitTable._t); fitTable._t = setTimeout(fitTable, 150); });
+new MutationObserver(() => requestAnimationFrame(fitTable)).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
 function renderTable(){
   if (!['camp','set','ad'].includes(C.level)){ C.level = 'camp'; saveC(); }
   const lv = C.level || 'camp', cols = visCols();
@@ -1705,6 +1717,7 @@ function renderTable(){
   LASTL = L; for (const k of [...SEL]) if (!L.some(r => r.key === k)) SEL.delete(k); bulkBar();
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
   { const tb = $c('#crTable'), pre = [...tb.querySelectorAll('.nm-pre')]; pre.forEach(x => x.style.width = 'auto'); const w = Math.max(0, ...pre.map(x => x.scrollWidth)); tb.style.setProperty('--nmpre', w ? w + 'px' : '0px'); pre.forEach(x => x.style.width = ''); } /* nomes alinhados: coluna de tags com a largura da maior */
+  fitTable();
 }
 function openCols(keep){
   const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);
