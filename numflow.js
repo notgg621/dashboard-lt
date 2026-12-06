@@ -3,7 +3,11 @@
 (() => {
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const COST_RE = /gasto|investido|cpa|cpv|cpc|cpl|cpm|custo/i;
-  let armed = false, playingUntil = 0, snap = new Map(), lastDiff = new Map();
+  const LD_KEY = 'painel-nf-lastdiff-v1';
+  let armed = false, playingUntil = 0, snap = new Map();
+  let lastDiff = new Map();
+  try { const raw = JSON.parse(localStorage.getItem(LD_KEY) || 'null'); if (raw && typeof raw === 'object') Object.entries(raw).forEach(([k, v]) => { if (v && typeof v.from === 'number' && typeof v.to === 'number') lastDiff.set(k, v); }); } catch(_){}
+  const saveLastDiff = () => { try { localStorage.setItem(LD_KEY, JSON.stringify(Object.fromEntries(lastDiff))); } catch(_){} };
 
   const parseNum = txt => {
     const s = String(txt || '').replace(/\s+/g, ' ').trim();
@@ -153,7 +157,7 @@
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
       const fromV = realChange ? prev.val : saved.from;
-      if (realChange) lastDiff.set(key, { from: prev.val, to: cur.val });
+      if (realChange){ lastDiff.set(key, { from: prev.val, to: cur.val }); saveLastDiff(); }
       const delay = Math.min(260, changed * 38);
       changed++;
       playingUntil = Math.max(playingUntil, Date.now() + 2150 + delay);
