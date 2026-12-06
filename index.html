@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
 <link rel="stylesheet" href="criativos.css?v=1796250500">
-<link rel="stylesheet" href="mtm.css?v=1796566900">
+<link rel="stylesheet" href="mtm.css?v=1796567200">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -1280,6 +1280,8 @@ render();
   /* espaço reservado pro dock = do topo do dock até o fim da tela (em px do layout, já com zoom) */
   const dockSpace = () => { const r = d.getBoundingClientRect(), k = r.height / (d.offsetHeight || 1) || 1; if (r.height) document.documentElement.style.setProperty('--dock-space', Math.ceil((innerHeight - r.top) / k) + 'px'); };
   dockSpace(); addEventListener('resize', dockSpace); setTimeout(dockSpace, 600);
+  const actsW = () => { const a = document.querySelector('.rz-acts'); if (a && a.offsetWidth) document.documentElement.style.setProperty('--acts-w', a.offsetWidth + 'px'); };
+  setTimeout(actsW, 300); addEventListener('resize', actsW);
   const btns = [...d.querySelectorAll('.dk-i')], BASE = 40, MAG = 48, DIST = 92;
   const sync = () => btns.forEach(b => {
     if (b.dataset.scr) b.classList.toggle('on', b.dataset.scr === document.body.dataset.screen);

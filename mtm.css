@@ -1655,3 +1655,5 @@ html body .cr-table thead th{background:rgba(14,14,18,.46)!important;box-shadow:
 /* linha Total fixa embaixo: fundo sólido para não aparecer a linha de trás */
 html body .cr-table tfoot td{background:#131317!important;backdrop-filter:none!important}
 html body #vCriativos .ut,html body #vCriativos>:last-child{margin-bottom:0!important}
+/* astronauta não fica atrás dos botões Backgrounds/Personalizar */
+html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px - var(--acts-w,220px) - 120px)!important}
