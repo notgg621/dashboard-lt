@@ -1649,3 +1649,6 @@ html body .cr-table td.ck input,html body .cr-table th.ck input{display:block!im
 html body .cr-table td.stc{vertical-align:middle!important}
 html body .cr-table td.stc>.wsw{display:flex!important;align-items:center;padding:0!important;height:20px}
 html body .cr-table td.stc>.wsw i{flex:none}
+/* cabeçalho da tabela: faixa única, sem sobreposição nem buraco */
+html body .cr-table thead th.nm{left:auto!important;border-right:0!important}
+html body .cr-table thead th{background:rgba(14,14,18,.46)!important;box-shadow:none!important;border-right:0!important}
