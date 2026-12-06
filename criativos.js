@@ -2811,12 +2811,17 @@ window.CR = {
     const ufm = {}; leadsIn(r.start, r.end).forEach(l => { const u = ufOf(l.p); if (u) (ufm[u] ||= {L:0, S:0, v:0}).L++; });
     SL.forEach(x => { const u = ufOf(x.ln); if (!u) return; const o = (ufm[u] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
     const uf = Object.entries(ufm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
+    const DDI_MAP = [['593','EC'],['591','BO'],['595','PY'],['598','UY'],['506','CR'],['507','PA'],['502','GT'],['503','SV'],['504','HN'],['505','NI'],['351','PT'],['52','MX'],['57','CO'],['54','AR'],['56','CL'],['51','PE'],['58','VE'],['55','BR'],['34','ES'],['1','US']];
+    const countryOf = p => { const d = String(p || '').replace(/\D/g, ''); if (!d || d.length < 10) return null; if (/^1(809|829|849)/.test(d)) return 'DO'; const h = DDI_MAP.find(([pre]) => d.startsWith(pre)); return h ? h[1] : null; };
+    const ctm = {}; leadsIn(r.start, r.end).forEach(l => { const c = countryOf(l.p); if (c) (ctm[c] ||= {L:0, S:0, v:0}).L++; });
+    SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
+    const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
       .map(c => ({key:c.key, label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -6), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
-    return {r, hours:hrs, uf, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;

@@ -192,6 +192,12 @@
       return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 
+  W.paises = (el, D) => {
+    const rows = (D.ck?.countries || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
+    el.innerHTML = head('Países', 'Pelo DDI do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? r.S / r.L : null;
+      return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
+  };
+
   /* Cartão de Anúncios: saldo estimado (cartao.js) */
   W.cartao = (el) => {
     const C = window.CARD; if (!C){ el.innerHTML = head('Cartão de Anúncios', 'Carregando…'); return; }
@@ -302,6 +308,7 @@
     semana:{n:'Vendas por Dia da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
     funil:{n:'Funil', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
     estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
+    paises:{n:'Países (Latam)', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.paises},
     cartao:{n:'Cartão de Anúncios', ic:'coin', g:'Operação', sizes:[[3, 4], [6, 3], [3, 5]], render:W.cartao, uniq:true},
     dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
     hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
