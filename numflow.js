@@ -3,7 +3,7 @@
 (() => {
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
   const COST_RE = /gasto|investido|cpa|cpv|cpc|cpl|cpm|custo/i;
-  let armed = false, playingUntil = 0, snap = new Map();
+  let armed = false, playingUntil = 0, snap = new Map(), lastDiff = new Map();
 
   const parseNum = txt => {
     const s = String(txt || '').replace(/\s+/g, ' ').trim();
@@ -146,13 +146,19 @@
       const prev = snap.get(key);
       if (!prev) continue;
       const d = cur.val - prev.val;
-      if (Math.abs(d) < 1e-6 || prev.txt === cur.txt) continue;
+      const realChange = Math.abs(d) >= 1e-6 && prev.txt !== cur.txt;
+      const saved = lastDiff.get(key);
+      const replay = !realChange && saved && Math.abs(saved.to - cur.val) < 1e-6 && Math.abs(saved.to - saved.from) >= 1e-6;
+      if (!realChange && !replay) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
+      const fromV = realChange ? prev.val : saved.from;
+      if (realChange) lastDiff.set(key, { from: prev.val, to: cur.val });
       const delay = Math.min(260, changed * 38);
       changed++;
       playingUntil = Math.max(playingUntil, Date.now() + 2150 + delay);
-      flowNumber(cur.el, prev.val, cur.val, delay);
+      flowNumber(cur.el, fromV, cur.val, delay);
+      if (!realChange) continue;
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
