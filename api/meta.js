@@ -154,7 +154,6 @@ module.exports = async (req, res) => {
           if (!cur) throw new Error(+o.lifetime_budget ? 'Orçamento vitalício: edite no Gerenciador.' : 'Sem orçamento diário neste nível (pode estar no conjunto).');
           if (!(nv >= 100)) throw new Error('Mínimo 1,00 por dia.');
           if (nv > MAX) throw new Error('Acima do limite de ' + (MAX / 100).toFixed(2) + ' por dia.');
-          if (nv > cur * STEP) throw new Error('Aumento maior que ' + STEP + 'x de uma vez.');
           row.before = cur; row.after = nv;
           if (nv === cur){ row.ok = true; row.skip = true; return row; }
           if (!b.dry) await postWithFallback({daily_budget:String(nv)});
