@@ -1735,12 +1735,28 @@ function renderTable(){
   fitTable();
 }
 function openCols(keep){
+  const box = $c('#crColsBox'), prevScroll = box.querySelector('.cols-l')?.scrollTop || 0;
   const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);
   const UP = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>', DN = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r ${on?'on':''}"><label><input type="checkbox" data-colk="${k}" ${on?'checked':''}><i></i><span>${c.t}</span></label>${on ? `<span class="col-mv"><button data-colmv="${k}|-1" title="Subir">${UP}</button><button data-colmv="${k}|1" title="Descer">${DN}</button></span>` : ''}</div>`; };
-  $c('#crColsBox').innerHTML = `<div class="cols-h"><b>Colunas</b><button class="lnk" data-coldef>Restaurar Padrão</button></div><div class="cols-l">` +
+  const GRIP = '<svg class="col-grip" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
+  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r ${on?'on':''}" ${on ? `draggable="true" data-coldrag="${k}"` : ''}><label>${on ? GRIP : ''}<input type="checkbox" data-colk="${k}" ${on?'checked':''}><i></i><span title="${esc(c.t)}">${c.t}</span></label>${on ? `<span class="col-mv"><button type="button" data-colmv="${k}|-1" title="Subir">${UP}</button><button type="button" data-colmv="${k}|1" title="Descer">${DN}</button></span>` : ''}</div>`; };
+  box.innerHTML = `<div class="cols-h"><b>Colunas</b><button class="lnk" type="button" data-coldef>Restaurar Padrão</button></div><div class="cols-l">` +
     vis.map(k => row(k, true)).join('') + (rest.length ? `<div class="cols-sep">Ocultas</div>` + rest.map(k => row(k, false)).join('') : '') + '</div>';
-  if (!keep) $c('#crColsBox').classList.toggle('on');
+  const list = box.querySelector('.cols-l');
+  if (keep && list) list.scrollTop = prevScroll;
+  let dragK = null;
+  list?.addEventListener('dragstart', e => { const r = e.target.closest('[data-coldrag]'); if (!r) return; dragK = r.dataset.coldrag; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+  list?.addEventListener('dragend', () => { dragK = null; list.querySelectorAll('.col-r').forEach(x => x.classList.remove('dragging', 'drag-over')); });
+  list?.addEventListener('dragover', e => { const r = e.target.closest('[data-coldrag]'); if (!r || !dragK || r.dataset.coldrag === dragK) return; e.preventDefault(); list.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over')); r.classList.add('drag-over'); });
+  list?.addEventListener('drop', e => {
+    const r = e.target.closest('[data-coldrag]'); if (!r || !dragK || r.dataset.coldrag === dragK) return;
+    e.preventDefault();
+    const a = visCols().map(c=>c.k), from = a.indexOf(dragK), to = a.indexOf(r.dataset.coldrag);
+    if (from < 0 || to < 0) return;
+    a.splice(to, 0, a.splice(from, 1)[0]);
+    C.preset = 'cus'; C.cols = a; saveC(); openCols(true); VIEW && renderTable();
+  });
+  if (!keep) box.classList.toggle('on');
 }
 function groupByAcc(c){
   const g = {};
@@ -2873,9 +2889,9 @@ wireModals();
 document.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('#crColsBtn')){ e.stopPropagation(); return openCols(); }
-  if (t.closest('[data-coldef]')){ C.cols = [...DEF_COLS]; saveC(); openCols(true); return VIEW && renderTable(); }
+  if (t.closest('[data-coldef]')){ e.stopPropagation(); C.preset = 'cus'; C.cols = [...DEF_COLS]; saveC(); openCols(true); return VIEW && renderTable(); }
   const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);
-    if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
+    if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.preset = 'cus'; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
   const pre = t.closest('[data-cpre]'); if (pre){ C.preset = pre.dataset.cpre; saveC(); return VIEW && renderTable(); }
   if (t.closest('#crCsvBtn')){ return CR.exportCSV(); }
   const lvb = t.closest('[data-clevel]'); if (lvb){ SEL.clear(); C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
