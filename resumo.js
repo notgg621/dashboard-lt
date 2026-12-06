@@ -158,14 +158,27 @@
         <div>${ic('tag')}<span>Vendas</span><b>${fN(h.vendas)}</b></div><div>${ic('user')}<span>Leads</span><b>${fN(h.leads)}</b></div></div>`;
   };
 
+  const renderFunnel = (el, D, title, st, foot) => {
+    const T = D.T;
+    if (!T){ el.innerHTML = head(title, 'Carregando…'); return; }
+    const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
+    el.innerHTML = head(title, D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
+      return `<div class="fn-r"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
+      <div class="w-foot">${foot}</div>`;
+  };
   W.funil = (el, D) => {
     const T = D.T, A = D.A;
-    if (!T){ el.innerHTML = head('Funil', 'Carregando…'); return; }
-    const st = [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ...(T.lpv > 0 ? [['Vis. de Página', T.lpv, 'eye']] : []), ['Conversas', T.cv, 'chat'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.S ?? T.sn, 'cart']];
-    const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
-    el.innerHTML = head('Funil', D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-      return `<div class="fn-r"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
-      <div class="w-foot"><span>Custo por Conversa <b>${fM(T.cpc)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span></div>`;
+    if (!T) return renderFunnel(el, D, 'Funil X1', []);
+    renderFunnel(el, D, 'Funil X1',
+      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.S ?? T.sn, 'cart']],
+      `<span>Custo por Conversa <b>${fM(T.cpc)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
+  };
+  W.funilDirect = (el, D) => {
+    const T = D.T, A = D.A;
+    if (!T) return renderFunnel(el, D, 'Funil Direct', []);
+    renderFunnel(el, D, 'Funil Direct',
+      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Vis. de Página', T.lpv || 0, 'eye'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.S ?? T.sn, 'cart']],
+      `<span>Custo / IC <b>${fM(T.cpic)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
   };
 
   W.horas = (el, D) => {
@@ -306,7 +319,8 @@
     pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 5], [4, 5], [6, 5]], render:W.pulso, uniq:true},
     horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
     semana:{n:'Vendas por Dia da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
-    funil:{n:'Funil', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
+    funil:{n:'Funil X1', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
+    funilDirect:{n:'Funil Direct (Latam)', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 6], [6, 4]], render:W.funilDirect},
     estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
     paises:{n:'Países (Latam)', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.paises},
     cartao:{n:'Cartão de Anúncios', ic:'coin', g:'Operação', sizes:[[3, 4], [6, 3], [3, 5]], render:W.cartao, uniq:true},
