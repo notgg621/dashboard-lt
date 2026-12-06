@@ -916,11 +916,23 @@ function shell(){
   const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); VIEW && renderTable(); });
   ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
   $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); quickPeriod(); });
-  $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; C.account = b.dataset.a; saveC(); $c('#crAccChips').querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === C.account)); VIEW && renderTable(); });
+  $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; toggleAcc(b.dataset.a); saveC(); $c('#crAccChips').querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === 'all' ? C.account === 'all' : accChipOn(x.dataset.a))); VIEW && renderTable(); });
   let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
   $c('#crUnBadge').addEventListener('click', () => { const d = $c('#crUnW'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); });
   ['#crConcW', '#crUnW'].forEach(id => { const d = $c(id); if (d) d.open = true; });
 }
+const offerAccIds = () => C.accounts.filter(a => accInOffer(a.id)).map(a => a.id);
+const accOn = id => C.account === 'all' ? true : C.account === 'none' ? false : Array.isArray(C.account) ? C.account.includes(id) : C.account === id;
+const accChipOn = id => C.account !== 'all' && accOn(id);
+const toggleAcc = a => {
+  const ids = offerAccIds();
+  if (a === 'all'){ C.account = C.account === 'all' ? 'none' : 'all'; return; }
+  let sel = (C.account === 'all' || C.account === 'none') ? [] : Array.isArray(C.account) ? [...C.account] : [C.account];
+  const i = sel.indexOf(a);
+  if (i >= 0) sel.splice(i, 1); else sel.push(a);
+  sel = sel.filter(x => ids.includes(x));
+  C.account = !sel.length ? 'none' : sel.length >= ids.length ? 'all' : sel;
+};
 const optHTML = (items, cur, pre) => items.map(([k,l]) => `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(pre && k==='all' ? pre : l)}</option>`).join('');
 const ago = t => { const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : hhmm(new Date(t)); };
 function segHTML(items, cur, attr){ return items.map(([k,l]) => `<button class="${cur===k?'on':''}" data-${attr}="${k}">${esc(l)}</button>`).join(''); }
@@ -935,7 +947,7 @@ function render(){
   $c('#crCs').value = C.custom.start || ''; $c('#crCe').value = C.custom.end || '';
   const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
   $c('#crAccChips').innerHTML = `<button class="chip ${C.account==='all'?'on':''}" data-a="all">Todas as contas</button>` +
-    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
+    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${accChipOn(a.id)?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   $c('#crStaSel').innerHTML = optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status);
   $c('#crAdj').checked = !!C.adjust;
   C.objective = 'all';
@@ -1558,7 +1570,7 @@ function renderAnalise(){
   if (!DATA || !VIEW){ host.innerHTML = `<div class="empty">Carregando…</div>`; return; }
   const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
   const accs = `<button class="chip ${C.account==='all'?'on':''}" data-a="all">Todas as contas</button>` +
-    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${C.account===a.id?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
+    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${accChipOn(a.id)?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   const allCre = levelRows('cre');
   const curCls = C.creCls || 'all', curSort = C.creSort || {k:'lu', dir:-1};
   let L = curCls !== 'all' ? allCre.filter(r => r.cls?.[0] === curCls) : [...allCre];
@@ -1617,7 +1629,7 @@ function decide(o){
 let _lvCache = { key:'', out:null };
 function levelRows(forceLv){
   const {fs, fv} = VIEW, lv = forceLv || C.level || 'camp';
-  const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length, LVV, Object.keys(SALES).length, VIEW?.list?.length].join('|');
+  const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, Array.isArray(C.account) ? C.account.join(',') : C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length, LVV, Object.keys(SALES).length, VIEW?.list?.length].join('|');
   if (_lvCache.key === mKey && _lvCache.out) return _lvCache.out.slice();
   let out;
   if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
@@ -1625,7 +1637,7 @@ function levelRows(forceLv){
   else {
     const g = {};
     for (const c of VIEW.list) for (const a of Object.values(c.ads)){
-      if (C.account !== 'all' && a.acc !== C.account) continue;
+      if (!accOn(a.acc)) continue;
       const A = ADS[a.ad], key = lvKey(lv, a.ad, a.acc, a.camp, a.set);
       const o = g[key] ||= {key, kind:lv, name:lvName(lv, A, a.n, a.camp, a.set), sub:lvSub(lv, A, a.camp), thumb:A?.th||'', t:zero(), accs:new Set(), act:false, ids:[]};
       if (C.product){
@@ -1641,7 +1653,7 @@ function levelRows(forceLv){
     }
     for (const id in ADS){
       const A = ADS[id]; if (!A || A.miss || !A.a || !accInOffer(A.a)) continue;
-      if (C.account !== 'all' && A.a !== C.account) continue;
+      if (!accOn(A.a)) continue;
       const key = lvKey(lv, id, A.a, A.c, A.sn2), on = lvOn(lv, A);
       if (!on && !tagsOf(lv, key).length) continue;
       if (!g[key]) g[key] = {key, kind:lv, name:lvName(lv, A, A.n, A.c, A.sn2), sub:lvSub(lv, A, A.c), thumb:A.th||'', t:zero(), accs:new Set([accLabel(A.a)]), act:on, ids:[id], idle:true};
@@ -2230,7 +2242,8 @@ function readCfg(){
     return {id, label:g('label') || id.toUpperCase(), bm:g('bm'), act:g('act'), offer:of, ...(oo ? {offerId:oo.id} : {})};
   });
   for (const id in SEC.tokens) if (!C.accounts.some(a=>a.id===id)) delete SEC.tokens[id];
-  if (!C.accounts.some(a=>a.id===C.account)) C.account = 'all';
+  if (Array.isArray(C.account)){ C.account = C.account.filter(id => C.accounts.some(a => a.id === id)); if (!C.account.length) C.account = 'all'; }
+  else if (!['all','none'].includes(C.account) && !C.accounts.some(a=>a.id===C.account)) C.account = 'all';
   C.leona.proxy = $c('#cfgProxy').value.trim();
   const lt = $c('#cfgLeona').value.trim(); if (lt) SEC.leona = lt;
   const pk = $c('#cfgPKey').value.trim(); if (pk) SEC.panelKey = pk;
@@ -2286,7 +2299,7 @@ function wire(){
   if (va){
     let aqt;
     va.addEventListener('click', e => {
-      const a = e.target.closest('[data-a]'); if (a){ C.account = a.dataset.a; saveC(); return render(); }
+      const a = e.target.closest('[data-a]'); if (a){ toggleAcc(a.dataset.a); saveC(); return renderAnalise(); }
       const cl = e.target.closest('[data-crecls]'); if (cl){ C.creCls = cl.dataset.crecls; saveC(); return renderAnalise(); }
       if (e.target.closest('#crCreDir')){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderAnalise(); }
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
