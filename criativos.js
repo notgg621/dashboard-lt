@@ -30,16 +30,13 @@ const SALES_SOURCES = { leona: true, cakto: null };
 
 const DEF = () => ({
   apiVersion: 'v26.0',
-  accounts: [
-    {id:'c2', label:'C2', bm:'BM Secundária', act:'1995157254477940', offer:'X1 CRO'},
-    {id:'c3', label:'C3', bm:'BM 3', act:'1441961457798893', offer:'X1 CRO'},
-    {id:'c4', label:'C4', bm:'BM 3', act:'2333141714146471', offer:'DIRECT CRO LATAM'},
-  ],
+  accounts: [],
   fx: {rate: null, auto: true, iof: 0, fetchedAt: 0, src: '', daily: {}},
-  period: '7', custom: {start:'', end:''}, account: 'all', objective: 'all', status: 'all',
+  period: 'today', custom: {start:'', end:''}, account: 'all', objective: 'all', status: 'all',
   sort: {k:'lu', dir:-1}, adjust: false,
   leona: {proxy: ''},
-  offer: {panelName: 'X1 CRO', source: 'leona', campInclude: '', campExclude: ''},
+  checkout: {type: 'leona', url: ''},
+  offer: {panelName: 'Oferta 1', source: 'leona', campInclude: '', campExclude: ''},
   excludedProducts: [],
   rules: {cortarGasto:15, cortarRoi:0.7, escalarRoi:1.5, escalarVendas:2, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1},
   limits: {hook:[30,20], hold:[10,5], ctr:[1.5,0.8], c2s:[15,8], roi:[1.5,1], cpc:[3,6], cpv:[20,30]},
@@ -58,16 +55,6 @@ function merge(d, v){
 }
 let C = merge(DEF(), jget(CK) || {});
 C.rules.cortarRoi ??= 0.7;
-/* migração única: IDs reais das contas (C2 Dolar new / C3 / C4 NOVA) e BM correta */
-(() => {
-  const real = {c2:['1995157254477940','BM Secundária'], c3:['1441961457798893','BM 3'], c4:['2333141714146471','BM 3']};
-  let ch = false;
-  for (const a of C.accounts || []) { const r = real[a.id]; if (!r) continue;
-    if (!String(a.act||'').trim()) { a.act = r[0]; ch = true; }
-    if (C._migBm !== 1) { a.bm = r[1]; ch = true; } }
-  if (C._migBm !== 1) { C._migBm = 1; ch = true; }
-  if (ch) try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {}
-})();
 if (C._mig4 !== 1){ C.cols = null; C.level = 'camp'; C._mig4 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
@@ -964,11 +951,48 @@ function render(){
   renderKpis(); renderConc(); renderTable(); renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
 }
+const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
 function renderAlert(){
   const el = $c('#crAlert'); if (!el) return;
-  const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
-  const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
-  el.innerHTML = e + w; el.className = 'cr-alert' + (e||w ? ' on' : '') + (e ? ' err' : '');
+  if (isUnconfigured()){
+    el.innerHTML = `<div class="onb-bar"><span><b>Painel pronto para configurar:</b> conecte suas contas do Meta Ads e sua fonte de vendas (Leona, Hotmart, Cakto ou outro checkout) para ver seus resultados.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Configurar contas</button><button class="t" type="button" data-onb="guide">Primeiros passos & Prompt Claude</button></div></div>`;
+    el.className = 'cr-alert on';
+  } else {
+    const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
+    const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
+    el.innerHTML = e + w; el.className = 'cr-alert' + (e||w ? ' on' : '') + (e ? ' err' : '');
+  }
+  const rz = document.getElementById('sec-resumo');
+  if (rz){
+    let nb = document.getElementById('onbNotice');
+    if (isUnconfigured()){
+      if (!nb){ nb = document.createElement('div'); nb.id = 'onbNotice'; nb.className = 'onb-bar onb-rz'; rz.querySelector('.rz-hero')?.after(nb); }
+      nb.innerHTML = `<span><b>Sem contas conectadas ainda.</b> Conecte o <b>Meta Ads</b> e a <b>Leona</b> (ou Hotmart, Cakto e outro checkout) para começar a acompanhar seus números.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Conectar contas</button><button class="t" type="button" data-onb="guide">Ajuda com Claude</button></div>`;
+    } else if (nb) nb.remove();
+  }
+}
+function openOnboarding(){
+  let ov = document.getElementById('onbOv');
+  if (!ov){
+    const promptTxt = `Olá Claude! Acabei de abrir esta dashboard de tráfego e vendas (Meta Ads + Leona / Hotmart / Cakto / Checkout) e preciso conectar minhas contas.\nMe ajude passo a passo a:\n1. Pegar o ID da minha conta de anúncios e gerar um token da Meta Ads (ads_read e, se eu quiser pausar/editar orçamento, ads_management).\n2. Conectar minha fonte de vendas: Leona (Token MCP estático em Configurações → Credenciais MCP) OU meu checkout (Hotmart, Cakto ou outro checkout via API/Webhook ou importação CSV/JSON).\n3. Configurar oferta, cotação USD→BRL e testar tudo em Configurações até os dados aparecerem.`;
+    ov = document.createElement('div'); ov.id = 'onbOv'; ov.className = 'ov';
+    ov.innerHTML = `<div class="modal onb-box" role="dialog" aria-modal="true" aria-label="Primeiros passos">
+      <div class="cd-head"><div><h3>Bem-vindo à Dashboard</h3><small>Tudo zerado e isolado no seu navegador — conecte suas próprias contas</small></div><button class="cd-x" type="button" data-onbx aria-label="Fechar">×</button></div>
+      <div class="onb-steps">
+        <div class="onb-st"><b>1. Conecte o Meta Ads</b><span>Em <b>Configurações → Contas Meta</b>, adicione o ID da sua conta de anúncios e seu token <code>ads_read</code>.</span></div>
+        <div class="onb-st"><b>2. Conecte suas Vendas / Checkout</b><span>Em <b>Configurações → Leona</b>, conecte seu token MCP da <b>Leona</b> ou selecione <b>Hotmart</b>, <b>Cakto</b> ou outro checkout (e importe CSV/JSON se preferir).</span></div>
+        <div class="onb-st"><b>3. Precisa de ajuda? Peça ao Claude</b><span>Mande o prompt abaixo para o Claude — ele te guia em todo o passo a passo para deixar suas conexões 100% prontas.</span></div>
+      </div>
+      <div class="onb-pr"><pre id="onbPrompt">${esc(promptTxt)}</pre><button class="t" type="button" id="onbCopy">Copiar prompt para o Claude</button></div>
+      <div class="onb-ft"><button class="btn ghost" type="button" data-onbx>Fechar</button><button class="btn" type="button" data-onb="cfg">Ir para Configurações</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => {
+      if (e.target === ov || e.target.closest('[data-onbx]')){ try { localStorage.setItem('painel-onb-seen-v1', '1'); } catch(_){} ov.classList.remove('on'); return; }
+      if (e.target.closest('#onbCopy')){ navigator.clipboard?.writeText(promptTxt).then(() => { const b = ov.querySelector('#onbCopy'); b.textContent = '✓ Prompt copiado!'; setTimeout(() => b.textContent = 'Copiar prompt para o Claude', 2000); }).catch(() => toast('Copie o texto acima')); }
+    });
+  }
+  ov.classList.add('on');
 }
 function renderKpis(){
   const L = VIEW.list, T = L.reduce((t,c)=>addT(t, {...c.m, sp:c.m.sp, sv:c.m.sv}), zero());
@@ -2124,7 +2148,7 @@ function openCfg(keep){
   </div>`;
   const cfgHost = $c('#vConfig') || $c('#crCfgBox');
   cfgHost.innerHTML = `
-    <div class="m-head"><div><h3>Configurações</h3><small class="cfg-sub">Contas, integrações, regras e limites do painel</small></div></div>
+    <div class="m-head"><div><h3>Configurações</h3><small class="cfg-sub">Contas, integrações, regras e limites do painel</small></div><button class="t" type="button" id="cfgOnbBtn">Guia & Prompt Claude</button></div>
     <div class="cfg">
       <h4>Contas Meta</h4>
       <div class="note">Somente leitura (GET). Os tokens ficam salvos apenas neste navegador e não vão para o código ou backup.</div>
@@ -2132,7 +2156,21 @@ function openCfg(keep){
       <button class="t cfg-add" type="button" id="cfgAddAcc">+ Adicionar conta Meta</button>
 
       <h4>Leona</h4>
-      <div class="note">Integração via servidor MCP da Leona (leitura de vendas e conversão).</div>
+      <div class="note">Integração via servidor MCP da Leona ou conexão com seu checkout (Hotmart, Cakto ou outro).</div>
+      <div class="cfg-card">
+        <div class="cfg-ch">Fonte de Vendas & Checkout</div>
+        <div class="grid">
+          <div class="f"><label for="cfgChkType">Plataforma / Checkout</label><select id="cfgChkType">
+            <option value="leona" ${(C.checkout?.type||'leona')==='leona'?'selected':''}>Leona (MCP / WhatsApp)</option>
+            <option value="hotmart" ${C.checkout?.type==='hotmart'?'selected':''}>Hotmart</option>
+            <option value="cakto" ${C.checkout?.type==='cakto'?'selected':''}>Cakto</option>
+            <option value="outro" ${C.checkout?.type==='outro'?'selected':''}>Outro checkout (API / CSV / JSON)</option>
+          </select></div>
+          <div class="f"><label for="cfgChkUrl">Endpoint / Webhook do checkout (opcional)</label><input id="cfgChkUrl" value="${esc(C.checkout?.url||'')}" placeholder="https://..."></div>
+          <div class="f" style="grid-column:span 2"><label for="cfgChkTok">Token / API Key do checkout (Hotmart, Cakto ou outro)</label><div class="tokw"><input id="cfgChkTok" type="password" autocomplete="off" placeholder="${SEC.checkoutToken ? 'salvo ••••' + esc(SEC.checkoutToken.slice(-4)) : 'cole seu token de API / Hotmart / Cakto'}"><button class="t paste" type="button" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
+        </div>
+        <div class="cfg-hint">Para <b>Hotmart</b>, <b>Cakto</b> ou outro checkout, você pode colar seu token aqui, importar exportações CSV/JSON abaixo ou pedir ao <b>Claude</b> (no botão <i>Guia & Prompt Claude</i>) para conectar o endpoint automático.</div>
+      </div>
       <div class="cfg-card">
         <div class="cfg-ch">Credenciais & Proxy</div>
         <div class="grid">
@@ -2269,6 +2307,8 @@ function readCfg(){
   else if (!['all','none'].includes(C.account) && !C.accounts.some(a=>a.id===C.account)) C.account = 'all';
   C.leona.proxy = $c('#cfgProxy').value.trim();
   const lt = $c('#cfgLeona').value.trim(); if (lt) SEC.leona = lt;
+  C.checkout = { type: $c('#cfgChkType')?.value || 'leona', url: $c('#cfgChkUrl')?.value.trim() || '' };
+  const ct = $c('#cfgChkTok')?.value.trim(); if (ct) SEC.checkoutToken = ct;
   const pk = $c('#cfgPKey').value.trim(); if (pk) SEC.panelKey = pk;
   const rate = num($c('#cfgRate').value), auto = $c('#cfgAuto').checked;
   if (!isNaN(rate) && rate>0 && rate !== C.fx.rate){ C.fx.rate = rate; C.fx.auto = auto && false; } else C.fx.auto = auto;
@@ -2892,9 +2932,13 @@ wireModals();
 /* página única: carrega só do cache salvo; só busca na Meta/Leona ao clicar em Atualizar */
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
   try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
-  shell(); loadCached(); })();
+  shell(); loadCached();
+  try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}
+})();
 document.addEventListener('click', e => {
   const t = e.target;
+  const onb = t.closest('[data-onb]'); if (onb){ document.getElementById('onbOv')?.classList.remove('on'); if (onb.dataset.onb === 'cfg') openCfg(); else openOnboarding(); return; }
+  if (t.closest('#cfgOnbBtn')) return openOnboarding();
   if (t.closest('#crColsBtn')){ e.stopPropagation(); return openCols(); }
   if (t.closest('[data-coldef]')){ e.stopPropagation(); C.preset = 'cus'; C.cols = [...DEF_COLS]; saveC(); openCols(true); return VIEW && renderTable(); }
   const mv = t.closest('[data-colmv]'); if (mv){ e.stopPropagation(); const [k, d] = mv.dataset.colmv.split('|'); const a = visCols().map(c=>c.k), i = a.indexOf(k), j = i + (+d);

@@ -12,8 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1796252500">
-<link rel="stylesheet" href="mtm.css?v=1796252500">
+<link rel="stylesheet" href="criativos.css?v=1796253000">
+<link rel="stylesheet" href="mtm.css?v=1796253000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -521,12 +521,7 @@ const IC_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 
 /* ---------- estado ---------- */
 function seed(){
-  const a = {id:uid(),name:'X1 CRO',color:'#e4e4e7'}, b = {id:uid(),name:'DIRECT CRO LATAM',color:'#34d399'};
-  const inv=[93.60,99.91,86.36,89.72,118.71,86.64,181.56,453.11,830.22,613.93,934.47,465.00,472.52,624.31,424.89,360.24,165.70,1110.72,538.87,864.60];
-  const fat=[63.37,50.00,223.99,125.00,298.90,203.90,380.00,844.00,2338.74,1262.00,1800.00,1026.00,711.00,699.00,464.90,537.80,449.00,1775.40,1074.80,1594.00];
-  const entries = inv.map((v,i)=>({id:uid(),offerId:a.id,date:`2026-11-${pad(i+1)}`,inv:v,fat:fat[i]}));
-  entries.push({id:uid(),offerId:b.id,date:'2026-11-19',inv:97.83,fat:243.08});
-  return {offers:[a,b],entries,ui:{offer:'all',period:'7'}};
+  return {offers:[{id:uid(),name:'Oferta 1',color:'#e4e4e7'}],entries:[],ui:{offer:'all',period:'today'}};
 }
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -534,31 +529,6 @@ let S = load() || seed(); if (S.ui && S.ui.period==='month') S.ui.period='30'; s
 let editingId = null, offerEditId = null, pickColor = COLORS[0];
 /* outra aba salvou os lançamentos: recarrega aqui para não sobrescrever com dados velhos */
 addEventListener('storage', ev => { if (ev.key !== KEY || !ev.newValue) return; try { const n = JSON.parse(ev.newValue); if (n && Array.isArray(n.entries)){ S = {...n, ui:S.ui}; render(); } } catch(_){} });
-
-/* ---------- atualização única: planilha X1 CRO (29/11/2026) ----------
-   Roda uma vez só (flag no localStorage). Só toca na oferta "X1 CRO":
-   substitui Investido/Faturamento das datas existentes, cria as que faltam,
-   remove duplicatas da mesma data. Cópia do estado anterior fica em
-   localStorage['painel-lt-v1-backup-2026-11-29']. */
-(function patchX1Planilha(){
-  const FLAG = 'painel-patch-x1-2026-11-29';
-  try { if (localStorage.getItem(FLAG)) return; } catch(e){ return; }
-  const o = S.offers.find(f=>f.name.trim().toUpperCase()==='X1 CRO'); if (!o) return;
-  try { localStorage.setItem(KEY+'-backup-2026-11-29', JSON.stringify(S)); } catch(e){}
-  const rows = `01|93,60|63,37 02|99,91|50,00 03|86,36|223,99 04|89,72|125,00 05|118,71|298,90 06|86,64|203,90
-    07|181,56|380,00 08|453,11|844,00 09|830,22|2338,74 10|613,93|1262,00 11|934,47|1800,00 12|465,00|1026,00
-    13|472,52|711,00 14|624,31|699,00 15|424,89|464,90 16|360,24|537,80 17|165,70|449,00 18|1110,72|1775,40
-    19|538,87|1074,80 20|864,60|1614,60 21|1391,12|1644,90 22|289,69|850,80 23|451,59|724,70 24|86,04|295,00
-    25|325,02|514,00 26|447,81|834,00 27|781,32|589,90 28|164,86|200,00 29|46,68|205,00`.trim().split(/\s+/);
-  rows.forEach(r=>{
-    const [d,i,f] = r.split('|'), date = `2026-11-${d}`;
-    const same = S.entries.filter(e=>e.offerId===o.id && e.date===date);
-    if (same.length>1) S.entries = S.entries.filter(e=>!same.slice(1).includes(e));
-    upsert(o.id, date, num(i), num(f));
-  });
-  save();
-  try { localStorage.setItem(FLAG, new Date().toISOString()); } catch(e){}
-})();
 
 /* ---------- cálculo ---------- */
 function range(p){
@@ -1349,17 +1319,17 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="sync.js?v=1796252500"></script>
-<script src="criativos.js?v=1796252500"></script>
-<script src="cartao.js?v=1796252500"></script>
-<script src="resumo.js?v=1796252500"></script>
-<script src="wg.js?v=1796252500"></script>
-<script src="mtmfx.js?v=1796252500"></script>
-<script src="notif.js?v=1796252500"></script>
-<script src="hero.js?v=1796252500"></script>
-<script src="bg.js?v=1796252500"></script>
-<script src="numflow.js?v=1796252500"></script>
-<script src="qa/audit.js?v=1796252500" defer></script>
+<script src="sync.js?v=1796253000"></script>
+<script src="criativos.js?v=1796253000"></script>
+<script src="cartao.js?v=1796253000"></script>
+<script src="resumo.js?v=1796253000"></script>
+<script src="wg.js?v=1796253000"></script>
+<script src="mtmfx.js?v=1796253000"></script>
+<script src="notif.js?v=1796253000"></script>
+<script src="hero.js?v=1796253000"></script>
+<script src="bg.js?v=1796253000"></script>
+<script src="numflow.js?v=1796253000"></script>
+<script src="qa/audit.js?v=1796253000" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
 </html>
