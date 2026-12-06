@@ -47,12 +47,13 @@
     try {
       const sinceYmd = ymd(S.at || Date.now()), todayYmd = ymd(Date.now());
       const res = await Promise.all(A.map(async a => {
-        const [spendToday, spendSinceDay, spend7d] = await Promise.all([
+        const [spendToday, spendSinceDay, spend7d, b] = await Promise.all([
           insSpend(a, {date_preset:'today'}).catch(() => 0),
           S.at ? insSpend(a, {time_range:JSON.stringify({since:sinceYmd, until:todayYmd})}).catch(() => 0) : Promise.resolve(0),
-          insSpend(a, {date_preset:'last_7d'}).catch(() => 0)
+          insSpend(a, {date_preset:'last_7d'}).catch(() => 0),
+          fetch(G(a.act, {fields:'balance'}, a.token)).then(r => r.json()).catch(() => ({}))
         ]);
-        return {spendToday, spendSinceDay, spend7d};
+        return {spendToday, spendSinceDay, spend7d, pend:(+b.balance || 0) / 100};
       }));
       S.cache = {
         at: Date.now(),
@@ -60,6 +61,7 @@
         spendToday: res.reduce((s, r) => s + r.spendToday, 0),
         spendSinceDay: res.reduce((s, r) => s + r.spendSinceDay, 0),
         spend7d: res.reduce((s, r) => s + r.spend7d, 0),
+        pend: res.reduce((s, r) => s + r.pend, 0),
         err: ''
       };
     } catch(e){ S.cache = {...(S.cache || {}), at:Date.now(), err:e.message}; }
@@ -84,7 +86,7 @@
     const baseTotal = S.saldo != null ? Math.max(1, S.saldo + rec) : 1;
     const pct = livre != null ? Math.max(0, Math.min(100, (livre / baseTotal) * 100)) : 0;
     const baixo = livre != null && (livre < (S.alertaUsd || 0) || (duracao != null && duracao < (S.alertaDias || 0)));
-    return {saldo:livre, livre, gastoDesdeAjuste, rec, gastoHoje, ritmo, ritmoHoje, duracao, acabaEm, pct, baixo, fx:fx(), at:S.at || 0, err:c.err || '', configurado:S.saldo != null};
+    return {saldo:livre, livre, pend:c.pend || 0, gastoDesdeAjuste, rec, gastoHoje, ritmo, ritmoHoje, duracao, acabaEm, pct, baixo, fx:fx(), at:S.at || 0, err:c.err || '', configurado:S.saldo != null};
   }
 
   function alertIfLow(){
@@ -140,9 +142,9 @@
         <div><h3>Cartão de Anúncios</h3><small>${s.err ? esc(s.err) : (s.configurado ? 'Baseado somente no gasto · ritmo de hoje' : 'Informe o saldo atual após a recarga')}</small></div>
         <button class="cd-x" type="button" aria-label="Fechar">×</button>
       </div>
-      <div class="cd-scope" style="display:flex;gap:6px;margin:-4px 0 12px">
-        <button class="btn ${sc === 'all' ? '' : 'ghost'}" type="button" data-scope="all" style="flex:1;padding:6px 10px;font-size:12px">Todas as contas</button>
-        <button class="btn ${sc === 'offer' ? '' : 'ghost'}" type="button" data-scope="offer" ${off ? '' : 'disabled title="Selecione uma oferta no topo"'} style="flex:1;padding:6px 10px;font-size:12px">${off ? esc(off.name) : 'Conta da oferta'}</button>
+      <div class="cd-scope" style="display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin:2px 0 12px">
+        <button type="button" data-scope="all" style="flex:1;padding:6px 10px;font-size:12px;font-weight:500;border-radius:7px;border:0;cursor:pointer;transition:.15s;background:${sc === 'all' ? 'rgba(255,255,255,.12)' : 'transparent'};color:${sc === 'all' ? '#fff' : 'var(--sec)'}">Todas as contas</button>
+        <button type="button" data-scope="offer" ${off ? '' : 'disabled title="Selecione uma oferta no topo"'} style="flex:1;padding:6px 10px;font-size:12px;font-weight:500;border-radius:7px;border:0;cursor:${off ? 'pointer' : 'not-allowed'};opacity:${off ? '1' : '.45'};transition:.15s;background:${sc === 'offer' ? 'rgba(255,255,255,.12)' : 'transparent'};color:${sc === 'offer' ? '#fff' : 'var(--sec)'}">${off ? esc(off.name) : 'Conta da oferta'}</button>
       </div>
       ${!s.configurado ? `<p class="cd-hint">Sempre que recarregar o cartão, informe o saldo total em dólares (ex.: <b>80</b>). O painel desconta somente o gasto das contas a partir desse momento.</p>` : `
         <div class="cd-hero ${s.baixo ? 'neg' : ''}">
@@ -160,6 +162,7 @@
         </div>
         <div class="cd-rows">
           <div class="cd-r"><span>Gasto desde o ajuste</span><b>${us(s.gastoDesdeAjuste)}</b></div>
+          <div class="cd-r" title="Valor em aberto na Meta (informativo — não desconta do saldo acima)"><span>A cobrar na Meta (pendente)</span><b>${us(s.pend)}</b></div>
           ${s.rec ? `<div class="cd-r"><span>Recargas somadas</span><b>+${us(s.rec)}</b></div>` : ''}
         </div>`}
       <div class="cd-acts">
