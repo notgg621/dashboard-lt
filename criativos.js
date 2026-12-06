@@ -1669,6 +1669,10 @@ function fitTable(){
   const lgH = lg ? lg.offsetHeight + (parseFloat(getComputedStyle(lg).marginTop) || 0) : 0;
   const top = (r.top + scrollY) / k, avail = innerHeight / k - top - dock - pg - lgH;
   tw.style.setProperty('max-height', Math.max(320, Math.floor(avail)) + 'px', 'important');
+  /* 2ª passada: mede onde a caixa terminou de verdade e corrige a diferença */
+  const box = tw.closest('.ut-box') || tw, end = (lg && lg.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom ? lg : box).getBoundingClientRect().bottom;
+  const target = innerHeight - (dock + pg) * k, diff = (target - end) / k;
+  if (Math.abs(diff) > 1 && tw.scrollHeight > tw.clientHeight + 2) tw.style.setProperty('max-height', Math.max(320, Math.floor(avail + diff)) + 'px', 'important');
 }
 addEventListener('resize', () => { clearTimeout(fitTable._t); fitTable._t = setTimeout(fitTable, 150); });
 new MutationObserver(() => requestAnimationFrame(fitTable)).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
