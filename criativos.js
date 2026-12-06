@@ -204,7 +204,8 @@ function linkOffers(){
 }
 const sameOffer = (a, b) => String(a||'').trim().toUpperCase() === String(b||'').trim().toUpperCase();
 /* conta pertence à oferta do painel? (campo vazio = todas as ofertas) */
-const accInOffer = id => { const a = accById(id); const o = accOffer(a); return !o || sameOffer(o, C.offer.panelName); };
+const activeOffer = () => (!S.ui?.offer || S.ui.offer === 'all') ? null : S.offers.find(o => o.id === S.ui.offer) || null;
+const accInOffer = id => { const a = accById(id), off = activeOffer(); if (!off) return true; const o = accOffer(a); return (a?.offerId && a.offerId === off.id) || (o ? sameOffer(o, off.name) : sameOffer(off.name, C.offer.panelName)); };
 const accLabel = id => accById(id)?.label || '—';
 const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWith('act_') ? s : 'act_' + s.replace(/\D/g,'')) : ''; };
 
@@ -630,7 +631,8 @@ function attrib(s){
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:s.sid};
   return null;
 }
-const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr));
+const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const at = attrib(s); if (at?.acc) return accInOffer(at.acc); return panelOffer()?.id === off.id; };
+const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && saleInActiveOffer(s));
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
 function compute(){
@@ -2613,7 +2615,7 @@ function backfillLeads(start){
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
 const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
-function leadsIn(a, b){ return Object.values(NL.by).filter(l => l.d >= a && l.d <= b); }
+function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const acc = l.s && ADS[l.s]?.a; return acc ? accInOffer(acc) : panelOffer()?.id === off.id; }); }
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
 function isPartial(e){
@@ -2747,6 +2749,7 @@ window.CR = {
     if (C.backupTokens) b.secrets = SEC;
     return b;
   },
+  onOfferChange(){ if (DATA){ VIEW = compute(); render(); } },
   onScreen(id){
     if (id === 'sec-criativos' && VIEW) renderTable();
     if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
