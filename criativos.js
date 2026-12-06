@@ -2749,7 +2749,7 @@ window.CR = {
     if (C.backupTokens) b.secrets = SEC;
     return b;
   },
-  onOfferChange(){ if (DATA){ VIEW = compute(); render(); } },
+  onOfferChange(){ if (DATA){ VIEW = compute(); render(); } try { window.renderMain?.(); } catch(_) {} },
   onScreen(id){
     if (id === 'sec-criativos' && VIEW) renderTable();
     if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
