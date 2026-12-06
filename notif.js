@@ -21,7 +21,20 @@
     up:'<svg viewBox="0 0 24 24"><path d="M4 16l6-6 4 4 6-7M14 7h6v6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     warn:'<svg viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     err:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    click:'<svg viewBox="0 0 24 24"><path d="M4 4l7.07 17 2.51-7.39L21 11.07z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    spend:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v10M14.5 9.5c-.5-.9-1.4-1.3-2.5-1.3-1.4 0-2.5.7-2.5 1.8 0 2.5 5 1.3 5 3.8 0 1.1-1.1 1.8-2.6 1.8-1.2 0-2.1-.4-2.6-1.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    lead:'<svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19 8v6M16 11h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    ic:'<svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><line x1="3" y1="6" x2="21" y2="6" stroke="currentColor" stroke-width="2"/><path d="M16 10a4 4 0 0 1-8 0" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   };
+  (() => {
+    const s = document.createElement('style');
+    s.textContent = `.nt-ic.k-click{background:rgba(59,130,246,.18)!important;color:#60a5fa!important;border:1px solid rgba(59,130,246,.35)!important}
+      .nt-ic.k-spend{background:#09090b!important;color:#ffffff!important;border:1px solid rgba(255,255,255,.22)!important}
+      .nt-ic.k-lead{background:rgba(168,85,247,.18)!important;color:#c084fc!important;border:1px solid rgba(168,85,247,.35)!important}
+      .nt-ic.k-ic{background:rgba(245,158,11,.18)!important;color:#fbbf24!important;border:1px solid rgba(245,158,11,.35)!important}
+      .nt.nt-min{align-items:center}.nt.nt-min .nt-tx{justify-content:center}`;
+    document.head.appendChild(s);
+  })();
   const IC_SLIDERS = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>';
   const IC_TRASH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
   const IC_PLAY = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M7 5.5v13l11-6.5z"/></svg>';
@@ -39,9 +52,10 @@
   const card = (n, banner) => {
     const hasDet = !banner && Array.isArray(n.details) && n.details.length > 0;
     const detHTML = hasDet ? `<div class="nt-det">${n.details.map(d => `<div class="nt-dr"><span class="nt-dl">${esc(d.label)}</span><span class="nt-dv">${esc(d.from)} → <b>${esc(d.to)}</b></span><em class="nt-dd ${d.good?'pos':'neg'}">${esc(d.delta)}</em></div>`).join('')}</div>` : '';
-    return `<div class="nt ${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''}" data-nid="${n.id}">
+    const hasBody = !!(n.body || n.sub);
+    return `<div class="nt ${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''} ${hasBody ? '' : 'nt-min'}" data-nid="${n.id}">
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
-    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div><p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>${detHTML}</div>
+    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div>${hasBody ? `<p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>` : ''}${detHTML}</div>
     ${banner ? '<button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>`;
   };
 
@@ -321,7 +335,7 @@
     el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 6000); });
   }
   let lastPushKey = '', lastPushAt = 0;
-  function push(n, {silent = false, test = false} = {}){
+  function push(n, {silent = false, quiet = false, test = false} = {}){
     const pk = `${n.k}|${n.title}|${n.body}`;
     if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
     lastPushKey = pk; lastPushAt = Date.now();
@@ -329,7 +343,7 @@
     if (!test){ st.list.unshift(n); save(); syncBell(); }
     if (panel.classList.contains('on')) renderPanel();
     if (silent) return;
-    banner(n); (n.k === 'sale' ? chaChing : ding)();
+    banner(n); if (!quiet) (n.k === 'sale' ? chaChing : ding)();
     if (st.native && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
       try { new Notification(n.title, {body:n.plain || n.body.replace(/<[^>]+>/g, ''), tag:n.id, silent:!st.sound}); } catch(_){}
     }

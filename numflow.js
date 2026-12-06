@@ -175,49 +175,17 @@
     snap.clear();
     if (details.length && window.NT?.push){
       const find = (re, minD = 0) => details.find(x => re.test(x.label) && x.d >= minD);
-      const pushSmart = (title, k, subs, fallback) => {
-        const sub = subs.filter(Boolean).slice(0, 3);
-        const preview = sub.length ? sub.map(x => `${x.label} ${x.delta}`).join(' · ') : fallback;
-        window.NT.push({ k, title, body: preview, plain: preview, details: sub.length ? sub : [] }, {silent: true});
-      };
-      let sent = 0;
+      const notify = (k, title) => window.NT.push({ k, title, body: '', plain: title }, { quiet: true });
       const vendas = find(/^vendas$/i, 1);
-      if (vendas){
-        const fat = details.find(x => /^faturamento/i.test(x.label));
-        const luc = details.find(x => /^lucro/i.test(x.label));
-        const roi = details.find(x => /^roi$/i.test(x.label));
-        pushSmart(vendas.d === 1 ? 'Nova venda (+1)' : `Vendas ${vendas.delta}`, 'ok', [fat, luc, roi], `${vendas.from} → ${vendas.to}`);
-        sent++;
-      }
+      if (vendas) notify('ok', `Vendas ${vendas.delta}`);
       const conv = find(/^(conversas|leads)$/i, 1);
-      if (conv){
-        const cpl = details.find(x => /custo.*conversa|cpl/i.test(x.label));
-        const tx = details.find(x => /conv/i.test(x.label) && x !== conv);
-        pushSmart(`${conv.label} ${conv.delta}`, 'up', [cpl, tx], `${conv.from} → ${conv.to}`);
-        sent++;
-      }
+      if (conv) notify('lead', `${conv.label} ${conv.delta}`);
       const ic = find(/initiate checkout|^ic$/i, 1);
-      if (ic){
-        const cpic = details.find(x => /custo.*ic/i.test(x.label));
-        pushSmart(`Initiate Checkout ${ic.delta}`, 'up', [cpic], `${ic.from} → ${ic.to}`);
-        sent++;
-      }
+      if (ic) notify('ic', `Checkouts ${ic.delta}`);
       const cli = find(/^cliques/i, 1);
-      if (cli){
-        const ctr = details.find(x => /^ctr/i.test(x.label));
-        const cpc = details.find(x => /^cpc/i.test(x.label));
-        const imp = details.find(x => /^impress/i.test(x.label) && x.d > 0);
-        pushSmart(`${cli.d === 1 ? '1 novo clique' : `Cliques ${cli.delta}`}`, 'up', [ctr, cpc, imp], `${cli.from} → ${cli.to}`);
-        sent++;
-      }
-      if (!sent){
-        const imp = find(/^impress/i, 50);
-        if (imp){
-          const cpm = details.find(x => /^cpm$/i.test(x.label));
-          const hook = details.find(x => /^hook/i.test(x.label));
-          pushSmart(`Impressões ${imp.delta}`, 'info', [cpm, hook], `${imp.from} → ${imp.to}`);
-        }
-      }
+      if (cli) notify('click', `Cliques ${cli.delta}`);
+      const sp = find(/^(gasto|investido)/i, 0.01);
+      if (sp) notify('spend', `Investido ${sp.delta}`);
     }
   }
 
