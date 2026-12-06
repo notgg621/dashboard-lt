@@ -2962,14 +2962,14 @@ document.addEventListener('pointerdown', e => {
   const th = h.closest('th'), key = h.dataset.rsz, x0 = e.clientX, w0 = th.getBoundingClientRect().width;
   h.classList.add('on');
   const move = ev => {
-    const w = Math.max(58, Math.round(w0 + (ev.clientX - x0)));
+    const w = Math.max(48, Math.round(w0 + (ev.clientX - x0)));
     th.style.width = th.style.minWidth = th.style.maxWidth = w + 'px';
     if (key === 'nm') $c('#crTable')?.querySelectorAll('td.nm').forEach(td => { td.style.width = td.style.minWidth = td.style.maxWidth = w + 'px'; });
   };
   const up = ev => {
     removeEventListener('pointermove', move); removeEventListener('pointerup', up);
     h.classList.remove('on');
-    const w = Math.max(58, Math.round(w0 + (ev.clientX - x0)));
+    const w = Math.max(48, Math.round(w0 + (ev.clientX - x0)));
     C.colW ||= {}; C.colW[key] = w; saveC();
     _justResized = true; setTimeout(() => _justResized = false, 120);
   };
