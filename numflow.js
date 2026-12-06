@@ -78,13 +78,38 @@
     setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 1000 + delay);
 
     const nodes = findDigitNodes(el);
+    const dur = 580;
+    const tStart = performance.now() + delay;
+
+    if (nodes.length === 2 && /^,\d+$/.test(nodes[1].nodeValue.trim())){
+      const n0 = nodes[0], n1 = nodes[1], o0 = n0.nodeValue, o1 = n1.nodeValue;
+      const dec = o1.trim().length - 1;
+      const hasSign = /^[\-−+]/.test(o0.trim());
+      const setSplit = v => {
+        const neg = v < -1e-9, abs = Math.abs(v);
+        const [intP, decP] = abs.toFixed(dec).split('.');
+        const intFmt = (+intP).toLocaleString('pt-BR');
+        n0.nodeValue = (neg && hasSign ? '−' : '') + intFmt;
+        n1.nodeValue = ',' + decP;
+      };
+      setSplit(fromVal);
+      const step = now => {
+        if (!el.isConnected || !n0.isConnected || !n1.isConnected) { rafMap.delete(el); return; }
+        if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
+        const p = Math.min(1, (now - tStart) / dur);
+        const e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        if (p < 1) { setSplit(fromVal + (toVal - fromVal) * e); rafMap.set(el, requestAnimationFrame(step)); }
+        else { n0.nodeValue = o0; n1.nodeValue = o1; rafMap.delete(el); }
+      };
+      rafMap.set(el, requestAnimationFrame(step));
+      return;
+    }
+
     if (nodes.length !== 1) return;
     const tn = nodes[0], origTxt = tn.nodeValue;
     const fmt = makeFormatter(origTxt);
     if (!fmt) return;
 
-    const dur = 580;
-    const tStart = performance.now() + delay;
     tn.nodeValue = fmt(fromVal);
 
     const step = now => {
