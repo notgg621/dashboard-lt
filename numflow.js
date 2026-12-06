@@ -167,7 +167,7 @@
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
       const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
-      if (lbl && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
+      if (lbl && !cur.el.classList.contains('dl') && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
         byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, d, good, p:PRIO(lbl) });
       }
     }
@@ -183,17 +183,17 @@
           return o ? { name: o.name, color: o.color || '#a1a1aa' } : null;
         } catch(_){ return null; }
       })();
-      const find = (re, minD = 0) => details.find(x => re.test(x.label) && x.d >= minD);
+      const find = (re, minD = 0, extra = () => true) => details.find(x => re.test(x.label) && x.d >= minD && extra(x));
       const notify = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer: curOffer }, { quiet: true });
-      const vendas = find(/^vendas$/i, 1);
+      const vendas = find(/^vendas$/i, 1, x => !/%/.test(x.to));
       if (vendas) notify('ok', `Vendas ${vendas.delta}`);
-      const conv = find(/^(conversas|leads)$/i, 1);
+      const conv = find(/^(conversas|leads)$/i, 1, x => !/%/.test(x.to));
       if (conv) notify('lead', `${conv.label} ${conv.delta}`);
-      const ic = find(/initiate checkout|^ic$/i, 1);
+      const ic = find(/initiate checkout|^ic$/i, 1, x => !/%/.test(x.to));
       if (ic) notify('ic', `Checkouts ${ic.delta}`);
-      const cli = find(/^cliques/i, 1);
+      const cli = find(/^cliques/i, 1, x => !/%/.test(x.to));
       if (cli) notify('click', `Cliques ${cli.delta}`);
-      const sp = find(/^(gasto|investido)/i, 0.01);
+      const sp = find(/^(gasto|investido)/i, 0.01, x => /R\$/.test(x.to));
       if (sp) notify('spend', `Investido ${sp.delta}`);
     }
   }
