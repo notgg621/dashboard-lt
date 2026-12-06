@@ -1374,10 +1374,10 @@ function wTargets(keys, kind){
 const accTokensMap = () => { const m = {}; (C.accounts || []).forEach(a => { const id = actId(a).replace(/^act_/, ''); if (id && SEC.tokens?.[a.id]) m[id] = SEC.tokens[a.id]; }); return m; };
 async function wApply(op, items, value){
   const j = await metaW('POST', {op, items, value, tokens:accTokensMap()});
-  wLog(j); const done = j.results.filter(r => r.ok && !r.skip);
-  done.forEach(r => { for (const id in ADS){ const a = ADS[id];
-    if (op === 'status'){ if (a.cid === r.id) a.cst = r.after; if (a.sid2 === r.id) a.sst = r.after; if (id === r.id) a.st = r.after; }
-    else { if (a.cid === r.id) a.cb = r.after; if (a.sid2 === r.id) a.ab = r.after; } } });
+  wLog(j); const done = j.results.filter(r => r.ok);
+  done.forEach(r => { const rid = String(r.id); for (const id in ADS){ const a = ADS[id];
+    if (op === 'status'){ if (String(a.cid) === rid) a.cst = r.after; if (String(a.sid2) === rid) a.sst = r.after; if (String(id) === rid) a.st = r.after; }
+    else { if (String(a.cid) === rid) a.cb = r.after; if (String(a.sid2) === rid) a.ab = r.after; } } });
   try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
   LVV++; VIEW && render();
   return j;
@@ -1428,7 +1428,7 @@ async function wRun(op, items, value, labelOf){
       } } });
     LVV++; VIEW && render();
     try {
-      const j = await metaW('POST', {op, items:send, value});
+      const j = await metaW('POST', {op, items:send, value, tokens:accTokensMap()});
       wLog(j); const done = j.results.filter(r => r.ok && !r.skip), fail = j.results.filter(r => !r.ok);
       fail.forEach(r => prev.forEach(([id,f,v]) => { const a = ADS[id]; if (a && (a.cid === r.id || a.sid2 === r.id || id === r.id)) a[f] = v; }));
       if (fail.length){ LVV++; VIEW && render(); }

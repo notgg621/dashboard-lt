@@ -137,27 +137,50 @@
     }
     const details = [...byLbl.values()].sort((a, b) => a.p - b.p);
     snap.clear();
-    /* Resumo da atualização: 1 aviso só com o que muda decisão.
-       Conta eventos (cliques, conversas, vendas); gasto/lucro/impressões/CPM entram só como contexto. */
     if (details.length && window.NT?.push){
-      const find = re => details.find(x => re.test(x.label) && x.d > 0);
-      const cnt = x => Math.round(x.d);
-      const ev = [
-        [find(/^vendas/i), 'venda', 'vendas'],
-        [find(/^(conversas|leads)/i), 'conversa', 'conversas'],
-        [find(/^cliques/i), 'clique', 'cliques'],
-      ].filter(([x]) => x && cnt(x) >= 1);
-      if (ev.length){
-        const title = ev.map(([x, s1, sN]) => `+${cnt(x)} ${cnt(x) === 1 ? s1 : sN}`).join(' · ');
-        const ctxRe = [/^(gasto|investido)$/i, /^lucro$/i, /^cpc/i, /custo.*conversa|^cpl/i, /^ctr/i];
-        const ctx = ctxRe.map(re => details.find(x => re.test(x.label))).filter(Boolean)
-          .filter(x => !/gasto|investido|lucro/i.test(x.label) || Math.abs(x.d) >= 1);
-        const body = ctx.length ? ctx.slice(0, 3).map(x => `${x.label} ${x.to}`).join(' · ') : 'Atualização dos dados';
-        window.NT.push({
-          k: ev.some(([x]) => /vendas/i.test(x.label)) ? 'up' : 'info',
-          title, body, plain: body,
-          details: [...ev.map(([x]) => x), ...ctx]
-        }, {silent: true});
+      const find = (re, minD = 0) => details.find(x => re.test(x.label) && x.d >= minD);
+      const pushSmart = (title, k, subs, fallback) => {
+        const sub = subs.filter(Boolean).slice(0, 3);
+        const preview = sub.length ? sub.map(x => `${x.label} ${x.delta}`).join(' · ') : fallback;
+        window.NT.push({ k, title, body: preview, plain: preview, details: sub.length ? sub : [] }, {silent: true});
+      };
+      let sent = 0;
+      const vendas = find(/^vendas$/i, 1);
+      if (vendas){
+        const fat = details.find(x => /^faturamento/i.test(x.label));
+        const luc = details.find(x => /^lucro/i.test(x.label));
+        const roi = details.find(x => /^roi$/i.test(x.label));
+        pushSmart(vendas.d === 1 ? 'Nova venda (+1)' : `Vendas ${vendas.delta}`, 'ok', [fat, luc, roi], `${vendas.from} → ${vendas.to}`);
+        sent++;
+      }
+      const conv = find(/^(conversas|leads)$/i, 1);
+      if (conv){
+        const cpl = details.find(x => /custo.*conversa|cpl/i.test(x.label));
+        const tx = details.find(x => /conv/i.test(x.label) && x !== conv);
+        pushSmart(`${conv.label} ${conv.delta}`, 'up', [cpl, tx], `${conv.from} → ${conv.to}`);
+        sent++;
+      }
+      const ic = find(/initiate checkout|^ic$/i, 1);
+      if (ic){
+        const cpic = details.find(x => /custo.*ic/i.test(x.label));
+        pushSmart(`Initiate Checkout ${ic.delta}`, 'up', [cpic], `${ic.from} → ${ic.to}`);
+        sent++;
+      }
+      const cli = find(/^cliques/i, 1);
+      if (cli){
+        const ctr = details.find(x => /^ctr/i.test(x.label));
+        const cpc = details.find(x => /^cpc/i.test(x.label));
+        const imp = details.find(x => /^impress/i.test(x.label) && x.d > 0);
+        pushSmart(`${cli.d === 1 ? '1 novo clique' : `Cliques ${cli.delta}`}`, 'up', [ctr, cpc, imp], `${cli.from} → ${cli.to}`);
+        sent++;
+      }
+      if (!sent){
+        const imp = find(/^impress/i, 50);
+        if (imp){
+          const cpm = details.find(x => /^cpm$/i.test(x.label));
+          const hook = details.find(x => /^hook/i.test(x.label));
+          pushSmart(`Impressões ${imp.delta}`, 'info', [cpm, hook], `${imp.from} → ${imp.to}`);
+        }
       }
     }
   }
