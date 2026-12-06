@@ -79,10 +79,10 @@
     void el.offsetWidth;
     el.style.animationDelay = delay + 'ms';
     el.classList.add(toVal >= fromVal ? 'nf-up' : 'nf-dn');
-    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 650 + delay);
+    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 1150 + delay);
 
     const nodes = findDigitNodes(el);
-    const dur = 450;
+    const dur = 1000;
     const tStart = performance.now() + delay;
     const ease = p => p >= 1 ? 1 : 1 - Math.pow(1 - p, 3);
 
@@ -156,7 +156,7 @@
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
       const delay = Math.min(90, changed * 16);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 650 + delay);
+      playingUntil = Math.max(playingUntil, Date.now() + 1150 + delay);
       flowNumber(cur.el, prev.val, cur.val, delay);
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
