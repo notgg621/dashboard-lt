@@ -2932,6 +2932,7 @@ wireModals();
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
   try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
   shell(); loadCached();
+  if (document.body.dataset.screen === 'sec-config') openCfg(true);
   try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}
 })();
 document.addEventListener('click', e => {

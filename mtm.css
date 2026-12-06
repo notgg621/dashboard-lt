@@ -1617,6 +1617,7 @@ html.th-graf .hs-chip b{color:#fff;font-weight:600}
 html.th-graf .sec-b:not(#sec-resumo)>.sec-h{padding:0 0 10px!important;margin:0!important;border-bottom:1px solid rgba(255,255,255,.07);display:flex!important;flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;text-align:left!important;gap:12px!important;flex-wrap:wrap}
 html.th-graf .sec-b:not(#sec-resumo)>.sec-h h2{font-size:21px!important;font-weight:600!important;letter-spacing:-.02em;margin:0!important;color:#fff}
 html.th-graf .perbar,#sec-resumo .perbar,#sec-analise .perbar,#sec-lanc .perbar,#sec-conf .perbar{display:flex!important;justify-content:center!important;margin:14px 0 16px!important}
+html.th-graf .perbar[hidden]{display:none!important}
 #vCriativos .top{gap:8px!important;margin:0 0 8px!important}
 #vCriativos .ut-tabs{margin:0 0 8px!important}
 #vCriativos .ut-tool{padding:8px 0!important}
