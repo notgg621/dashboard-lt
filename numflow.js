@@ -79,12 +79,12 @@
     void el.offsetWidth;
     el.style.animationDelay = delay + 'ms';
     el.classList.add(toVal >= fromVal ? 'nf-up' : 'nf-dn');
-    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 2150 + delay);
+    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 650 + delay);
 
     const nodes = findDigitNodes(el);
-    const dur = 2000;
+    const dur = 450;
     const tStart = performance.now() + delay;
-    const ease = p => p >= 1 ? 1 : 1 - Math.pow(1 - p, 2.4);
+    const ease = p => p >= 1 ? 1 : 1 - Math.pow(1 - p, 3);
 
     if (nodes.length === 2 && /^,\d+$/.test(nodes[1].nodeValue.trim())){
       const n0 = nodes[0], n1 = nodes[1], o0 = n0.nodeValue, o1 = n1.nodeValue;
@@ -151,18 +151,13 @@
       if (!prev) continue;
       const d = cur.val - prev.val;
       const realChange = Math.abs(d) >= 1e-6 && prev.txt !== cur.txt;
-      const saved = lastDiff.get(key);
-      const replay = !realChange && saved && Math.abs(saved.to - cur.val) < 1e-6 && Math.abs(saved.to - saved.from) >= 1e-6;
-      if (!realChange && !replay) continue;
+      if (!realChange) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
-      const fromV = realChange ? prev.val : saved.from;
-      if (realChange){ lastDiff.set(key, { from: prev.val, to: cur.val }); saveLastDiff(); }
-      const delay = Math.min(260, changed * 38);
+      const delay = Math.min(90, changed * 16);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 2150 + delay);
-      flowNumber(cur.el, fromV, cur.val, delay);
-      if (!realChange) continue;
+      playingUntil = Math.max(playingUntil, Date.now() + 650 + delay);
+      flowNumber(cur.el, prev.val, cur.val, delay);
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
       const deltaTxt = fmtDelta(d, cur.txt);
