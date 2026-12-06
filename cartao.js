@@ -187,12 +187,22 @@
         say(ok ? (btn.dataset.popcard === 'rec' ? 'Recarga registrada no cartão' : 'Saldo do cartão ajustado') : 'Digite o valor em US$');
         if (ok) renderModal(ov);
       });
+      ov.addEventListener('input', e => {
+        if (!e.target.matches('[data-al]')) return;
+        const d = ov.querySelector('[data-al="dias"]')?.value;
+        const u = ov.querySelector('[data-al="usd"]')?.value;
+        setAlerta(d, u);
+      });
       ov.addEventListener('change', e => {
         if (!e.target.matches('[data-al]')) return;
         const d = ov.querySelector('[data-al="dias"]')?.value;
         const u = ov.querySelector('[data-al="usd"]')?.value;
         setAlerta(d, u);
-        renderModal(ov);
+        const s = state();
+        ov.querySelector('.cd-hero')?.classList.toggle('neg', s.baixo);
+        const pill = ov.querySelector('.cd-pill');
+        if (pill){ pill.classList.toggle('neg', s.baixo); pill.textContent = s.baixo ? 'Saldo baixo' : fmtDur(s.duracao); }
+        ov.querySelector('.cd-stat b')?.classList.toggle('neg', s.baixo);
       });
       ov.addEventListener('keydown', e => {
         if (e.key === 'Escape') ov.classList.remove('on');
@@ -202,7 +212,7 @@
     renderModal(ov);
     ov.classList.add('on');
     setTimeout(() => ov.querySelector('.cd-in')?.focus(), 40);
-    refresh().then(() => { if (ov.classList.contains('on')) renderModal(ov); }).catch(() => {});
+    refresh().then(() => { if (ov.classList.contains('on') && !ov.contains(document.activeElement)) renderModal(ov); }).catch(() => {});
   }
 
   window.CARD = {refresh, state, setSaldo, addRecarga, setAlerta, open, get cfg(){ return {alertaDias:S.alertaDias, alertaUsd:S.alertaUsd}; }};
