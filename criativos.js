@@ -526,6 +526,30 @@ async function fetchSales(fr, force, progCb){
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
   for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
 }
+/* ---------- Cakto (LATAM / LP) via /api/cakto, somente leitura ---------- */
+const caktoOn = () => !!(SEC.caktoId && SEC.caktoSecret);
+async function cakto(params, ov){
+  const h = {'x-cakto-id': ov?.id ?? SEC.caktoId, 'x-cakto-secret': ov?.secret ?? SEC.caktoSecret};
+  if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
+  const base = location.protocol === 'file:' || /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? 'https://dashboard-seven-lt.vercel.app' : '';
+  const r = await fto(base + '/api/cakto?' + new URLSearchParams(params), {headers:h});
+  const j = await r.json().catch(()=>({error:'resposta inválida'}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+async function fetchCakto(fr, force){
+  if (!caktoOn()) return;
+  const t = tToday(), key = `cakto|${fr.start}|${fr.end}`;
+  if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)) return;
+  const j = await cakto({op:'sales', start:addDays(fr.start,-1), end:addDays(fr.end,1)});
+  for (const id in SALES){ const s = SALES[id]; if (s.o==='cakto' && s.d>=fr.start && s.d<=fr.end) delete SALES[id]; }
+  (j.sales || []).forEach(x => {
+    const s = normSale(x, 'cakto'); if (!s || s.d < fr.start || s.d > fr.end) return;
+    if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) return; s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
+    SALES[s.id] = s;
+  });
+  saveSales(); MEM[key] = {at:Date.now()}; saveMem();
+}
 async function loadLeads(sales){
   const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && !LEADS[n]))];
   const todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual').map(s => s.nm))];
@@ -830,6 +854,7 @@ async function refresh(force){
     const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { prog.sales = 1; setLoad(true); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
+    const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); });
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
@@ -838,7 +863,7 @@ async function refresh(force){
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
-    await Promise.all([salesP, fxP]);
+    await Promise.all([salesP, fxP, caktoP]);
     if (Object.keys(ADS).length){
       catP.then(() => { saveAds(); try { render(); window.renderMain?.(); } catch(_){} });
     } else {
@@ -852,7 +877,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  setLoad(''); render(); setTimeout(() => autoUn().catch(()=>{}), 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -937,6 +962,30 @@ const toggleAcc = a => {
 const optHTML = (items, cur, pre) => items.map(([k,l]) => `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(pre && k==='all' ? pre : l)}</option>`).join('');
 const ago = t => { const m = Math.round((Date.now()-t)/60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : hhmm(new Date(t)); };
 function segHTML(items, cur, attr){ return items.map(([k,l]) => `<button class="${cur===k?'on':''}" data-${attr}="${k}">${esc(l)}</button>`).join(''); }
+
+/* Vendas recentes sem anúncio: tenta vincular pelo anúncio registrado no contato da Leona;
+   se não achar, avisa uma vez com atalho para a tela de vincular. Nunca chuta anúncio. */
+const UNK = 'painel-unwarn-v1';
+async function autoUn(){
+  if (!VIEW?.un?.length) return;
+  const from = addDays(tToday(), -2);
+  const rec = VIEW.un.filter(s => s.d >= from);
+  if (!rec.length) return;
+  await loadLeads(rec).catch(()=>{});
+  let seen = jget(UNK) || {}, changed = false;
+  const auto = [], warn = [];
+  for (const s of rec){
+    const L = LEADS[s.ln];
+    const id = L && !L.none ? [L.u, L.a, L.s].find(x => x && ADS[x]?.k && !ADS[x].miss) : null;
+    if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; }
+    else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push(s); }
+  }
+  if (changed){ saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} }
+  jset(UNK, seen);
+  if (!window.NT?.push) return;
+  auto.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
+  warn.forEach(s => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>. Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
+}
 
 function render(){
   if (!$c('#crKpis')) shell();
@@ -2196,6 +2245,8 @@ function openCfg(keep){
         <div class="grid">
           <div class="f" style="grid-column:span 2"><label for="cfgProxy">URL do proxy</label><input id="cfgProxy" value="${esc(C.leona.proxy)}" placeholder="${esc(proxyUrl())}"></div>
           <div class="f"><label for="cfgLeona">Token MCP da Leona</label><div class="tokw"><input id="cfgLeona" type="password" autocomplete="off" placeholder="${SEC.leona ? 'salvo ••••' + esc(SEC.leona.slice(-4)) : 'cole o token'}"><button class="t paste" type="button" data-paste title="Cola o token que você copiou e salva">Colar</button></div></div>
+          <div class="f"><label for="cfgCkId">Cakto · client_id (vendas LATAM)</label><input id="cfgCkId" autocomplete="off" placeholder="${SEC.caktoId ? 'salvo ••••' + esc(SEC.caktoId.slice(-4)) : 'Integrações → Cakto API'}"></div>
+          <div class="f"><label for="cfgCkSec">Cakto · client_secret</label><input id="cfgCkSec" type="password" autocomplete="off" placeholder="${SEC.caktoSecret ? 'salvo ••••' : 'cole o secret'}"></div>
           <div class="f"><label for="cfgPKey">Chave do painel (Vercel / Edição)</label><input id="cfgPKey" type="password" autocomplete="off" placeholder="${SEC.panelKey ? 'salva ••••' : 'mesma PAINEL_KEY da Vercel'}"></div>
         </div>
         <details class="cfg-how"><summary>Onde pegar o token MCP?</summary><div class="note">Na Leona: <b>Configurações → Credenciais MCP → token estático</b>. Local: <code>node leona-proxy.js</code>. Na Vercel: <code>/api/leona</code>. A <b>Chave do painel</b> é a mesma variável <code>PAINEL_KEY</code> usada na Edição na Meta.</div></details>
@@ -2330,6 +2381,7 @@ function readCfg(){
   C.checkout = { type: $c('#cfgChkType')?.value || 'leona', url: $c('#cfgChkUrl')?.value.trim() || '' };
   const ct = $c('#cfgChkTok')?.value.trim(); if (ct) SEC.checkoutToken = ct;
   const pk = $c('#cfgPKey').value.trim(); if (pk) SEC.panelKey = pk;
+  { const ci = $c('#cfgCkId')?.value.trim(), cs = $c('#cfgCkSec')?.value.trim(); if (ci) SEC.caktoId = ci; if (cs) SEC.caktoSecret = cs; }
   const rate = num($c('#cfgRate').value), auto = $c('#cfgAuto').checked;
   if (!isNaN(rate) && rate>0 && rate !== C.fx.rate){ C.fx.rate = rate; C.fx.auto = auto && false; } else C.fx.auto = auto;
   const iof = num($c('#cfgIof').value); if (!isNaN(iof)) C.fx.iof = iof;
