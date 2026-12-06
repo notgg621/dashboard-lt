@@ -460,7 +460,7 @@ async function loadAdMeta(acc, ids, force, progCb){
     for (const o of list){
       const k = ckey(o.name);
       ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:o.campaign?.name || ADS[o.id]?.c || '', o:o.campaign?.objective || ADS[o.id]?.o || '',
-        st:o.effective_status, th:o.creative?.thumbnail_url || o.creative?.image_url || ADS[o.id]?.th || '', ts:now, miss:false,
+        st:o.effective_status, th:o.creative?.image_url || o.creative?.thumbnail_url || ADS[o.id]?.th || '', ts:now, miss:false,
         cid:o.campaign?.id, cst:o.campaign?.effective_status, cb:+o.campaign?.daily_budget||0, cbl:+o.campaign?.lifetime_budget||0,
         sid2:o.adset?.id, sn2:o.adset?.name || ADS[o.id]?.sn2 || '', sst:o.adset?.effective_status, ab:+o.adset?.daily_budget||0, abl:+o.adset?.lifetime_budget||0};
     }
