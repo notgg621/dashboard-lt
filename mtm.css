@@ -1657,3 +1657,11 @@ html body .cr-table tfoot td{background:#131317!important;backdrop-filter:none!i
 html body #vCriativos .ut,html body #vCriativos>:last-child{margin-bottom:0!important}
 /* astronauta não fica atrás dos botões Backgrounds/Personalizar */
 html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px - var(--acts-w,220px) - 120px)!important}
+
+/* tags DEPOIS do nome: discretas, mesmo formato, 1 a 4 tags lado a lado (06/12) */
+.cr-name .nmw{flex:0 1 auto;min-width:0}
+.nm-pre{width:auto!important;margin:0 0 0 10px!important;gap:4px;flex:none;display:inline-flex;align-items:center;flex-wrap:nowrap}
+.nm-pre:empty{display:none}
+.nm-pre .tg,.nm-pre .dc{margin:0;min-width:0;height:18px;padding:0 7px;border-radius:5px;font-size:10px;font-weight:500;letter-spacing:.03em;line-height:1;gap:5px;box-shadow:none!important;background:rgba(255,255,255,.025)!important;border:1px solid rgba(255,255,255,.07)!important;opacity:.82}
+.nm-pre .tg i,.nm-pre .dc i{width:5px;height:5px;box-shadow:none!important}
+.cr-table tr:hover .nm-pre .tg,.cr-table tr:hover .nm-pre .dc{opacity:1}
