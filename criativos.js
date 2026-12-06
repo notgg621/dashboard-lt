@@ -759,7 +759,7 @@ function grade(k, v){
 
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
-let loadOn = false, SILENT = false, loadProg = null, loadGen = 0;
+let loadOn = false, SILENT = false, manualRef = false, loadProg = null, loadGen = 0;
 async function loadCached(){
   const gen = ++loadGen;
   const r = crRange(), fr = fetchRange(r);
@@ -773,7 +773,7 @@ async function loadCached(){
   render(); try { window.renderMain?.(); } catch(_){}
 }
 function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
-function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT) return;
+function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT || (!manualRef && (t || !loadOn))) return;
   if (!window.NT?.status) return;
   if (t){
     loadOn = true;
@@ -2760,12 +2760,14 @@ window.CR = {
     return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
   },
   async refreshNow(){
-    SILENT = false;
+    SILENT = false; manualRef = true;
     try { window.NF?.arm?.(); } catch(_) {}
     const t = tToday();
     for (const k in MEM) if (k.startsWith('leona|') || (k.startsWith('hr') && k.endsWith('|' + t))) delete MEM[k];
-    if (busy && activeRefresh){ pendingRefresh = true; await activeRefresh; return; }
-    await refresh(true);
+    try {
+      if (busy && activeRefresh){ pendingRefresh = true; await activeRefresh; return; }
+      await refresh(true);
+    } finally { manualRef = false; }
   },
   updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
