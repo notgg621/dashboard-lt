@@ -882,17 +882,7 @@ async function refresh(force){
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
-/* sincronização automática silenciosa em tempo real (a cada 60s e ao voltar para a aba) */
-function silentLiveSync(){
-  if (document.hidden || busy || window.NF?.isPlaying?.()) return;
-  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
-  if (!accs.length) return;
-  if (Date.now() - (DATA?.at || 0) < 35e3) return;
-  SILENT = true;
-  refresh(false).finally(() => { SILENT = false; });
-}
-setInterval(silentLiveSync, 60e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) silentLiveSync(); });
+/* atualização somente manual (ao clicar em Atualizar) para o usuário acompanhar exatamente o que mudou */
 
 /* ---------- render ---------- */
 function shell(){
