@@ -514,11 +514,12 @@ function normSale(x, origin){
 }
 const SDK = 'painel-criativos-sdone-v1';
 let SDONE = jget(SDK) || {};
+const rStartOrRecent = (fr, recentFrom) => fr.start > recentFrom ? fr.start : recentFrom;
 async function fetchSales(fr, force, progCb){
-  const t = tToday(), recentFrom = addDays(t, -1), forceFrom = addDays(t, -7);
+  const t = tToday(), recentFrom = addDays(t, -1), forceFrom = rStartOrRecent(fr, recentFrom);
   const key = `leona|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)){ progCb?.(1); return; }
-  const miss = dayList(fr.start, fr.end).filter(d => d >= recentFrom || (force && d >= forceFrom) || !SDONE[d]);
+  const miss = dayList(fr.start, fr.end).filter(d => d >= forceFrom || !SDONE[d]);
   if (!miss.length){ progCb?.(1); return; }
   const rs = miss[0], re = miss[miss.length-1];
   const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
@@ -826,27 +827,33 @@ async function refresh(force){
   } catch(_) {}
   setLoad(true); renderAlert();
   try {
-    await fetchFx(false); await fetchFxDaily(fr.start, fr.end);
-    prog.fx = 1; setLoad(true);
+    const fxP = (async () => { await fetchFx(false); await fetchFxDaily(fr.start, fr.end); prog.fx = 1; setLoad(true); })();
+    if (!C.fx.rate) await fxP;
     if (!accs.length) errs.push(['Meta', 'nenhuma conta com ID e token — abra Configurações']);
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
-    // 2) busca só o que falta (normalmente hoje e ontem) — Meta e Leona ao mesmo tempo
+    // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
     const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { prog.sales = 1; setLoad(true); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
-    const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, force === true, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
+    const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
+    const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
-    await Promise.all([salesP, catP]);
+    await Promise.all([salesP, fxP]);
+    if (Object.keys(ADS).length){
+      catP.then(() => { saveAds(); try { render(); window.renderMain?.(); } catch(_){} });
+    } else {
+      await catP;
+    }
     leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
     DATA = {rows, reach, r, fr, at:Date.now()};
-    await resolveUnknown(accs).catch(()=>{});
+    resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();
   activeRefresh = run;
