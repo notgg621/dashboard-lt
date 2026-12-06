@@ -1385,7 +1385,7 @@ document.addEventListener('click', async e => {
 const SEL = new Set(); let LASTL = [], SEL_LV = null;
 function bulkBar(){
   const b = $c('#crBulk'); if (!b) return; const n = SEL.size, lv = C.level || 'camp';
-  b.classList.toggle('on', !!n); if (!n) return;
+  b.classList.toggle('on', !!n); b.closest('.ut-box')?.classList.toggle('bulk', !!n); if (!n) return;
   const rows = LASTL.filter(r => SEL.has(r.key)), link = amLinkMany(lv, rows);
   b.innerHTML = `<span class="bk-n"><b>${n}</b> selecionad${n > 1 ? 'os' : 'o'}</span><span class="bk-sep"></span>
     <button data-bk="tag"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>Marcar Tag</button>
@@ -1421,7 +1421,7 @@ document.addEventListener('click', e => {
 const TAG_PRE = ['Religar', 'Testando', 'Escalar Depois', 'Observar'];
 const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + key] || [];
 const TGI = {Testando:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/>', Religar:'<path d="M12 3v8"/><path d="M6.4 7.4a8 8 0 1 0 11.2 0"/>'};
-const tagMini = t => TGI[t] ? `<span class="tgi" data-fp="${esc('<div class="tp-t">' + t + '</div>')}" aria-label="${esc(t)}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${TGI[t]}</svg></span>` : `<span class="tgm">${esc(t)}</span>`;
+const tagMini = t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`; /* tag escrita e colorida (a pedido 06/12: nada de ícone) */
 const tagCls = t => ({'Religar':'rel', 'Testando':'tes', 'Escalar Depois':'esc', 'Observar':'obs'})[t] || 'oth';
 const amLink = (lv, r) => {
   const id = r.ids?.[0] || (r.c ? Object.keys(r.c.ads)[0] : null), a = id && ADS[id]; if (!a) return '';

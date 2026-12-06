@@ -1603,3 +1603,11 @@ html.th-graf .perbar,#sec-resumo .perbar,#sec-analise .perbar,#sec-lanc .perbar,
 #vCriativos .top{gap:8px!important;margin:0 0 8px!important}
 #vCriativos .ut-tabs{margin:0 0 8px!important}
 #vCriativos .ut-tool{padding:8px 0!important}
+
+/* seleção múltipla: barra cobre a linha de ferramentas sem nada por baixo (06/12) */
+.ut-box.bulk>.ut-tool{visibility:hidden}
+html body .ut-box .cr-bulk.on{background:#141416!important;backdrop-filter:none!important;z-index:30}
+.cr-bulk.on{pointer-events:auto}
+/* tags escritas antes do nome */
+.nm-pre{width:auto!important;min-width:116px}
+.nm-pre .tg{margin:0;height:20px;font-size:10.5px;font-weight:600}

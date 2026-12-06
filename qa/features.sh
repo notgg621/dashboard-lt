@@ -44,6 +44,8 @@ W.cartao = (el)|resumo.js|Widget Cartão de Anúncios
 vira venda manual, que conta em vendas|index.html|Lançamento acima do rastreado vira venda manual (conta em vendas, sem anúncio)
 ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 bgModal|bg.js|Seletor de Backgrounds 4K com filtro Liquid/Blur
+const tagMini = t => `<span class="tg t-|criativos.js|Tags escritas e coloridas antes do nome (Testando azul, Religar amarelo)
+ut-box.bulk>.ut-tool{visibility:hidden}|mtm.css|Barra de seleção cobre a linha de ferramentas (sem sobreposição)
 const CAT_TTL = 50e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
