@@ -459,7 +459,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
 /* status atual + miniatura: lote de 50 ids por chamada */
 /* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
-const CAT_TTL = 30*60e3;
+const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 2){ C._catAt = {}; C._catV = 2; }
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
@@ -835,8 +835,7 @@ async function refresh(force){
     const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { prog.sales = 1; setLoad(true); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
-    const catFresh = a => Date.now() - ((C._catAt||{})[a.id] || 0) < 3*60e3;
-    const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, force === true && !catFresh(a), p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
+    const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, force === true, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }

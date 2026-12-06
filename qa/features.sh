@@ -44,5 +44,6 @@ W.cartao = (el)|resumo.js|Widget Cartão de Anúncios
 vira venda manual, que conta em vendas|index.html|Lançamento acima do rastreado vira venda manual (conta em vendas, sem anúncio)
 ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 bgModal|bg.js|Seletor de Backgrounds 4K com filtro Liquid/Blur
+const CAT_TTL = 50e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
