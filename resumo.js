@@ -116,6 +116,10 @@
     freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') : '—', tip:() => []},
     imp:{l:'Impressões', ic:'eye', g:'Tráfego Meta', f:'n', v:D => D.T?.im, p:D => D.Tb?.im, tip:() => []},
     cliques:{l:'Cliques no Link', ic:'click', g:'Tráfego Meta', f:'n', v:D => D.T?.cl, p:D => D.Tb?.cl, tip:() => []},
+    lpv:{l:'Vis. de Página', ic:'eye', g:'Direct / LP', f:'n', v:D => D.T?.lpv, p:D => D.Tb?.lpv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Connect Rate', fP(D.T?.c2lpv, 1)]]},
+    ic:{l:'Initiate Checkout', ic:'tag', g:'Direct / LP', f:'n', v:D => D.T?.ic, p:D => D.Tb?.ic, tip:D => [['coin', 'Custo / IC', fM(D.T?.cpic)]]},
+    cpic:{l:'Custo / IC', ic:'coin', g:'Direct / LP', f:'m', v:D => D.T?.cpic, p:D => D.Tb?.cpic, good:'down', tip:D => [['tag', 'Initiate Checkout', fN(D.T?.ic)]]},
+    c2lpv:{l:'Connect Rate', ic:'pct', g:'Direct / LP', f:'p', v:D => D.T?.c2lpv, p:D => D.Tb?.c2lpv, tip:D => [['eye', 'Vis. de Página', fN(D.T?.lpv)], ['click', 'Cliques no Link', fN(D.T?.cl)]]},
   };
 
   /* ---------- widgets ---------- */
@@ -336,6 +340,8 @@
     resultado:{n:'Resultado', ms:['lucro', 'fat', 'inv', 'roi'], t:'', big:true, spark:true, st:'plain', w:6, h:2},
     x1:{n:'X1 WhatsApp', ms:['leads', 'cpl', 'conv', 'cpa'], t:'Métricas X1', st:'plain', w:6, h:2},
     vendasX1:{n:'Vendas X1', ms:['vendas', 'ticket', 'convMin', 'leadsVenda'], t:'Vendas X1', st:'plain', w:6, h:2},
+    vendasDirect:{n:'Vendas Direct', ms:['lpv', 'ic', 'vendas', 'ticket'], t:'Vendas Direct', st:'plain', w:6, h:2},
+    direct:{n:'Métricas Direct', ms:['c2lpv', 'cpic', 'cpa', 'roi'], t:'Métricas Direct', st:'plain', w:6, h:2},
     trafego:{n:'Tráfego Meta', ms:['ctr', 'cpm', 'cpc', 'cpconv'], t:'Tráfego Meta', cols:2, st:'card', w:3, h:4},
     meta:{n:'Meta Avançado', ms:['hook', 'hold', 'freq', 'gasto'], t:'Criativos na Meta', cols:2, st:'card', w:3, h:4},
   };
