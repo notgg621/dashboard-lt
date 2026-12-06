@@ -355,6 +355,9 @@ function normRow(x, acc){
   return {ad:x.ad_id, n:x.ad_name, acc:acc.id, camp:x.campaign_name, cid:x.campaign_id, set:x.adset_name, obj:x.objective,
     cur:x.account_currency||'USD', d:x.date_start, sp:+x.spend||0, im:+x.impressions||0,
     cl:Math.max(+x.inline_link_clicks||0, av(x.actions,'link_click'), avSum(x.outbound_clicks)), clt:+x.clicks||0,
+    ob:avSum(x.outbound_clicks), lpv:av(x.actions,'landing_page_view'),
+    ic:av(x.actions,'initiate_checkout') || av(x.actions,'offsite_conversion.fb_pixel_initiate_checkout'),
+    ld:av(x.actions,'lead') || av(x.actions,'offsite_conversion.fb_pixel_lead') || av(x.actions,CONV),
     cv:av(x.actions,CONV), v3:av(x.actions,'video_view'), th:avSum(x.video_thruplay_watched_actions),
     p25:avSum(x.video_p25_watched_actions), p50:avSum(x.video_p50_watched_actions), p75:avSum(x.video_p75_watched_actions),
     p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions)};
@@ -602,9 +605,9 @@ function importSales(text, filename){
 }
 
 /* ---------- agregação ---------- */
-const zero = () => ({sp:0, im:0, cl:0, clt:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
+const zero = () => ({sp:0, im:0, cl:0, clt:0, ob:0, lpv:0, ic:0, ld:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
 function addM(t, x, brl){
-  t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.clt+=(x.clt||0); t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
+  t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.clt+=(x.clt||0); t.ob+=(x.ob||0); t.lpv+=(x.lpv||0); t.ic+=(x.ic||0); t.ld+=(x.ld||0); t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
   t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3;
 }
 const addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; };
@@ -613,9 +616,11 @@ const fromCents = c => Math.round(c) / 100;
 function met(t0, fs=1, fv=1){
   const sp = fromCents(toCents(t0.sp * fs)), sv = fromCents(toCents(t0.sv * fv));
   const t = {...t0, sp, sv};
-  return {...t, cpm:t.im?t.sp/t.im*1000:null, ctr:t.im?t.cl/t.im:null, hook:t.im&&t.v3?t.v3/t.im:null, hold:t.im&&t.th?t.th/t.im:null,
+  const leads = t.ld || t.cv;
+  return {...t, cpm:t.im?t.sp/t.im*1000:null, ctr:t.im?t.cl/t.im:null, ctrAll:t.im?t.clt/t.im:null, hook:t.im&&t.v3?t.v3/t.im:null, hold:t.im&&t.th?t.th/t.im:null,
     r25:t.v3?t.p25/t.v3:null, r50:t.v3?t.p50/t.v3:null, r75:t.v3?t.p75/t.v3:null, r100:t.v3?t.p100/t.v3:null,
     avgT:t.v3?t.atW/t.v3:null, freq:t.rc?t.im/t.rc:null, cpc:t.cv?t.sp/t.cv:null, c2s:t.cv?t.sn/t.cv:null,
+    cplpv:t.lpv?t.sp/t.lpv:null, c2lpv:t.cl?t.lpv/t.cl:null, cpl:leads?t.sp/leads:null, cpic:t.ic?t.sp/t.ic:null, cpcl:t.cl?t.sp/t.cl:null,
     tk:t.sn?t.sv/t.sn:null, lu:fromCents(toCents(sv) - toCents(sp)), roi:t.sp?t.sv/t.sp:null, cpv:t.sn?t.sp/t.sn:null};
 }
 function attrib(s){
@@ -1223,8 +1228,17 @@ const COLS = [
   {k:'cpv', t:'CPA', f:nz(M), cls:cpaCls, pill:1, h:'custo por venda'},
   {k:'cl', t:'Cliques', h:'cliques no link / saída'},
   {k:'clt', t:'Cliques (Todos)', f:nz(I), h:'todos os cliques no anúncio (Meta clicks)'},
+  {k:'ob', t:'Cliques de Saída', f:nz(I), h:'outbound_clicks (Meta)'},
   {k:'cpcl', t:'CPC', f:nz(M), h:'gastos ÷ cliques no link'},
   {k:'ctr', t:'CTR', f:nz(v=>P(v,2)), h:'cliques no link ÷ impressões'},
+  {k:'ctrAll', t:'CTR (Todos)', f:nz(v=>P(v,2)), h:'todos os cliques ÷ impressões'},
+  {k:'lpv', t:'Visualizações de Página', f:nz(I), h:'landing_page_view (Meta)'},
+  {k:'cplpv', t:'Custo / Vis. Página', f:nz(M), h:'gastos ÷ visualizações de página'},
+  {k:'c2lpv', t:'Connect Rate', f:nz(v=>P(v,1)), h:'visualizações de página ÷ cliques no link'},
+  {k:'ld', t:'Leads (Meta)', f:nz(I), h:'leads ou conversas iniciadas'},
+  {k:'cpl', t:'CPL', f:nz(M), h:'custo por lead'},
+  {k:'ic', t:'Initiate Checkout', f:nz(I), h:'finalizações de compra iniciadas'},
+  {k:'cpic', t:'Custo / IC', f:nz(M), h:'gastos ÷ Initiate Checkout'},
   {k:'cpc', t:'Custo / Conversa', f:nz(M), h:'gastos ÷ conversas iniciadas'},
   {k:'cpm', t:'CPM', f:nz(M), h:'custo por mil impressões'},
   {k:'hook', t:'Hook', f:nz(v=>P(v,2)), h:'views de 3s ÷ impressões'},
@@ -1233,6 +1247,7 @@ const COLS = [
   {k:'hold', t:'Hold', f:nz(v=>P(v,2)), h:'ThruPlay ÷ impressões'},
   {k:'tk', t:'Ticket Médio', f:nz(M)},
   {k:'im', t:'Impressões', f:nz(I)},
+  {k:'rc', t:'Alcance', f:nz(I), h:'pessoas alcançadas no período'},
   {k:'freq', t:'Frequência', f:nz(D2), h:'impressões ÷ alcance do período'},
   {k:'avgT', t:'Tempo Médio Vídeo', f:nz(SECS)},
   {k:'r25', t:'Retenção 25/50/75/100', h:'% das views de 3s que chegaram a 25/50/75/100% do vídeo'},
@@ -1745,8 +1760,10 @@ function renderTable(){
   }
   const info = c => c.h ? `<i class="ut-i" title="${esc(c.h)}">i</i>` : '';
   const arrow = c => c===k ? `<span class="ar">${dir<0?'↓':'↑'}</span>` : '';
-  const th = `<th class="ck"><input type="checkbox" data-selall ${L.length && L.every(r => SEL.has(r.key)) ? 'checked' : ''} aria-label="Selecionar todos"></th><th class="stc" data-csort="st">Status${arrow('st')}</th><th class="nm" data-csort="name">${{cre:'Criativo', camp:'Campanha', set:'Conjunto', ad:'Anúncio'}[lv]}${arrow('name')}</th>` +
-    cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}">${c.t}${info(c)}${arrow(c.k)}</th>`).join('');
+  const cw = key => { const w = C.colW?.[key]; return w ? `style="width:${w}px;min-width:${w}px;max-width:${w}px"` : ''; };
+  const rsz = key => `<span class="col-rsz" data-rsz="${key}" title="Arraste para redimensionar · duplo clique para resetar"></span>`;
+  const th = `<th class="ck"><input type="checkbox" data-selall ${L.length && L.every(r => SEL.has(r.key)) ? 'checked' : ''} aria-label="Selecionar todos"></th><th class="stc" data-csort="st" ${cw('st')}>Status${arrow('st')}${rsz('st')}</th><th class="nm" data-csort="name" ${cw('nm')}>${{cre:'Criativo', camp:'Campanha', set:'Conjunto', ad:'Anúncio'}[lv]}${arrow('name')}${rsz('nm')}</th>` +
+    cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}" ${cw(c.k)}>${c.t}${info(c)}${arrow(c.k)}${rsz(c.k)}</th>`).join('');
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
     const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
@@ -1762,6 +1779,7 @@ function renderTable(){
   const foot = `<tr class="tot"><td class="ck"></td><td class="stc">Total</td><td class="nm">${L.length} ${{cre:'Criativo', camp:'Campanha', set:'Conjunto', ad:'Anúncio'}[lv]}${L.length===1?'':'s'}</td>${cellsFor(met(T, VIEW.fs, VIEW.fv), cols, {bud: tb ? {v:tb, kind:''} : null, accs:''})}</tr>`;
   LASTL = L; for (const k of [...SEL]) if (!L.some(r => r.key === k)) SEL.delete(k); bulkBar();
   $c('#crTable').innerHTML = `<table class="cr-table ut-table"><thead><tr>${th}</tr></thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+  if (C.colW?.nm){ const w = C.colW.nm + 'px'; $c('#crTable').querySelectorAll('td.nm').forEach(td => { td.style.width = td.style.minWidth = td.style.maxWidth = w; }); }
   fitTable();
 }
 function openCols(keep){
@@ -1769,7 +1787,7 @@ function openCols(keep){
   const vis = visCols().map(c=>c.k), rest = COLS.filter(c => !vis.includes(c.k)).map(c=>c.k);
   const UP = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>', DN = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
   const GRIP = '<svg class="col-grip" viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>';
-  const row = (k, on) => { const c = COLS.find(x=>x.k===k); return `<div class="col-r ${on?'on':''}" ${on ? `draggable="true" data-coldrag="${k}"` : ''}><label>${on ? GRIP : ''}<input type="checkbox" data-colk="${k}" ${on?'checked':''}><i></i><span title="${esc(c.t)}">${c.t}</span></label>${on ? `<span class="col-mv"><button type="button" data-colmv="${k}|-1" title="Subir">${UP}</button><button type="button" data-colmv="${k}|1" title="Descer">${DN}</button></span>` : ''}</div>`; };
+  const row = (k, on) => { const c = COLS.find(x=>x.k===k); if (!c) return ''; return `<div class="col-r ${on?'on':''}" ${on ? `draggable="true" data-coldrag="${k}"` : ''}><label>${on ? GRIP : ''}<input type="checkbox" data-colk="${k}" ${on?'checked':''}><i></i><span title="${esc(c.t)}">${c.t}</span></label>${on ? `<span class="col-mv"><button type="button" data-colmv="${k}|-1" title="Subir">${UP}</button><button type="button" data-colmv="${k}|1" title="Descer">${DN}</button></span>` : ''}</div>`; };
   box.innerHTML = `<div class="cols-h"><b>Colunas</b><button class="lnk" type="button" data-coldef>Restaurar Padrão</button></div><div class="cols-l">` +
     vis.map(k => row(k, true)).join('') + (rest.length ? `<div class="cols-sep">Ocultas</div>` + rest.map(k => row(k, false)).join('') : '') + '</div>';
   const list = box.querySelector('.cols-l');
@@ -2339,7 +2357,7 @@ function wire(){
     if (d.cacc){ C.account = d.cacc; saveC(); return render(); }
     if (d.cobj){ C.objective = d.cobj; saveC(); return render(); }
     if (d.csta){ C.status = d.csta; saveC(); return render(); }
-    if (d.csort){ C.sort = C.sort.k===d.csort ? {k:d.csort, dir:-C.sort.dir} : {k:d.csort, dir:['name','cls'].includes(d.csort)?1:-1}; saveC(); return renderTable(); }
+    if (d.csort){ if (_justResized) return; C.sort = C.sort.k===d.csort ? {k:d.csort, dir:-C.sort.dir} : {k:d.csort, dir:['name','cls'].includes(d.csort)?1:-1}; saveC(); return renderTable(); }
     if (d.crecls){ C.creCls = d.crecls; saveC(); return renderTable(); }
     if (t.id === 'crCreDir'){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderTable(); }
     if (d.cmp){ e.stopPropagation(); if (CMP.has(d.cmp)) CMP.delete(d.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(d.cmp); return renderTable(); }
@@ -2937,8 +2955,35 @@ wireModals();
   if (document.body.dataset.screen === 'sec-config') openCfg(true);
   try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}
 })();
+let _justResized = false;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.col-rsz'); if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  const th = h.closest('th'), key = h.dataset.rsz, x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+  h.classList.add('on');
+  const move = ev => {
+    const w = Math.max(58, Math.round(w0 + (ev.clientX - x0)));
+    th.style.width = th.style.minWidth = th.style.maxWidth = w + 'px';
+    if (key === 'nm') $c('#crTable')?.querySelectorAll('td.nm').forEach(td => { td.style.width = td.style.minWidth = td.style.maxWidth = w + 'px'; });
+  };
+  const up = ev => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+    h.classList.remove('on');
+    const w = Math.max(58, Math.round(w0 + (ev.clientX - x0)));
+    C.colW ||= {}; C.colW[key] = w; saveC();
+    _justResized = true; setTimeout(() => _justResized = false, 120);
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+});
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest('.col-rsz'); if (!h) return;
+  e.preventDefault(); e.stopPropagation();
+  if (C.colW){ delete C.colW[h.dataset.rsz]; saveC(); VIEW && renderTable(); }
+});
 document.addEventListener('click', e => {
   const t = e.target;
+  if (_justResized && t.closest('[data-csort]')) return;
+  if (t.closest('#crColsBox')) { /* mantém aberto ao interagir dentro do popover */ }
   const onb = t.closest('[data-onb]'); if (onb){ document.getElementById('onbOv')?.classList.remove('on'); if (onb.dataset.onb === 'cfg') openCfg(); else openOnboarding(); return; }
   if (t.closest('#cfgOnbBtn')) return openOnboarding();
   if (t.closest('#crColsBtn')){ e.stopPropagation(); return openCols(); }
