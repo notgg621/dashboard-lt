@@ -78,8 +78,9 @@
     setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 1000 + delay);
 
     const nodes = findDigitNodes(el);
-    const dur = 580;
+    const dur = 1150;
     const tStart = performance.now() + delay;
+    const ease = p => p >= 1 ? 1 : 1 - Math.pow(1 - p, 3.2);
 
     if (nodes.length === 2 && /^,\d+$/.test(nodes[1].nodeValue.trim())){
       const n0 = nodes[0], n1 = nodes[1], o0 = n0.nodeValue, o1 = n1.nodeValue;
@@ -97,7 +98,7 @@
         if (!el.isConnected || !n0.isConnected || !n1.isConnected) { rafMap.delete(el); return; }
         if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
         const p = Math.min(1, (now - tStart) / dur);
-        const e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+        const e = ease(p);
         if (p < 1) { setSplit(fromVal + (toVal - fromVal) * e); rafMap.set(el, requestAnimationFrame(step)); }
         else { n0.nodeValue = o0; n1.nodeValue = o1; rafMap.delete(el); }
       };
@@ -116,7 +117,7 @@
       if (!el.isConnected || !tn.isConnected) { rafMap.delete(el); return; }
       if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
       const p = Math.min(1, (now - tStart) / dur);
-      const e = p >= 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      const e = ease(p);
       if (p < 1) {
         tn.nodeValue = fmt(fromVal + (toVal - fromVal) * e);
         rafMap.set(el, requestAnimationFrame(step));
@@ -148,9 +149,9 @@
       if (Math.abs(d) < 1e-6 || prev.txt === cur.txt) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
-      const delay = Math.min(110, changed * 14);
+      const delay = Math.min(260, changed * 38);
       changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 720 + delay);
+      playingUntil = Math.max(playingUntil, Date.now() + 1300 + delay);
       flowNumber(cur.el, prev.val, cur.val, delay);
       const isCost = COST_RE.test(cur.lbl);
       const good = isCost ? d < 0 : d > 0;
