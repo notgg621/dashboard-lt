@@ -9,8 +9,10 @@
 
   const dev = () => innerWidth < 820 ? 'mobile' : 'desktop';
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
-  const load = () => { const v = readAll(); return v[dev()] || v.desktop || null; };
-  const store = items => { try { const v = readAll(); v[dev()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
+  const curOffer = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}')?.ui?.offer || 'all'; } catch(_){ return 'all'; } };
+  const slot = () => `${dev()}::${curOffer()}`;
+  const load = () => { const v = readAll(); return v[slot()] || v[dev()] || v.desktop || null; };
+  const store = items => { try { const v = readAll(); v[slot()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
   const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));
   const uid = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
@@ -199,10 +201,20 @@
     grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
     grid.on('dragstop', () => pushHist());
     grid.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
+    let builtOffer = curOffer();
     const saved = load();
     lastD = lastD || RZ()?.buildD?.();
     build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
     const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
+    window.WG.renderAll = D => {
+      if (grid && builtOffer !== curOffer()){
+        builtOffer = curOffer();
+        lastD = D || lastD || RZ()?.buildD?.();
+        build((load() || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
+        return;
+      }
+      return renderAll(D);
+    };
   }
   let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => renderAll(), 250); });
   window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true)};
