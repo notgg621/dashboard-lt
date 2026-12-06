@@ -174,8 +174,17 @@
     const details = [...byLbl.values()].sort((a, b) => a.p - b.p);
     snap.clear();
     if (details.length && window.NT?.push){
+      const curOffer = (() => {
+        try {
+          const lt = JSON.parse(localStorage.getItem('painel-lt-v1') || '{}');
+          const id = lt.ui?.offer;
+          if (!id || id === 'all') return { name: 'Todas', color: '#a1a1aa' };
+          const o = (lt.offers || []).find(x => x.id === id);
+          return o ? { name: o.name, color: o.color || '#a1a1aa' } : null;
+        } catch(_){ return null; }
+      })();
       const find = (re, minD = 0) => details.find(x => re.test(x.label) && x.d >= minD);
-      const notify = (k, title) => window.NT.push({ k, title, body: '', plain: title }, { quiet: true });
+      const notify = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer: curOffer }, { quiet: true });
       const vendas = find(/^vendas$/i, 1);
       if (vendas) notify('ok', `Vendas ${vendas.delta}`);
       const conv = find(/^(conversas|leads)$/i, 1);
