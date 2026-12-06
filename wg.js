@@ -10,8 +10,18 @@
   const dev = () => innerWidth < 820 ? 'mobile' : 'desktop';
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
   const curOffer = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}')?.ui?.offer || 'all'; } catch(_){ return 'all'; } };
+  const isDirectOffer = () => { try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || '{}'); const o = (st.offers || []).find(x => x.id === (st.ui?.offer || '')); return !!(o && /latam|direct/i.test(o.name || '')); } catch(_){ return false; } };
+  const directify = items => !items ? null : items.map(it => {
+    const mapT = { funil:'funilDirect', estados:'paises' };
+    const mapP = { vendasX1:'vendasDirect', x1:'direct' };
+    const n = { ...it };
+    if (mapT[n.t]) n.t = mapT[n.t];
+    if (n.pack && mapP[n.pack]) n.pack = mapP[n.pack];
+    if (Array.isArray(n.items)) n.items = n.items.map(sub => ({ ...sub, ...(mapT[sub.t] ? {t:mapT[sub.t]} : {}) }));
+    return n;
+  });
   const slot = () => `${dev()}::${curOffer()}`;
-  const load = () => { const v = readAll(); return v[slot()] || v[dev()] || v.desktop || null; };
+  const load = () => { const v = readAll(); if (v[slot()]) return v[slot()]; const base = v[dev()] || v.desktop || null; return isDirectOffer() ? directify(base || RZ().DEFAULT) : base; };
   const store = items => { try { const v = readAll(); v[slot()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
   const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));
