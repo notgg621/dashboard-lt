@@ -887,7 +887,7 @@ const OSNAP_K = 'painel-offer-snap-v1';
 let OFFER_SNAP = (() => { try { return JSON.parse(localStorage.getItem(OSNAP_K) || 'null'); } catch(_){ return null; } })();
 function notifyOfferDeltas(force){
   if (!DATA?.rows || typeof S === 'undefined' || !Array.isArray(S.offers)) return;
-  const t = ymd(new Date()), iof = iofF();
+  const t = tToday(), iof = iofF();
   const cur = {};
   for (const off of S.offers){
     const accIds = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
