@@ -994,6 +994,33 @@ function segHTML(items, cur, attr){ return items.map(([k,l]) => `<button class="
 /* Vendas recentes sem anúncio: tenta vincular pelo anúncio registrado no contato da Leona;
    se não achar, avisa uma vez com atalho para a tela de vincular. Nunca chuta anúncio. */
 const UNK = 'painel-unwarn-v1';
+/* Atribuição pelo horário (fallback do autoUn): quando a Leona não guardou o anúncio do contato,
+   busca na Meta os cliques/conversas por anúncio hora a hora (fuso da conta) no dia em que o contato chegou.
+   Janela: a hora da chegada e a anterior. Só devolve "one" se UM único anúncio teve clique/conversa nela;
+   com 2+ devolve só os candidatos (nunca chuta). */
+const HRM = {};
+const hrParts = (iso, tz) => { const o = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', hourCycle:'h23'}).formatToParts(new Date(iso)).map(p => [p.type, p.value])); return {d:`${o.year}-${o.month}-${o.day}`, h:+o.hour}; };
+async function hourRows(acc, day){
+  const act = actId(acc), token = SEC.tokens[acc.id], k = act + '|' + day;
+  if (HRM[k] && Date.now() - HRM[k].at < 10 * 60e3) return HRM[k].v;
+  const rows = await gall(G(act + '/insights', {level:'ad', time_range:JSON.stringify({since:day, until:day}), breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'ad_id,inline_link_clicks,actions', limit:500}, token), acc.label);
+  const v = rows.map(x => ({ad:x.ad_id, h:parseInt(x.hourly_stats_aggregated_by_advertiser_time_zone, 10), n:Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click')) + av(x.actions, CONV)}));
+  HRM[k] = {at:Date.now(), v}; return v;
+}
+async function adByHour(L){
+  if (!L || L.none || !L.c) return null;
+  const hit = new Set();
+  for (const acc of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
+    const act = actId(acc);
+    if (!HRM['tz|' + act]) HRM['tz|' + act] = (await gget(G(act, {fields:'timezone_name'}, SEC.tokens[acc.id]), acc.label).catch(() => ({}))).timezone_name || 'America/Sao_Paulo';
+    const {d, h} = hrParts(L.c, HRM['tz|' + act]);
+    if (d < addDays(tToday(), -3)) return null; // contato antigo (voltou depois): o horário não diz nada
+    const rows = await hourRows(acc, d).catch(() => []);
+    rows.filter(r => r.n > 0 && (r.h === h || r.h === h - 1) && ADS[r.ad]?.k && !ADS[r.ad].miss).forEach(r => hit.add(r.ad));
+  }
+  const ids = [...hit];
+  return {one: ids.length === 1 ? ids[0] : null, cands: ids.map(id => ADS[id].l)};
+}
 async function autoUn(){
   if (!VIEW?.un?.length) return;
   const from = addDays(tToday(), -2);
@@ -1001,18 +1028,22 @@ async function autoUn(){
   if (!rec.length) return;
   await loadLeads(rec).catch(()=>{});
   let seen = jget(UNK) || {}, changed = false;
-  const auto = [], warn = [];
+  const auto = [], warn = [], hour = [];
   for (const s of rec){
     const L = LEADS[s.ln];
     const id = L && !L.none ? [L.u, L.a, L.s].find(x => x && ADS[x]?.k && !ADS[x].miss) : null;
-    if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; }
-    else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push(s); }
+    if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
+    // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
+    const h = await adByHour(L).catch(() => null);
+    if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; }
+    else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push([s, h?.cands || []]); }
   }
   if (changed){ saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} }
   jset(UNK, seen);
   if (!window.NT?.push) return;
   auto.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
-  warn.forEach(s => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>. Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
+  hour.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pelo horário`, body:`Contato chegou sem anúncio na Leona. Único anúncio com clique/conversa na hora em que ela chamou: <b>${esc(l)}</b>`, plain:`Vinculada pelo horário a ${l}`, sub:s.nm || ''}, {silent:true}));
+  warn.forEach(([s, cs]) => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>.${cs.length ? ` Prováveis pelo horário: <b>${cs.map(esc).join(', ')}</b>.` : ''} Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
 }
 
 function render(){

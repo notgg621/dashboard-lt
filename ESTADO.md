@@ -11,3 +11,9 @@
 - Causa: ao abrir, o Dashboard só lia o cache; depois da meia-noite o cache de "Hoje" fica vazio → tudo zerado até clicar em Atualizar.
 - Correção (criativos.js, início): ao abrir, busca Meta/Leona automaticamente (refresh normal, respeita o cache de 1 min). Aba aberta de um dia pro outro: ao voltar pra ela num dia novo, busca de novo. Nada de atualização periódica.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (removido antes desta mudança, provavelmente pelo Antigravity).
+
+## 2026-12-07 — Venda sem anúncio: atribuição pelo horário
+- Caso real: venda R$20 (Valter, lead +55 19 98342-4363, 05:21). 1ª mensagem chegou "não foi possível descriptografar" → Leona sem source_id/ctwa_clid no contato → venda sem anúncio.
+- Achado no Gerenciador (C3, detalhamento por hora, fuso da conta = Brasília): único anúncio com clique entre 4h e 6h = ctv 79 (120250858679300620). Venda 14313640 corrigida na Leona (source_id).
+- criativos.js: autoUn() agora tem 2º passo `adByHour()`: se o contato não tem anúncio, busca na Meta cliques + conversas por anúncio hora a hora (breakdown hourly_stats_aggregated_by_advertiser_time_zone, fuso de cada conta) na hora em que o contato chegou e na anterior. Vincula só se houver UM anúncio (vínculo auto:2, aviso "vinculada pelo horário"); com 2+ mostra os prováveis no aviso e não vincula. Contato com mais de 3 dias: não tenta.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
