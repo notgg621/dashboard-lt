@@ -877,12 +877,50 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); setTimeout(() => autoUn().catch(()=>{}), 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  setLoad(''); render(); setTimeout(() => autoUn().catch(()=>{}), 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
 /* atualização somente manual (ao clicar em Atualizar) para o usuário acompanhar exatamente o que mudou */
+const OSNAP_K = 'painel-offer-snap-v1';
+let OFFER_SNAP = (() => { try { return JSON.parse(localStorage.getItem(OSNAP_K) || 'null'); } catch(_){ return null; } })();
+function notifyOfferDeltas(force){
+  if (!DATA?.rows || typeof S === 'undefined' || !Array.isArray(S.offers)) return;
+  const t = ymd(new Date()), iof = iofF();
+  const cur = {};
+  for (const off of S.offers){
+    const accIds = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
+    let sp = 0, cl = 0, cv = 0, ic = 0, sn = 0;
+    for (const x of DATA.rows){
+      if (x.d !== t || !accIds.has(x.acc)) continue;
+      sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+      cl += x.cl || 0; cv += (x.cv || 0) + (x.ld || 0); ic += x.ic || 0;
+    }
+    const isPanel = sameOffer(off.name, C.offer.panelName);
+    for (const s of Object.values(SALES)){
+      if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
+      const at = attrib(s), acc = at && at.acc;
+      if (acc ? accIds.has(acc) : isPanel) sn++;
+    }
+    cur[off.id] = { sp, cl, cv, ic, sn };
+  }
+  if (force && !SILENT && OFFER_SNAP?.day === t && window.NT?.push){
+    for (const off of S.offers){
+      const p = OFFER_SNAP.byOffer?.[off.id], c = cur[off.id];
+      if (!p || !c) continue;
+      const offer = { name: off.name, color: off.color || '#a1a1aa' };
+      const push = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer }, { quiet: true });
+      const dSn = Math.round(c.sn - p.sn); if (dSn >= 1) push('ok', `Vendas +${dSn}`);
+      const dCv = Math.round(c.cv - p.cv); if (dCv >= 1) push('lead', `Leads +${dCv}`);
+      const dIc = Math.round(c.ic - p.ic); if (dIc >= 1) push('ic', `Checkouts +${dIc}`);
+      const dCl = Math.round(c.cl - p.cl); if (dCl >= 1) push('click', `Cliques +${dCl}`);
+      const dSp = c.sp - p.sp; if (dSp >= 0.01) push('spend', `Investido +R$ ${dSp.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}`);
+    }
+  }
+  OFFER_SNAP = { day: t, byOffer: cur };
+  try { localStorage.setItem(OSNAP_K, JSON.stringify(OFFER_SNAP)); } catch(_){}
+}
 
 /* ---------- render ---------- */
 function shell(){
