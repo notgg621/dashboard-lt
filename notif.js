@@ -351,7 +351,7 @@
       try { new Notification(n.title, {body:n.plain || n.body.replace(/<[^>]+>/g, ''), tag:n.id, silent:!st.sound}); } catch(_){}
     }
   }
-  setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { const n = st.list.find(q => q.id === el.dataset.nid); if (n) el.querySelector('.nt-r1 span').textContent = ago(n.ts); }); }, 30e3);
+  setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { const n = st.list.find(q => q.id === el.dataset.nid); if (n) el.querySelector('.nt-r1 > span').textContent = ago(n.ts); }); }, 30e3);
 
   /* ---------- vendas ---------- */
   function sales(list){
