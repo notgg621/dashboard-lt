@@ -6,3 +6,8 @@
 - Cakto (LATAM): api/cakto.js (token OAuth, pedidos pagos BRL+USD, anúncio = número de 15–20 dígitos em utm_content/utm_term/sck). Credenciais em Configurações (client_id/secret, salvas só no navegador). USD convertido pela cotação do dia.
 - Pendente: push (VM bloqueia git push) e chave Cakto (pede código no WhatsApp). Validar UTMs reais de um pedido LATAM.
 - Plano: Utmify em paralelo 7 dias; corta quando Dashboard = planilha 7 dias seguidos.
+
+## 2026-12-07 — Dashboard zerado de manhã (corrigido)
+- Causa: ao abrir, o Dashboard só lia o cache; depois da meia-noite o cache de "Hoje" fica vazio → tudo zerado até clicar em Atualizar.
+- Correção (criativos.js, início): ao abrir, busca Meta/Leona automaticamente (refresh normal, respeita o cache de 1 min). Aba aberta de um dia pro outro: ao voltar pra ela num dia novo, busca de novo. Nada de atualização periódica.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (removido antes desta mudança, provavelmente pelo Antigravity).

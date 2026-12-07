@@ -52,5 +52,6 @@ let mv = null;|wg.js|Mover métricas dentro do grupo arrastando no modo Personal
 const tagMini = t => `<span class="tg t-|criativos.js|Tags escritas e coloridas antes do nome (Testando azul, Religar amarelo)
 ut-box.bulk>.ut-tool{visibility:hidden}|mtm.css|Barra de seleção cobre a linha de ferramentas (sem sobreposição)
 const CAT_TTL = 50e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
+let openDay = tToday()|criativos.js|Busca dados ao abrir e ao voltar pra aba num dia novo (Hoje não fica zerado)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

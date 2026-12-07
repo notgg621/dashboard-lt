@@ -3086,6 +3086,11 @@ wireModals();
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
   try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
   shell(); loadCached();
+  /* busca dados novos ao abrir (sem isso, depois da meia-noite "Hoje" fica zerado até clicar em Atualizar) */
+  if (C.accounts.some(a => actId(a) && SEC.tokens[a.id]) || SEC.leona) setTimeout(() => { refresh(false).catch(()=>{}); }, 300);
+  /* aba aberta de um dia pro outro: ao voltar pra ela num dia novo, busca de novo */
+  let openDay = tToday();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return; const t = tToday(); if (t !== openDay){ openDay = t; refresh(false).catch(()=>{}); } });
   if (document.body.dataset.screen === 'sec-config') openCfg(true);
   try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}
 })();
