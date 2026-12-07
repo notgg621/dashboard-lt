@@ -33,8 +33,8 @@
       .nt-ic.k-lead{background:rgba(168,85,247,.18)!important;color:#c084fc!important;border:1px solid rgba(168,85,247,.35)!important}
       .nt-ic.k-ic{background:rgba(245,158,11,.18)!important;color:#fbbf24!important;border:1px solid rgba(245,158,11,.35)!important}
       .nt.nt-min{align-items:center}.nt.nt-min .nt-tx{justify-content:center}
-      .nt-off{display:inline-flex;align-items:center;gap:5px;padding:1.5px 7px;border-radius:999px;font-size:10.5px;font-weight:500;letter-spacing:.01em;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);color:rgba(255,255,255,.78);margin-left:6px;vertical-align:middle;line-height:1.4}
-      .nt-off i{width:6px;height:6px;border-radius:50%;flex-shrink:0;display:inline-block}`;
+      .nt-off{display:inline-flex;align-items:center;gap:4.5px;padding:1px 6.5px;border-radius:999px;font-size:9.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.72);margin-left:7px;vertical-align:1px;line-height:1.55}
+      .nt-off i{width:5px;height:5px;border-radius:50%;flex-shrink:0;display:inline-block;box-shadow:0 0 6px var(--c,rgba(255,255,255,.4))}`;
     document.head.appendChild(s);
   })();
   const IC_SLIDERS = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>';
@@ -55,7 +55,7 @@
     const hasDet = !banner && Array.isArray(n.details) && n.details.length > 0;
     const detHTML = hasDet ? `<div class="nt-det">${n.details.map(d => `<div class="nt-dr"><span class="nt-dl">${esc(d.label)}</span><span class="nt-dv">${esc(d.from)} → <b>${esc(d.to)}</b></span><em class="nt-dd ${d.good?'pos':'neg'}">${esc(d.delta)}</em></div>`).join('')}</div>` : '';
     const hasBody = !!(n.body || n.sub);
-    const offTag = n.offer?.name ? `<span class="nt-off"><i style="background:${esc(n.offer.color || '#a1a1aa')}"></i>${esc(n.offer.name)}</span>` : '';
+    const offTag = n.offer?.name ? `<span class="nt-off"><i style="background:${esc(n.offer.color || '#a1a1aa')};--c:${esc(n.offer.color || '#a1a1aa')}"></i>${esc(n.offer.name)}</span>` : '';
     return `<div class="nt ${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''} ${hasBody ? '' : 'nt-min'}" data-nid="${n.id}">
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
     <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}${offTag}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div>${hasBody ? `<p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>` : ''}${detHTML}</div>
