@@ -471,7 +471,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
 const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
 async function loadAdMeta(acc, ids, force, progCb){
-  C._catAt ||= {}; if (C._catV !== 3){ C._catAt = {}; C._catV = 3; }
+  C._catAt ||= {}; if (C._catV !== 4){ C._catAt = {}; C._catV = 4; }
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
@@ -492,6 +492,16 @@ async function loadAdMeta(acc, ids, force, progCb){
         st:o.effective_status, ts:now, miss:false,
         cid:camp.id || o.campaign_id, cst:camp.effective_status || ADS[o.id]?.cst, cb:+camp.daily_budget||0, cbl:+camp.lifetime_budget||0,
         sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', sst:aset.effective_status || ADS[o.id]?.sst, ab:+aset.daily_budget||0, abl:+aset.lifetime_budget||0};
+    }
+    /* anúncio que a Meta não devolveu = apagado/arquivado (a Meta omite esses por padrão) → desligado, nunca "?" */
+    for (const id in ADS){
+      const A = ADS[id];
+      if (!A || A.a !== acc.id || A.miss || A.ts === now) continue;
+      A.st = 'DELETED';
+      const cp = campMap[A.cid]; if (cp){ A.cst = cp.effective_status; A.cb = +cp.daily_budget||0; A.cbl = +cp.lifetime_budget||0; }
+      else if (!A.cst) A.cst = 'DELETED';
+      const as = setMap[A.sid2]; if (as) A.sst = as.effective_status; else if (!A.sst) A.sst = 'DELETED';
+      A.ts = now;
     }
     /* thumbnails à parte — falha não bloqueia status/orçamento */
     try {

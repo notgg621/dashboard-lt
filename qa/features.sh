@@ -56,5 +56,6 @@ let openDay = tToday()|criativos.js|Busca dados ao abrir e ao voltar pra aba num
 async function adByHour|criativos.js|Venda sem anúncio: vincula pelo horário (único anúncio com clique/conversa na hora em que o contato chegou)
 class ReduceDataError|criativos.js|Erro reduce-data: gall reduz limit automaticamente sem esperar retry longo
 act+'/campaigns'|criativos.js|loadAdMeta separado: campaigns + adsets + ads (evita erro 500 em contas grandes)
+anúncio que a Meta não devolveu|criativos.js|Anúncio apagado/arquivado vira desligado (nunca ?)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
