@@ -295,6 +295,7 @@ async function fetchFx(force){
 /* ---------- Meta Graph API (somente GET) ---------- */
 const sleep = ms => new Promise(r=>setTimeout(r, ms));
 const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
+class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }
 const G = (path, params, token) => `https://graph.facebook.com/${C.apiVersion}/${path}?` + new URLSearchParams({...params, access_token:token});
 /* lê o uso da cota que a Meta devolve no cabeçalho e desacelera antes de tomar bloqueio */
 function metaUsage(r){
@@ -328,6 +329,10 @@ async function gget(url, label){
     }
     const e = j.error;
     try { (window.__metaErrs ||= []).push({url:url.replace(/access_token=[^&]+/,'access_token=***').slice(0,160), code:e.code, sub:e.error_subcode, msg:e.message, user:e.error_user_msg, bu:r.headers.get('x-business-use-case-usage'), ac:r.headers.get('x-ad-account-usage'), app:r.headers.get('x-app-usage'), at:new Date().toISOString()}); } catch(_) {}
+    /* erro "reduce the amount of data": não retentar (gall reduz o limit) */
+    if ((e.code === 1 || r.status >= 500) && /reduce.*amount.*data/i.test(e.message)){
+      throw new ReduceDataError(e.message);
+    }
     if (RL.has(e.code) || e.is_transient || r.status>=500){
       const s = u.regain > 0 ? Math.min(600, u.regain*60) : Math.min(300, Math.round(20*1.6**a));
       for (let k = s; k > 0; k -= 5){ setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await sleep(5000); }
@@ -344,8 +349,23 @@ async function gget(url, label){
   try { return await p; } finally { INFLIGHT.delete(url); }
 }
 async function gall(url, label){
-  const out = []; let u = url, n = 0;
-  while (u && n++ < 300){ const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null; }
+  const out = []; let u = url, n = 0, minLim = 10;
+  while (u && n++ < 300){
+    try {
+      const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null;
+    } catch(e){
+      if (e instanceof ReduceDataError){
+        /* reduz limit pela metade na URL atual e retenta */
+        const pu = new URL(u); let lim = +(pu.searchParams.get('limit') || 200);
+        lim = Math.max(minLim, Math.floor(lim / 2));
+        if (lim <= minLim && out.length === 0) throw e; /* já no mínimo e sem dados — desiste */
+        pu.searchParams.set('limit', lim);
+        u = pu.toString();
+        continue;
+      }
+      throw e;
+    }
+  }
   return out;
 }
 const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','clicks','inline_link_clicks','outbound_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
@@ -451,21 +471,39 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
 const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
 async function loadAdMeta(acc, ids, force, progCb){
-  C._catAt ||= {}; if (C._catV !== 2){ C._catAt = {}; C._catV = 2; }
+  C._catAt ||= {}; if (C._catV !== 3){ C._catAt = {}; C._catV = 3; }
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
     setLoad(true);
-    const list = await gall(G(act + '/ads', {fields:'id,name,effective_status,campaign{id,name,objective,effective_status,daily_budget,lifetime_budget},adset{id,name,effective_status,daily_budget,lifetime_budget},creative{thumbnail_url,image_url}', limit:200}, token), acc.label);
-    for (const o of list){
+    /* queries separadas (leves) em vez de uma gigante com subfields */
+    const [camps, sets, ads] = await Promise.all([
+      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:200}, token), acc.label),
+      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id', limit:200}, token), acc.label),
+      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:100}, token), acc.label),
+    ]);
+    const campMap = {}; for (const c of camps) campMap[c.id] = c;
+    const setMap = {}; for (const s of sets) setMap[s.id] = s;
+    for (const o of ads){
       const k = ckey(o.name);
-      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:o.campaign?.name || ADS[o.id]?.c || '', o:o.campaign?.objective || ADS[o.id]?.o || '',
-        st:o.effective_status, th:o.creative?.image_url || o.creative?.thumbnail_url || ADS[o.id]?.th || '', ts:now, miss:false,
-        cid:o.campaign?.id, cst:o.campaign?.effective_status, cb:+o.campaign?.daily_budget||0, cbl:+o.campaign?.lifetime_budget||0,
-        sid2:o.adset?.id, sn2:o.adset?.name || ADS[o.id]?.sn2 || '', sst:o.adset?.effective_status, ab:+o.adset?.daily_budget||0, abl:+o.adset?.lifetime_budget||0};
+      const camp = campMap[o.campaign_id] || {};
+      const aset = setMap[o.adset_id] || {};
+      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
+        st:o.effective_status, ts:now, miss:false,
+        cid:camp.id || o.campaign_id, cst:camp.effective_status || ADS[o.id]?.cst, cb:+camp.daily_budget||0, cbl:+camp.lifetime_budget||0,
+        sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', sst:aset.effective_status || ADS[o.id]?.sst, ab:+aset.daily_budget||0, abl:+aset.lifetime_budget||0};
     }
+    /* thumbnails à parte — falha não bloqueia status/orçamento */
+    try {
+      const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url}', limit:50}, token), acc.label);
+      for (const o of ths){ if (ADS[o.id]) ADS[o.id].th = o.creative?.image_url || o.creative?.thumbnail_url || ADS[o.id].th || ''; }
+    } catch(_){ /* thumbnails são cosméticas — ignorar */ }
     C._catAt[acc.id] = now; saveC();
-  } catch(e){ warns.push(`${acc.label}: não deu pra ler status/miniaturas (${e.message}).`); }
+  } catch(e){
+    const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
+    const ageMsg = age != null ? ` (dados de ${age} min atrás)` : '';
+    warns.push(`${acc.label}: não deu pra ler status/miniaturas — ${e.message}${ageMsg}`);
+  }
   progCb?.(1); setLoad(true);
 }
 /* source_id de venda que não está em nenhum catálogo: marca como desconhecido (sem chamadas extras à Meta) */
@@ -1678,7 +1716,7 @@ setTimeout(tagReminder, 6000);
 const lvKey = (lv, adId, acc, camp, set) => { const A = ADS[adId] || {};
   return lv === 'ad' ? adId : lv === 'set' ? (A.sid2 || (acc||'') + '|' + (camp||'') + '|' + (set||'')) : (A.cid || (acc||'') + '|' + (camp || '(sem campanha)')); };
 const lvName = (lv, A, n, camp, set) => lv === 'ad' ? n : lv === 'set' ? (A?.sn2 || set || '(sem conjunto)') : (camp || '(sem campanha)');
-const lvOn = (lv, A) => !A ? false : lv === 'ad' ? A.st === 'ACTIVE' : lv === 'set' ? ((A.sst || A.st) === 'ACTIVE') : ((A.cst || A.st) === 'ACTIVE');
+const lvOn = (lv, A) => { if (!A) return false; const s = lv === 'ad' ? A.st : lv === 'set' ? (A.sst || A.st) : (A.cst || A.st); return s ? s === 'ACTIVE' : null; /* null = desconhecido */ };
 const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad' ? [A?.c, A?.sn2].filter(Boolean).join(' · ') : '';
 
 /* ---------- análise individual do criativo ---------- */
@@ -1738,7 +1776,7 @@ function creGallery(L, allCre){
     const m = r.m, c = r.c, ads = Object.values(c.ads);
     const dg = diagCreative(c), cl = r.cls?.[0] || 'observar';
     const cls = r.cls ? `<span class="pill ${cl}">${CLS[cl][1]}</span>` : '';
-    const actB = `<span class="cg-st ${r.active?'on':'off'}"><i></i>${r.active?'Ativo':'Pausado'}</span>`;
+    const actB = `<span class="cg-st ${r.active===true?'on':r.active===null?'unk':'off'}"><i></i>${r.active===true?'Ativo':r.active===null?'?':'Pausado'}</span>`;
     const st = (k, l, extra = '') => `<div class="cg-m"><span>${l}</span><b class="${extra}">${f(k, m[k])}</b></div>`;
     const retSteps = [['3s', m.hook], ['25%', m.r25], ['50%', m.r50], ['75%', m.r75], ['100%', m.r100]];
     const hasVid = ok(m.hook) || ok(m.r25);
@@ -1849,22 +1887,22 @@ function levelRows(forceLv){
         addT(o.t, a.t);
       }
       if (a.acc) o.accs.add(accLabel(a.acc)); o.ids.push(a.ad);
-      if (lvOn(lv, A)) o.act = true;
+      { const lv_ = lvOn(lv, A); if (lv_ === true) o.act = true; else if (lv_ === null && o.act !== true) o.act = null; }
       if (!o.thumb) o.thumb = A?.th || '';
     }
     for (const id in ADS){
       const A = ADS[id]; if (!A || A.miss || !A.a || !accInOffer(A.a)) continue;
       if (!accOn(A.a)) continue;
       const key = lvKey(lv, id, A.a, A.c, A.sn2), on = lvOn(lv, A);
-      if (!on && !tagsOf(lv, key).length) continue;
+      if (on === false && !tagsOf(lv, key).length) continue;
       if (!g[key]) g[key] = {key, kind:lv, name:lvName(lv, A, A.n, A.c, A.sn2), sub:lvSub(lv, A, A.c), thumb:A.th||'', t:zero(), accs:new Set([accLabel(A.a)]), act:on, ids:[id], idle:true};
       else if (!g[key].ids.includes(id)) g[key].ids.push(id);
     }
     out = Object.values(g).filter(o => (C.product ? o.t.sn > 0 : (o.t.sp>0 || o.t.sn>0 || o.idle))).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
     out.forEach(o => { o.dec = decide(o); });
     if (!C.tagF){
-      if (C.status==='active') out = out.filter(o => o.active);
-      if (C.status==='paused') out = out.filter(o => !o.active);
+      if (C.status==='active') out = out.filter(o => o.active === true);
+      if (C.status==='paused') out = out.filter(o => o.active === false);
     }
   }
   if (C.tagF) out = out.filter(o => tagsOf(lv, o.key).includes(C.tagF));
@@ -1923,7 +1961,9 @@ function renderTable(){
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
     const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
-    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${r.active?'on':''}" data-wst="${esc(r.key)}" title="${r.active?'Ativo · clique para pausar':'Pausado · clique para ativar'}" aria-label="${r.active?'Ativo':'Pausado'}"><i></i></button>` : `<span class="pill ${r.active?'on':'off'}">${r.active?'Ativo':'Pausado'}</span>`;
+    const stLabel = r.active === true ? 'Ativo' : r.active === null ? '?' : 'Pausado';
+    const stCls = r.active === true ? 'on' : r.active === null ? 'unk' : '';
+    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${stCls}" data-wst="${esc(r.key)}" title="${r.active===null?'Status desconhecido — atualize':stLabel+' · clique para '+(r.active?'pausar':'ativar')}" aria-label="${stLabel}"><i></i></button>` : `<span class="pill ${r.active===true?'on':r.active===null?'unk':'off'}">${stLabel}</span>`;
     let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
       <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}</span>${r.kind !== 'cre' ? `<span class="nm-pre">${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;

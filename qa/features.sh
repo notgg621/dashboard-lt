@@ -54,5 +54,7 @@ ut-box.bulk>.ut-tool{visibility:hidden}|mtm.css|Barra de seleção cobre a linha
 const CAT_TTL = 50e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
 let openDay = tToday()|criativos.js|Busca dados ao abrir e ao voltar pra aba num dia novo (Hoje não fica zerado)
 async function adByHour|criativos.js|Venda sem anúncio: vincula pelo horário (único anúncio com clique/conversa na hora em que o contato chegou)
+class ReduceDataError|criativos.js|Erro reduce-data: gall reduz limit automaticamente sem esperar retry longo
+act+'/campaigns'|criativos.js|loadAdMeta separado: campaigns + adsets + ads (evita erro 500 em contas grandes)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
