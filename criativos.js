@@ -1097,50 +1097,48 @@ async function autoUn(){
 function openUntrackedModal(){
   let m = document.getElementById('unModal');
   if (!m){ m = document.createElement('div'); m.id = 'unModal'; m.className = 'ov'; document.body.appendChild(m); }
-  const renderUn = (extra = {}) => {
-    const list = VIEW?.un || [];
-    const cres = [...new Map(Object.values(ADS).filter(a => a?.k && !a.miss).map(a => [a.k, a.l])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-    m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:560px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
+  const snapshot = [...(VIEW?.un || [])];
+  const extra = {};
+  const spinSvg = '<svg viewBox="0 0 24 24" width="14" height="14" class="nt-spin" style="vertical-align:-2px;margin-right:6px"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2.4"/><path d="M20 12a8 8 0 0 0-8-8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  const renderUn = () => {
+    m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:520px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
       <div class="wc-hd" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
         <div>
-          <h3 style="margin:0;font-size:16px;font-weight:600">Vendas não trackeadas${list.length ? ` (${list.length})` : ''}</h3>
-          <p style="margin:4px 0 0;font-size:12px;color:var(--sec)">Cruza contato na Leona + cliques/conversas por hora na Meta para descobrir a origem.</p>
+          <h3 style="margin:0;font-size:16px;font-weight:600">Vendas não trackeadas${snapshot.length ? ` (${snapshot.length})` : ''}</h3>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--sec)">O sistema cruza o contato na Leona com os cliques/conversas por hora na Meta.</p>
         </div>
         <button class="cd-x" type="button" data-unx aria-label="Fechar" style="width:28px;height:28px;border-radius:8px;flex-shrink:0">×</button>
       </div>
-      ${!list.length ? `<p style="margin:18px 0;text-align:center;color:var(--green);font-size:13px">✓ Todas as vendas do período estão trackeadas!</p>` : `
+      ${!snapshot.length ? `<p style="margin:18px 0;text-align:center;color:var(--green);font-size:13px">✓ Nenhuma venda não trackeada no período.</p>` : `
       <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow-y:auto;padding-right:2px">
-        ${list.map(s => {
+        ${snapshot.map(s => {
           const st = extra[s.id] || {};
-          const cause = st.msg || (s.sid ? `Origem "${s.sid}" não encontrada nos anúncios` : 'Venda chegou sem ID de anúncio (source_id vazio)');
-          const cands = st.cands || [];
+          const cause = s.sid ? `Origem "${s.sid}" não encontrada nos anúncios` : 'Chegou sem ID de anúncio (source_id vazio)';
+          const statusBox = st.state === 'loading'
+            ? `<div style="display:flex;align-items:center;font-size:12px;color:rgba(255,255,255,.85);padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)">${spinSvg}<span>${esc(st.msg)}</span></div>`
+            : st.state === 'ok'
+            ? `<div style="font-size:12px;color:var(--green);padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.22)"><b>✓ Trackeada</b> · ${esc(st.msg)}</div>`
+            : st.state === 'fail'
+            ? `<div style="font-size:12px;color:#fbbf24;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2)"><b>Não foi possível trackear</b> · ${esc(st.msg)}</div>`
+            : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:11.5px;color:var(--sec)">${esc(cause)}</span><button type="button" class="btn" data-untry="${esc(s.id)}" style="padding:6px 12px;font-size:12px;border-radius:10px;flex-shrink:0">Tentar trackear</button></div>`;
           return `<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
               <div><b style="font-size:13.5px">${esc(s.nm || 'Cliente')}</b> <span style="color:var(--sec);font-size:12px">· ${esc(s.d)} ${s.h != null ? String(s.h).padStart(2,'0') + 'h' : ''}</span></div>
               <b style="color:var(--green);font-size:13.5px">${M(s.v)}</b>
             </div>
-            <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px">${esc(cause)}</div>
-            ${cands.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span style="font-size:11px;color:var(--sec);align-self:center">Prováveis pelo horário:</span>${cands.map(c => `<button type="button" class="btn ghost" data-unpick="${esc(s.id)}" data-unk="${esc(c.k)}" data-unl="${esc(c.l)}" style="padding:4px 9px;font-size:11.5px;border-radius:8px">Vincular a ${esc(c.l)}</button>`).join('')}</div>` : ''}
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button type="button" class="btn" data-untry="${esc(s.id)}" style="padding:6px 12px;font-size:12px;border-radius:10px">${st.busy ? 'Buscando…' : 'Tentar trackear'}</button>
-              <select data-unsel="${esc(s.id)}" style="flex:1;min-width:150px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:12px">
-                <option value="">Ou escolher criativo manualmente…</option>
-                ${cres.map(([k, l]) => `<option value="${esc(k)}|${esc(l)}">${esc(l)}</option>`).join('')}
-              </select>
-            </div>
+            ${statusBox}
           </div>`;
         }).join('')}
       </div>`}
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
-        ${list.length > 1 ? `<button type="button" class="btn" data-untryall style="padding:9px 14px;border-radius:12px;font-size:12.5px">Tentar trackear todas</button>` : ''}
+        ${snapshot.some(s => !extra[s.id] || extra[s.id].state === 'fail') ? `<button type="button" class="btn" data-untryall style="padding:9px 14px;border-radius:12px;font-size:12.5px">${snapshot.length > 1 ? 'Tentar trackear todas' : 'Tentar trackear'}</button>` : ''}
         <button type="button" class="btn ghost" data-unx style="padding:9px 14px;border-radius:12px;font-size:12.5px">Fechar</button>
       </div>
     </div>`;
   };
-  const extra = {};
   const tryOne = async s => {
-    extra[s.id] = { busy: true, msg: 'Consultando contato na Leona e cliques por hora na Meta…' };
-    renderUn(extra);
+    extra[s.id] = { state: 'loading', msg: 'Consultando contato na Leona…' };
+    renderUn();
     try {
       await loadLeads([s]).catch(() => {});
       const L = LEADS[s.ln];
@@ -1148,54 +1146,39 @@ function openUntrackedModal(){
       if (id){
         C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, auto: 1 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
-        toast(`Venda vinculada a ${ADS[id].l} (via Leona)`);
-        delete extra[s.id]; renderUn(extra); return;
+        extra[s.id] = { state: 'ok', msg: `Vinculada a ${ADS[id].l} (encontrado no contato da Leona)` };
+        renderUn(); return;
       }
+      extra[s.id] = { state: 'loading', msg: 'Cruzando cliques e conversas por hora na Meta…' };
+      renderUn();
       const h = await adByHour(L).catch(() => null);
       if (h?.one){
         C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, auto: 2 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
-        toast(`Venda vinculada a ${ADS[h.one].l} (pelo horário na Meta)`);
-        delete extra[s.id]; renderUn(extra); return;
+        extra[s.id] = { state: 'ok', msg: `Vinculada a ${ADS[h.one].l} (único anúncio ativo na janela de horário)` };
+        renderUn(); return;
       }
-      const cands = (h?.cands || []).map(lbl => { const a = Object.values(ADS).find(x => x?.l === lbl && x.k && !x.miss); return a ? { k: a.k, l: a.l } : null; }).filter(Boolean);
+      const cands = h?.cands || [];
       extra[s.id] = {
-        busy: false,
-        cands,
+        state: 'fail',
         msg: cands.length
-          ? `Encontrados ${cands.length} anúncios com cliques/conversas nessa hora — escolha qual vincular:`
-          : (!L || L.none ? 'Contato sem anúncio salvo na Leona e sem janela de horário identificável na Meta. Vincule manualmente abaixo.' : 'Nenhum anúncio teve clique/conversa nessa janela de horário na Meta. Vincule manualmente abaixo.')
+          ? `${cands.length} anúncios tiveram cliques/conversas nessa hora (${cands.slice(0, 4).join(', ')}), então não dá para cravar qual foi.`
+          : (!L || L.none ? 'Contato sem anúncio salvo na Leona e sem janela de horário identificável.' : 'Nenhum anúncio teve clique/conversa na janela de horário da chegada do contato.')
       };
     } catch(e){
-      extra[s.id] = { busy: false, msg: 'Erro ao consultar: ' + (e.message || e) };
+      extra[s.id] = { state: 'fail', msg: 'Erro ao consultar: ' + (e.message || e) };
     }
-    renderUn(extra);
+    renderUn();
   };
-  renderUn(extra);
+  renderUn();
   m.classList.add('on');
   m.onclick = async e => {
     if (e.target === m || e.target.closest('[data-unx]')){ m.classList.remove('on'); return; }
-    const pick = e.target.closest('[data-unpick]');
-    if (pick){
-      C.links.sale[pick.dataset.unpick] = { k: pick.dataset.unk, l: pick.dataset.unl };
-      saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
-      toast(`Venda vinculada a ${pick.dataset.unl}`);
-      renderUn(extra); return;
-    }
     const bt = e.target.closest('[data-untry]');
-    if (bt){ const s = (VIEW?.un || []).find(x => String(x.id) === String(bt.dataset.untry)); if (s) await tryOne(s); return; }
+    if (bt){ const s = snapshot.find(x => String(x.id) === String(bt.dataset.untry)); if (s) await tryOne(s); return; }
     if (e.target.closest('[data-untryall]')){
-      for (const s of [...(VIEW?.un || [])]) await tryOne(s);
+      for (const s of snapshot) if (extra[s.id]?.state !== 'ok') await tryOne(s);
     }
-  };
-  m.onchange = e => {
-    const sel = e.target.closest('[data-unsel]');
-    if (!sel || !sel.value) return;
-    const [k, l] = sel.value.split('|');
-    C.links.sale[sel.dataset.unsel] = { k, l };
-    saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
-    toast(`Venda vinculada a ${l}`);
-    renderUn(extra);
   };
 }
 
