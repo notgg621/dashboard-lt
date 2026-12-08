@@ -22,3 +22,6 @@
 - criativos.js: PICK guarda a marcação por aba; byParent() filtra Conjuntos e Anúncios (e o CSV) pelas campanhas/conjuntos marcados. Contador com ✕ na aba limpa. A seleção não sobrevive a recarregar a página.
 - Testado com dados fictícios em Chromium; falta conferir com os dados reais.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-08 — Orçamento: atalho R$ 20
+- criativos.js wBudgetAsk(): atalhos 8, 20, 40, 100, 200, 300, 500 (a pedido).

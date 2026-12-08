@@ -1556,7 +1556,7 @@ function wStatus(keys, value){
 function wBudgetAsk(keys, anchor){
   const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário nesse nível (pode estar na campanha ou no conjunto).');
   const cur = t.length === 1 ? toBRL(t[0].cb) : null;
-  const presets = [8, 40, 100, 200, 300, 500];
+  const presets = [8, 20, 40, 100, 200, 300, 500];
   let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
   m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:420px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
     <div class="wc-hd" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
