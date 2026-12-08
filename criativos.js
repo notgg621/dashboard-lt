@@ -1020,7 +1020,7 @@ function shell(){
   $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); quickPeriod(); });
   $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; toggleAcc(b.dataset.a); saveC(); $c('#crAccChips').querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === 'all' ? C.account === 'all' : accChipOn(x.dataset.a))); VIEW && renderTable(); });
   let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
-  $c('#crUnBadge').addEventListener('click', () => { const d = $c('#crUnW'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); });
+  $c('#crUnBadge').addEventListener('click', () => openUntrackedModal());
   ['#crConcW', '#crUnW'].forEach(id => { const d = $c(id); if (d) d.open = true; });
 }
 const offerAccIds = () => C.accounts.filter(a => accInOffer(a.id)).map(a => a.id);
@@ -1092,6 +1092,111 @@ async function autoUn(){
   auto.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
   hour.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pelo horário`, body:`Contato chegou sem anúncio na Leona. Único anúncio com clique/conversa na hora em que ela chamou: <b>${esc(l)}</b>`, plain:`Vinculada pelo horário a ${l}`, sub:s.nm || ''}, {silent:true}));
   warn.forEach(([s, cs]) => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>.${cs.length ? ` Prováveis pelo horário: <b>${cs.map(esc).join(', ')}</b>.` : ''} Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
+}
+
+function openUntrackedModal(){
+  let m = document.getElementById('unModal');
+  if (!m){ m = document.createElement('div'); m.id = 'unModal'; m.className = 'ov'; document.body.appendChild(m); }
+  const renderUn = (extra = {}) => {
+    const list = VIEW?.un || [];
+    const cres = [...new Map(Object.values(ADS).filter(a => a?.k && !a.miss).map(a => [a.k, a.l])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:560px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
+      <div class="wc-hd" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
+        <div>
+          <h3 style="margin:0;font-size:16px;font-weight:600">Vendas não trackeadas${list.length ? ` (${list.length})` : ''}</h3>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--sec)">Cruza contato na Leona + cliques/conversas por hora na Meta para descobrir a origem.</p>
+        </div>
+        <button class="cd-x" type="button" data-unx aria-label="Fechar" style="width:28px;height:28px;border-radius:8px;flex-shrink:0">×</button>
+      </div>
+      ${!list.length ? `<p style="margin:18px 0;text-align:center;color:var(--green);font-size:13px">✓ Todas as vendas do período estão trackeadas!</p>` : `
+      <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow-y:auto;padding-right:2px">
+        ${list.map(s => {
+          const st = extra[s.id] || {};
+          const cause = st.msg || (s.sid ? `Origem "${s.sid}" não encontrada nos anúncios` : 'Venda chegou sem ID de anúncio (source_id vazio)');
+          const cands = st.cands || [];
+          return `<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+              <div><b style="font-size:13.5px">${esc(s.nm || 'Cliente')}</b> <span style="color:var(--sec);font-size:12px">· ${esc(s.d)} ${s.h != null ? String(s.h).padStart(2,'0') + 'h' : ''}</span></div>
+              <b style="color:var(--green);font-size:13.5px">${M(s.v)}</b>
+            </div>
+            <div style="font-size:11.5px;color:var(--sec);margin-bottom:10px">${esc(cause)}</div>
+            ${cands.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span style="font-size:11px;color:var(--sec);align-self:center">Prováveis pelo horário:</span>${cands.map(c => `<button type="button" class="btn ghost" data-unpick="${esc(s.id)}" data-unk="${esc(c.k)}" data-unl="${esc(c.l)}" style="padding:4px 9px;font-size:11.5px;border-radius:8px">Vincular a ${esc(c.l)}</button>`).join('')}</div>` : ''}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn" data-untry="${esc(s.id)}" style="padding:6px 12px;font-size:12px;border-radius:10px">${st.busy ? 'Buscando…' : 'Tentar trackear'}</button>
+              <select data-unsel="${esc(s.id)}" style="flex:1;min-width:150px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:12px">
+                <option value="">Ou escolher criativo manualmente…</option>
+                ${cres.map(([k, l]) => `<option value="${esc(k)}|${esc(l)}">${esc(l)}</option>`).join('')}
+              </select>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">
+        ${list.length > 1 ? `<button type="button" class="btn" data-untryall style="padding:9px 14px;border-radius:12px;font-size:12.5px">Tentar trackear todas</button>` : ''}
+        <button type="button" class="btn ghost" data-unx style="padding:9px 14px;border-radius:12px;font-size:12.5px">Fechar</button>
+      </div>
+    </div>`;
+  };
+  const extra = {};
+  const tryOne = async s => {
+    extra[s.id] = { busy: true, msg: 'Consultando contato na Leona e cliques por hora na Meta…' };
+    renderUn(extra);
+    try {
+      await loadLeads([s]).catch(() => {});
+      const L = LEADS[s.ln];
+      const id = L && !L.none ? [L.u, L.a, L.s].find(x => x && ADS[x]?.k && !ADS[x].miss) : null;
+      if (id){
+        C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, auto: 1 };
+        saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
+        toast(`Venda vinculada a ${ADS[id].l} (via Leona)`);
+        delete extra[s.id]; renderUn(extra); return;
+      }
+      const h = await adByHour(L).catch(() => null);
+      if (h?.one){
+        C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, auto: 2 };
+        saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
+        toast(`Venda vinculada a ${ADS[h.one].l} (pelo horário na Meta)`);
+        delete extra[s.id]; renderUn(extra); return;
+      }
+      const cands = (h?.cands || []).map(lbl => { const a = Object.values(ADS).find(x => x?.l === lbl && x.k && !x.miss); return a ? { k: a.k, l: a.l } : null; }).filter(Boolean);
+      extra[s.id] = {
+        busy: false,
+        cands,
+        msg: cands.length
+          ? `Encontrados ${cands.length} anúncios com cliques/conversas nessa hora — escolha qual vincular:`
+          : (!L || L.none ? 'Contato sem anúncio salvo na Leona e sem janela de horário identificável na Meta. Vincule manualmente abaixo.' : 'Nenhum anúncio teve clique/conversa nessa janela de horário na Meta. Vincule manualmente abaixo.')
+      };
+    } catch(e){
+      extra[s.id] = { busy: false, msg: 'Erro ao consultar: ' + (e.message || e) };
+    }
+    renderUn(extra);
+  };
+  renderUn(extra);
+  m.classList.add('on');
+  m.onclick = async e => {
+    if (e.target === m || e.target.closest('[data-unx]')){ m.classList.remove('on'); return; }
+    const pick = e.target.closest('[data-unpick]');
+    if (pick){
+      C.links.sale[pick.dataset.unpick] = { k: pick.dataset.unk, l: pick.dataset.unl };
+      saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
+      toast(`Venda vinculada a ${pick.dataset.unl}`);
+      renderUn(extra); return;
+    }
+    const bt = e.target.closest('[data-untry]');
+    if (bt){ const s = (VIEW?.un || []).find(x => String(x.id) === String(bt.dataset.untry)); if (s) await tryOne(s); return; }
+    if (e.target.closest('[data-untryall]')){
+      for (const s of [...(VIEW?.un || [])]) await tryOne(s);
+    }
+  };
+  m.onchange = e => {
+    const sel = e.target.closest('[data-unsel]');
+    if (!sel || !sel.value) return;
+    const [k, l] = sel.value.split('|');
+    C.links.sale[sel.dataset.unsel] = { k, l };
+    saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
+    toast(`Venda vinculada a ${l}`);
+    renderUn(extra);
+  };
 }
 
 function render(){
