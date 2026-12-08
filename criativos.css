@@ -850,3 +850,5 @@ body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
 .ck-now .r2{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut)}
 #ckPeriodo:empty{display:none}
 
+
+.ut-tabs .lv-n{font-style:normal;font-size:11px;margin-left:8px;padding:1px 7px;border-radius:99px;background:#fff;color:#000;font-weight:600}

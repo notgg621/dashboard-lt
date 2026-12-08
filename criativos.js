@@ -1610,11 +1610,29 @@ document.addEventListener('click', async e => {
 }, true);
 
 /* ---------- seleção múltipla ---------- */
-const SEL = new Set(); let LASTL = [], SEL_LV = null, LAST_SEL = null;
+/* a seleção fica guardada por aba: campanhas marcadas filtram Conjuntos e Anúncios (como no Gerenciador) */
+const PICK = {camp:new Set(), set:new Set(), ad:new Set()}; let SEL = PICK.camp, LASTL = [], LAST_SEL = null;
+function byParent(rows, lv){
+  const ups = (lv === 'set' ? ['camp'] : lv === 'ad' ? ['camp', 'set'] : []).filter(u => PICK[u].size);
+  if (!ups.length) return rows;
+  const at = {};
+  for (const c of VIEW.list) for (const a of Object.values(c.ads)) at[a.ad] = [a.acc, a.camp, a.set];
+  const of = id => at[id] || [ADS[id]?.a, ADS[id]?.c, ADS[id]?.sn2];
+  if (ups.length === 2){ /* conjunto marcado de uma campanha que saiu da seleção deixa de valer */
+    const ok = new Set([...new Set([...Object.keys(at), ...Object.keys(ADS)])].filter(id => PICK.camp.has(lvKey('camp', id, ...of(id)))).map(id => lvKey('set', id, ...of(id))));
+    for (const k of [...PICK.set]) if (!ok.has(k)) PICK.set.delete(k);
+    if (!PICK.set.size) ups.pop();
+  }
+  return rows.filter(r => r.ids.some(id => { const x = of(id);
+    return ups.every(u => PICK[u].has(lvKey(u, id, ...x))); }));
+}
 function syncSelUI(){
   document.querySelectorAll('[data-sel]').forEach(c => { const on = SEL.has(c.dataset.sel); c.checked = on; c.closest('tr')?.classList.toggle('sel', on); });
   const all = document.querySelector('[data-selall]'); if (all) all.checked = !!(LASTL.length && LASTL.every(r => SEL.has(r.key)));
-  bulkBar();
+  bulkBar(); levelTabs();
+}
+function levelTabs(){
+  const el = $c('#crLevel'), lv = C.level || 'camp'; if (el) el.innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}${PICK[v].size ? `<i class="lv-n" data-lvclr="${v}" title="Limpar seleção">${PICK[v].size} ✕</i>` : ''}</button>`).join('');
 }
 function selectRange(fromKey, toKey, on){
   const i1 = LASTL.findIndex(r => r.key === fromKey), i2 = LASTL.findIndex(r => r.key === toKey);
@@ -1940,10 +1958,10 @@ new MutationObserver(() => requestAnimationFrame(fitTable)).observe(document.bod
 function renderTable(){
   if (!['camp','set','ad'].includes(C.level)){ C.level = 'camp'; saveC(); }
   const lv = C.level || 'camp', cols = visCols();
+  SEL = PICK[lv];
   if (!C.sort || (!COLS.some(c=>c.k===C.sort.k) && !['name','st'].includes(C.sort.k))) C.sort = {k:'lu', dir:-1};
   const {k, dir} = C.sort;
-  const allL = levelRows();
-  let L = allL;
+  let L = byParent(levelRows(), lv);
   const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.cls ? CLS[r.cls[0]][2] : (r.active?0:1)) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
   L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
   const nm = {camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
@@ -1955,10 +1973,11 @@ function renderTable(){
     if (C.tagF && !used[C.tagF]) C.tagF = '';
     $c('#crTagF').innerHTML = Object.keys(used).length ? `<span class="tgf-l">Tags</span>` + Object.entries(used).map(([t, n]) => `<button data-tgf="${esc(t)}" class="tg t-${tagCls(t)} ${C.tagF===t?'on':''}">${esc(t)} <i>${n}</i></button>`).join('') + (C.tagF ? `<button class="tgf-x" data-tgf="">Limpar</button>` : '') : ''; }
   $c('#crPreset').innerHTML = ''; $c('#crPreset').hidden = true;
-  $c('#crLevel').innerHTML = LEVELS.map(([v,t]) => `<button data-clevel="${v}" class="${v===lv?'on':''}">${t}</button>`).join('');
+  levelTabs();
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
   $c('#vCriativos .ut-box')?.classList.remove('is-cre');
   if (!L.length){
+    LASTL = []; SEL.clear(); bulkBar();
     $c('#crTable').innerHTML = `<div class="empty">${DATA.rows.length ? 'Nada com esses filtros.' : 'Sem dados da Meta no período. Confira as contas em Configurações.'}</div>`;
     return;
   }
@@ -3122,7 +3141,7 @@ window.CR = {
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   exportCSV(){
     if (!VIEW) return toast('Sem dados para exportar');
-    const rows = levelRows(), cols = visCols();
+    const rows = byParent(levelRows(), C.level || 'camp'), cols = visCols();
     const hdr = ['Nome','Status',...cols.map(c=>c.t)];
     const escCsv = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
     const lines = [hdr.map(escCsv).join(';')];
@@ -3212,7 +3231,8 @@ document.addEventListener('click', e => {
     if (j >= 0 && j < a.length){ [a[i], a[j]] = [a[j], a[i]]; C.preset = 'cus'; C.cols = a; saveC(); openCols(true); VIEW && renderTable(); } return; }
   const pre = t.closest('[data-cpre]'); if (pre){ C.preset = pre.dataset.cpre; saveC(); return VIEW && renderTable(); }
   if (t.closest('#crCsvBtn')){ return CR.exportCSV(); }
-  const lvb = t.closest('[data-clevel]'); if (lvb){ SEL.clear(); C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
+  const lvc = t.closest('[data-lvclr]'); if (lvc){ PICK[lvc.dataset.lvclr].clear(); return VIEW && renderTable(); }
+  const lvb = t.closest('[data-clevel]'); if (lvb){ LAST_SEL = null; SEL = PICK[lvb.dataset.clevel]; C.level = lvb.dataset.clevel; saveC(); return VIEW && renderTable(); }
   if (!t.closest('#crColsBox')) $c('#crColsBox')?.classList.remove('on');
 });
 document.addEventListener('click', e => {

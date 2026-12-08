@@ -17,3 +17,8 @@
 - Achado no Gerenciador (C3, detalhamento por hora, fuso da conta = Brasília): único anúncio com clique entre 4h e 6h = ctv 73 (120250858679300620; nome conferido no Dashboard). Venda 14313640 corrigida na Leona (source_id).
 - criativos.js: autoUn() agora tem 2º passo `adByHour()`: se o contato não tem anúncio, busca na Meta cliques + conversas por anúncio hora a hora (breakdown hourly_stats_aggregated_by_advertiser_time_zone, fuso de cada conta) na hora em que o contato chegou e na anterior. Vincula só se houver UM anúncio (vínculo auto:2, aviso "vinculada pelo horário"); com 2+ mostra os prováveis no aviso e não vincula. Contato com mais de 3 dias: não tenta.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-08 — Seleção filtra as abas (como no Gerenciador)
+- criativos.js: PICK guarda a marcação por aba; byParent() filtra Conjuntos e Anúncios (e o CSV) pelas campanhas/conjuntos marcados. Contador com ✕ na aba limpa. A seleção não sobrevive a recarregar a página.
+- Testado com dados fictícios em Chromium; falta conferir com os dados reais.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).

@@ -57,5 +57,6 @@ async function adByHour|criativos.js|Venda sem anúncio: vincula pelo horário (
 class ReduceDataError|criativos.js|Erro reduce-data: gall reduz limit automaticamente sem esperar retry longo
 act+'/campaigns'|criativos.js|loadAdMeta separado: campaigns + adsets + ads (evita erro 500 em contas grandes)
 anúncio que a Meta não devolveu|criativos.js|Anúncio apagado/arquivado vira desligado (nunca ?)
+function byParent|criativos.js|Campanhas/conjuntos marcados filtram as abas de baixo
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
