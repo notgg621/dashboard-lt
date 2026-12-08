@@ -1697,11 +1697,11 @@ document.addEventListener('click', e => {
 }, true);
 
 /* ---------- tags locais (só no painel; não mexe na Meta) ---------- */
-const TAG_PRE = ['Religar', 'Testando', 'Escalar Depois', 'Observar'];
+const TAG_PRE = ['Teste Novo', 'Testando', 'Vencedor', 'Escalar', 'Escalar Depois', 'Religar', 'Observar', 'Pausar'];
 const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + key] || [];
 const TGI = {Testando:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/>', Religar:'<path d="M12 3v8"/><path d="M6.4 7.4a8 8 0 1 0 11.2 0"/>'};
 const tagMini = t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`; /* tag escrita e colorida (a pedido 06/12: nada de ícone) */
-const tagCls = t => ({'Religar':'rel', 'Testando':'tes', 'Escalar Depois':'esc', 'Observar':'obs'})[t] || 'oth';
+const tagCls = t => ({'Teste Novo':'tes', 'Testando':'tes', 'Vencedor':'esc', 'Escalar':'esc', 'Escalar Depois':'esc', 'Religar':'rel', 'Observar':'obs', 'Pausar':'rel'})[t] || 'oth';
 const amLink = (lv, r) => {
   const id = r.ids?.[0] || (r.c ? Object.keys(r.c.ads)[0] : null), a = id && ADS[id]; if (!a) return '';
   const act = (C.accounts.find(x => x.id === a.a)?.act || '').replace(/^act_/, ''); if (!act) return '';
@@ -1712,24 +1712,37 @@ const amLink = (lv, r) => {
   return `${base}ads?act=${act}&selected_ad_ids=${(r.c ? Object.keys(r.c.ads) : [id]).join(',')}`;
 };
 function tagPop(btn, key){
-  const lv = C.level || 'camp', keys = Array.isArray(key) ? key : [key], cur = keys.length === 1 ? tagsOf(lv, keys[0]) : TAG_PRE.concat(Object.values(C.tags || {}).flat()).filter(t => keys.every(k => tagsOf(lv, k).includes(t)));
+  const lv = C.level || 'camp', keys = (Array.isArray(key) ? key : [key]).filter(Boolean);
+  if (!keys.length) return;
+  const cur = keys.length === 1 ? tagsOf(lv, keys[0]) : TAG_PRE.concat(Object.values(C.tags || {}).flat()).filter(t => keys.every(k => tagsOf(lv, k).includes(t)));
   const all = [...new Set([...TAG_PRE, ...Object.values(C.tags || {}).flat()])];
   let p = document.getElementById('tgPop'); if (!p){ p = document.createElement('div'); p.id = 'tgPop'; document.body.appendChild(p); }
-  p.innerHTML = `<h5>Tags</h5>${all.map(t => `<label class="tgp-i"><input type="checkbox" value="${esc(t)}" ${cur.includes(t)?'checked':''}><span class="tg t-${tagCls(t)}">${esc(t)}</span></label>`).join('')}
+  p.innerHTML = `<h5>Tags${keys.length > 1 ? ` · ${keys.length} itens` : ''}</h5>${all.map(t => `<label class="tgp-i"><input type="checkbox" value="${esc(t)}" ${cur.includes(t)?'checked':''}><span class="tg t-${tagCls(t)}">${esc(t)}</span></label>`).join('')}
     <input class="tgp-n" placeholder="Nova tag e Enter" maxlength="24">`;
   p.classList.add('on');
-  const z = parseFloat(document.documentElement.style.zoom) || 1, r = btn.getBoundingClientRect();
-  let x = r.left / z, y = r.bottom / z + 6; x = Math.min(x, innerWidth / z - 230); if (y + 280 > innerHeight / z) y = r.top / z - p.offsetHeight - 6;
-  p.style.left = x + 'px'; p.style.top = Math.max(8, y) + 'px';
+  if (btn?.isConnected){
+    const z = parseFloat(document.documentElement.style.zoom) || 1, r = btn.getBoundingClientRect();
+    let x = r.left / z, y = r.bottom / z + 6;
+    x = Math.max(8, Math.min(x, innerWidth / z - 240));
+    if (y + (p.offsetHeight || 280) > innerHeight / z) y = Math.max(8, r.top / z - (p.offsetHeight || 280) - 6);
+    p._pos = { x, y };
+  }
+  if (p._pos){ p.style.left = p._pos.x + 'px'; p.style.top = p._pos.y + 'px'; }
   const set = (t, on) => { C.tags ||= {}; keys.forEach(kk => { const k = lv + ':' + kk, ts = new Set(C.tags[k] || []); on ? ts.add(t) : ts.delete(t); if (ts.size) C.tags[k] = [...ts]; else delete C.tags[k]; }); saveC(); VIEW && renderTable(); };
   p.onchange = e => { if (e.target.type === 'checkbox') set(e.target.value, e.target.checked); };
-  p.querySelector('.tgp-n').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()){ const t = e.target.value.trim().replace(/\s+/g, ' ').replace(/\b\p{L}/gu, m => m.toUpperCase()); set(t, true); tagPop(btn, key); } };
+  p.querySelector('.tgp-n').onkeydown = e => {
+    if (e.key === 'Escape'){ p.classList.remove('on'); return; }
+    if (e.key === 'Enter' && e.target.value.trim()){
+      const t = e.target.value.trim().replace(/\s+/g, ' ').replace(/\b\p{L}/gu, m => m.toUpperCase());
+      set(t, true); tagPop(null, keys); p.querySelector('.tgp-n')?.focus();
+    }
+  };
 }
 document.addEventListener('click', e => {
   if (e.target.closest('a.nm-b')){ e.stopPropagation(); return; }
   const a = e.target.closest('[data-tgadd]'); if (a){ e.stopPropagation(); return tagPop(a, a.dataset.tgadd); }
   const f = e.target.closest('[data-tgf]'); if (f){ C.tagF = f.dataset.tgf === C.tagF ? '' : f.dataset.tgf; saveC(); return VIEW && renderTable(); }
-  const p = document.getElementById('tgPop'); if (p && p.classList.contains('on') && !p.contains(e.target)) p.classList.remove('on');
+  const p = document.getElementById('tgPop'); if (p && p.classList.contains('on') && !p.contains(e.target) && !e.target.closest('[data-bk="tag"],[data-tgadd]')) p.classList.remove('on');
 }, true);
 /* lembrete 1x por dia das campanhas marcadas "Religar" */
 function tagReminder(){
