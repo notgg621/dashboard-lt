@@ -25,3 +25,8 @@
 
 ## 2026-12-08 — Orçamento: atalho R$ 20
 - criativos.js wBudgetAsk(): atalhos 8, 20, 40, 100, 200, 300, 500 (a pedido).
+
+## 2026-12-09 — Venda Cakto = valor líquido (corrigido)
+- Caso real: Bertha (MX, PayPal) aparecia R$ 72,08; Utmify R$ 56,55; Cakto líquido US$ 8,51. Causa: api/cakto.js usava `amount` (o que a cliente pagou, com a taxa do PayPal/Nequi).
+- Agora a venda vale a comissão do produtor (`commissions[type=producer].commissionValue`) = "Valor líquido" da Cakto; sem comissão, cai para baseAmount − discount. `paid` guarda o que a cliente pagou.
+- Conferido: 4 vendas de 09/12 = US$ 28,66 na dashboard e na Cakto. Migração única `painel-cakto-liq` rebaixa as vendas Cakto salvas no navegador.
