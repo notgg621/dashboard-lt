@@ -122,6 +122,12 @@ window.SYNC?.on?.('sales', () => {
 });
 const MEM = jget(SS, sessionStorage) || {};   // {key: {at, ...payload}}
 const saveMem = () => { if (!jset(SS, MEM, sessionStorage)) { for (const k in MEM) delete MEM[k]; } };
+/* 09/12: vendas Cakto passaram a valer a comissão (antes: valor pago pela cliente, com taxa) → rebaixa as salvas */
+if (localStorage.getItem('painel-cakto-liq') !== '1'){
+  for (const id in SALES) if (SALES[id].o === 'cakto') delete SALES[id];
+  for (const k in MEM) if (k.startsWith('cakto|')) delete MEM[k];
+  jset(VK, SALES); saveMem(); try { localStorage.setItem('painel-cakto-liq', '1'); } catch(_) {}
+}
 
 /* ---------- datas no fuso America/Sao_Paulo ---------- */
 const _fd = new Intl.DateTimeFormat('en-CA', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23', weekday:'short'});

@@ -48,8 +48,13 @@ module.exports = async (req, res) => {
         const r = await fetch(u, {headers:{Authorization:'Bearer ' + t}});
         const j = await r.json().catch(() => ({}));
         if (!r.ok){ const e = new Error('Cakto: ' + (j.detail || 'HTTP ' + r.status)); e.status = r.status; throw e; }
+        /* Valor da venda = comissão do produtor (o que cai no saldo, igual a "Vendas no período" da Cakto).
+           `amount` é o que a cliente pagou, com a taxa do meio de pagamento local (PayPal, Nequi…) — não é seu. */
         (j.results || []).forEach(o => out.push({
-          id: 'ck_' + o.id, amount: +o.amount || 0, currency: o.currency || cur, sold_at: o.paidAt || o.createdAt,
+          id: 'ck_' + o.id,
+          amount: (o.commissions || []).filter(c => c.type === 'producer').reduce((a, c) => a + (+c.commissionValue || 0), 0)
+            || Math.max(0, (+o.baseAmount || 0) - (+o.discount || 0)),
+          paid: +o.amount || 0, currency: o.currency || cur, sold_at: o.paidAt || o.createdAt,
           source_id: adId(o), source: 'cakto', customer_name: o.customer?.name || '', product_name: o.product?.name || '',
           utm: o.utm_content || '',
           base: +o.baseAmount || 0, discount: +o.discount || 0, fees: +o.fees || 0, interest: +o.interest || 0,
