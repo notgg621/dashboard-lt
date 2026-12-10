@@ -82,3 +82,10 @@
   Correção: gravação feita PELO NOME é refeita quando o nome de hoje aponta para outra oferta; nome casa pelo radical de 5 letras (brincando ↔ brincadeiras). Simulado em 184 nomes: só os 2 do Brincando mudam.
 - Causa 2 (antiga): cache das linhas da tabela (_lvCache) usava só a quantidade de campanhas → ofertas com o mesmo número (latam → mapa) mostravam a lista da anterior. Agora preso ao VIEW.
 - Teste no ar: 6 ofertas × 3 ordens de troca, lista estável; selos = BÍBLIA, brincadeiras = BRINCANDO, mapa = MAPA, latam = C4 ES; soma bate com Todas.
+
+## 2026-12-10 — "Reconecte seu número do WhatsApp" ao pausar anúncio (em andamento)
+- Sintoma: pausar ANÚNCIO de WhatsApp falha sempre (ctv 97, ctv 13, ctv 80, ctv 82); campanha, conjunto, orçamento e anúncio de site funcionam.
+- Causa: o token de edição (usuário do sistema "Painel Edicao", BM 3) só tem ads_management/ads_read e nenhuma Página atribuída. A Meta revalida a Página/WhatsApp do anúncio, não enxerga e devolve 100/2446880. Mesmo erro na v21.0 e na v25.0.
+- Feito: api/meta.js troca esse texto pelo motivo certo e explica o limite de 30 s (erro 613); GET /api/meta?op=diag&id=<anúncio>[&v=v25.0] simula a pausa (validate_only, não altera nada) e mostra se o token vê a Página; passo a passo das Configurações inclui Páginas.
+- Falta: atribuir a Página "Comunidade Biblioteca das Artesãs" (1124438724094804, já compartilhada com a BM 3) ao "Painel Edicao" e rodar o diag. Se ainda falhar, gerar token novo com pages_show_list, pages_read_engagement e pages_manage_ads e trocar META_WRITE_TOKEN na Vercel (ele cola) + Redeploy.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
