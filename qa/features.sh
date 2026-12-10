@@ -63,6 +63,7 @@ function drawRules(o|index.html|Cadastro da oferta: produtos e pixel
 function autoRules(extra)|criativos.js|Oferta liga produto e pixel sozinha (vendas, conta, nome)
 id="moAuto"|index.html|Chave "Ligar produtos e pixel sozinho" na oferta
 C.learnOffer|criativos.js|Vínculo descoberto fica gravado pelo ID do pixel (renomear não desfaz)
+relearn[k]|criativos.js|Vínculo gravado pelo nome é corrigido quando o nome aponta para outra oferta (Brincando → brincadeiras)
 /adspixels|criativos.js|Lê o nome dos pixels no Meta
 function drawPend|index.html|Aviso "Campanha nova: de qual oferta é?" (1 clique)
 function liveDaysOf|criativos.js|Desempenho: conta do dia por oferta feita 1x por clique (não 1000x)

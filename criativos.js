@@ -243,6 +243,8 @@ const PEND = {id:'__pend', name:'sem oferta'};
 const isOn = A => [A.st, A.cst, A.sst].every(s => !s || s === 'ACTIVE') && (A.st || A.cst) === 'ACTIVE';
 const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
 const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao','pixel']);
+const offStem = w => w.length > 5 ? w.slice(0, 5) : w;
+const NAME_W = new Set(['pelo nome', 'pelo nome do pixel', 'pelo nome das campanhas']);
 const offWords = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !OFF_STOP.has(w));
 const accOff = (a, offers) => { const n = accOffer(a); if (!n || n === SHARED) return null; return offers.find(o => a.offerId === o.id) || offers.find(o => sameOffer(o.name, n)) || null; };
 let AUTO = null, AUTOk = '', AUTOat = 0;
@@ -259,14 +261,17 @@ function autoRules(extra){
   const pgPin = {};
   for (const k in pins){ if (!byId(pins[k])) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
     if (t === 'px:' && !pix[id]){ pix[id] = pins[k]; why['x|' + id] = 'escolhido por você'; } else if (t === 'pg:') pgPin[id] = pins[k]; }
-  /* 0b. já descoberto antes: fica gravado pelo ID do pixel (e pelo produto) — renomear pixel, campanha ou oferta não desfaz */
-  const learn = C.learnOffer || {};
-  for (const k in learn){ const L = learn[k]; if (!L || !byId(L.o) || isManual(byId(L.o))) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
-    if (t === 'px:' && !pix[id]){ pix[id] = L.o; why['x|' + id] = L.w; } else if (t === 'pr:' && !prod[id]){ prod[id] = L.o; why['p|' + id] = L.w; } }
-  /* palavras que só uma oferta automática tem */
-  const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
+  /* palavras que só uma oferta automática tem — pelo radical (5 letras): "brincando" casa com "brincadeiras" */
+  const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name).map(offStem)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
   const dist = ow.map(([o, w]) => [o, [...w].filter(x => cnt[x] === 1)]).filter(([, w]) => w.length);
-  const byName = t => { const ws = new Set(offWords(t)); const hit = dist.filter(([, w]) => w.some(x => ws.has(x))); return hit.length === 1 ? hit[0][0] : null; };
+  const byName = t => { const ws = new Set(offWords(t).map(offStem)); const hit = dist.filter(([, w]) => w.some(x => ws.has(x))); return hit.length === 1 ? hit[0][0] : null; };
+  /* 0b. já descoberto antes: fica gravado pelo ID do pixel (e pelo produto) — renomear pixel, campanha ou oferta não desfaz.
+     Exceção: gravado PELO NOME e hoje o nome aponta para OUTRA oferta (ex.: oferta nova "brincadeiras" depois do
+     pixel "Brincando com a Bíblia" cair na oferta da Bíblia) → vale o nome de hoje, e a gravação é corrigida. */
+  const learn = C.learnOffer || {}, relearn = {};
+  for (const k in learn){ const L = learn[k]; if (!L || !byId(L.o) || isManual(byId(L.o))) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
+    if (NAME_W.has(L.w)){ const nm = t === 'px:' ? PXN[id]?.n : t === 'pr:' ? id : ''; const o2 = nm && byName(nm); if (o2 && o2.id !== L.o){ relearn[k] = 1; continue; } }
+    if (t === 'px:' && !pix[id]){ pix[id] = L.o; why['x|' + id] = L.w; } else if (t === 'pr:' && !prod[id]){ prod[id] = L.o; why['p|' + id] = L.w; } }
   /* pixels: contas e campanhas onde aparecem */
   const P = {};
   for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue; const p = P[A.px] ||= {accs:new Set(), camps:new Set()}; if (A.a) p.accs.add(A.a); if (A.c) p.camps.add(A.c); }
@@ -306,7 +311,7 @@ function autoRules(extra){
   if (!extra){
     const STRONG = new Set(['pelo nome', 'pelo nome do pixel', 'pelo nome das campanhas', 'pelas vendas']);
     let nw = 0; C.learnOffer ||= {};
-    const keep = (k, o, w) => { if (STRONG.has(w) && !C.learnOffer[k] && !isManual(byId(o))){ C.learnOffer[k] = {o, w, at:tToday()}; nw++; } };
+    const keep = (k, o, w) => { if (STRONG.has(w) && (!C.learnOffer[k] || (relearn[k] && C.learnOffer[k].o !== o)) && !isManual(byId(o))){ C.learnOffer[k] = {o, w, at:tToday()}; nw++; } };
     for (const px in pix) keep('px:' + px, pix[px], why['x|' + px]);
     for (const p in prod) keep('pr:' + p, prod[p], why['p|' + p]);
     if (nw) setTimeout(saveC, 0); /* fora do cálculo: saveC muda a versão e refaz o cache uma vez */
