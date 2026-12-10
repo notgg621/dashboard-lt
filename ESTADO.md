@@ -47,3 +47,11 @@
 - Conferido com os dados reais do Chrome dele (só leitura): Biblioteca Secreta e Cardigã → crochês x1; Muñeca e Biblioteca de Muñecas → crochês latam; pixel C3 e C2 antigo → crochês x1; pixel C4 → latam. Bíblia oculta e mapa ainda sem venda/pixel (ligam sozinhas quando a campanha tiver o nome da oferta ou vier a 1ª venda).
 - Dica para campanhas novas: pôr o nome da oferta no nome da campanha (ex.: "C2 | Bíblia Oculta | ctv 1") liga o pixel no mesmo instante, antes da 1ª venda.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-09 (noite) — Oferta sem depender do nome da campanha
+- Pedido: renomear campanha "certinho" não pode ser obrigatório; e renomear pixel também não pode quebrar nada.
+- Novo sinal: nome do pixel no Meta (loadAdMeta lê act/adspixels a cada 30 min → localStorage painel-criativos-pixels-v1). Reais hoje: "A Bíblia Oculta" → bíblia oculta, "Mapa Visual do Técnico" → mapa refrigeração.
+- Gravado pelo ID: o que for descoberto por sinal forte (nome do pixel/produto/campanha, vendas) vai para C.learnOffer {'px:<id>'|'pr:<produto>': {o, w, at}}. Depois disso renomear pixel, campanha ou a oferta não muda nada. "Pela conta" não é gravado (é só reserva).
+- Pixel ligado, sem venda e sem sinal → "sem oferta" (PEND): gasto só em Todas + aviso no topo "Campanha nova: de qual oferta é?" com a imagem do criativo e botões das ofertas (C.pinOffer). Antes caía calado na oferta da conta.
+- Campanha sem pixel: página do Facebook do anúncio (creative.actor_id → A.pg). Página nunca vista + campanha ligada → mesmo aviso (pin 'pg:<id>'); página conhecida → oferta da conta, como antes.
+- Testado local (dados simulados): pixel renomeado e oferta renomeada continuam ligados; 2 avisos certos; 1 clique liga e some o aviso.

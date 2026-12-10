@@ -39,6 +39,11 @@ button{cursor:pointer;border:0;background:none}
 /* topo */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#pxPend{display:flex;flex-direction:column;gap:8px;margin-top:10px}#pxPend:empty{display:none}
+.pend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
+.pend img,.pend-ph{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:rgba(255,255,255,.06)}
+.pend-t{flex:1 1 260px;min-width:0;font-size:14px;line-height:1.35}.pend-t small{display:block;color:var(--ter);font-size:12px;margin-top:2px}
+.pend-b{display:flex;gap:6px;flex-wrap:wrap}.pend-b .chip{min-height:36px}
 .chip{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;border-radius:999px;border:1px solid transparent;background:var(--fill);color:var(--mut);font-weight:500;font-size:14.5px;transition:background .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
 .chip:hover{color:var(--txt);background:rgba(255,255,255,.06)}
 .chip.on{background:var(--fill2);color:var(--txt)}
@@ -368,6 +373,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
     <div class="perbar" id="perBar"><div class="seg" id="periods"></div><button class="gref" id="gRef" title="Buscar dados novos na Meta e na Leona"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="ld"><i></i><i></i><i></i><b></b></span><span class="bars"><i></i><i></i><i></i></span><span id="gRefT">Atualizar</span></button></div>
     <header class="hdr">
       <div class="chips" id="offers"></div>
+      <div id="pxPend"></div>
     </header>
 
     <section class="sec-b" id="sec-resumo">
@@ -721,7 +727,20 @@ function renderRsDays(days){
     `<tr class="tot"><td>Total</td><td>${money(tot.inv)}</td><td>${money(tot.fat)}</td><td class="${sign(tot.l)}">${money(tot.l)}</td><td>${x(tot.inv ? tot.fat / tot.inv : 0)}</td></tr></table></div>`;
 }
 
+/* aviso "De qual oferta é?": campanha ligada que o Dashboard não conseguiu ligar sozinho (pixel/página novos, sem venda) */
+function drawPend(){
+  const box = $('#pxPend'); if (!box) return;
+  let L = []; try { L = window.CR?.pendingList?.() || []; } catch(_){}
+  const sig = JSON.stringify(L.map(g => g.key)) + S.offers.map(o => o.id + o.name).join();
+  if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+  box.innerHTML = L.map(g => `<div class="pend">
+    ${g.th ? `<img src="${esc(g.th)}" alt="" loading="lazy">` : '<span class="pend-ph"></span>'}
+    <div class="pend-t"><b>Campanha nova: de qual oferta é?</b><small>${esc(g.camps.slice(0, 2).join(' · '))}${g.camps.length > 2 ? ' +' + (g.camps.length - 2) : ''} · ${esc(g.accs.join(', '))}${g.pxName ? ' · pixel “' + esc(g.pxName) + '”' : ''} — o gasto dela aparece só em Todas até você escolher.</small></div>
+    <div class="pend-b">${S.offers.map(o => `<button class="chip" data-pin="${esc(g.key)}" data-po="${o.id}"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</button>`).join('')}</div></div>`).join('');
+}
+$('#pxPend').addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (!b) return; window.CR?.pinOffer?.(b.dataset.pin, b.dataset.po); $('#pxPend').dataset.sig = ''; render(); toast?.('Pronto: campanha ligada à oferta'); });
 function renderMain(){
+  try { drawPend(); } catch(_){}
   const r = range(S.ui.period), list = scopedLive(), cur = inRange(list,r);
   const t = today(), isToday = r.start === t && r.end === t;
   const st = isToday ? window.CR?.sameTimePrev?.(S.ui.offer) : null;
@@ -1380,7 +1399,7 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1796500000"></script>
+<script src="criativos.js?v=1796600000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796268800"></script>
 <script src="wg.js?v=1796268800"></script>

@@ -61,6 +61,8 @@ let SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, jget(SK) || {});
 let SALES = jget(VK) || {};
 var SV = 0; /* versão das vendas: refaz o vínculo automático produto/pixel → oferta */
 let ADS = jget(AK) || {};
+const PXK = 'painel-criativos-pixels-v1';    // nome e data de criação de cada pixel (Meta), p/ ligar pixel → oferta pelo nome
+let PXN = jget(PXK) || {};
 let LEADS = jget(LK) || {};
 let NL = jget(NLK) || {by:{}, from:null, max:0};
 const saveNL = () => { try { const lim = addDays(tToday(), -130); for (const k in NL.by) if (NL.by[k].d < lim) delete NL.by[k]; jset(NLK, NL); } catch(_){} };
@@ -228,25 +230,39 @@ const campPx = cid => {
 
 /* ---------- vínculo AUTOMÁTICO produto/pixel → oferta (padrão: o usuário não precisa marcar nada) ----------
    Oferta manual (o.manual, ou antiga com marcações) usa só o que foi marcado à mão. As outras são automáticas:
-   1. nome: palavra que só o nome de UMA oferta tem (ex.: "bíblia", "mapa") aparece no produto / nas campanhas do pixel;
+   0. escolhido por ele no aviso "De qual oferta é?" (C.pinOffer);
+   1. nome: palavra que só o nome de UMA oferta tem (ex.: "bíblia", "mapa") aparece no produto, no NOME DO PIXEL no Meta
+      (ex.: pixel "A Bíblia Oculta") ou nas campanhas do pixel — renomear campanha NÃO é necessário;
    2. pixel ← vendas: as vendas dos anúncios desse pixel são de produto já ligado a uma oferta (≥ 70%);
-   3. pixel ← conta: todos os anúncios do pixel estão em conta(s) de uma oferta só (ex.: pixel da C3 → crochês x1);
+   3. pixel ← conta: só para pixel que já vendeu ou que está desligado (todas as contas dele são de uma oferta só);
    4. produto ← vendas: ≥ 70% das vendas dele vieram de anúncios de pixel/conta dessa oferta.
-   Sem nada disso, não há regra e vale o comportamento antigo (oferta da conta). */
+   Pixel ligado, sem venda e sem nenhum sinal = "sem oferta" (PEND): o gasto aparece só em "Todas" e o Dashboard
+   pergunta uma vez, com a imagem do criativo. Nunca mais cai calado na oferta da conta.
+   Campanha sem pixel: nome → senão, página do Facebook nunca vista antes + ligada = "sem oferta"; senão oferta da conta. */
+const PEND = {id:'__pend', name:'sem oferta'};
+const isOn = A => [A.st, A.cst, A.sst].every(s => !s || s === 'ACTIVE') && (A.st || A.cst) === 'ACTIVE';
 const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
-const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao']);
+const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao','pixel']);
 const offWords = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !OFF_STOP.has(w));
 const accOff = (a, offers) => { const n = accOffer(a); if (!n || n === SHARED) return null; return offers.find(o => a.offerId === o.id) || offers.find(o => sameOffer(o.name, n)) || null; };
 let AUTO = null, AUTOk = '', AUTOat = 0;
 function autoRules(extra){
-  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, byName:() => null};
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, byName:() => null};
   const offers = extra ? [...S.offers.filter(o => o.id !== extra.id), extra] : S.offers;
   const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0]));
   if (!extra && AUTO && AUTOk === key && Date.now() - AUTOat < 5000) return AUTO;
-  const prod = {}, pix = {}, why = {};
+  const prod = {}, pix = {}, why = {}, pins = C.pinOffer || {};
+  const byId = id => offers.find(o => o.id === id);
   /* marcado à mão vale primeiro e sai da disputa */
   for (const o of offers) if (isManual(o)){ (o.prods || []).forEach(p => { prod[p] = o.id; why['p|' + p] = 'marcado'; }); (o.pix || []).forEach(p => { pix[p] = o.id; why['x|' + p] = 'marcado'; }); }
-  const byId = id => offers.find(o => o.id === id);
+  /* 0. escolhido no aviso */
+  const pgPin = {};
+  for (const k in pins){ if (!byId(pins[k])) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
+    if (t === 'px:' && !pix[id]){ pix[id] = pins[k]; why['x|' + id] = 'escolhido por você'; } else if (t === 'pg:') pgPin[id] = pins[k]; }
+  /* 0b. já descoberto antes: fica gravado pelo ID do pixel (e pelo produto) — renomear pixel, campanha ou oferta não desfaz */
+  const learn = C.learnOffer || {};
+  for (const k in learn){ const L = learn[k]; if (!L || !byId(L.o) || isManual(byId(L.o))) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
+    if (t === 'px:' && !pix[id]){ pix[id] = L.o; why['x|' + id] = L.w; } else if (t === 'pr:' && !prod[id]){ prod[id] = L.o; why['p|' + id] = L.w; } }
   /* palavras que só uma oferta automática tem */
   const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
   const dist = ow.map(([o, w]) => [o, [...w].filter(x => cnt[x] === 1)]).filter(([, w]) => w.length);
@@ -259,15 +275,24 @@ function autoRules(extra){
   const vote = (vs, set, tag, pre) => { for (const k in vs){ const e = Object.entries(vs[k]).sort((a, b) => b[1] - a[1]), tot = e.reduce((t, x) => t + x[1], 0); if (e[0][1] >= tot * .7){ set[k] = e[0][0]; why[pre + k] = tag; } } };
   /* 1. nome */
   for (const p of new Set(sales.map(s => s.pr).filter(Boolean))) if (!prod[p]){ const o = byName(p); if (o){ prod[p] = o.id; why['p|' + p] = 'pelo nome'; } }
+  for (const px of new Set([...Object.keys(P), ...Object.keys(PXN)])) if (!pix[px] && PXN[px]?.n){ const o = byName(PXN[px].n); if (o){ pix[px] = o.id; why['x|' + px] = 'pelo nome do pixel'; } }
   for (const px in P) if (!pix[px]){ const v = {}; for (const c of P[px].camps){ const o = byName(c); if (o) v[o.id] = (v[o.id] || 0) + 1; }
     const best = Object.entries(v).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] * 2 > P[px].camps.size){ pix[px] = best[0]; why['x|' + px] = 'pelo nome das campanhas'; } }
   /* 2. pixel ← vendas de produto já ligado */
-  const pv = {};
-  for (const s of sales){ const A = adOf(s); if (!A || !A.px || pix[A.px] || !s.pr || !prod[s.pr]) continue; const v = pv[A.px] ||= {}; v[prod[s.pr]] = (v[prod[s.pr]] || 0) + 1; }
+  const pv = {}, sold = new Set(), soldAd = new Set();
+  for (const s of sales){ const A = adOf(s); if (!A) continue; soldAd.add(s.sid); if (A.px) sold.add(A.px); if (!A.px || pix[A.px] || !s.pr || !prod[s.pr]) continue; const v = pv[A.px] ||= {}; v[prod[s.pr]] = (v[prod[s.pr]] || 0) + 1; }
   vote(pv, pix, 'pelas vendas', 'x|');
-  /* 3. pixel ← conta (a conta tem oferta e todas as contas do pixel concordam) */
-  for (const px in P) if (!pix[px]){ const os = new Set([...P[px].accs].map(id => { const a = accById(id), o = a && accOff(a, offers); return o && !isManual(o) ? o.id : '?'; }));
+  /* 3. pixel ← conta: só pixel que já vendeu ou que está desligado; pixel novo ligado sem nenhum sinal fica "sem oferta" */
+  const live = new Set(); for (const id in ADS){ const A = ADS[id]; if (A && !A.miss && A.px && isOn(A)) live.add(A.px); }
+  const pend = {};
+  for (const px in P) if (!pix[px]){
+    if (live.has(px) && !sold.has(px)){ pend[px] = true; continue; }
+    const os = new Set([...P[px].accs].map(id => { const a = accById(id), o = a && accOff(a, offers); return o && !isManual(o) ? o.id : '?'; }));
     if (os.size === 1 && !os.has('?')){ pix[px] = [...os][0]; why['x|' + px] = 'pela conta ' + [...P[px].accs].map(accLabel).join(', '); } }
+  /* página do Facebook já conhecida = aparece em anúncio com pixel ligado ou com venda; página nova em campanha sem pixel ligada = "sem oferta" */
+  const pgKnown = new Set(), pgPend = {};
+  for (const id in ADS){ const A = ADS[id]; if (A && A.pg && ((A.px && pix[A.px]) || soldAd.has(id) || !isOn(A))) pgKnown.add(A.pg); }
+  for (const id in ADS){ const A = ADS[id]; if (A && !A.miss && A.pg && !A.px && isOn(A) && !pgKnown.has(A.pg) && !pgPin[A.pg] && !byName(A.c)) pgPend[A.pg] = true; }
   /* 4. produto ← vendas (pixel do anúncio; senão a conta do anúncio) */
   const vv = {};
   for (const s of sales){ if (!s.pr || prod[s.pr]) continue; const A = adOf(s); if (!A) continue;
@@ -276,20 +301,42 @@ function autoRules(extra){
   vote(vv, prod, 'pelas vendas', 'p|');
   for (const k in prod) if (!byId(prod[k])) delete prod[k];
   for (const k in pix) if (!byId(pix[k])) delete pix[k];
-  const out = {prod, pix, why, byName};
+  for (const k in pgPin) if (!byId(pgPin[k])) delete pgPin[k];
+  /* grava pelo ID o que foi descoberto por sinal forte (nome do pixel/produto/campanha, vendas); "pela conta" não, é só reserva */
+  if (!extra){
+    const STRONG = new Set(['pelo nome', 'pelo nome do pixel', 'pelo nome das campanhas', 'pelas vendas']);
+    let nw = 0; C.learnOffer ||= {};
+    const keep = (k, o, w) => { if (STRONG.has(w) && !C.learnOffer[k] && !isManual(byId(o))){ C.learnOffer[k] = {o, w, at:tToday()}; nw++; } };
+    for (const px in pix) keep('px:' + px, pix[px], why['x|' + px]);
+    for (const p in prod) keep('pr:' + p, prod[p], why['p|' + p]);
+    if (nw) setTimeout(saveC, 0); /* fora do cálculo: saveC muda a versão e refaz o cache uma vez */
+  }
+  const out = {prod, pix, why, pend, pgPend, pgPin, byName};
   if (!extra){ AUTO = out; AUTOk = key; AUTOat = Date.now(); }
   return out;
 }
 const offerOf = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)) || null;
 const hasRule = o => { if (!o) return false; if (normOf(o.tag)) return true; const R = autoRules(); return Object.values(R.prod).includes(o.id) || Object.values(R.pix).includes(o.id); };
+/* página do Facebook de cada campanha (a do 1º anúncio visto) */
+let CPG = {}, CPGv = -1;
+const campPg = cid => {
+  if (CPGv !== LVV){ CPG = {}; for (const id in ADS){ const A = ADS[id]; if (A && A.cid && A.pg && !CPG[A.cid]) CPG[A.cid] = A.pg; } CPGv = LVV; }
+  return CPG[cid] || '';
+};
 function ruleOffer(cid, cname){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
   const px = cid ? campPx(cid) : '', R = autoRules();
   if (px && R.pix[px]) return offerOf(R.pix[px]);
+  if (px && R.pend[px]) return PEND;
   const n = normOf(cname);
   if (n) for (const o of S.offers){ const tg = normOf(o.tag); if (tg && n.includes(tg)) return o; }
-  /* campanha sem pixel com o nome de uma oferta (ex.: "C2 | Bíblia Oculta | ctv 1") */
-  if (!px && cname){ const o = R.byName(cname); if (o) return offerOf(o.id); }
+  if (!px){
+    /* campanha sem pixel: nome da oferta na campanha (opcional) → página escolhida no aviso → página nova = sem oferta */
+    if (cname){ const o = R.byName(cname); if (o) return offerOf(o.id); }
+    const pg = cid ? campPg(cid) : '';
+    if (pg && R.pgPin[pg]) return offerOf(R.pgPin[pg]);
+    if (pg && R.pgPend[pg]) return PEND;
+  }
   return null;
 }
 const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c);
@@ -606,11 +653,20 @@ async function loadAdMeta(acc, ids, force, progCb){
       const as = setMap[A.sid2]; if (as) A.sst = as.effective_status; else if (!A.sst) A.sst = 'DELETED';
       A.ts = now;
     }
-    /* thumbnails à parte — falha não bloqueia status/orçamento */
+    /* thumbnails (e a página do Facebook do anúncio) à parte — falha não bloqueia status/orçamento */
     try {
-      const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url}', limit:50}, token), acc.label);
-      for (const o of ths){ if (ADS[o.id]) ADS[o.id].th = o.creative?.image_url || o.creative?.thumbnail_url || ADS[o.id].th || ''; }
+      const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url,actor_id}', limit:50}, token), acc.label);
+      for (const o of ths){ const A = ADS[o.id]; if (!A) continue; A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id); }
     } catch(_){ /* thumbnails são cosméticas — ignorar */ }
+    /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê a cada 30 min */
+    C._pxAt ||= {};
+    if (force || Date.now() - (C._pxAt[acc.id] || 0) > 30 * 60e3){
+      try {
+        const pxs = await gall(G(act+'/adspixels', {fields:'id,name,creation_time', limit:100}, token), acc.label);
+        for (const p of pxs) PXN[p.id] = {n:p.name || '', t:p.creation_time || ''};
+        jset(PXK, PXN); C._pxAt[acc.id] = now;
+      } catch(_){ /* sem permissão para ler pixels: segue pelos outros sinais */ }
+    }
     C._catAt[acc.id] = now; saveC();
   } catch(e){
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
@@ -3359,6 +3415,17 @@ window.CR = {
   },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
+  /* campanhas ligadas que nenhum sinal liga a uma oferta: o gasto delas fica só em "Todas" até ele escolher (1 clique) */
+  pendingList(){
+    if (typeof S === 'undefined') return [];
+    const R = autoRules(), G2 = {};
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A)) continue;
+      const k = A.px && R.pend[A.px] ? 'px:' + A.px : (!A.px && A.pg && R.pgPend[A.pg] && !R.byName(A.c) ? 'pg:' + A.pg : null); if (!k) continue;
+      const g = G2[k] ||= {key:k, pxName:A.px ? (PXN[A.px]?.n || '') : '', camps:new Set(), accs:new Set(), th:''};
+      if (A.c) g.camps.add(A.c); g.accs.add(accLabel(A.a)); if (!g.th && A.th) g.th = A.th; }
+    return Object.values(G2).map(g => ({...g, camps:[...g.camps], accs:[...g.accs]}));
+  },
+  pinOffer(key, offerId){ C.pinOffer ||= {}; C.pinOffer[key] = offerId; saveC(); this.syncOffers(); },
   syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   exportCSV(){
     if (!VIEW) return toast('Sem dados para exportar');
