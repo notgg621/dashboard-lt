@@ -10,7 +10,8 @@
   const dev = () => innerWidth < 820 ? 'mobile' : 'desktop';
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
   const curOffer = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}')?.ui?.offer || 'all'; } catch(_){ return 'all'; } };
-  const isDirectOffer = () => { try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || '{}'); const o = (st.offers || []).find(x => x.id === (st.ui?.offer || '')); return !!(o && /latam|direct/i.test(o.name || '')); } catch(_){ return false; } };
+  const offersSt = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}').offers || []; } catch(_){ return []; } };
+  const isDirectOffer = (id = curOffer()) => { const o = offersSt().find(x => x.id === id); return !!(o && /latam|direct/i.test(o.name || '')); };
   const directify = items => !items ? null : items.map(it => {
     const mapT = { funil:'funilDirect', estados:'paises' };
     const mapP = { vendasX1:'vendasDirect', x1:'direct' };
@@ -23,7 +24,8 @@
     return n;
   });
   const slot = () => `${dev()}::${curOffer()}`;
-  const load = () => { const v = readAll(); const raw = v[slot()] || v[dev()] || v.desktop || null; return isDirectOffer() ? directify(raw || RZ().DEFAULT) : raw; };
+  const layoutOf = id => { const v = readAll(); const raw = v[`${dev()}::${id}`] || v[dev()] || v.desktop || null; return isDirectOffer(id) ? directify(raw || RZ().DEFAULT) : raw; };
+  const load = () => layoutOf(curOffer());
   const store = items => { try { const v = readAll(); v[slot()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
   const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));
@@ -93,11 +95,19 @@
   const bar = document.createElement('div'); bar.className = 'wg-bar-ed';
   bar.innerHTML = `<span class="wg-bt"><i></i>Editando o Resumo · <b class="wg-dev"></b></span><div class="wg-ba">
     <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button>
-    <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button>
+    <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button><select class="wg-copy" title="Copia as widgets de outra oferta para esta (dá para desfazer)"></select>
     <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Salvar</button></div>`;
   const drawer = document.createElement('aside'); drawer.className = 'wg-lib';
   const menu = document.createElement('div'); menu.className = 'wg-pop';
   document.body.append(bar, drawer, menu);
+  const fillCopy = () => { const sel = bar.querySelector('.wg-copy'), cur = curOffer(); const os = offersSt().filter(o => o.id !== cur); sel.hidden = !os.length;
+    sel.innerHTML = '<option value="">Copiar Widgets de…</option>' + os.map(o => `<option value="${RZ().esc(o.id)}">${RZ().esc(o.name || 'Oferta')}</option>`).join(''); };
+  bar.addEventListener('change', e => {
+    const sel = e.target.closest('.wg-copy'); if (!sel || !sel.value) return;
+    const name = sel.selectedOptions[0].textContent, src = layoutOf(sel.value); sel.value = '';
+    build(JSON.parse(JSON.stringify(src || RZ().DEFAULT)).map(it => ({...it, id:uid()}))); pushHist();
+    window.toast?.(`Widgets de ${name} copiadas · Salvar para manter`);
+  });
   const syncBar = () => { bar.querySelector('[data-a="undo"]').disabled = hi <= 0; bar.querySelector('[data-a="redo"]').disabled = hi >= hist.length - 1; };
 
   function libHTML(q = ''){
@@ -170,7 +180,7 @@
     editing = on; document.body.classList.toggle('wg-editing', on);
     window.applyZoom?.(); /* a grade arrasta/redimensiona errado com zoom de CSS: edita em 100% */
     grid.setStatic(!on);
-    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); bar.querySelector('.wg-dev').textContent = dev() === 'mobile' ? 'Celular' : 'Computador'; }
+    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); bar.querySelector('.wg-dev').textContent = dev() === 'mobile' ? 'Celular' : 'Computador'; fillCopy(); }
     else { drawer.classList.remove('on'); closeMenu(); }
     renderAll();
   }

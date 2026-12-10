@@ -61,3 +61,8 @@
 - Bug corrigido: a etiqueta da oferta ia dentro do título (notif.js card()) e era cortada com "..." ("Investido +R$ 3,77..."). Agora a oferta fica numa linha própria embaixo do título (ponto colorido + nome, sem caixa alta).
 - Visual (bloco no fim do mtm.css, seletor #ntStack#ntStack para vencer as camadas antigas e os modos de fundo): vidro rgba(38,38,42,.55) com blur 40px, borda 0,5px, cantos 20px, ícone grafite uniforme 34px com o símbolo colorido por tipo, entrada descendo de cima (estilo iOS). Corpo quebra em até 2 linhas.
 - Testado com Chrome invisível (página de teste com mtm.css + notif.js reais); não testado com os dados reais da produção.
+
+## 2026-12-10 — Copiar widgets de outra oferta
+- wg.js: no Personalizar, seletor "Copiar Widgets de…" lista as outras ofertas e carrega o layout delas na oferta atual (dá para desfazer; só fica gravado ao clicar em Salvar).
+- Motivo: oferta direct que não tem "latam"/"direct" no nome (ex.: mapa refrigeração) abria com as widgets de X1.
+- Layout continua só no navegador (painel-grid-v1, chave `desktop::<id da oferta>`).

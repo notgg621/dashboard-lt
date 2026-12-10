@@ -438,6 +438,7 @@ body.wg-editing .wg-bar-ed{transform:translate(-50%,0)}
 .wg-ba{display:flex;gap:6px;align-items:center}
 .wg-ba button{height:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:rgba(255,255,255,.88);font:inherit;font-size:13px;font-weight:500;white-space:nowrap;transition:all .18s}
 .wg-ba button:hover:not(:disabled){color:#fff;border-color:rgba(255,255,255,.32);background:rgba(255,255,255,.12)}.wg-ba button:disabled{opacity:.32}
+.wg-ba .wg-copy{height:34px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:rgba(255,255,255,.88);font:inherit;font-size:13px;font-weight:500;cursor:pointer;max-width:190px}.wg-ba .wg-copy:hover{border-color:rgba(255,255,255,.32)}.wg-ba .wg-copy option{background:#141417;color:#fff}
 .wg-ba button.pri{background:linear-gradient(120deg,#fff,#d4d4d8);color:#0a0a0a;border-color:transparent;font-weight:600}
 .wg-lib{position:fixed;left:0;top:0;bottom:0;z-index:390;width:380px;padding:24px 20px;background:rgba(13,13,16,.96);border-right:1px solid rgba(255,255,255,.1);backdrop-filter:blur(26px);-webkit-backdrop-filter:blur(26px);transform:translateX(-105%);transition:transform .4s var(--e);display:flex;flex-direction:column;gap:14px}
 .wg-lib.on{transform:none}
