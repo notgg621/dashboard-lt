@@ -32,13 +32,13 @@ function checkIdemp(k){
 }
 
 async function graph(path, token, opts = {}){
-  const url = new URL(G + path);
+  const url = new URL((opts.v ? 'https://graph.facebook.com/' + opts.v + '/' : G) + path);
   let body;
   if (opts.post){ body = new URLSearchParams({...opts.post, access_token: token}); }
   else { for (const [k, v] of Object.entries(opts.q || {})) url.searchParams.set(k, v); url.searchParams.set('access_token', token); }
   const r = await fetch(url, body ? {method:'POST', body, signal:AbortSignal.timeout(15000)} : {signal:AbortSignal.timeout(15000)});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || j.error){ const e = new Error(j.error?.error_user_msg || j.error?.message || ('Meta HTTP ' + r.status)); e.status = 502; e.code = j.error?.code; throw e; }
+  if (!r.ok || j.error){ const e = new Error(j.error?.error_user_msg || j.error?.message || ('Meta HTTP ' + r.status)); e.status = 502; e.code = j.error?.code; e.sub = j.error?.error_subcode; throw e; }
   return j;
 }
 
@@ -55,6 +55,18 @@ module.exports = async (req, res) => {
     if (!safeEq(req.headers['x-painel-key'], key)) return res.status(401).json({ error:'Chave do painel inválida.' });
     if (!token || !allowed.length) return res.status(503).json({ configured:false, error:'Edição não configurada: faltam META_WRITE_TOKEN e/ou META_ACCOUNTS na Vercel.' });
 
+    /* diagnóstico: simula a pausa na Meta (validate_only, não altera nada) e diz o que o token enxerga da Página */
+    if (req.method === 'GET' && req.query?.op === 'diag'){
+      const id = String(req.query.id || '').replace(/D/g, '');
+      const show = p => p.then(x => ({ok:true, r:x}), e => ({ok:false, code:e.code, sub:e.sub, msg:e.message}));
+      const o = await graph(id, token, {q:{fields:'name,account_id,status,creative{object_story_spec{page_id}}'}});
+      if (!allowed.includes(String(o.account_id))) return res.status(403).json({ error:'Conta não liberada para edição.' });
+      const pg = o.creative?.object_story_spec?.page_id, sim = {};
+      for (const v of [V, 'v23.0', 'v24.0', 'v25.0']) sim[v] = await show(graph(id, token, {v, post:{status:'PAUSED', execution_options:'["validate_only"]'}}));
+      return res.status(200).json({ nome:o.name, status:o.status, pagina:pg, sim,
+        paginas:await show(graph('me/assigned_pages', token, {q:{fields:'id,name,tasks'}})),
+        ve_pagina:pg ? await show(graph(pg, token, {q:{fields:'id,name'}})) : null });
+    }
     if (req.method === 'GET'){
       const [me, perms] = await Promise.all([graph('me', token, {q:{fields:'id,name'}}), graph('me/permissions', token)]);
       const scopes = (perms.data || []).filter(p => p.status === 'granted').map(p => p.permission);
