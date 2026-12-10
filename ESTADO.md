@@ -39,3 +39,11 @@
 - criativos.js: núcleo em saleOffer/rowOffer/rowMine/saleMine; pixel lido de adsets.promoted_object (catálogo v5); visão por hora agora por campanha (cache hr3).
 - Teste local com dados simulados (crochês na C3 + 3 ofertas na C2 + campanha sem regra): cada chip mostra só o seu, "Todas" soma tudo.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-09 — Oferta liga produto e pixel sozinha (automático)
+- Pedido: ele é leigo e não sabe qual pixel/produto marcar. Agora toda oferta nasce no automático (chave "Ligar produtos e pixel sozinho", ligada por padrão); a janela só mostra o que ficou com a oferta e o motivo.
+- criativos.js autoRules(): 1) nome — palavra que só o nome de UMA oferta tem (ex.: "bíblia", "mapa") no produto ou nas campanhas do pixel; 2) pixel ← vendas de produto já ligado (≥70%); 3) pixel ← conta (todas as contas do pixel são de uma oferta); 4) produto ← vendas dos anúncios (pixel/conta, ≥70%). Campanha sem pixel com o nome da oferta também entra. Recalcula sozinho (cache 5 s, versão LVV + SV das vendas).
+- Desligar a chave = manual (o.manual = true), já vem marcado com o que o automático tinha escolhido. Oferta antiga com marcação e sem o campo `manual` continua manual.
+- Conferido com os dados reais do Chrome dele (só leitura): Biblioteca Secreta e Cardigã → crochês x1; Muñeca e Biblioteca de Muñecas → crochês latam; pixel C3 e C2 antigo → crochês x1; pixel C4 → latam. Bíblia oculta e mapa ainda sem venda/pixel (ligam sozinhas quando a campanha tiver o nome da oferta ou vier a 1ª venda).
+- Dica para campanhas novas: pôr o nome da oferta no nome da campanha (ex.: "C2 | Bíblia Oculta | ctv 1") liga o pixel no mesmo instante, antes da 1ª venda.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).

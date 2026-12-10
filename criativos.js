@@ -59,6 +59,7 @@ if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK
 if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 let SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, jget(SK) || {});
 let SALES = jget(VK) || {};
+var SV = 0; /* versão das vendas: refaz o vínculo automático produto/pixel → oferta */
 let ADS = jget(AK) || {};
 let LEADS = jget(LK) || {};
 let NL = jget(NLK) || {by:{}, from:null, max:0};
@@ -101,7 +102,7 @@ function reconcile(){
   return done.length;
 }
 function saveSales(){
-  dropDeleted(); reconcile();
+  SV++; dropDeleted(); reconcile();
   /* outra aba pode ter registrado venda manual: nunca sobrescrever com a cópia velha desta aba */
   try { const st = jget(VK) || {}; for (const id in st) if (id.startsWith('manual-') && !SALES[id] && !MAN_DEL.has(id)) SALES[id] = st[id]; } catch(_){}
   if (jset(VK, SALES)){ window.SYNC?.emit?.('sales'); return; }
@@ -219,25 +220,83 @@ const accInOffer = id => { const a = accById(id), off = activeOffer(); if (!off)
    Venda → oferta pelo produto; gasto → oferta pelo pixel do conjunto ou por um trecho do nome da campanha.
    Regra vale em qualquer conta; sem regra, segue a oferta da conta (comportamento antigo). Só leitura. */
 const isShared = id => accOffer(accById(id)) === SHARED;
-const hasRule = o => !!(o && ((o.prods || []).length || (o.pix || []).length || normOf(o.tag)));
 let CPX = {}, CPXv = -1;
 const campPx = cid => {
   if (CPXv !== LVV){ CPX = {}; for (const id in ADS){ const A = ADS[id]; if (A && A.cid && A.px) CPX[A.cid] = A.px; } CPXv = LVV; }
   return CPX[cid] || '';
 };
+
+/* ---------- vínculo AUTOMÁTICO produto/pixel → oferta (padrão: o usuário não precisa marcar nada) ----------
+   Oferta manual (o.manual, ou antiga com marcações) usa só o que foi marcado à mão. As outras são automáticas:
+   1. nome: palavra que só o nome de UMA oferta tem (ex.: "bíblia", "mapa") aparece no produto / nas campanhas do pixel;
+   2. pixel ← vendas: as vendas dos anúncios desse pixel são de produto já ligado a uma oferta (≥ 70%);
+   3. pixel ← conta: todos os anúncios do pixel estão em conta(s) de uma oferta só (ex.: pixel da C3 → crochês x1);
+   4. produto ← vendas: ≥ 70% das vendas dele vieram de anúncios de pixel/conta dessa oferta.
+   Sem nada disso, não há regra e vale o comportamento antigo (oferta da conta). */
+const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
+const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao']);
+const offWords = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !OFF_STOP.has(w));
+const accOff = (a, offers) => { const n = accOffer(a); if (!n || n === SHARED) return null; return offers.find(o => a.offerId === o.id) || offers.find(o => sameOffer(o.name, n)) || null; };
+let AUTO = null, AUTOk = '', AUTOat = 0;
+function autoRules(extra){
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, byName:() => null};
+  const offers = extra ? [...S.offers.filter(o => o.id !== extra.id), extra] : S.offers;
+  const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0]));
+  if (!extra && AUTO && AUTOk === key && Date.now() - AUTOat < 5000) return AUTO;
+  const prod = {}, pix = {}, why = {};
+  /* marcado à mão vale primeiro e sai da disputa */
+  for (const o of offers) if (isManual(o)){ (o.prods || []).forEach(p => { prod[p] = o.id; why['p|' + p] = 'marcado'; }); (o.pix || []).forEach(p => { pix[p] = o.id; why['x|' + p] = 'marcado'; }); }
+  const byId = id => offers.find(o => o.id === id);
+  /* palavras que só uma oferta automática tem */
+  const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
+  const dist = ow.map(([o, w]) => [o, [...w].filter(x => cnt[x] === 1)]).filter(([, w]) => w.length);
+  const byName = t => { const ws = new Set(offWords(t)); const hit = dist.filter(([, w]) => w.some(x => ws.has(x))); return hit.length === 1 ? hit[0][0] : null; };
+  /* pixels: contas e campanhas onde aparecem */
+  const P = {};
+  for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue; const p = P[A.px] ||= {accs:new Set(), camps:new Set()}; if (A.a) p.accs.add(A.a); if (A.c) p.camps.add(A.c); }
+  const sales = Object.values(SALES);
+  const adOf = s => { const A = !C.links.sale[s.id] && ADS[s.sid]; return A && !A.miss && A.k ? A : null; };
+  const vote = (vs, set, tag, pre) => { for (const k in vs){ const e = Object.entries(vs[k]).sort((a, b) => b[1] - a[1]), tot = e.reduce((t, x) => t + x[1], 0); if (e[0][1] >= tot * .7){ set[k] = e[0][0]; why[pre + k] = tag; } } };
+  /* 1. nome */
+  for (const p of new Set(sales.map(s => s.pr).filter(Boolean))) if (!prod[p]){ const o = byName(p); if (o){ prod[p] = o.id; why['p|' + p] = 'pelo nome'; } }
+  for (const px in P) if (!pix[px]){ const v = {}; for (const c of P[px].camps){ const o = byName(c); if (o) v[o.id] = (v[o.id] || 0) + 1; }
+    const best = Object.entries(v).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] * 2 > P[px].camps.size){ pix[px] = best[0]; why['x|' + px] = 'pelo nome das campanhas'; } }
+  /* 2. pixel ← vendas de produto já ligado */
+  const pv = {};
+  for (const s of sales){ const A = adOf(s); if (!A || !A.px || pix[A.px] || !s.pr || !prod[s.pr]) continue; const v = pv[A.px] ||= {}; v[prod[s.pr]] = (v[prod[s.pr]] || 0) + 1; }
+  vote(pv, pix, 'pelas vendas', 'x|');
+  /* 3. pixel ← conta (a conta tem oferta e todas as contas do pixel concordam) */
+  for (const px in P) if (!pix[px]){ const os = new Set([...P[px].accs].map(id => { const a = accById(id), o = a && accOff(a, offers); return o && !isManual(o) ? o.id : '?'; }));
+    if (os.size === 1 && !os.has('?')){ pix[px] = [...os][0]; why['x|' + px] = 'pela conta ' + [...P[px].accs].map(accLabel).join(', '); } }
+  /* 4. produto ← vendas (pixel do anúncio; senão a conta do anúncio) */
+  const vv = {};
+  for (const s of sales){ if (!s.pr || prod[s.pr]) continue; const A = adOf(s); if (!A) continue;
+    let oid = A.px && pix[A.px]; if (!oid){ const a = accById(A.a), o = a && accOff(a, offers); oid = o && !isManual(o) ? o.id : null; }
+    if (oid){ const v = vv[s.pr] ||= {}; v[oid] = (v[oid] || 0) + 1; } }
+  vote(vv, prod, 'pelas vendas', 'p|');
+  for (const k in prod) if (!byId(prod[k])) delete prod[k];
+  for (const k in pix) if (!byId(pix[k])) delete pix[k];
+  const out = {prod, pix, why, byName};
+  if (!extra){ AUTO = out; AUTOk = key; AUTOat = Date.now(); }
+  return out;
+}
+const offerOf = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)) || null;
+const hasRule = o => { if (!o) return false; if (normOf(o.tag)) return true; const R = autoRules(); return Object.values(R.prod).includes(o.id) || Object.values(R.pix).includes(o.id); };
 function ruleOffer(cid, cname){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
-  const px = cid ? campPx(cid) : '';
-  if (px) for (const o of S.offers) if ((o.pix || []).includes(px)) return o;
+  const px = cid ? campPx(cid) : '', R = autoRules();
+  if (px && R.pix[px]) return offerOf(R.pix[px]);
   const n = normOf(cname);
   if (n) for (const o of S.offers){ const tg = normOf(o.tag); if (tg && n.includes(tg)) return o; }
+  /* campanha sem pixel com o nome de uma oferta (ex.: "C2 | Bíblia Oculta | ctv 1") */
+  if (!px && cname){ const o = R.byName(cname); if (o) return offerOf(o.id); }
   return null;
 }
 const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c);
 const adOffer = id => { const A = ADS[id]; return A && !A.miss ? ruleOffer(A.cid, A.c) : null; };
 function saleOffer(s){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
-  if (s.pr){ const o = S.offers.find(o => (o.prods || []).includes(s.pr)); if (o) return o; }
+  if (s.pr){ const id = autoRules().prod[s.pr]; if (id){ const o = offerOf(id); if (o) return o; } }
   const at = attrib(s);
   return at && at.ad ? adOffer(at.ad) : null;
 }
@@ -3105,7 +3164,9 @@ addEventListener('keydown', e => {
 window.CR = {
   quickSale, addManual, reconcile,
   /* opções do cadastro de oferta: produtos vistos nas vendas e pixels vistos nos conjuntos (com as campanhas que usam) */
-  offerSources(){
+  offerSources(draft){
+    const R = autoRules(draft), offName = id => offerOf(id)?.name || (draft && draft.id === id ? draft.name : '');
+    const isMan = o => isManual(o);
     const prods = {}; for (const x of Object.values(SALES)) if (x.pr) prods[x.pr] = (prods[x.pr] || 0) + 1;
     const pix = {};
     for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue;
@@ -3113,7 +3174,9 @@ window.CR = {
       if (A.c) p.camps.add(A.c); if (A.a) p.accs.add(accLabel(A.a)); if ((A.cst || A.st) === "ACTIVE") p.on = true; }
     return {
       prods: Object.entries(prods).sort((a, b) => b[1] - a[1]).map(([n, c]) => ({n, c})),
-      pix: Object.values(pix).map(p => ({id:p.id, camps:[...p.camps].slice(0, 3), nc:p.camps.size, accs:[...p.accs], on:p.on})).sort((a, b) => b.on - a.on || b.nc - a.nc)
+      pix: Object.values(pix).map(p => ({id:p.id, camps:[...p.camps].slice(0, 3), nc:p.camps.size, accs:[...p.accs], on:p.on})).sort((a, b) => b.on - a.on || b.nc - a.nc),
+      /* vínculo automático (com o rascunho da oferta aberta): id da oferta + motivo */
+      auto: {prod:R.prod, pix:R.pix, why:R.why, name:offName}, isMan
     };
   },
   /* marca (só no painel) as campanhas que gastaram nas datas dadas: todas = "Testando"; as pausadas também = "Religar" */

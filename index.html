@@ -171,6 +171,11 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 .mo-chk label.cr-tog input{margin-top:2px;flex:none}
 .mo-chk small{display:block;color:var(--ter);font-size:12px}
 .mo-chk .mo-em{color:var(--ter);font-size:13px;padding:4px 0}
+.modal .f label.mo-auto{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.03);color:var(--txt);font-size:14px;line-height:1.35;cursor:pointer}
+.modal .f label.mo-auto input{margin-top:2px;flex:none}
+.mo-auto small{display:block;color:var(--ter);font-size:12px;margin-top:2px}
+.mo-chk.is-auto label.cr-tog{cursor:default}
+.mo-chk .mo-why{color:var(--sec,#b5b5b5)}
 .modal textarea{width:100%;min-height:170px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:14.5px;line-height:1.6;outline:none;resize:vertical;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
 .modal textarea::placeholder{color:var(--ter)}
 .modal textarea:focus{border-color:rgba(255,255,255,.2);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
@@ -459,9 +464,10 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <h3 id="moTitle">Nova oferta</h3>
   <div class="f"><label for="moName">Nome</label><input id="moName" placeholder="Ex.: Oferta 1"></div>
   <div class="f"><label>Cor</label><div class="sw" id="moSw"></div></div>
+  <div class="f"><label class="cr-tog mo-auto"><input type="checkbox" id="moAuto"><span>Ligar produtos e pixel sozinho<small>O Dashboard descobre pelas vendas, pela conta e pelo nome da oferta. Recomendado.</small></span></label></div>
   <div class="f"><label>Produtos desta oferta <span class="ter">· vendas</span></label><div class="mo-chk" id="moProds"></div></div>
   <div class="f"><label>Pixel desta oferta <span class="ter">· gasto das campanhas</span></label><div class="mo-chk" id="moPix"></div></div>
-  <div class="f"><label for="moTag">Nome da campanha contém <span class="ter">· opcional, para campanha sem pixel</span></label><input id="moTag" placeholder="Ex.: [BIB]" maxlength="40"></div>
+  <div class="f" id="moTagF"><label for="moTag">Nome da campanha contém <span class="ter">· opcional, para campanha sem pixel</span></label><input id="moTag" placeholder="Ex.: [BIB]" maxlength="40"></div>
   <div class="mrow"><button class="del" id="moDel">Excluir oferta</button><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="moSave">Salvar</button></div></div>
 </div></div>
 
@@ -1038,33 +1044,56 @@ function openOffer(id){
   $('#moName').value = o ? o.name : '';
   pickColor = o ? o.color : COLORS[S.offers.length % COLORS.length];
   $('#moDel').style.visibility = o ? 'visible' : 'hidden';
-  drawSw(); drawRules(o); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
+  drawSw(); drawRules(o || null); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
 }
 /* regras da oferta: produto (vendas) e pixel / trecho do nome da campanha (gasto) — várias ofertas na mesma conta */
-function drawRules(o){
-  const src = window.CR?.offerSources?.() || {prods:[], pix:[]};
-  const owner = (k, v) => S.offers.find(x => x !== o && (x[k] || []).includes(v));
-  const mine = new Set(o?.prods || []), pmine = new Set(o?.pix || []);
-  const prods = [...src.prods]; (o?.prods || []).forEach(n => { if (!prods.some(p => p.n === n)) prods.push({n, c:0}); });
-  $('#moProds').innerHTML = prods.length ? prods.map(p => { const ow = owner('prods', p.n);
-    return `<label class="cr-tog"><input type="checkbox" data-mprod="${esc(p.n)}" ${mine.has(p.n) ? 'checked' : ''}><span>${esc(p.n)}<small>${p.c} venda(s) no histórico${ow ? ' · hoje em ' + esc(ow.name) : ''}</small></span></label>`; }).join('')
-    : '<div class="mo-em">Nenhum produto ainda: aparece aqui depois da 1ª venda.</div>';
-  const pix = [...src.pix]; (o?.pix || []).forEach(id => { if (!pix.some(p => p.id === id)) pix.push({id, camps:[], nc:0, accs:[], on:false}); });
-  $('#moPix').innerHTML = pix.length ? pix.map(p => { const ow = owner('pix', p.id);
-    return `<label class="cr-tog"><input type="checkbox" data-mpix="${esc(p.id)}" ${pmine.has(p.id) ? 'checked' : ''}><span>${esc(p.camps.join(' · ') || 'Pixel ' + p.id)}${p.nc > 3 ? ' +' + (p.nc - 3) : ''}<small>Pixel ${esc(p.id)}${p.accs.length ? ' · ' + esc(p.accs.join(', ')) : ''}${ow ? ' · hoje em ' + esc(ow.name) : ''}</small></span></label>`; }).join('')
-    : '<div class="mo-em">Nenhum pixel encontrado nas campanhas ainda.</div>';
-  $('#moTag').value = o?.tag || '';
+/* automático (padrão): o Dashboard liga sozinho e a lista só mostra o que ficou com esta oferta e por quê.
+   Desligado: lista inteira para marcar à mão, já vindo marcada com o que o automático tinha escolhido. */
+let moAuto = true, moDraftId = null;
+function drawRules(o, keepTag){
+  if (o !== undefined && !keepTag){ moAuto = !(window.CR?.offerSources?.().isMan?.(o)); moDraftId = o ? o.id : 'novo-' + uid(); }
+  $('#moAuto').checked = moAuto;
+  const nm = $('#moName').value.trim() || o?.name || '';
+  const draft = moAuto ? {...(o || {}), id:moDraftId, name:nm, manual:false} : null;
+  const src = window.CR?.offerSources?.(draft) || {prods:[], pix:[], auto:{prod:{}, pix:{}, why:{}, name:() => ''}};
+  const A = src.auto, me = moDraftId;
+  const ownName = id => id && id !== me ? A.name(id) : '';
+  const why = k => A.why[k] && A.why[k] !== 'marcado' ? A.why[k] : '';
+  /* marcados: no automático, o que o automático deu; no manual, o salvo (ou, se acabou de desligar, o que o automático tinha dado) */
+  const mine = new Set(moAuto ? Object.keys(A.prod).filter(k => A.prod[k] === me) : o?.prods || []);
+  const pmine = new Set(moAuto ? Object.keys(A.pix).filter(k => A.pix[k] === me) : o?.pix || []);
+  let prods = [...src.prods]; (o?.prods || []).forEach(n => { if (!prods.some(p => p.n === n)) prods.push({n, c:0}); });
+  let pix = [...src.pix]; (o?.pix || []).forEach(id => { if (!pix.some(p => p.id === id)) pix.push({id, camps:[], nc:0, accs:[], on:false}); });
+  if (moAuto){ prods = prods.filter(p => mine.has(p.n)); pix = pix.filter(p => pmine.has(p.id)); }
+  const dis = moAuto ? 'disabled' : '';
+  $('#moProds').classList.toggle('is-auto', moAuto); $('#moPix').classList.toggle('is-auto', moAuto);
+  $('#moProds').innerHTML = prods.length ? prods.map(p => { const ow = ownName(A.prod[p.n]), w = mine.has(p.n) && why('p|' + p.n);
+    return `<label class="cr-tog"><input type="checkbox" data-mprod="${esc(p.n)}" ${mine.has(p.n) ? 'checked' : ''} ${dis}><span>${esc(p.n)}<small>${p.c} venda(s) no histórico${w ? ' · <span class="mo-why">ligado ' + esc(w) + '</span>' : ''}${ow && !mine.has(p.n) ? ' · hoje em ' + esc(ow) : ''}</small></span></label>`; }).join('')
+    : `<div class="mo-em">${moAuto ? 'Nenhum ainda. Liga sozinho na 1ª venda que vier de um anúncio desta oferta (ou de produto com o nome dela).' : 'Nenhum produto ainda: aparece aqui depois da 1ª venda.'}</div>`;
+  $('#moPix').innerHTML = pix.length ? pix.map(p => { const ow = ownName(A.pix[p.id]), w = pmine.has(p.id) && why('x|' + p.id);
+    return `<label class="cr-tog"><input type="checkbox" data-mpix="${esc(p.id)}" ${pmine.has(p.id) ? 'checked' : ''} ${dis}><span>${esc(p.camps.join(' · ') || 'Pixel ' + p.id)}${p.nc > 3 ? ' +' + (p.nc - 3) : ''}<small>Pixel ${esc(p.id)}${p.accs.length ? ' · ' + esc(p.accs.join(', ')) : ''}${w ? ' · <span class="mo-why">ligado ' + esc(w) + '</span>' : ''}${ow && !pmine.has(p.id) ? ' · hoje em ' + esc(ow) : ''}</small></span></label>`; }).join('')
+    : `<div class="mo-em">${moAuto ? 'Nenhum ainda. Liga sozinho quando a campanha tiver o nome da oferta ou quando vier a 1ª venda dela.' : 'Nenhum pixel encontrado nas campanhas ainda.'}</div>`;
+  $('#moTagF').hidden = moAuto && !(o?.tag);
+  if (!keepTag) $('#moTag').value = o?.tag || '';
 }
+$('#moAuto').onchange = () => { const o = offerEditId && offerById(offerEditId);
+  if (!$('#moAuto').checked){ /* desligou: começa marcado com o que o automático tinha escolhido */
+    const nm = $('#moName').value.trim() || o?.name || '', A = window.CR?.offerSources?.({...(o || {}), id:moDraftId, name:nm, manual:false}).auto;
+    moAuto = false; drawRules(o ? {...o, manual:true, prods:Object.keys(A.prod).filter(k => A.prod[k] === moDraftId), pix:Object.keys(A.pix).filter(k => A.pix[k] === moDraftId)} : {id:moDraftId, manual:true, prods:Object.keys(A.prod).filter(k => A.prod[k] === moDraftId), pix:Object.keys(A.pix).filter(k => A.pix[k] === moDraftId)}, true);
+  } else { moAuto = true; drawRules(o || null, true); } };
+let moNmT; $('#moName').addEventListener('input', () => { if (!moAuto) return; clearTimeout(moNmT); moNmT = setTimeout(() => drawRules(offerEditId ? offerById(offerEditId) : null, true), 250); });
 function drawSw(){ $('#moSw').innerHTML = COLORS.map(c=>`<button style="background:${c}" class="${c===pickColor?'on':''}" data-c="${c}" aria-label="Cor ${c}"></button>`).join(''); }
 $('#moSw').onclick = e => { const c = e.target.dataset.c; if (c){ pickColor=c; drawSw(); } };
 $('#moSave').onclick = () => {
   const name = $('#moName').value.trim(); if (!name) return $('#moName').focus();
-  const prods = [...document.querySelectorAll('[data-mprod]')].filter(x => x.checked).map(x => x.dataset.mprod);
-  const pix = [...document.querySelectorAll('[data-mpix]')].filter(x => x.checked).map(x => x.dataset.mpix);
+  /* automático: não guarda lista (o Dashboard recalcula sozinho a cada venda/campanha nova) */
+  const manual = !moAuto;
+  const prods = manual ? [...document.querySelectorAll('[data-mprod]')].filter(x => x.checked).map(x => x.dataset.mprod) : [];
+  const pix = manual ? [...document.querySelectorAll('[data-mpix]')].filter(x => x.checked).map(x => x.dataset.mpix) : [];
   const tag = $('#moTag').value.trim();
   let cur;
-  if (offerEditId){ cur = offerById(offerEditId); Object.assign(cur,{name,color:pickColor,prods,pix,tag}); }
-  else { cur = {id:uid(),name,color:pickColor,prods,pix,tag}; S.offers.push(cur); S.ui.offer=cur.id; }
+  if (offerEditId){ cur = offerById(offerEditId); Object.assign(cur,{name,color:pickColor,prods,pix,tag,manual}); }
+  else { cur = {id:uid(),name,color:pickColor,prods,pix,tag,manual}; S.offers.push(cur); S.ui.offer=cur.id; }
   /* produto e pixel pertencem a uma oferta só */
   S.offers.forEach(x => { if (x === cur) return; if (x.prods) x.prods = x.prods.filter(p => !prods.includes(p)); if (x.pix) x.pix = x.pix.filter(p => !pix.includes(p)); });
   save(); window.CR?.syncOffers?.(); $('#mOffer').classList.remove('on'); render();
@@ -1351,7 +1380,7 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1796400000"></script>
+<script src="criativos.js?v=1796500000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796268800"></script>
 <script src="wg.js?v=1796268800"></script>
