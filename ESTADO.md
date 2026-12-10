@@ -83,9 +83,10 @@
 - Causa 2 (antiga): cache das linhas da tabela (_lvCache) usava só a quantidade de campanhas → ofertas com o mesmo número (latam → mapa) mostravam a lista da anterior. Agora preso ao VIEW.
 - Teste no ar: 6 ofertas × 3 ordens de troca, lista estável; selos = BÍBLIA, brincadeiras = BRINCANDO, mapa = MAPA, latam = C4 ES; soma bate com Todas.
 
-## 2026-12-10 — "Reconecte seu número do WhatsApp" ao pausar anúncio (em andamento)
+## 2026-12-10 — "Reconecte seu número do WhatsApp" ao pausar anúncio (resolvido)
 - Sintoma: pausar ANÚNCIO de WhatsApp falha sempre (ctv 97, ctv 13, ctv 80, ctv 82); campanha, conjunto, orçamento e anúncio de site funcionam.
 - Causa: o token de edição (usuário do sistema "Painel Edicao", BM 3) só tem ads_management/ads_read e nenhuma Página atribuída. A Meta revalida a Página/WhatsApp do anúncio, não enxerga e devolve 100/2446880. Mesmo erro na v21.0 e na v25.0.
 - Feito: api/meta.js troca esse texto pelo motivo certo e explica o limite de 30 s (erro 613); GET /api/meta?op=diag&id=<anúncio>[&v=v25.0] simula a pausa (validate_only, não altera nada) e mostra se o token vê a Página; passo a passo das Configurações inclui Páginas.
-- Falta: atribuir a Página "Comunidade Biblioteca das Artesãs" (1124438724094804, já compartilhada com a BM 3) ao "Painel Edicao" e rodar o diag. Se ainda falhar, gerar token novo com pages_show_list, pages_read_engagement e pages_manage_ads e trocar META_WRITE_TOKEN na Vercel (ele cola) + Redeploy.
+- Resolvido às 19:33 de 10/12: Página "Comunidade Biblioteca das Artesãs" (1124438724094804) atribuída ao "Painel Edicao" na BM 3, só Anúncios + Insights. Não precisou de token novo. Teste real: ctv 97 pausado via /api/meta e confirmado na Meta.
+- Anúncio de WhatsApp com OUTRA Página: atribuir essa Página ao "Painel Edicao" do mesmo jeito (hoje todos os de WhatsApp da C2 e C3 com Página identificada usam a das Artesãs).
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
