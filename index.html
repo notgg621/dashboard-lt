@@ -166,6 +166,11 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 .ov.on .modal{transform:scale(1)}
 .modal h3{font-size:16px;font-weight:600;letter-spacing:-.01em;margin-bottom:18px}
 .modal .f{margin-bottom:14px}
+.mo-chk{display:flex;flex-direction:column;gap:2px;max-height:168px;overflow-y:auto;padding:2px 0}
+.mo-chk label.cr-tog{display:flex;align-items:flex-start;gap:10px;padding:6px 0;color:var(--txt);font-size:14px;line-height:1.35;min-height:32px}
+.mo-chk label.cr-tog input{margin-top:2px;flex:none}
+.mo-chk small{display:block;color:var(--ter);font-size:12px}
+.mo-chk .mo-em{color:var(--ter);font-size:13px;padding:4px 0}
 .modal textarea{width:100%;min-height:170px;background:var(--bg);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;font-size:14.5px;line-height:1.6;outline:none;resize:vertical;transition:border-color .15s var(--ease),box-shadow .15s var(--ease)}
 .modal textarea::placeholder{color:var(--ter)}
 .modal textarea:focus{border-color:rgba(255,255,255,.2);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
@@ -454,6 +459,9 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <h3 id="moTitle">Nova oferta</h3>
   <div class="f"><label for="moName">Nome</label><input id="moName" placeholder="Ex.: Oferta 1"></div>
   <div class="f"><label>Cor</label><div class="sw" id="moSw"></div></div>
+  <div class="f"><label>Produtos desta oferta <span class="ter">· vendas</span></label><div class="mo-chk" id="moProds"></div></div>
+  <div class="f"><label>Pixel desta oferta <span class="ter">· gasto das campanhas</span></label><div class="mo-chk" id="moPix"></div></div>
+  <div class="f"><label for="moTag">Nome da campanha contém <span class="ter">· opcional, para campanha sem pixel</span></label><input id="moTag" placeholder="Ex.: [BIB]" maxlength="40"></div>
   <div class="mrow"><button class="del" id="moDel">Excluir oferta</button><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="moSave">Salvar</button></div></div>
 </div></div>
 
@@ -1030,14 +1038,35 @@ function openOffer(id){
   $('#moName').value = o ? o.name : '';
   pickColor = o ? o.color : COLORS[S.offers.length % COLORS.length];
   $('#moDel').style.visibility = o ? 'visible' : 'hidden';
-  drawSw(); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
+  drawSw(); drawRules(o); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
+}
+/* regras da oferta: produto (vendas) e pixel / trecho do nome da campanha (gasto) — várias ofertas na mesma conta */
+function drawRules(o){
+  const src = window.CR?.offerSources?.() || {prods:[], pix:[]};
+  const owner = (k, v) => S.offers.find(x => x !== o && (x[k] || []).includes(v));
+  const mine = new Set(o?.prods || []), pmine = new Set(o?.pix || []);
+  const prods = [...src.prods]; (o?.prods || []).forEach(n => { if (!prods.some(p => p.n === n)) prods.push({n, c:0}); });
+  $('#moProds').innerHTML = prods.length ? prods.map(p => { const ow = owner('prods', p.n);
+    return `<label class="cr-tog"><input type="checkbox" data-mprod="${esc(p.n)}" ${mine.has(p.n) ? 'checked' : ''}><span>${esc(p.n)}<small>${p.c} venda(s) no histórico${ow ? ' · hoje em ' + esc(ow.name) : ''}</small></span></label>`; }).join('')
+    : '<div class="mo-em">Nenhum produto ainda: aparece aqui depois da 1ª venda.</div>';
+  const pix = [...src.pix]; (o?.pix || []).forEach(id => { if (!pix.some(p => p.id === id)) pix.push({id, camps:[], nc:0, accs:[], on:false}); });
+  $('#moPix').innerHTML = pix.length ? pix.map(p => { const ow = owner('pix', p.id);
+    return `<label class="cr-tog"><input type="checkbox" data-mpix="${esc(p.id)}" ${pmine.has(p.id) ? 'checked' : ''}><span>${esc(p.camps.join(' · ') || 'Pixel ' + p.id)}${p.nc > 3 ? ' +' + (p.nc - 3) : ''}<small>Pixel ${esc(p.id)}${p.accs.length ? ' · ' + esc(p.accs.join(', ')) : ''}${ow ? ' · hoje em ' + esc(ow.name) : ''}</small></span></label>`; }).join('')
+    : '<div class="mo-em">Nenhum pixel encontrado nas campanhas ainda.</div>';
+  $('#moTag').value = o?.tag || '';
 }
 function drawSw(){ $('#moSw').innerHTML = COLORS.map(c=>`<button style="background:${c}" class="${c===pickColor?'on':''}" data-c="${c}" aria-label="Cor ${c}"></button>`).join(''); }
 $('#moSw').onclick = e => { const c = e.target.dataset.c; if (c){ pickColor=c; drawSw(); } };
 $('#moSave').onclick = () => {
   const name = $('#moName').value.trim(); if (!name) return $('#moName').focus();
-  if (offerEditId){ Object.assign(offerById(offerEditId),{name,color:pickColor}); }
-  else { const o={id:uid(),name,color:pickColor}; S.offers.push(o); S.ui.offer=o.id; }
+  const prods = [...document.querySelectorAll('[data-mprod]')].filter(x => x.checked).map(x => x.dataset.mprod);
+  const pix = [...document.querySelectorAll('[data-mpix]')].filter(x => x.checked).map(x => x.dataset.mpix);
+  const tag = $('#moTag').value.trim();
+  let cur;
+  if (offerEditId){ cur = offerById(offerEditId); Object.assign(cur,{name,color:pickColor,prods,pix,tag}); }
+  else { cur = {id:uid(),name,color:pickColor,prods,pix,tag}; S.offers.push(cur); S.ui.offer=cur.id; }
+  /* produto e pixel pertencem a uma oferta só */
+  S.offers.forEach(x => { if (x === cur) return; if (x.prods) x.prods = x.prods.filter(p => !prods.includes(p)); if (x.pix) x.pix = x.pix.filter(p => !pix.includes(p)); });
   save(); window.CR?.syncOffers?.(); $('#mOffer').classList.remove('on'); render();
 };
 $('#moName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#moSave').click(); });
@@ -1322,7 +1351,7 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1796300000"></script>
+<script src="criativos.js?v=1796400000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796268800"></script>
 <script src="wg.js?v=1796268800"></script>

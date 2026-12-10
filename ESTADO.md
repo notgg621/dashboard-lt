@@ -30,3 +30,12 @@
 - Caso real: Bertha (MX, PayPal) aparecia R$ 72,08; Utmify R$ 56,55; Cakto líquido US$ 8,51. Causa: api/cakto.js usava `amount` (o que a cliente pagou, com a taxa do PayPal/Nequi).
 - Agora a venda vale a comissão do produtor (`commissions[type=producer].commissionValue`) = "Valor líquido" da Cakto; sem comissão, cai para baseAmount − discount. `paid` guarda o que a cliente pagou.
 - Conferido: 4 vendas de 09/12 = US$ 28,66 na dashboard e na Cakto. Migração única `painel-cakto-liq` rebaixa as vendas Cakto salvas no navegador.
+
+## 2026-12-09 — Ofertas por produto (várias ofertas na mesma conta)
+- Motivo: 3 ofertas novas em teste na C2. Antes, conta = 1 oferta; gasto e vendas da C2 iam todos para a mesma oferta.
+- Oferta agora tem `prods` (produtos → vendas), `pix` (pixel do conjunto → gasto) e `tag` (trecho do nome da campanha, para campanha sem pixel). Cadastro em "+ Oferta"/editar oferta (index.html drawRules).
+- Conta pode ficar como "várias (separar por produto)" (offer = '*'): gasto sem regra dessa conta aparece só em "Todas".
+- Ordem: venda → produto da oferta; senão anúncio → pixel/nome da campanha; senão conta (como antes). Sem regras = comportamento idêntico ao antigo (testado).
+- criativos.js: núcleo em saleOffer/rowOffer/rowMine/saleMine; pixel lido de adsets.promoted_object (catálogo v5); visão por hora agora por campanha (cache hr3).
+- Teste local com dados simulados (crochês na C3 + 3 ofertas na C2 + campanha sem regra): cada chip mostra só o seu, "Todas" soma tudo.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).

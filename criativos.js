@@ -182,12 +182,13 @@ function passCamp(name){
 const accById = id => C.accounts.find(a=>a.id===id);
 /* oferta de cada conta (C4 = LATAM por padrão em configs antigas sem o campo) */
 const offerName = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)?.name) || null;
+const SHARED = '*'; /* conta com várias ofertas: separa por produto/pixel */
 const accOffer = a => a ? (a.offerId && offerName(a.offerId) != null ? offerName(a.offerId) : (a.offer || '')) : '';
 /* ligação conta/painel → oferta pelo ID (renomear a oferta não desconecta mais) */
 const normOf = n => String(n || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 function findOfferByName(n){
   if (typeof S === 'undefined' || !n) return null;
-  const k = normOf(n); let o = S.offers.find(x => normOf(x.name) === k);
+  const k = normOf(n); if (!k) return null; let o = S.offers.find(x => normOf(x.name) === k);
   if (!o){ const c = S.offers.filter(x => { const m = normOf(x.name); return m && (m.includes(k) || k.includes(m)); }); if (c.length === 1) o = c[0]; }
   return o || null;
 }
@@ -202,7 +203,7 @@ function linkOffers(){
   C.accounts.forEach(a => {
     if (a.offerId && S.offers.some(o => o.id === a.offerId)) return;
     const legacy = a.offer || '';
-    if (legacy === '') return; // conta marcada para todas as ofertas
+    if (legacy === '' || legacy === SHARED) return; // conta marcada para todas as ofertas / compartilhada
     const o = findOfferByName(legacy) || (String(a.label).toUpperCase() !== 'C4' && po ? po : null);
     if (o){ a.offerId = o.id; ch = true; }
   });
@@ -211,7 +212,44 @@ function linkOffers(){
 const sameOffer = (a, b) => String(a||'').trim().toUpperCase() === String(b||'').trim().toUpperCase();
 /* conta pertence à oferta do painel? (campo vazio = todas as ofertas) */
 const activeOffer = () => (!S.ui?.offer || S.ui.offer === 'all') ? null : S.offers.find(o => o.id === S.ui.offer) || null;
-const accInOffer = id => { const a = accById(id), off = activeOffer(); if (!off) return true; const o = accOffer(a); return (a?.offerId && a.offerId === off.id) || (o ? sameOffer(o, off.name) : sameOffer(off.name, C.offer.panelName)); };
+const accInOffer = id => { const a = accById(id), off = activeOffer(); if (!off) return true; const o = accOffer(a); if (o === SHARED) return true; return (a?.offerId && a.offerId === off.id) || (o ? sameOffer(o, off.name) : sameOffer(off.name, C.offer.panelName)); };
+
+/* ---------- oferta por produto (vendas) e por pixel/campanha (gasto) ----------
+   Várias ofertas na mesma conta (ex.: testes na C2): a conta fica como "separar por produto" (SHARED).
+   Venda → oferta pelo produto; gasto → oferta pelo pixel do conjunto ou por um trecho do nome da campanha.
+   Regra vale em qualquer conta; sem regra, segue a oferta da conta (comportamento antigo). Só leitura. */
+const isShared = id => accOffer(accById(id)) === SHARED;
+const hasRule = o => !!(o && ((o.prods || []).length || (o.pix || []).length || normOf(o.tag)));
+let CPX = {}, CPXv = -1;
+const campPx = cid => {
+  if (CPXv !== LVV){ CPX = {}; for (const id in ADS){ const A = ADS[id]; if (A && A.cid && A.px) CPX[A.cid] = A.px; } CPXv = LVV; }
+  return CPX[cid] || '';
+};
+function ruleOffer(cid, cname){
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  const px = cid ? campPx(cid) : '';
+  if (px) for (const o of S.offers) if ((o.pix || []).includes(px)) return o;
+  const n = normOf(cname);
+  if (n) for (const o of S.offers){ const tg = normOf(o.tag); if (tg && n.includes(tg)) return o; }
+  return null;
+}
+const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c);
+const adOffer = id => { const A = ADS[id]; return A && !A.miss ? ruleOffer(A.cid, A.c) : null; };
+function saleOffer(s){
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  if (s.pr){ const o = S.offers.find(o => (o.prods || []).includes(s.pr)); if (o) return o; }
+  const at = attrib(s);
+  return at && at.ad ? adOffer(at.ad) : null;
+}
+/* oferta explícita (off) + contas dela (accs): linha de gasto / venda / anúncio pertencem? */
+const rowMine = (x, off, accs) => { const r = rowOffer(x); return r ? r.id === off.id : accs.has(x.acc); };
+const saleMine = (s, off, accs, isPanel) => { const r = saleOffer(s); if (r) return r.id === off.id; const at = attrib(s), acc = at && at.acc; return acc ? accs.has(acc) : isPanel; };
+/* contas a ler para uma oferta: as dela + as compartilhadas */
+const accsForOffer = off => C.accounts.filter(a => sameOffer(accOffer(a), off.name) || accOffer(a) === SHARED);
+const accSetOf = off => new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
+/* oferta ativa no topo */
+const rowInOffer = x => { const off = activeOffer(); if (!off) return true; const r = rowOffer(x); if (r) return r.id === off.id; return !isShared(x.acc) && accInOffer(x.acc); };
+const adInOffer = id => { const A = ADS[id]; if (!A || !A.a) return false; const off = activeOffer(); if (!off) return true; const r = adOffer(id); if (r) return r.id === off.id; return !isShared(A.a) && accInOffer(A.a); };
 const accLabel = id => accById(id)?.label || '—';
 const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWith('act_') ? s : 'act_' + s.replace(/\D/g,'')) : ''; };
 
@@ -477,7 +515,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
 const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
 async function loadAdMeta(acc, ids, force, progCb){
-  C._catAt ||= {}; if (C._catV !== 4){ C._catAt = {}; C._catV = 4; }
+  C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
@@ -485,7 +523,7 @@ async function loadAdMeta(acc, ids, force, progCb){
     /* queries separadas (leves) em vez de uma gigante com subfields */
     const [camps, sets, ads] = await Promise.all([
       gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:200}, token), acc.label),
-      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id', limit:200}, token), acc.label),
+      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:200}, token), acc.label),
       gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:100}, token), acc.label),
     ]);
     const campMap = {}; for (const c of camps) campMap[c.id] = c;
@@ -497,7 +535,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
         st:o.effective_status, ts:now, miss:false,
         cid:camp.id || o.campaign_id, cst:camp.effective_status || ADS[o.id]?.cst, cb:+camp.daily_budget||0, cbl:+camp.lifetime_budget||0,
-        sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', sst:aset.effective_status || ADS[o.id]?.sst, ab:+aset.daily_budget||0, abl:+aset.lifetime_budget||0};
+        sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:aset.effective_status || ADS[o.id]?.sst, ab:+aset.daily_budget||0, abl:+aset.lifetime_budget||0};
     }
     /* anúncio que a Meta não devolveu = apagado/arquivado (a Meta omite esses por padrão) → desligado, nunca "?" */
     for (const id in ADS){
@@ -709,7 +747,7 @@ function attrib(s){
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:s.sid};
   return null;
 }
-const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const at = attrib(s); if (at?.acc) return accInOffer(at.acc); return panelOffer()?.id === off.id; };
+const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const so = saleOffer(s); if (so) return so.id === off.id; const at = attrib(s); if (at?.acc) return !isShared(at.acc) && accInOffer(at.acc); return panelOffer()?.id === off.id; };
 const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && saleInActiveOffer(s));
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
@@ -719,7 +757,7 @@ function compute(){
   const cr = {};
   const getC = (key, label) => cr[key] ||= {key, label, ads:{}, days:{}, t:zero(), sales:[], accs:new Set()};
   const AD = {}; /* dias por anúncio: base da recomendação por campanha/conjunto/anúncio */
-  const rows = DATA.rows.filter(x => accInOffer(x.acc) && passCamp(x.camp));
+  const rows = DATA.rows.filter(x => rowInOffer(x) && passCamp(x.camp));
   // totais sem filtro de conta/objetivo (conciliação e ajuste)
   let allSp = 0; rows.forEach(x => { if (x.d>=r.start && x.d<=r.end) allSp += toBrl(x); });
   // ---- fatores por dia para bater com a planilha (lançamentos do painel = verdade) ----
@@ -947,15 +985,14 @@ function notifyOfferDeltas(force){
     const accIds = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
     let sp = 0, cl = 0, cv = 0, ic = 0, sn = 0;
     for (const x of DATA.rows){
-      if (x.d !== t || !accIds.has(x.acc)) continue;
+      if (x.d !== t || !rowMine(x, off, accIds)) continue;
       sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
       cl += x.cl || 0; cv += (x.cv || 0) + (x.ld || 0); ic += x.ic || 0;
     }
     const isPanel = sameOffer(off.name, C.offer.panelName);
     for (const s of Object.values(SALES)){
       if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
-      const at = attrib(s), acc = at && at.acc;
-      if (acc ? accIds.has(acc) : isPanel) sn++;
+      if (saleMine(s, off, accIds, isPanel)) sn++;
     }
     cur[off.id] = { sp, cl, cv, ic, sn };
   }
@@ -1304,7 +1341,7 @@ function renderX1(){
   const r = DATA.r, n = daysBetween(r.start, r.end) + 1, pr = {start:addDays(r.start, -n), end:addDays(r.start, -1)};
   const off = panelOffer();
   const spend = (a, b) => { let t = 0; const iof = iofF(), f0 = DATA.fr.start;
-    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
     if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) t += e.inv; }); // dias fora do cache da Meta: usa o lançado
     return t; };
   const sum = (a, b) => { const L = leadsIn(a, b), S = salesIn(a, b), sp = spend(a, b), fat = S.reduce((t, x) => t + x.v, 0);
@@ -2026,7 +2063,7 @@ function levelRows(forceLv){
       if (!o.thumb) o.thumb = A?.th || '';
     }
     for (const id in ADS){
-      const A = ADS[id]; if (!A || A.miss || !A.a || !accInOffer(A.a)) continue;
+      const A = ADS[id]; if (!A || A.miss || !A.a || !adInOffer(id)) continue;
       if (!accOn(A.a)) continue;
       const key = lvKey(lv, id, A.a, A.c, A.sn2), on = lvOn(lv, A);
       if (on === false && !tagsOf(lv, key).length) continue;
@@ -2462,7 +2499,7 @@ function openCfg(keep){
   }
   const accs = C.accounts.map(a => {
     const t = SEC.tokens[a.id];
-    const of = accOffer(a) || 'todas';
+    const of = accOffer(a) === SHARED ? 'várias (por produto)' : (accOffer(a) || 'todas');
     return `<div class="acc-row" data-accrow="${a.id}">
       <div class="acc-hd">
         <div class="acc-id">
@@ -2478,7 +2515,7 @@ function openCfg(keep){
       <div class="acc-g1">
         <div class="f"><label>Rótulo</label><input data-af="label" value="${esc(a.label)}"></div>
         <div class="f"><label>BM</label><input data-af="bm" value="${esc(a.bm||'')}" placeholder="Ex.: BM Principal"></div>
-        <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
+        <div class="f"><label>Oferta</label><select data-af="offer"><option value="" ${accOffer(a)===''?'selected':''}>todas</option><option value="*" ${accOffer(a)===SHARED?'selected':''}>várias (separar por produto)</option>${S.offers.map(o => `<option ${sameOffer(o.name, accOffer(a))?'selected':''}>${esc(o.name)}</option>`).join('')}</select></div>
       </div>
       <div class="acc-g2">
         <div class="f"><label>ID da conta</label><input data-af="act" value="${esc(a.act||'')}" placeholder="act_123… ou só números"></div>
@@ -2824,64 +2861,67 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 /* ---------- auto-preenchimento dos lançamentos (Meta + Leona, só leitura) ---------- */
 async function autoFor(date, offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off || !date) return null;
-  const accs = C.accounts.filter(a => SEC.tokens[a.id] && sameOffer(accOffer(a), off.name));
+  const accs = accsForOffer(off).filter(a => SEC.tokens[a.id]);
   const isPanel = sameOffer(off.name, C.offer.panelName);
   const fr = {start:date, end:date}, iof = iofF();
+  const offAccs = accSetOf(off);
   let inv = 0, metaOk = accs.length > 0, errs = [];
   for (const a of accs){
     try {
       const res = await loadAccount(a, fr, fr, false, true);
-      for (const x of res.rows) if (x.d === date) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+      for (const x of res.rows) if (x.d === date && rowMine(x, off, offAccs)) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
     } catch(e){ metaOk = false; errs.push(a.label + ': ' + (e.message || e)); }
   }
   const leonaOk = !!(SEC.leona || SEC.panelKey || true);
   let fat = 0, n = 0;
-  const offAccs = new Set(accs.map(a => a.id));
   for (const s of Object.values(SALES)){
     if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
-    const at = attrib(s), acc = at && at.acc;
-    const mine = acc ? offAccs.has(acc) : isPanel;
-    if (mine){ fat += s.v; n++; }
+    if (saleMine(s, off, offAccs, isPanel)){ fat += s.v; n++; }
   }
   return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
 }
 
 
 /* ---------- visão por hora (Hoje / Ontem): gasto + tráfego Meta por hora + vendas Leona por hora ---------- */
+/* por campanha (e não pela conta inteira) para separar ofertas que dividem a mesma conta */
+const hrKey = (a, date) => `hr3|${actId(a)}|${date}`;
+async function hourRows(a, date){
+  const t = tToday(), key = hrKey(a, date), h = MEM[key];
+  if (h && (date < t || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true};
+  try {
+    const list = await gall(G(actId(a) + '/insights', {level:'campaign', time_range:JSON.stringify({since:date, until:date}),
+      breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:200}, SEC.tokens[a.id]), a.label);
+    const rows = list.map(x => ({
+      h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0,
+      cid: x.campaign_id || '', camp: x.campaign_name || '',
+      sp: +x.spend || 0, im: +x.impressions || 0,
+      cl: Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click'), avSum(x.outbound_clicks)),
+      cv: av(x.actions, CONV), cur: x.account_currency || 'USD'
+    }));
+    MEM[key] = {at: Date.now(), rows}; saveMem();
+    return {rows, ok:true};
+  } catch(e){ return {rows: h ? h.rows : [], ok:false}; }
+}
 async function hourly(date, offerId){
   const isAll = !offerId || offerId === 'all';
   const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
   if (!isAll && !off) return null;
-  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && (isAll || sameOffer(accOffer(a), off.name)));
+  const accs = (isAll ? C.accounts : accsForOffer(off)).filter(a => actId(a) && SEC.tokens[a.id]);
   const isPanel = isAll || sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
   const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0), im = Array(24).fill(0), cl = Array(24).fill(0), cv = Array(24).fill(0);
+  const accIds = isAll ? null : accSetOf(off);
   let ok = true;
   for (const a of accs){
-    const act = actId(a), key = `hr2|${act}|${date}`, h = MEM[key];
-    let rows = h && (date < t || Date.now() - h.at < LIVE_TTL) ? h.rows : null;
-    if (!rows){
-      try {
-        const list = await gall(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:date, until:date}),
-          breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:50}, SEC.tokens[a.id]), a.label);
-        rows = list.map(x => ({
-          h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0,
-          sp: +x.spend || 0, im: +x.impressions || 0,
-          cl: Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click'), avSum(x.outbound_clicks)),
-          cv: av(x.actions, CONV), cur: x.account_currency || 'USD'
-        }));
-        MEM[key] = {at: Date.now(), rows}; saveMem();
-      } catch(e){ ok = false; rows = h ? h.rows : []; }
-    }
+    const hr = await hourRows(a, date); if (!hr.ok) ok = false; const rows = hr.rows;
     for (const x of rows){
+      if (!isAll && !rowMine({...x, acc:a.id}, off, accIds)) continue;
       inv[x.h] += x.cur === 'BRL' ? x.sp : x.sp * rateFor(date) * iof;
       im[x.h] += x.im || 0; cl[x.h] += x.cl || 0; cv[x.h] += x.cv || 0;
     }
   }
-  const accIds = new Set(accs.map(a => a.id));
   for (const sl of Object.values(SALES)){
     if (sl.d !== date || C.excludedProducts.includes(sl.pr)) continue;
-    const at = attrib(sl), acc = at && at.acc;
-    if (acc ? accIds.has(acc) : isPanel){ fat[sl.h] += sl.v; n[sl.h]++; }
+    if (isAll || saleMine(sl, off, accIds, isPanel)){ fat[sl.h] += sl.v; n[sl.h]++; }
   }
   return {inv, fat, n, im, cl, cv, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
@@ -2948,7 +2988,7 @@ function backfillLeads(start){
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
 const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
-function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const acc = l.s && ADS[l.s]?.a; return acc ? accInOffer(acc) : panelOffer()?.id === off.id; }); }
+function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const acc = l.s && ADS[l.s]?.a; return acc ? adInOffer(l.s) : panelOffer()?.id === off.id; }); }
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
 function isPartial(e){
@@ -2959,15 +2999,14 @@ function isPartial(e){
 function liveDay(offerId, d){
   if (!DATA || !DATA.fr || DATA.fr.end < d || DATA.fr.start > d) return null;
   const off = S.offers.find(o => o.id === offerId); if (!off) return null;
-  const accs = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
-  if (!accs.size) return null;
+  const accs = accSetOf(off);
+  if (!accs.size && !hasRule(off)) return null;
   const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF();
   let inv = 0, fat = 0, rows = 0;
-  for (const x of DATA.rows) if (x.d === d && accs.has(x.acc)){ rows++; inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
+  for (const x of DATA.rows) if (x.d === d && rowMine(x, off, accs)){ rows++; inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
   for (const sl of Object.values(SALES)){
     if (sl.d !== d || C.excludedProducts.includes(sl.pr)) continue;
-    const at = attrib(sl), acc = at && at.acc;
-    if (acc ? accs.has(acc) : isPanel) fat += sl.v;
+    if (saleMine(sl, off, accs, isPanel)) fat += sl.v;
   }
   return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, rows};
 }
@@ -3065,10 +3104,22 @@ addEventListener('keydown', e => {
 
 window.CR = {
   quickSale, addManual, reconcile,
+  /* opções do cadastro de oferta: produtos vistos nas vendas e pixels vistos nos conjuntos (com as campanhas que usam) */
+  offerSources(){
+    const prods = {}; for (const x of Object.values(SALES)) if (x.pr) prods[x.pr] = (prods[x.pr] || 0) + 1;
+    const pix = {};
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue;
+      const p = pix[A.px] ||= {id:A.px, camps:new Set(), accs:new Set(), on:false};
+      if (A.c) p.camps.add(A.c); if (A.a) p.accs.add(accLabel(A.a)); if ((A.cst || A.st) === "ACTIVE") p.on = true; }
+    return {
+      prods: Object.entries(prods).sort((a, b) => b[1] - a[1]).map(([n, c]) => ({n, c})),
+      pix: Object.values(pix).map(p => ({id:p.id, camps:[...p.camps].slice(0, 3), nc:p.camps.size, accs:[...p.accs], on:p.on})).sort((a, b) => b.on - a.on || b.nc - a.nc)
+    };
+  },
   /* marca (só no painel) as campanhas que gastaram nas datas dadas: todas = "Testando"; as pausadas também = "Religar" */
   tagByDays(days){
     const cids = {};
-    for (const x of DATA?.rows || []) if (days.includes(x.d) && x.sp > 0 && accInOffer(x.acc)){ const cid = x.cid || ADS[x.ad]?.cid; if (cid) (cids[cid] ||= {n:x.camp, ads:new Set()}).ads.add(x.ad); }
+    for (const x of DATA?.rows || []) if (days.includes(x.d) && x.sp > 0 && rowInOffer(x)){ const cid = x.cid || ADS[x.ad]?.cid; if (cid) (cids[cid] ||= {n:x.camp, ads:new Set()}).ads.add(x.ad); }
     C.tags ||= {}; const out = [];
     for (const [cid, o] of Object.entries(cids)){
       const on = [...o.ads].some(id => (ADS[id]?.cst || ADS[id]?.st) === 'ACTIVE'), k = 'camp:' + cid, ts = new Set(C.tags[k] || []);
@@ -3158,30 +3209,30 @@ window.CR = {
   x1For(a, b){
     if (!DATA) return null;
     const off = panelOffer(), iof = iofF(), f0 = DATA.fr.start; let sp = 0;
-    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+    for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
     if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) sp += e.inv; });
     const L = leadsIn(a, b), Sv = salesIn(a, b), fat = Sv.reduce((t, x) => t + x.v, 0);
     const A = {L:L.length, S:Sv.length, fat, sp, cpl:L.length ? sp / L.length : null, conv:L.length ? Sv.length / L.length : null, tk:Sv.length ? fat / Sv.length : null, cac:Sv.length ? sp / Sv.length : null, roas:sp ? fat / sp : null};
     /* leads ainda não baixados até o início do período: taxas por lead usam só a janela coberta */
     const lf = NL.from || '9999';
     if (a < lf && lf <= b){
-      let spw = 0; for (const x of DATA.rows) if (x.d >= lf && x.d <= b && x.d >= f0 && accInOffer(x.acc)) spw += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
+      let spw = 0; for (const x of DATA.rows) if (x.d >= lf && x.d <= b && x.d >= f0 && rowInOffer(x)) spw += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
       if (lf < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= lf && e.date <= b && e.date < f0) spw += e.inv; });
       const Sw = salesIn(lf, b).length;
       A.cpl = L.length ? spw / L.length : null; A.conv = L.length ? Sw / L.length : null; A.partialFrom = lf;
     }
-    const t = zero(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && accInOffer(x.acc)) addM(t, x, x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); const Ta = met(t);
+    const t = zero(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) addM(t, x, x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
   sameTimePrev(offerId){
     const isAll = !offerId || offerId === 'all';
     const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
     if (!isAll && !off) return null;
-    const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id] && (isAll || sameOffer(accOffer(a), off.name)));
+    const accs = (isAll ? C.accounts : accsForOffer(off)).filter(a => actId(a) && SEC.tokens[a.id]);
     if (!accs.length) return null;
     const now = tzParts(new Date()), nowH = now.hour, nowM = now.min, nowMin = nowH * 60 + nowM;
     const prev = addDays(now.date, -1), iof = iofF(), rate = rateFor(prev);
-    const missing = accs.some(a => !MEM[`hr2|${actId(a)}|${prev}`]);
+    const missing = accs.some(a => !MEM[hrKey(a, prev)]);
     if (missing){
       const fk = `${prev}|${offerId || 'all'}`;
       if (!window._stTried) window._stTried = new Set();
@@ -3193,22 +3244,22 @@ window.CR = {
     }
     const frac = Math.max(1, nowM + 1) / 60;
     let sp = 0, im = 0, cl = 0, cv = 0;
+    const accIds = isAll ? null : accSetOf(off), isPanel = isAll || sameOffer(off.name, C.offer.panelName);
     for (const a of accs){
-      const rows = MEM[`hr2|${actId(a)}|${prev}`]?.rows || [];
+      const rows = MEM[hrKey(a, prev)]?.rows || [];
       for (const x of rows){
         if (x.h > nowH) continue;
+        if (!isAll && !rowMine({...x, acc:a.id}, off, accIds)) continue;
         const w = x.h < nowH ? 1 : frac;
         sp += (x.cur === 'BRL' ? x.sp : x.sp * rate * iof) * w;
         im += (x.im || 0) * w; cl += (x.cl || 0) * w; cv += (x.cv || 0) * w;
       }
     }
     im = Math.round(im); cl = Math.round(cl); cv = Math.round(cv);
-    const accIds = new Set(accs.map(a => a.id)), isPanel = isAll || sameOffer(off.name, C.offer.panelName);
     let fat = 0, sv = 0;
     for (const sl of Object.values(SALES)){
       if (sl.d !== prev || C.excludedProducts.includes(sl.pr)) continue;
-      const at = attrib(sl), acc = at && at.acc;
-      if (!(acc ? accIds.has(acc) : isPanel)) continue;
+      if (!isAll && !saleMine(sl, off, accIds, isPanel)) continue;
       const sm = sl.m != null ? sl.h * 60 + sl.m : (sl.at ? (() => { const p = tzParts(new Date(sl.at)); return p.hour * 60 + p.min; })() : sl.h * 60);
       if (sm <= nowMin){ fat += sl.v; sv++; }
     }
@@ -3233,13 +3284,13 @@ window.CR = {
   salesList(a, b, offerId){
     const isAll = !offerId || offerId === 'all';
     const off = isAll ? null : S.offers.find(o => o.id === offerId);
-    const accs = off ? new Set(C.accounts.filter(x => sameOffer(accOffer(x), off.name)).map(x => x.id)) : null;
+    const accs = off ? accSetOf(off) : null;
     const isPanel = isAll || (off && sameOffer(off.name, C.offer.panelName));
     return Object.values(SALES).filter(sl => {
       if (sl.d < a || sl.d > b || C.excludedProducts.includes(sl.pr)) return false;
       if (isAll) return true;
-      const at = attrib(sl), acc = at && at.acc;
-      return acc ? accs?.has(acc) : isPanel;
+      if (!off) return false;
+      return saleMine(sl, off, accs, isPanel);
     }).sort((x, y) => (y.at || y.d).localeCompare(x.at || x.d))
       .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:sl.pr || '', cr:attrib(sl)?.l || '', manual:sl.o === 'manual', src:sl.src || ''}));
   },

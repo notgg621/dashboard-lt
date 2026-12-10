@@ -58,5 +58,7 @@ class ReduceDataError|criativos.js|Erro reduce-data: gall reduz limit automatica
 act+'/campaigns'|criativos.js|loadAdMeta separado: campaigns + adsets + ads (evita erro 500 em contas grandes)
 anúncio que a Meta não devolveu|criativos.js|Anúncio apagado/arquivado vira desligado (nunca ?)
 function byParent|criativos.js|Campanhas/conjuntos marcados filtram as abas de baixo
+function saleOffer(s)|criativos.js|Oferta por produto (vendas) e pixel (gasto): várias ofertas na mesma conta
+drawRules(o)|index.html|Cadastro da oferta: produtos e pixel
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
