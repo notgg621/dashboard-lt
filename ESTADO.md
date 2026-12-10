@@ -76,3 +76,9 @@
 - Animações cortadas: entrada com desfoque dos cards (mtmfx reveal, 1,6 s a cada troca de tela); KPI contando do zero a cada troca de período/oferta (agora aparece na hora; ao Atualizar continua animando a partir do valor anterior); gráfico crescendo a cada clique (só ao abrir, classe .ready); troca de tela 0,42 s com desfoque → 0,2 s sem desfoque. Notificações, dock e odômetro do Atualizar intactos.
 - Teste: cópia local com os dados reais dele (sem tokens; Meta do IndexedDB) rodando versão antiga × nova lado a lado: todos os números iguais (liveDay de 4 ofertas × 7 dias, KPIs, Resumo inteiro, Campanhas, 6 períodos, 6 ofertas), zero erros. Cliques: antiga 250–860 ms → nova 60–120 ms (30d sem cache ~270 ms, espera o IndexedDB).
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-10 — Oferta errada nas Campanhas (selos mostrava o Brincando)
+- Causa 1: em 09/12 o pixel "Brincando com a Bíblia" foi gravado (C.learnOffer, "pelo nome do pixel") na oferta da Bíblia (selos), porque "bíblia" era palavra só dela; a oferta "brincadeiras" veio depois e a gravação travava.
+  Correção: gravação feita PELO NOME é refeita quando o nome de hoje aponta para outra oferta; nome casa pelo radical de 5 letras (brincando ↔ brincadeiras). Simulado em 184 nomes: só os 2 do Brincando mudam.
+- Causa 2 (antiga): cache das linhas da tabela (_lvCache) usava só a quantidade de campanhas → ofertas com o mesmo número (latam → mapa) mostravam a lista da anterior. Agora preso ao VIEW.
+- Teste no ar: 6 ofertas × 3 ordens de troca, lista estável; selos = BÍBLIA, brincadeiras = BRINCANDO, mapa = MAPA, latam = C4 ES; soma bate com Todas.
