@@ -2159,11 +2159,11 @@ function decide(o){
   c.bf = met(sumDays(c, DATA.fr.start, addDays(end, -3)));
   try { return classify(c); } catch(_){ return null; }
 }
-let _lvCache = { key:'', out:null };
+let _lvCache = { key:'', out:null, v:null }; /* v = VIEW de onde saiu: trocar de oferta/período gera outro VIEW e nunca reaproveita linhas de outra oferta */
 function levelRows(forceLv){
   const {fs, fv} = VIEW, lv = forceLv || C.level || 'camp';
   const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, Array.isArray(C.account) ? C.account.join(',') : C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length, LVV, Object.keys(SALES).length, VIEW?.list?.length].join('|');
-  if (_lvCache.key === mKey && _lvCache.out) return _lvCache.out.slice();
+  if (_lvCache.key === mKey && _lvCache.v === VIEW && _lvCache.out) return _lvCache.out.slice();
   let out;
   if (lv === 'cre') out = VIEW.list.map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
     active:Object.keys(c.ads).some(id=>ADS[id]?.st==='ACTIVE'), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c}));
@@ -2202,7 +2202,7 @@ function levelRows(forceLv){
   if (C.tagF) out = out.filter(o => tagsOf(lv, o.key).includes(C.tagF));
   const q = (C.q||'').trim().toLowerCase();
   if (q) out = out.filter(o => o.name.toLowerCase().includes(q));
-  _lvCache = { key: mKey, out };
+  _lvCache = { key: mKey, out, v: VIEW };
   return out.slice();
 }
 /* tabela termina exatamente --pg-y acima do dock (rola por dentro), em qualquer tela/zoom */
