@@ -61,9 +61,9 @@ module.exports = async (req, res) => {
       const show = p => p.then(x => ({ok:true, r:x}), e => ({ok:false, code:e.code, sub:e.sub, msg:e.message}));
       const o = await graph(id, token, {q:{fields:'name,account_id,status,creative{object_story_spec{page_id}}'}});
       if (!allowed.includes(String(o.account_id))) return res.status(403).json({ error:'Conta não liberada para edição.' });
-      const pg = o.creative?.object_story_spec?.page_id, sim = {};
-      for (const v of [V, 'v23.0', 'v24.0', 'v25.0']) sim[v] = await show(graph(id, token, {v, post:{status:'PAUSED', execution_options:'["validate_only"]'}}));
-      return res.status(200).json({ nome:o.name, status:o.status, pagina:pg, sim,
+      const pg = o.creative?.object_story_spec?.page_id, v = /^vdd.0$/.test(req.query.v || '') ? req.query.v : V;
+      const sim = await show(graph(id, token, {v, post:{status:'PAUSED', execution_options:'["validate_only"]'}}));
+      return res.status(200).json({ nome:o.name, status:o.status, pagina:pg, versao:v, sim,
         paginas:await show(graph('me/assigned_pages', token, {q:{fields:'id,name,tasks'}})),
         ve_pagina:pg ? await show(graph(pg, token, {q:{fields:'id,name'}})) : null });
     }
@@ -174,6 +174,9 @@ module.exports = async (req, res) => {
       } catch (e){
         row.error = (e.code === 10 || e.code === 200 || e.code === 294)
           ? `Sem permissão na conta ${row.name ? '' : id + ' '}(BM diferente do META_WRITE_TOKEN? Gere token com ads_management nesta BM).`
+          /* a Meta diz "reconecte o WhatsApp", mas quem não enxerga a Página é o token de edição (sem pages_* / Página não atribuída) */
+          : e.sub === 2446880 ? 'O acesso da Dashboard não enxerga a Página deste anúncio. Seu WhatsApp está certo. Pause pelo Gerenciador.'
+          : e.code === 613 ? 'A Meta limita alterações seguidas. Espere 30 segundos e tente de novo.'
           : e.message;
       }
       return row;
