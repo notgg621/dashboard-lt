@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
       const show = p => p.then(x => ({ok:true, r:x}), e => ({ok:false, code:e.code, sub:e.sub, msg:e.message}));
       const o = await graph(id, token, {q:{fields:'name,account_id,status,creative{object_story_spec{page_id}}'}});
       if (!allowed.includes(String(o.account_id))) return res.status(403).json({ error:'Conta não liberada para edição.' });
-      const pg = o.creative?.object_story_spec?.page_id, v = /^vdd.0$/.test(req.query.v || '') ? req.query.v : V;
+      const pg = o.creative?.object_story_spec?.page_id, v = /^v[0-9][0-9][.]0$/.test(req.query.v || '') ? req.query.v : V;
       const sim = await show(graph(id, token, {v, post:{status:'PAUSED', execution_options:'["validate_only"]'}}));
       return res.status(200).json({ nome:o.name, status:o.status, pagina:pg, versao:v, sim,
         paginas:await show(graph('me/assigned_pages', token, {q:{fields:'id,name,tasks'}})),

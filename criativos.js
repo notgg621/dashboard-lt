@@ -2767,8 +2767,8 @@ function openCfg(keep){
       </div>
       <details class="cfg-how"><summary>Passo a passo completo (Meta Business + Vercel)</summary><ol>
         <li>No Gerenciador de Negócios: <b>Configurações do negócio → Usuários do sistema</b> → crie um usuário <b>Admin</b>.</li>
-        <li>Atribua as contas de anúncio com permissão <b>Gerenciar campanhas</b>.</li>
-        <li><b>Gerar token</b> → escolha seu app → marque <b>ads_management</b> e <b>ads_read</b> → validade: <b>Nunca</b>.</li>
+        <li>Atribua as contas de anúncio com permissão <b>Gerenciar campanhas</b> e as <b>Páginas do Facebook</b> dos anúncios com permissão <b>Anúncios</b> (sem a Página, anúncio de WhatsApp não pausa).</li>
+        <li><b>Gerar token</b> → escolha seu app → marque <b>ads_management</b>, <b>ads_read</b>, <b>pages_show_list</b>, <b>pages_read_engagement</b> e <b>pages_manage_ads</b> → validade: <b>Nunca</b>.</li>
         <li>Na Vercel (<code>dashboard-lt</code> → Settings → Environment Variables), crie <b>META_WRITE_TOKEN</b>, <b>META_ACCOUNTS</b> (IDs separados por vírgula) e <b>PAINEL_KEY</b>. Depois faça <b>Redeploy</b>.</li>
       </ol></details>
       <div class="cfg-card w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
