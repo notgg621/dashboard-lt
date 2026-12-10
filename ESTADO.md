@@ -55,3 +55,9 @@
 - Pixel ligado, sem venda e sem sinal → "sem oferta" (PEND): gasto só em Todas + aviso no topo "Campanha nova: de qual oferta é?" com a imagem do criativo e botões das ofertas (C.pinOffer). Antes caía calado na oferta da conta.
 - Campanha sem pixel: página do Facebook do anúncio (creative.actor_id → A.pg). Página nunca vista + campanha ligada → mesmo aviso (pin 'pg:<id>'); página conhecida → oferta da conta, como antes.
 - Testado local (dados simulados): pixel renomeado e oferta renomeada continuam ligados; 2 avisos certos; 1 clique liga e some o aviso.
+
+## 2026-12-10 — Notificações estilo iPhone
+- Pedido: notificações mais clean, finas e refinadas, fundo levemente mais transparente, bem parecido com o iPhone.
+- Bug corrigido: a etiqueta da oferta ia dentro do título (notif.js card()) e era cortada com "..." ("Investido +R$ 3,77..."). Agora a oferta fica numa linha própria embaixo do título (ponto colorido + nome, sem caixa alta).
+- Visual (bloco no fim do mtm.css, seletor #ntStack#ntStack para vencer as camadas antigas e os modos de fundo): vidro rgba(38,38,42,.55) com blur 40px, borda 0,5px, cantos 20px, ícone grafite uniforme 34px com o símbolo colorido por tipo, entrada descendo de cima (estilo iOS). Corpo quebra em até 2 linhas.
+- Testado com Chrome invisível (página de teste com mtm.css + notif.js reais); não testado com os dados reais da produção.

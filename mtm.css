@@ -1689,3 +1689,28 @@ html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px
 .cr-table td.nm .cr-name .nmw{flex:0 1 auto!important}
 .cr-table td.nm .cr-name .nm-act{margin-left:auto}
 .cr-table td.nm .nm-pre .tg,.cr-table td.nm .nm-pre .dc{height:18px!important;padding:0 7px!important;border-radius:5px!important;font-size:10px!important;font-weight:500!important;min-width:0!important}
+
+/* ---------- Notificações estilo iPhone (10/12): vidro mais leve e transparente, ícone uniforme,
+   tipografia fina, oferta em linha própria (antes ia dentro do título e era cortada com "...") ---------- */
+#ntStack#ntStack{gap:8px!important}
+#ntStack#ntStack .nt{
+  grid-template-columns:34px minmax(0,1fr)!important;gap:11px!important;align-items:center!important;
+  height:auto!important;min-height:0!important;padding:10px 14px 10px 10px!important;border-radius:20px!important;
+  background:rgba(38,38,42,.55)!important;
+  backdrop-filter:blur(40px) saturate(190%)!important;-webkit-backdrop-filter:blur(40px) saturate(190%)!important;
+  border:.5px solid rgba(255,255,255,.1)!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.26),0 1px 2px rgba(0,0,0,.18)!important;
+  animation:ntIos .5s cubic-bezier(.32,1.25,.4,1) both}
+#ntStack#ntStack .nt.out{animation:ntIosOut .3s cubic-bezier(.4,0,1,1) forwards}
+@keyframes ntIos{from{opacity:0;transform:translateY(-12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes ntIosOut{to{opacity:0;transform:translateY(-8px) scale(.97)}}
+#ntStack .nt-ic,#ntPanel .nt-ic{width:34px!important;height:34px!important;border-radius:9px!important;border:0!important;background:linear-gradient(180deg,#3d3d42,#232326)!important;box-shadow:inset 0 .5px 0 rgba(255,255,255,.16)!important}
+#ntStack .nt-ic svg,#ntPanel .nt-ic svg{width:17px!important;height:17px!important}
+#ntStack .nt-r1,#ntPanel .nt-r1{align-items:baseline!important;gap:8px!important}
+#ntStack .nt-r1 b,#ntPanel .nt-r1 b{flex:1 1 auto;min-width:0;font-size:13.5px!important;font-weight:600!important;letter-spacing:-.012em;color:#fff!important}
+#ntStack .nt-r1 span,#ntPanel .nt-r1 span{flex:none;font-size:11.5px!important;font-weight:400!important;color:rgba(235,235,245,.5)!important}
+.nt-of{display:flex;align-items:center;gap:6px;margin-top:2px;min-width:0;font-size:12px;line-height:1.3;font-weight:400;letter-spacing:-.005em;color:rgba(235,235,245,.62)}
+.nt-of i{width:6px;height:6px;border-radius:50%;flex:none;background:var(--c,#a1a1aa)}
+.nt-of span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ntStack .nt p{margin:2px 0 0!important;font-size:12.5px!important;line-height:1.32!important;color:rgba(235,235,245,.72)!important;white-space:normal!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ntStack .nt-x{width:18px!important;height:18px!important;top:-6px!important;left:-6px!important;border:.5px solid rgba(255,255,255,.14)!important;background:rgba(58,58,62,.85)!important;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
