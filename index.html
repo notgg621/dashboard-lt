@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
 <link rel="stylesheet" href="criativos.css?v=1796268800">
-<link rel="stylesheet" href="mtm.css?v=1796268900">
+<link rel="stylesheet" href="mtm.css?v=1796700000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -126,6 +126,7 @@ button{cursor:pointer;border:0;background:none}
 .grow{animation:grow .38s var(--ease) both}
 .draw{stroke-dasharray:1;animation:draw .4s var(--ease) .18s both}
 .fade{animation:fade .4s var(--ease) .3s both}
+.ready .grow,.ready .draw,.ready .fade{animation:none} /* desempenho: gráfico só anima ao abrir, não a cada clique */
 @keyframes grow{from{transform:scaleY(0)}}
 @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes fade{from{opacity:0}}
@@ -654,8 +655,9 @@ function renderTop(){
     try { window.CR?.onOfferChange?.(); } catch(_) {}
     requestAnimationFrame(() => posOfferInd(false));
   }
-  $('#periods').innerHTML = PERIODS.map(([k,l])=>`<button class="${S.ui.period===k?'on':''}" data-p="${k}">${l}</button>`).join('');
+  renderPeriods();
 }
+function renderPeriods(){ $('#periods').innerHTML = PERIODS.map(([k,l])=>`<button class="${S.ui.period===k?'on':''}" data-p="${k}">${l}</button>`).join(''); }
 window.addEventListener('resize', () => posOfferInd(true));
 
 function renderForm(){
@@ -739,7 +741,14 @@ function drawPend(){
     <div class="pend-b">${S.offers.map(o => `<button class="chip" data-pin="${esc(g.key)}" data-po="${o.id}"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</button>`).join('')}</div></div>`).join('');
 }
 $('#pxPend').addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (!b) return; window.CR?.pinOffer?.(b.dataset.pin, b.dataset.po); $('#pxPend').dataset.sig = ''; render(); toast?.('Pronto: campanha ligada à oferta'); });
+/* desempenho: vários pedidos de redesenho no mesmo clique viram 1 só, antes do próximo quadro */
+let mainQ = 0;
 function renderMain(){
+  if (mainQ) return;
+  const run = () => { mainQ = 0; renderMainNow(); if (!renderMain.ok){ renderMain.ok = 1; setTimeout(() => document.body.classList.add('ready'), 1500); } };
+  mainQ = document.hidden ? setTimeout(run, 0) : requestAnimationFrame(run);
+}
+function renderMainNow(){
   try { drawPend(); } catch(_){}
   const r = range(S.ui.period), list = scopedLive(), cur = inRange(list,r);
   const t = today(), isToday = r.start === t && r.end === t;
@@ -756,7 +765,7 @@ function renderMain(){
   $('#kpis').innerHTML = K.map(([t,v,f,c,d,k])=>`<div class="card kpi ${k}"><small>${t}</small><div class="v ${c}" data-k="${t}" data-f="${f}" data-to="${v}"></div><div class="d">${d}</div></div>`).join('');
   $('#kpis').querySelectorAll('[data-k]').forEach(el=>{
     const k = el.dataset.k, to = +el.dataset.to;
-    countUp(el, to, el.dataset.f==='x'?fmtX:fmtM, kpiFrom0 ? 0 : (kpiPrev[k] ?? 0));
+    countUp(el, to, el.dataset.f==='x'?fmtX:fmtM, kpiFrom0 ? to : (kpiPrev[k] ?? 0)); /* trocar período/oferta: número aparece na hora (antes contava do zero) */
     kpiPrev[k] = to;
   });
   kpiFrom0 = false;
@@ -1044,7 +1053,7 @@ document.addEventListener('click', e => {
   if (t.dataset.edit){ e.stopPropagation(); return openOffer(t.dataset.edit); }
   if (t.dataset.o){ S.ui.offer=t.dataset.o; save(); stopEdit(); kpiFrom0=true; return render(); }
   if (t.hasAttribute('data-new')) return openOffer();
-  if (t.dataset.p && t.closest('#periods')){ S.ui.period=t.dataset.p; save(); kpiFrom0=true; renderTop(); renderMain(); window.CR?.setPeriod?.(t.dataset.p); return; }
+  if (t.dataset.p && t.closest('#periods')){ S.ui.period=t.dataset.p; save(); kpiFrom0=true; renderPeriods(); window.CR?.setPeriod?.(t.dataset.p); renderMain(); return; } /* desempenho: trocar período não refaz a oferta (antes desenhava tudo 3x) */
   if (t.dataset.ed) return startEdit(t.dataset.ed);
   if (t.dataset.del){
     const en = S.entries.find(x=>x.id===t.dataset.del);
@@ -1399,11 +1408,11 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1796600000"></script>
+<script src="criativos.js?v=1796700000"></script>
 <script src="cartao.js?v=1796268800"></script>
-<script src="resumo.js?v=1796268800"></script>
+<script src="resumo.js?v=1796700000"></script>
 <script src="wg.js?v=1796268800"></script>
-<script src="mtmfx.js?v=1796268800"></script>
+<script src="mtmfx.js?v=1796700000"></script>
 <script src="notif.js?v=1796268900"></script>
 <script src="hero.js?v=1796268800"></script>
 <script src="bg.js?v=1796268800"></script>

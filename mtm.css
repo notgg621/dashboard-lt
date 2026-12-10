@@ -29,8 +29,8 @@ html.th-graf body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-ev
 html.th-graf ::selection{background:rgba(244,244,245,.28);color:#fff}
 
 /* ---------- transição entre telas ---------- */
-.sec-b.on{animation:scrIn .42s var(--e) both}
-@keyframes scrIn{from{opacity:0;transform:translateY(10px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+.sec-b.on{animation:scrIn .2s var(--e) both}
+@keyframes scrIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}} /* desempenho: sem desfoque, mais curta */
 @media (prefers-reduced-motion:reduce){.sec-b.on{animation:none}#ambient i{animation:none}}
 
 /* ---------- topo: ofertas + período ---------- */

@@ -1357,7 +1357,9 @@ function render(){
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
   VIEW = compute();
-  renderKpis(); renderConc(); renderTable(); renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
+  /* desempenho: tabela e Análise só redesenham se a tela delas estiver aberta (onScreen redesenha ao entrar) */
+  const scr = document.body.dataset.screen;
+  renderKpis(); renderConc(); if (!scr || scr === 'sec-criativos') renderTable(); if (!scr || scr === 'sec-analise') renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
 }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
@@ -3111,19 +3113,30 @@ function isPartial(e){
   if (e.savedAt) return e.savedAt < Date.parse(e.date + 'T23:59:59-03:00');
   return e.date >= addDays(tToday(), -1); // lançamentos antigos sem horário: hoje e ontem contam como parciais
 }
-function liveDay(offerId, d){
-  if (!DATA || !DATA.fr || DATA.fr.end < d || DATA.fr.start > d) return null;
+/* desempenho: liveDay é chamado ~1000x por clique (dia × oferta). Calcula todos os dias de uma oferta
+   numa passada só e guarda até o fim da tarefa atual (ou até mudar dados/vendas/vínculos) — mesmos números. */
+let LDC = null;
+function liveDaysOf(offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off) return null;
   const accs = accSetOf(off);
   if (!accs.size && !hasRule(off)) return null;
-  const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF();
-  let inv = 0, fat = 0, rows = 0;
-  for (const x of DATA.rows) if (x.d === d && rowMine(x, off, accs)){ rows++; inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
+  const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF(), by = {};
+  const day = d => by[d] ||= {inv:0, fat:0, rows:0};
+  for (const x of DATA.rows) if (rowMine(x, off, accs)){ const b = day(x.d); b.rows++; b.inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
   for (const sl of Object.values(SALES)){
-    if (sl.d !== d || C.excludedProducts.includes(sl.pr)) continue;
-    if (saleMine(sl, off, accs, isPanel)) fat += sl.v;
+    if (C.excludedProducts.includes(sl.pr)) continue;
+    if (saleMine(sl, off, accs, isPanel)) day(sl.d).fat += sl.v;
   }
-  return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, rows};
+  return by;
+}
+function liveDay(offerId, d){
+  if (!DATA || !DATA.fr || DATA.fr.end < d || DATA.fr.start > d) return null;
+  if (!LDC || LDC.D !== DATA || LDC.sv !== SV || LDC.lv !== LVV){ const me = LDC = {D:DATA, sv:SV, lv:LVV, m:new Map()}; setTimeout(() => { if (LDC === me) LDC = null; }, 0); }
+  let by = LDC.m.get(offerId);
+  if (by === undefined){ by = liveDaysOf(offerId); LDC.m.set(offerId, by); }
+  if (!by) return null;
+  const b = by[d];
+  return b ? {inv: Math.round(b.inv*100)/100, fat: Math.round(b.fat*100)/100, rows: b.rows} : {inv:0, fat:0, rows:0};
 }
 /* ---------- backup (chamado pelo index.html) ---------- */
 

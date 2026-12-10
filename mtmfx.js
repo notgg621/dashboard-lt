@@ -9,6 +9,7 @@
 
 /* entrada com blur ao aparecer na tela (scroll reveal do site) */
 (function reveal(){
+  return; /* desligado (desempenho, 10/12): cards entravam com desfoque de 1,6 s a cada troca de tela */
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
   const SEL = '#rzKpi .kp, .rz-x1, .pn, #sec-criativos .ut, #sec-lanc .card, #sec-conf .card';
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('is-visible'); io.unobserve(e.target); } }), {threshold:.08, rootMargin:'0px 0px -6% 0px'});

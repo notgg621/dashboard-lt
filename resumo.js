@@ -392,6 +392,8 @@
     window.WG?.renderAll?.(D);
     try { window.NT?.check(D); } catch(_){}
   }
-  window.renderCockpit = render;
+  /* desempenho: vários pedidos no mesmo clique (antes 5x) viram 1 redesenho antes do próximo quadro */
+  let q = 0;
+  window.renderCockpit = () => { if (q) return; const run = () => { q = 0; render(); }; q = document.hidden ? setTimeout(run, 0) : requestAnimationFrame(run); };
   setTimeout(render, 0);
 })();

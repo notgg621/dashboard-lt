@@ -65,5 +65,7 @@ id="moAuto"|index.html|Chave "Ligar produtos e pixel sozinho" na oferta
 C.learnOffer|criativos.js|Vínculo descoberto fica gravado pelo ID do pixel (renomear não desfaz)
 /adspixels|criativos.js|Lê o nome dos pixels no Meta
 function drawPend|index.html|Aviso "Campanha nova: de qual oferta é?" (1 clique)
+function liveDaysOf|criativos.js|Desempenho: conta do dia por oferta feita 1x por clique (não 1000x)
+function renderMainNow|index.html|Desempenho: vários redesenhos no mesmo clique viram 1
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

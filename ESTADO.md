@@ -66,3 +66,13 @@
 - wg.js: no Personalizar, seletor "Copiar Widgets de…" lista as outras ofertas e carrega o layout delas na oferta atual (dá para desfazer; só fica gravado ao clicar em Salvar).
 - Motivo: oferta direct que não tem "latam"/"direct" no nome (ex.: mapa refrigeração) abria com as widgets de X1.
 - Layout continua só no navegador (painel-grid-v1, chave `desktop::<id da oferta>`).
+
+## 2026-12-10 — Dashboard mais leve (cliques rápidos)
+- Pedido: com várias ofertas o Dashboard travava; deixar liso e tirar animação inútil, sem mexer nas notificações.
+- Medido no Chrome dele (produção): troca de período 0,6–2,3 s; troca de oferta até 4,5 s. Causa: liveDay() rodava ~1.000x por clique (dia × oferta, cada vez varrendo todas as linhas da Meta e vendas), renderMain 3x e renderCockpit 5x por clique. Vidro/desfoque não era a causa (testado desligando).
+- criativos.js: liveDaysOf() calcula todos os dias de uma oferta numa passada; liveDay() guarda até o fim da tarefa (chave DATA + SV + LVV). render() só redesenha tabela/Análise se a tela delas estiver aberta (onScreen redesenha ao entrar).
+- index.html: renderMain() junta os pedidos do mesmo clique em 1 (requestAnimationFrame; aba oculta usa setTimeout) → renderMainNow(). Trocar período não chama mais renderTop/onOfferChange (só renderPeriods + CR.setPeriod).
+- resumo.js: window.renderCockpit também junta pedidos (1 por quadro).
+- Animações cortadas: entrada com desfoque dos cards (mtmfx reveal, 1,6 s a cada troca de tela); KPI contando do zero a cada troca de período/oferta (agora aparece na hora; ao Atualizar continua animando a partir do valor anterior); gráfico crescendo a cada clique (só ao abrir, classe .ready); troca de tela 0,42 s com desfoque → 0,2 s sem desfoque. Notificações, dock e odômetro do Atualizar intactos.
+- Teste: cópia local com os dados reais dele (sem tokens; Meta do IndexedDB) rodando versão antiga × nova lado a lado: todos os números iguais (liveDay de 4 ofertas × 7 dias, KPIs, Resumo inteiro, Campanhas, 6 períodos, 6 ofertas), zero erros. Cliques: antiga 250–860 ms → nova 60–120 ms (30d sem cache ~270 ms, espera o IndexedDB).
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
