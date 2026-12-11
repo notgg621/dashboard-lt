@@ -1292,7 +1292,7 @@ function checkTrack(){
   NT.push({k:'warn', title:`${bad.length} anúncio${bad.length > 1 ? 's' : ''} sem rastreio`, body:`<b>${bad.slice(0, 6).map(A => esc(A.n)).join(', ')}${bad.length > 6 ? '…' : ''}</b> · o link não leva o ID do anúncio. A venda vai aparecer sem criativo. Corrigir em Parâmetros de URL: <code>utm_content={{ad.name}}|{{ad.id}}</code>`, plain:'Anúncio no ar sem rastreio de venda'});
 }
 /* anúncios do contato: só números. Sem anúncio, a Leona grava o texto "{source_id}" no campo, que não é um anúncio */
-const leadAds = L => L && !L.none ? [L.u, L.a, L.s].map(x => String(x || '').trim()).filter(x => /^d{6,}$/.test(x)) : [];
+const leadAds = L => L && !L.none ? [L.u, L.a, L.s].map(x => String(x || '').trim()).filter(x => /^\d{6,}$/.test(x)) : [];
 const REL = new Set(); /* contatos já reconsultados nesta sessão: o anúncio às vezes entra na Leona depois da venda */
 /* Criativo de uma cliente pelo TELEFONE: anúncio guardado no contato da Leona e, se não houver, o horário em que ela chegou */
 async function creativeOf(phone){
