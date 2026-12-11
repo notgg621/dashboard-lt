@@ -228,6 +228,46 @@ const campPx = cid => {
   return CPX[cid] || '';
 };
 
+/* ---------- venda de página → anúncio: sempre pelo ID ----------
+   1º o ID que o link carrega ({{ad.id}} → s.sid). Link publicado sem o ID: a Dashboard lê na Meta o endereço exato de cada
+   anúncio (loadLinks → A.lks, com histórico) e acha o ID do único anúncio que usa o mesmo link da venda.
+   Nomes de campanha, conjunto, anúncio e oferta NUNCA entram nesta conta: renomear não muda nada.
+   Dois anúncios com o mesmo link = não dá para saber → fica "sem anúncio" (nunca chuta). */
+const lkKey = (camp, cont) => { const n = v => String(v || '').trim().toLowerCase(); return n(camp) + '¦' + n(cont); };
+let LKM = null, LKMv = -1;
+function adByLink(s){
+  if (!s.lk) return '';
+  if (!LKM || LKMv !== LVV){
+    const m = {}; for (const id in ADS) for (const k of ADS[id]?.lks || []) (m[k] ||= []).push(id);
+    LKM = m; LKMv = LVV;
+  }
+  let ids = LKM[s.lk] || []; if (ids.length > 1) ids = ids.filter(id => ADS[id].st !== 'DELETED');
+  return ids.length === 1 ? ids[0] : '';
+}
+const adIdOf = s => s.sid || adByLink(s);
+/* endereços de um criativo da Meta (link do botão, dos cards ou do criativo flexível) + parâmetros de URL */
+function adLinks(cr){
+  const urls = new Set(), walk = (o, d) => { if (!o || typeof o !== 'object' || d > 8) return; for (const k in o){ const v = o[k]; if (typeof v === 'string'){ if ((k === 'link' || k === 'website_url') && /^https?:/i.test(v)) urls.add(v); } else walk(v, d + 1); } };
+  walk(cr?.object_story_spec, 0); walk(cr?.asset_feed_spec, 0); if (cr?.link_url) urls.add(cr.link_url);
+  return [...urls].map(u => { const i = u.indexOf('?'), q = new URLSearchParams((i < 0 ? '' : u.slice(i + 1).split('#')[0]) + '&' + (cr.url_tags || '')); let host = ''; try { host = new URL(u).hostname; } catch(_){}
+    return {host, camp:q.get('utm_campaign') || '', cont:q.get('utm_content') || '', id:/\{\{ad\.id\}\}/.test(['utm_content', 'utm_term', 'sck'].map(k => q.get(k) || '').join(' '))}; });
+}
+const SOCIAL = /(^|\.)(whatsapp\.com|wa\.me|facebook\.com|fb\.com|fb\.me|instagram\.com|messenger\.com|m\.me)$/i;
+async function loadLinks(acc, act, token, force){
+  C._lkAt ||= {}; const last = C._lkAt[acc.id] || 0;
+  const novo = Object.values(ADS).some(A => A && A.a === acc.id && !A.miss && A.st !== 'DELETED' && !A.lkc);
+  if (!novo && Date.now() - last < 30 * 60e3) return;
+  const p = {fields:'id,creative{url_tags,link_url,object_story_spec,asset_feed_spec}', limit:50};
+  if (last && !novo) p.effective_status = JSON.stringify(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES']);
+  for (const o of await gall(G(act + '/ads', p, token), acc.label)){
+    const A = ADS[o.id]; if (!A) continue;
+    const L = adLinks(o.creative).filter(x => x.host && !SOCIAL.test(x.host));
+    A.lkc = 1; A.site = L[0]?.host || ''; A.hasId = L.length > 0 && L.every(x => x.id);
+    for (const x of L) if (x.cont && !x.cont.includes('{{')){ const k = lkKey(x.camp, x.cont); if (!(A.lks ||= []).includes(k)) A.lks.push(k); } /* histórico: venda antiga continua ligada se o link mudar */
+  }
+  C._lkAt[acc.id] = Date.now();
+}
+
 /* ---------- vínculo AUTOMÁTICO produto/pixel → oferta (padrão: o usuário não precisa marcar nada) ----------
    Oferta manual (o.manual, ou antiga com marcações) usa só o que foi marcado à mão. As outras são automáticas:
    0. escolhido por ele no aviso "De qual oferta é?" (C.pinOffer);
@@ -276,7 +316,7 @@ function autoRules(extra){
   const P = {};
   for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue; const p = P[A.px] ||= {accs:new Set(), camps:new Set()}; if (A.a) p.accs.add(A.a); if (A.c) p.camps.add(A.c); }
   const sales = Object.values(SALES);
-  const adOf = s => { const A = !C.links.sale[s.id] && ADS[s.sid]; return A && !A.miss && A.k ? A : null; };
+  const adOf = s => { const A = !C.links.sale[s.id] && ADS[adIdOf(s)]; return A && !A.miss && A.k ? A : null; };
   const vote = (vs, set, tag, pre) => { for (const k in vs){ const e = Object.entries(vs[k]).sort((a, b) => b[1] - a[1]), tot = e.reduce((t, x) => t + x[1], 0); if (e[0][1] >= tot * .7){ set[k] = e[0][0]; why[pre + k] = tag; } } };
   /* 1. nome */
   for (const p of new Set(sales.map(s => s.pr).filter(Boolean))) if (!prod[p]){ const o = byName(p); if (o){ prod[p] = o.id; why['p|' + p] = 'pelo nome'; } }
@@ -285,7 +325,7 @@ function autoRules(extra){
     const best = Object.entries(v).sort((a, b) => b[1] - a[1])[0]; if (best && best[1] * 2 > P[px].camps.size){ pix[px] = best[0]; why['x|' + px] = 'pelo nome das campanhas'; } }
   /* 2. pixel ← vendas de produto já ligado */
   const pv = {}, sold = new Set(), soldAd = new Set();
-  for (const s of sales){ const A = adOf(s); if (!A) continue; soldAd.add(s.sid); if (A.px) sold.add(A.px); if (!A.px || pix[A.px] || !s.pr || !prod[s.pr]) continue; const v = pv[A.px] ||= {}; v[prod[s.pr]] = (v[prod[s.pr]] || 0) + 1; }
+  for (const s of sales){ const A = adOf(s); if (!A) continue; soldAd.add(adIdOf(s)); if (A.px) sold.add(A.px); if (!A.px || pix[A.px] || !s.pr || !prod[s.pr]) continue; const v = pv[A.px] ||= {}; v[prod[s.pr]] = (v[prod[s.pr]] || 0) + 1; }
   vote(pv, pix, 'pelas vendas', 'x|');
   /* 3. pixel ← conta: só pixel que já vendeu ou que está desligado; pixel novo ligado sem nenhum sinal fica "sem oferta" */
   const live = new Set(); for (const id in ADS){ const A = ADS[id]; if (A && !A.miss && A.px && isOn(A)) live.add(A.px); }
@@ -658,6 +698,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       const as = setMap[A.sid2]; if (as) A.sst = as.effective_status; else if (!A.sst) A.sst = 'DELETED';
       A.ts = now;
     }
+    const lkP = loadLinks(acc, act, token, force).then(() => { C._lkErr = ''; }, e => { C._lkErr = acc.label + ': ' + e.message; }); /* falha não bloqueia o resto */
     /* thumbnails (e a página do Facebook do anúncio) à parte — falha não bloqueia status/orçamento */
     try {
       const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url,actor_id}', limit:50}, token), acc.label);
@@ -672,6 +713,7 @@ async function loadAdMeta(acc, ids, force, progCb){
         jset(PXK, PXN); C._pxAt[acc.id] = now;
       } catch(_){ /* sem permissão para ler pixels: segue pelos outros sinais */ }
     }
+    await lkP;
     C._catAt[acc.id] = now; saveC();
   } catch(e){
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
@@ -712,7 +754,8 @@ function normSale(x, origin){
   const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
   const p = tzParts(dt);
   return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, m:p.min, w:p.wd, src:x.source||'',
-    sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api'};
+    sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api',
+    ...(!x.source_id && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
 }
 const SDK = 'painel-criativos-sdone-v1';
 let SDONE = jget(SDK) || {};
@@ -863,8 +906,8 @@ function met(t0, fs=1, fv=1){
 function attrib(s){
   const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]);
   if (lk) return {k:lk.k, l:lk.l, acc:null, ad:null, manual:true};
-  const a = ADS[s.sid];
-  if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:s.sid};
+  const aid = adIdOf(s), a = ADS[aid];
+  if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:aid};
   return null;
 }
 const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const so = saleOffer(s); if (so) return so.id === off.id; const at = attrib(s); if (at?.acc) return !isShared(at.acc) && accInOffer(at.acc); return panelOffer()?.id === off.id; };
@@ -1089,7 +1132,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); setTimeout(() => autoUn().catch(()=>{}), 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1231,6 +1274,18 @@ async function adByHour(L){
   }
   const ids = [...hit];
   return {one: ids.length === 1 ? ids[0] : null, cands: ids.map(id => ADS[id].l)};
+}
+/* Anúncio de site NO AR que não dá para rastrear: link sem {{ad.id}} e sem endereço só dele. Avisa uma vez por anúncio. */
+const NTK = 'painel-semrastreio-v1';
+function checkTrack(){
+  if (!window.NT?.push) return;
+  const uso = {}; for (const id in ADS) if (ADS[id]?.st !== 'DELETED') for (const k of ADS[id]?.lks || []) uso[k] = (uso[k] || 0) + 1;
+  const seen = jget(NTK) || {}, bad = [];
+  for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.site || A.hasId || !isOn(A) || seen[id]) continue;
+    if ((A.lks || []).some(k => uso[k] === 1)) continue; bad.push(A); seen[id] = Date.now(); }
+  if (!bad.length) return;
+  jset(NTK, seen);
+  NT.push({k:'warn', title:`${bad.length} anúncio${bad.length > 1 ? 's' : ''} sem rastreio`, body:`<b>${bad.slice(0, 6).map(A => esc(A.n)).join(', ')}${bad.length > 6 ? '…' : ''}</b> · o link não leva o ID do anúncio. A venda vai aparecer sem criativo. Corrigir em Parâmetros de URL: <code>utm_content={{ad.name}}|{{ad.id}}</code>`, plain:'Anúncio no ar sem rastreio de venda'});
 }
 async function autoUn(){
   if (!VIEW?.un?.length) return;

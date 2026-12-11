@@ -56,7 +56,7 @@ module.exports = async (req, res) => {
             || Math.max(0, (+o.baseAmount || 0) - (+o.discount || 0)),
           paid: +o.amount || 0, currency: o.currency || cur, sold_at: o.paidAt || o.createdAt,
           source_id: adId(o), source: 'cakto', customer_name: o.customer?.name || '', product_name: o.product?.name || '',
-          utm: o.utm_content || '',
+          utm: o.utm_content || '', utm_campaign: o.utm_campaign || '',
           base: +o.baseAmount || 0, discount: +o.discount || 0, fees: +o.fees || 0, interest: +o.interest || 0,
           add_interest: +o.additionalInstallmentInterest || 0, installments: +o.installments || 1, country: o.countryCode || '',
           payment_method: o.paymentMethod || '', offer_type: o.offer_type || '',

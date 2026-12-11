@@ -90,3 +90,12 @@
 - Resolvido às 19:33 de 10/12: Página "Comunidade Biblioteca das Artesãs" (1124438724094804) atribuída ao "Painel Edicao" na BM 3, só Anúncios + Insights. Não precisou de token novo. Teste real: ctv 97 pausado via /api/meta e confirmado na Meta.
 - Anúncio de WhatsApp com OUTRA Página: atribuir essa Página ao "Painel Edicao" do mesmo jeito (hoje todos os de WhatsApp da C2 e C3 com Página identificada usam a das Artesãs).
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-10 — Venda de página liga ao anúncio pelo ID, nunca pelo nome
+- Motivo: Bíblia Oculta e Brincando subiram com `utm_content=ctv-N` fixo, sem o ID do anúncio; a venda da Cakto entrava sem criativo. Pedido: nada pode depender do nome da campanha ou do criativo.
+- 1º o ID que o link carrega ({{ad.id}} → s.sid). Sem ID: loadLinks() lê na Meta (só leitura) o link exato de cada anúncio (botão, cards, criativo flexível + url_tags) e guarda em ADS[id].lks com histórico; adByLink() acha o ID do único anúncio com o mesmo utm_campaign + utm_content da venda. Dois anúncios com o mesmo link = fica sem anúncio (não chuta).
+- api/cakto.js devolve também utm_campaign; normSale guarda s.lk só quando a venda veio sem ID.
+- checkTrack(): aviso único por anúncio de site NO AR sem {{ad.id}} e sem link só dele.
+- Leitura dos links: tudo na 1ª vez ou com anúncio novo; depois só os ativos, a cada 30 min. Erro fica em C._lkErr e não bloqueia o resto.
+- Testado com dados simulados (13 casos, inclusive com todos os nomes trocados). Falta conferir com os dados reais.
+- Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
