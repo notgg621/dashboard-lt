@@ -1,4 +1,10 @@
 
+## 2026-12-11 — Venda sem criativo: ID de 14 dígitos e compras da Meta
+- Causa (Mapa, R$ 17,41 às 02h): o link trazia o anúncio (utm_content = ctv 8|52596220958556), mas a Dashboard só aceitava ID de 15+ dígitos. A conta C2 $new usa 14. Afetava toda oferta de página na C2 $new. Agora aceita de 13 a 20 (api/cakto.js e `utmAd`), e venda já guardada lê o ID do próprio link (`lkAd`).
+- A Dashboard lê as compras que a Meta dá a cada anúncio (`pu`). Criativo com compra na Meta acima das vendas ligadas nunca recebe "Cortar": vira "Observar" com o aviso "ligar a venda".
+- 3º caminho do vínculo automático (depois do contato da Leona e do horário): `adByMeta`. Se um único criativo da mesma oferta ficar com compra da Meta sobrando no dia, a venda é dele. Dois ou mais: não chuta. Vale também para venda da Cakto.
+- X1 (WhatsApp) de 11/12: 3 vendas com contato sem anúncio na Leona e 5 a 10 candidatos pelo horário. A Meta dá as compras do dia só ao ctv 129 (1) e ao ctv 41 (2), que já têm essas vendas ligadas: para as outras 3 não há anúncio com compra, então ficam sem criativo (não chuta). Conferido no ar: Mapa 02h R$ 17,41 → ctv 8.
+
 ## 2026-12-11 — Oferta calendário ligada por ID e compra com order bump = 1 venda
 
 - **IDs desta oferta** (janela da oferta, um por linha): produto ou bump da Cakto, pixel ou campanha. Fica em `S.offers[].ids`, vale antes de nome, conta e escolha no aviso (`autoRules().ids`). Um ID pertence a uma oferta só.
