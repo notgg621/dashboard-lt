@@ -99,3 +99,12 @@
 - Leitura dos links: tudo na 1ª vez ou com anúncio novo; depois só os ativos, a cada 30 min. Erro fica em C._lkErr e não bloqueia o resto.
 - Testado com dados simulados (13 casos, inclusive com todos os nomes trocados). No ar, com os dados reais: Bíblia 10 de 10 e Brincando 10 de 10 com link único, Mapa 10 de 10 e C4 27 de 27 com ID, zero anúncio no ar sem rastreio. Falta só ver a 1ª venda real dessas duas.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
+
+## 2026-12-10 — Aviso de venda à Meta com uma chave só (pronto, DESLIGADO)
+- Para quê: oferta nova não precisar mais de token próprio no pixel da Cakto.
+- api/venda.js: recebe o webhook `purchase_approved` da Cakto num link assinado (PAINEL_KEY) com produto + pixel. Só Pix/boleto pago, BRL, daquele produto. Sem pixel padrão. event_id = id do pedido. Leva fbc/fbp.
+- Só envia quando existir webhook ativo na Cakto com esse link. Hoje não existe nenhum.
+- Chave: META_PIXEL_TOKEN ou, na falta dela, META_WRITE_TOKEN (Painel Edicao). Ops de conferência com x-painel-key: link, check, teste, simular.
+- Evento de teste da Meta TAMBÉM conta na medição: por isso op=teste manda "TesteDashboard", nunca Purchase.
+- Ao ligar uma oferta: desligar na Cakto o aviso de servidor daquele pixel (deixar só o navegador), para não haver dois avisando.
+- Teste: `node qa/venda.test.js` (21 casos, sem internet).

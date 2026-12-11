@@ -71,5 +71,6 @@ _lvCache.v === VIEW|criativos.js|Tabela de campanhas não reaproveita linhas de 
 function drawPend|index.html|Aviso "Campanha nova: de qual oferta é?" (1 clique)
 function liveDaysOf|criativos.js|Desempenho: conta do dia por oferta feita 1x por clique (não 1000x)
 function renderMainNow|index.html|Desempenho: vários redesenhos no mesmo clique viram 1
+function montaEvento|api/venda.js|Aviso de venda paga à Meta por oferta (desligado até criar o webhook na Cakto)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

@@ -57,7 +57,7 @@ module.exports = async (req, res) => {
 
     /* diagnóstico: simula a pausa na Meta (validate_only, não altera nada) e diz o que o token enxerga da Página */
     if (req.method === 'GET' && req.query?.op === 'diag'){
-      const id = String(req.query.id || '').replace(/D/g, '');
+      const id = String(req.query.id || '').replace(/\D/g, '');
       const show = p => p.then(x => ({ok:true, r:x}), e => ({ok:false, code:e.code, sub:e.sub, msg:e.message}));
       const o = await graph(id, token, {q:{fields:'name,account_id,status,creative{object_story_spec{page_id}}'}});
       if (!allowed.includes(String(o.account_id))) return res.status(403).json({ error:'Conta não liberada para edição.' });
