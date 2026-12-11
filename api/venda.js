@@ -98,7 +98,9 @@ module.exports = async (req, res) => {
       if (q.op === 'check'){
         const d = await show(graph('debug_token', token, {q:{input_token:token}}));
         const ids = String(q.pixels || '').split(',').filter(x => /^\d{10,20}$/.test(x)).slice(0, 10);
-        const px = await Promise.all(ids.map(async id => ({id, ...(await show(graph(id, token, {q:{fields:'id,name'}})))})));
+        /* envio: pedido vazio, sem nenhum evento; a resposta da Meta diz se é falta de permissão ou só falta de dados */
+        const px = await Promise.all(ids.map(async id => ({id, ...(await show(graph(id, token, {q:{fields:'id,name'}}))),
+          envio:await show(graph(id + '/events', token, {post:{data:'[]'}}))})));
         return res.status(200).json({chave:process.env.META_PIXEL_TOKEN ? 'META_PIXEL_TOKEN' : 'META_WRITE_TOKEN',
           valida:d.data?.is_valid ?? d, vence:d.data ? (d.data.expires_at ? new Date(d.data.expires_at * 1000).toISOString() : 'nunca') : null, permissoes:d.data?.scopes, pixels:px});
       }
