@@ -8,4 +8,14 @@ assert.deepEqual(leadAds({u:'{source_id}', a:'{source_id}', s:null}), []);
 assert.deepEqual(leadAds({none:1}), []); assert.deepEqual(leadAds(null), []);
 const nomes = [...s.matchAll(/^(?:async )?function (\w+)/gm)].map(m => m[1]), rep = nomes.filter((n, i) => nomes.indexOf(n) !== i);
 assert.deepEqual(rep, [], 'função com nome repetido: ' + rep); /* foi o que parou o vínculo por horário em 09/12 */
-console.log('ok: criativo do contato');
+/* venda de página: ID do anúncio no link (C2 $new usa 14 dígitos; a venda do Mapa de 11/12 ficou sem criativo com 15+) */
+const utmAd = eval(s.match(/const utmAd = (.*);\r?\n/)[1]);
+assert.equal(utmAd('ctv 8|52596220958556'), '52596220958556');
+assert.equal(utmAd('ctv 3|120252690306820304'), '120252690306820304');
+assert.equal(utmAd('ctv 8'), ''); assert.equal(utmAd('10/12'), ''); assert.equal(utmAd(''), '');
+const ck = require('fs').readFileSync(require('path').join(__dirname, '..', 'api', 'cakto.js'), 'utf8');
+const AD_RE = eval(ck.match(/const AD_RE = (.*);\r?\n/)[1]);
+assert.equal(('ctv 8|52596220958556'.match(AD_RE) || [])[1], '52596220958556');
+assert.ok(/pu:Math\.max\(av\(x\.actions,'omni_purchase'\)/.test(s), 'compras da Meta por anúncio');
+assert.ok(/if \(w\.pu > w\.sn\) return \['observar'/.test(s), '"Cortar" nunca com compra da Meta');
+console.log('ok: criativo do contato e ID do anúncio no link');

@@ -244,7 +244,10 @@ function adByLink(s){
   let ids = LKM[s.lk] || []; if (ids.length > 1) ids = ids.filter(id => ADS[id].st !== 'DELETED');
   return ids.length === 1 ? ids[0] : '';
 }
-const adIdOf = s => s.sid || adByLink(s);
+/* ID do anúncio escrito no link da venda (utm_content = nome|{{ad.id}}): vale para venda guardada antes da correção de 11/12 */
+const utmAd = v => (String(v || '').match(/(?:^|\D)(\d{13,20})(?!\d)/) || [])[1] || '';
+const lkAd = s => { if (!s.lk) return ''; const id = utmAd(s.lk.split('¦')[1]); return id && ADS[id] && !ADS[id].miss ? id : ''; };
+const adIdOf = s => s.sid || lkAd(s) || adByLink(s);
 /* endereços de um criativo da Meta (link do botão, dos cards ou do criativo flexível) + parâmetros de URL */
 function adLinks(cr){
   const urls = new Set(), walk = (o, d) => { if (!o || typeof o !== 'object' || d > 8) return; for (const k in o){ const v = o[k]; if (typeof v === 'string'){ if ((k === 'link' || k === 'website_url') && /^https?:/i.test(v)) urls.add(v); } else walk(v, d + 1); } };
@@ -580,7 +583,8 @@ function normRow(x, acc){
     ld:av(x.actions,'lead') || av(x.actions,'offsite_conversion.fb_pixel_lead') || av(x.actions,CONV),
     cv:av(x.actions,CONV), v3:av(x.actions,'video_view'), th:avSum(x.video_thruplay_watched_actions),
     p25:avSum(x.video_p25_watched_actions), p50:avSum(x.video_p50_watched_actions), p75:avSum(x.video_p75_watched_actions),
-    p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions)};
+    p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions),
+    pu:Math.max(av(x.actions,'omni_purchase'), av(x.actions,'purchase'), av(x.actions,'offsite_conversion.fb_pixel_purchase'), av(x.actions,'onsite_conversion.purchase'))}; /* compras que a Meta dá ao anúncio */
 }
 /* ---------- histórico salvo (IndexedDB): 1 registro por conta+dia ---------- */
 const IDB = (() => {
@@ -622,6 +626,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   const have = await IDB.getMany(keys).catch(() => ({}));
   const need = days.filter(d => { const h = have[act + '|' + d];
     if (!h) return true;
+    if (d >= addDays(t, -7) && h.rows.length && h.rows[0].pu === undefined) return true; /* dia guardado antes de ler as compras da Meta */
     if (d === t) return force || Date.now() - h.at > LIVE_TTL;
     if (d >= recentFrom) return force || Date.now() - h.at > RECENT_TTL;
     return false; });
@@ -758,9 +763,9 @@ function normSale(x, origin){
   const at = x.sold_at || x.at; const dt = new Date(at); if (isNaN(dt)) return null;
   const p = tzParts(dt);
   return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, m:p.min, w:p.wd, src:x.source||'',
-    sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api',
+    sid:(x.source_id!=null ? String(x.source_id).trim() : '') || utmAd(x.utm), ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api',
     ...(x.product_id ? {pid:String(x.product_id)} : {}), ...(x.bumps ? {bp:x.bumps} : {}),
-    ...(!x.source_id && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
+    ...(!x.source_id && !utmAd(x.utm) && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
 }
 const SDK = 'painel-criativos-sdone-v1';
 let SDONE = jget(SDK) || {};
@@ -908,10 +913,10 @@ function importSales(text, filename){
 }
 
 /* ---------- agregação ---------- */
-const zero = () => ({sp:0, im:0, cl:0, clt:0, ob:0, lpv:0, ic:0, ld:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0});
+const zero = () => ({sp:0, im:0, cl:0, clt:0, ob:0, lpv:0, ic:0, ld:0, cv:0, v3:0, th:0, p25:0, p50:0, p75:0, p100:0, atW:0, rc:0, sn:0, sv:0, pu:0});
 function addM(t, x, brl){
   t.sp+=brl; t.im+=x.im; t.cl+=x.cl; t.clt+=(x.clt||0); t.ob+=(x.ob||0); t.lpv+=(x.lpv||0); t.ic+=(x.ic||0); t.ld+=(x.ld||0); t.cv+=x.cv; t.v3+=x.v3; t.th+=x.th;
-  t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3;
+  t.p25+=x.p25; t.p50+=x.p50; t.p75+=x.p75; t.p100+=x.p100; t.atW+=x.at*x.v3; t.pu+=(x.pu||0);
 }
 const addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; };
 const toCents = v => Math.round((+v || 0) * 100);
@@ -1046,6 +1051,8 @@ function classify(c){
   const w7 = met(sumDays(c, addDays(end, -6), end)), tk = w7.sn ? w7.sv / w7.sn : 0;
   /* CPA máximo = ticket médio (empate). Gastou acima disso sem retorno = prejuízo confirmado */
   const cpaMax = tk || (w.sn ? w.sv / w.sn : 0) || cut, roiCut = R.cortarRoi ?? 0.7, protegido = ok(w7.roi) && w7.roi >= 1.2;
+  /* compra que a Meta dá ao anúncio e a Dashboard ainda não ligou: nunca "Cortar" (11/12: quase desligou o único vídeo que vendeu) */
+  if (w.pu > w.sn) return ['observar', `A Meta conta ${w.pu} compra(s) em 3 dias e a Dashboard ${w.sn}: ligar a venda`];
   if (w.sp >= Math.max(cut, cpaMax * 1.5) && w.sn === 0 && !protegido) return ['cortar', `${M0(w.sp)} em 3 dias sem venda (CPA máx ${M0(cpaMax)})`];
   if (w.sn > 0 && ok(w.roi) && w.roi < roiCut && w.sp >= cpaMax * 2 && !protegido) return ['cortar', `ROI 3d ${X(w.roi)} · CPA ${M0(w.sp / w.sn)} (máx ${M0(cpaMax)})`];
   if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s) · ROI 7d ${X(w7.roi || 0)}`];
@@ -1328,23 +1335,40 @@ async function creativeOf(phone){
   if (h?.one) return {k:ADS[h.one].k, l:ADS[h.one].l, how:'horario', cands:[]};
   return {how:'nada', cands:h?.cands || []};
 }
+/* 3º caminho (depois do contato e do horário): compras que a Meta dá a cada anúncio no dia da venda, pelo ID do anúncio.
+   Tira as vendas já ligadas a cada criativo; se só UM criativo da mesma oferta ficar com compra sobrando, a venda é dele.
+   Com candidatos do horário, só vale se ele estiver entre eles. Dois ou mais = não chuta. */
+function adByMeta(s, cands){
+  const so = saleOffer(s); if (!so || !DATA?.rows) return null;
+  const accs = accSetOf(so), pu = {}, lab = {};
+  for (const x of DATA.rows){ if (x.d !== s.d || !(x.pu > 0)) continue; const A = ADS[x.ad]; if (!A?.k || A.miss || !rowMine(x, so, accs)) continue;
+    pu[A.k] = (pu[A.k] || 0) + x.pu; lab[A.k] = A.l; }
+  if (!Object.keys(pu).length) return null;
+  for (const id in SALES){ const o = SALES[id]; if (o.d !== s.d || o.id === s.id || C.excludedProducts.includes(o.pr) || saleOffer(o)?.id !== so.id) continue;
+    const a = attrib(o); if (a?.k && pu[a.k]) pu[a.k]--; }
+  let ks = Object.keys(pu).filter(k => pu[k] > 0);
+  if (cands.length) ks = ks.filter(k => cands.includes(lab[k]));
+  return ks.length === 1 ? {k:ks[0], l:lab[ks[0]]} : null;
+}
 async function autoUn(){
   if (!VIEW) return;
   const from = addDays(tToday(), -2);
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= from);
+  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= from);
   if (!rec.length) return;
   for (const s of rec) if (s.ln && !REL.has(s.ln) && !leadAds(LEADS[s.ln]).length){ REL.add(s.ln); delete LEADS[s.ln]; }
   await loadLeads(rec).catch(()=>{});
   let seen = jget(UNK) || {}, changed = false;
-  const auto = [], warn = [], hour = [];
+  const auto = [], warn = [], hour = [], meta = [];
   for (const s of rec){
     const L = LEADS[s.ln];
     const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
     if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const h = await adByHour(L).catch(() => null);
-    if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; }
+    if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }
+    const mt = adByMeta(s, h?.cands || []);
+    if (mt){ C.links.sale[s.id] = {k:mt.k, l:mt.l, auto:3}; meta.push([s, mt.l]); changed = true; }
     else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push([s, h?.cands || []]); }
   }
   if (changed){ saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} }
@@ -1352,6 +1376,7 @@ async function autoUn(){
   if (!window.NT?.push) return;
   auto.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
   hour.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pelo horário`, body:`Contato chegou sem anúncio na Leona. Único anúncio com clique/conversa na hora em que ela chamou: <b>${esc(l)}</b>`, plain:`Vinculada pelo horário a ${l}`, sub:s.nm || ''}, {silent:true}));
+  meta.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pela Meta`, body:`Venda sem anúncio; a Meta deu a compra desse dia a um único criativo da oferta: <b>${esc(l)}</b>`, plain:`Vinculada pela Meta a ${l}`, sub:s.nm || ''}, {silent:true}));
   warn.forEach(([s, cs]) => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>.${cs.length ? ` Prováveis pelo horário: <b>${cs.map(esc).join(', ')}</b>.` : ''} Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
 }
 

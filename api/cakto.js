@@ -16,7 +16,8 @@ async function token(id, secret){
   TOK.set(id, {t:j.access_token, exp:Date.now() + (+j.expires_in || 36000) * 1000});
   return j.access_token;
 }
-const AD_RE = /(?:^|[^\d])(\d{15,20})(?!\d)/;
+/* ID do anúncio: 13 a 20 dígitos (a conta C2 $new usa 14; com 15+ a venda do Mapa de 11/12 ficou sem criativo) */
+const AD_RE = /(?:^|[^\d])(\d{13,20})(?!\d)/;
 function adId(o){
   for (const k of ['utm_content', 'utm_term', 'utm_medium', 'sck', 'utm_campaign']){
     const m = String(o[k] || '').match(AD_RE); if (m && (k === 'utm_content' || k === 'utm_term' || k === 'sck')) return m[1];
