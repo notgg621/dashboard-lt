@@ -1,4 +1,11 @@
 
+## 2026-12-11 — Oferta calendário ligada por ID e compra com order bump = 1 venda
+
+- **IDs desta oferta** (janela da oferta, um por linha): produto ou bump da Cakto, pixel ou campanha. Fica em `S.offers[].ids`, vale antes de nome, conta e escolha no aviso (`autoRules().ids`). Um ID pertence a uma oferta só.
+- **Order bump:** a Cakto devolve um pedido por produto, sem campo do principal. Nas 5 compras reais com bump conferidas (PayPal, cartão e Pix), principal e bump têm a mesma cliente e o mesmo `paidAt`. `joinBumps` junta tudo na venda do principal, com o total. Só age quando o produto principal está nos IDs de uma oferta: LATAM e ofertas antigas seguem como estavam.
+- O bump entra junto mesmo sem o ID dele cadastrado. Cadastrar serve para o caso raro de o principal ser estornado e só o bump ficar.
+- Aviso à Meta (`api/venda.js`, desligado) já somava os bumps num evento só. Testes: `qa/bump.test.js`.
+
 ## 2026-12-11 — Registrar Venda escolhe a cliente certa e acha o criativo
 
 - **Nome repetido:** a janela lista as clientes (final do telefone e última conversa) e só registra depois da escolha. Antes pegava a primeira com anúncio, e a venda caía no criativo de outra pessoa.

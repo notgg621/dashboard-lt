@@ -23,6 +23,8 @@ function adId(o){
   }
   return '';
 }
+/* mesma cliente em pedidos diferentes (principal + bumps), sem mandar e-mail nem telefone para o painel */
+const buyer = o => { const c = o.customer || {}, v = String(c.email || c.phone || c.docNumber || '').trim().toLowerCase(); return v ? crypto.createHash('sha256').update(v).digest('hex').slice(0, 16) : ''; };
 const addDay = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
 
 module.exports = async (req, res) => {
@@ -51,7 +53,7 @@ module.exports = async (req, res) => {
         /* Valor da venda = comissão do produtor (o que cai no saldo, igual a "Vendas no período" da Cakto).
            `amount` é o que a cliente pagou, com a taxa do meio de pagamento local (PayPal, Nequi…) — não é seu. */
         (j.results || []).forEach(o => out.push({
-          id: 'ck_' + o.id,
+          id: 'ck_' + o.id, product_id: String(o.product?.id || '').toLowerCase(), buyer: buyer(o),
           amount: (o.commissions || []).filter(c => c.type === 'producer').reduce((a, c) => a + (+c.commissionValue || 0), 0)
             || Math.max(0, (+o.baseAmount || 0) - (+o.discount || 0)),
           paid: +o.amount || 0, currency: o.currency || cur, sold_at: o.paidAt || o.createdAt,

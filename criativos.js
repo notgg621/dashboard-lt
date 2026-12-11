@@ -289,14 +289,16 @@ const offWords = t => String(t || '').toLowerCase().normalize('NFD').replace(/[�
 const accOff = (a, offers) => { const n = accOffer(a); if (!n || n === SHARED) return null; return offers.find(o => a.offerId === o.id) || offers.find(o => sameOffer(o.name, n)) || null; };
 let AUTO = null, AUTOk = '', AUTOat = 0;
 function autoRules(extra){
-  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, byName:() => null};
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, ids:{}, byName:() => null};
   const offers = extra ? [...S.offers.filter(o => o.id !== extra.id), extra] : S.offers;
-  const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0]));
+  const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0, o.ids || 0]));
   if (!extra && AUTO && AUTOk === key && Date.now() - AUTOat < 5000) return AUTO;
   const prod = {}, pix = {}, why = {}, pins = C.pinOffer || {};
+  /* IDs colados na oferta (pixel, campanha ou produto/bump da Cakto): valem antes de tudo, inclusive do nome */
+  const ids = {}; for (const o of offers) for (const i of o.ids || []){ ids[i] = o.id; if (/^\d+$/.test(i)){ pix[i] = o.id; why['x|' + i] = 'pelo ID'; } }
   const byId = id => offers.find(o => o.id === id);
   /* marcado à mão vale primeiro e sai da disputa */
-  for (const o of offers) if (isManual(o)){ (o.prods || []).forEach(p => { prod[p] = o.id; why['p|' + p] = 'marcado'; }); (o.pix || []).forEach(p => { pix[p] = o.id; why['x|' + p] = 'marcado'; }); }
+  for (const o of offers) if (isManual(o)){ (o.prods || []).forEach(p => { prod[p] = o.id; why['p|' + p] = 'marcado'; }); (o.pix || []).forEach(p => { if (!ids[p]){ pix[p] = o.id; why['x|' + p] = 'marcado'; } }); }
   /* 0. escolhido no aviso */
   const pgPin = {};
   for (const k in pins){ if (!byId(pins[k])) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
@@ -356,7 +358,7 @@ function autoRules(extra){
     for (const p in prod) keep('pr:' + p, prod[p], why['p|' + p]);
     if (nw) setTimeout(saveC, 0); /* fora do cálculo: saveC muda a versão e refaz o cache uma vez */
   }
-  const out = {prod, pix, why, pend, pgPend, pgPin, byName};
+  const out = {prod, pix, why, pend, pgPend, pgPin, byName, ids};
   if (!extra){ AUTO = out; AUTOk = key; AUTOat = Date.now(); }
   return out;
 }
@@ -371,6 +373,7 @@ const campPg = cid => {
 function ruleOffer(cid, cname){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
   const px = cid ? campPx(cid) : '', R = autoRules();
+  if (cid && R.ids[cid]) return offerOf(R.ids[cid]);
   if (px && R.pix[px]) return offerOf(R.pix[px]);
   if (px && R.pend[px]) return PEND;
   const n = normOf(cname);
@@ -388,6 +391,7 @@ const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c)
 const adOffer = id => { const A = ADS[id]; return A && !A.miss ? ruleOffer(A.cid, A.c) : null; };
 function saleOffer(s){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  if (s.pid){ const o = offerOf(autoRules().ids[s.pid]); if (o) return o; }
   if (s.pr){ const id = autoRules().prod[s.pr]; if (id){ const o = offerOf(id); if (o) return o; } }
   const at = attrib(s);
   return at && at.ad ? adOffer(at.ad) : null;
@@ -755,6 +759,7 @@ function normSale(x, origin){
   const p = tzParts(dt);
   return {id:String(x.id), v, cur:x.currency||'BRL', at, d:p.date, h:p.hour, m:p.min, w:p.wd, src:x.source||'',
     sid:x.source_id!=null ? String(x.source_id).trim() : '', ln:String(x.lead_number||''), nm:x.customer_name||'', pr:x.product_name||'', o:origin||'api',
+    ...(x.product_id ? {pid:String(x.product_id)} : {}), ...(x.bumps ? {bp:x.bumps} : {}),
     ...(!x.source_id && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
 }
 const SDK = 'painel-criativos-sdone-v1';
@@ -792,13 +797,30 @@ async function cakto(params, ov){
   if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
   return j;
 }
+/* Compra com order bump: a Cakto devolve um pedido por produto, sem campo que aponte o principal, mas com a mesma cliente
+   e o mesmo paidAt. Vira UMA venda da oferta do principal, com o total. Só vale para produto colado nos IDs de uma oferta (mine). */
+function joinBumps(list, mine){
+  const T = x => Date.parse(x.sold_at) || 0, M = new Map();
+  for (const x of list) if (x.offer_type === 'main' && x.buyer && mine(x.product_id)) M.set(x, {...x});
+  const out = [];
+  for (const x of list){
+    if (M.has(x)){ out.push(M.get(x)); continue; }
+    let best = null, gap = 120e3;
+    if (x.offer_type === 'orderbump' && x.buyer) for (const m of M.keys())
+      if (m.buyer === x.buyer && m.currency === x.currency){ const g = Math.abs(T(m) - T(x)); if (g <= gap){ if (!best || g < gap) best = m; gap = g; } }
+    if (!best){ out.push(x); continue; }
+    const m = M.get(best); m.amount = Math.round((m.amount + x.amount) * 100) / 100; (m.bumps ||= []).push({n:x.product_name, v:x.amount, pid:x.product_id});
+  }
+  return out;
+}
 async function fetchCakto(fr, force){
   if (!caktoOn()) return;
   const t = tToday(), key = `cakto|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)) return;
   const j = await cakto({op:'sales', start:addDays(fr.start,-1), end:addDays(fr.end,1)});
   for (const id in SALES){ const s = SALES[id]; if (s.o==='cakto' && s.d>=fr.start && s.d<=fr.end) delete SALES[id]; }
-  (j.sales || []).forEach(x => {
+  const ids = autoRules().ids;
+  joinBumps(j.sales || [], pid => !!ids[pid]).forEach(x => {
     const s = normSale(x, 'cakto'); if (!s || s.d < fr.start || s.d > fr.end) return;
     if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) return; s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
     SALES[s.id] = s;
@@ -3525,7 +3547,7 @@ window.CR = {
       if (!off) return false;
       return saleMine(sl, off, accs, isPanel);
     }).sort((x, y) => (y.at || y.d).localeCompare(x.at || x.d))
-      .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:sl.pr || '', cr:attrib(sl)?.l || '', manual:sl.o === 'manual', src:sl.src || ''}));
+      .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:(sl.pr || '') + (sl.bp ? ` + ${sl.bp.length} bump${sl.bp.length > 1 ? 's' : ''}` : ''), cr:attrib(sl)?.l || '', manual:sl.o === 'manual', src:sl.src || ''}));
   },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
@@ -3540,7 +3562,7 @@ window.CR = {
     return Object.values(G2).map(g => ({...g, camps:[...g.camps], accs:[...g.accs]}));
   },
   pinOffer(key, offerId){ C.pinOffer ||= {}; C.pinOffer[key] = offerId; saveC(); this.syncOffers(); },
-  syncOffers(){ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
+  syncOffers(){ for (const k in MEM) if (k.startsWith('cakto|')) delete MEM[k]; /* IDs novos: relê a Cakto */ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   exportCSV(){
     if (!VIEW) return toast('Sem dados para exportar');
     const rows = byParent(levelRows(), C.level || 'camp'), cols = visCols();

@@ -77,5 +77,7 @@ data-qsp|criativos.js|Registrar Venda: lista para escolher quando o nome se repe
 'findChats'|api/_leona-core.js|Busca de conversas por nome (sem o texto da conversa)
 async function hourAds|criativos.js|Venda sem anúncio: horário por anúncio (nome próprio, não colide com hourRows)
 const leadAds|criativos.js|Anúncio do contato: ignora o texto {source_id} que a Leona grava quando não há anúncio
+function joinBumps|criativos.js|Compra com order bump = 1 venda da oferta, com o total
+id="moIds"|index.html|Oferta ligada por ID: produto/bump da Cakto, pixel ou campanha
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

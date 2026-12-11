@@ -474,6 +474,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <div class="f"><label class="cr-tog mo-auto"><input type="checkbox" id="moAuto"><span>Ligar produtos e pixel sozinho<small>O Dashboard descobre pelas vendas, pela conta e pelo nome da oferta. Recomendado.</small></span></label></div>
   <div class="f"><label>Produtos desta oferta <span class="ter">· vendas</span></label><div class="mo-chk" id="moProds"></div></div>
   <div class="f"><label>Pixel desta oferta <span class="ter">· gasto das campanhas</span></label><div class="mo-chk" id="moPix"></div></div>
+  <div class="f"><label for="moIds">IDs desta oferta <span class="ter">· um por linha</span></label><textarea id="moIds" rows="4" spellcheck="false" placeholder="Produto da Cakto, order bumps, pixel ou campanha"></textarea><small class="ter">Vale sempre, mesmo que o nome mude. Compra com order bump conta como 1 venda, com o total.</small></div>
   <div class="f" id="moTagF"><label for="moTag">Nome da campanha contém <span class="ter">· opcional, para campanha sem pixel</span></label><input id="moTag" placeholder="Ex.: [BIB]" maxlength="40"></div>
   <div class="mrow"><button class="del" id="moDel">Excluir oferta</button><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="moSave">Salvar</button></div></div>
 </div></div>
@@ -1102,7 +1103,7 @@ function drawRules(o, keepTag){
     return `<label class="cr-tog"><input type="checkbox" data-mpix="${esc(p.id)}" ${pmine.has(p.id) ? 'checked' : ''} ${dis}><span>${esc(p.camps.join(' · ') || 'Pixel ' + p.id)}${p.nc > 3 ? ' +' + (p.nc - 3) : ''}<small>Pixel ${esc(p.id)}${p.accs.length ? ' · ' + esc(p.accs.join(', ')) : ''}${w ? ' · <span class="mo-why">ligado ' + esc(w) + '</span>' : ''}${ow && !pmine.has(p.id) ? ' · hoje em ' + esc(ow) : ''}</small></span></label>`; }).join('')
     : `<div class="mo-em">${moAuto ? 'Nenhum ainda. Liga sozinho quando a campanha tiver o nome da oferta ou quando vier a 1ª venda dela.' : 'Nenhum pixel encontrado nas campanhas ainda.'}</div>`;
   $('#moTagF').hidden = moAuto && !(o?.tag);
-  if (!keepTag) $('#moTag').value = o?.tag || '';
+  if (!keepTag){ $('#moTag').value = o?.tag || ''; $('#moIds').value = (o?.ids || []).join('\n'); }
 }
 $('#moAuto').onchange = () => { const o = offerEditId && offerById(offerEditId);
   if (!$('#moAuto').checked){ /* desligou: começa marcado com o que o automático tinha escolhido */
@@ -1119,11 +1120,12 @@ $('#moSave').onclick = () => {
   const prods = manual ? [...document.querySelectorAll('[data-mprod]')].filter(x => x.checked).map(x => x.dataset.mprod) : [];
   const pix = manual ? [...document.querySelectorAll('[data-mpix]')].filter(x => x.checked).map(x => x.dataset.mpix) : [];
   const tag = $('#moTag').value.trim();
+  const ids = [...new Set($('#moIds').value.toLowerCase().match(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|(?<![\w-])\d{10,20}(?![\w-])/g) || [])];
   let cur;
-  if (offerEditId){ cur = offerById(offerEditId); Object.assign(cur,{name,color:pickColor,prods,pix,tag,manual}); }
-  else { cur = {id:uid(),name,color:pickColor,prods,pix,tag,manual}; S.offers.push(cur); S.ui.offer=cur.id; }
+  if (offerEditId){ cur = offerById(offerEditId); Object.assign(cur,{name,color:pickColor,prods,pix,tag,manual,ids}); }
+  else { cur = {id:uid(),name,color:pickColor,prods,pix,tag,manual,ids}; S.offers.push(cur); S.ui.offer=cur.id; }
   /* produto e pixel pertencem a uma oferta só */
-  S.offers.forEach(x => { if (x === cur) return; if (x.prods) x.prods = x.prods.filter(p => !prods.includes(p)); if (x.pix) x.pix = x.pix.filter(p => !pix.includes(p)); });
+  S.offers.forEach(x => { if (x === cur) return; if (x.prods) x.prods = x.prods.filter(p => !prods.includes(p)); if (x.pix) x.pix = x.pix.filter(p => !pix.includes(p)); if (x.ids) x.ids = x.ids.filter(i => !ids.includes(i)); });
   save(); window.CR?.syncOffers?.(); $('#mOffer').classList.remove('on'); render();
 };
 $('#moName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#moSave').click(); });
@@ -1408,7 +1410,7 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1797005000"></script>
+<script src="criativos.js?v=1797010000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796700000"></script>
 <script src="wg.js?v=1796268800"></script>
