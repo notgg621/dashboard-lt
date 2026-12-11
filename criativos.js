@@ -821,7 +821,8 @@ async function loadLeads(sales){
       const nm = todoNames[j++];
       try {
         const r = await leona({op:'findLead', query:nm});
-        const c = (r.customers || []).find(x => x.phone && x.source_id) || (r.customers || [])[0];
+        const nn = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        const same = (r.customers || []).filter(x => nn(x.name) === nn(nm)), c = same.length === 1 ? same[0] : null; /* nome repetido: não chuta de quem é a venda */
         if (c){
           if (c.phone) LEADS[c.phone] = {c:c.created_at, a:c.primeiro_anuncio, u:c.ultimo_anuncio, s:c.source_id};
           for (const s of sales) if (!s.ln && s.nm === nm){
@@ -1254,26 +1255,29 @@ const UNK = 'painel-unwarn-v1';
    com 2+ devolve só os candidatos (nunca chuta). */
 const HRM = {};
 const hrParts = (iso, tz) => { const o = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', hourCycle:'h23'}).formatToParts(new Date(iso)).map(p => [p.type, p.value])); return {d:`${o.year}-${o.month}-${o.day}`, h:+o.hour}; };
-async function hourRows(acc, day){
+async function hourAds(acc, day){
   const act = actId(acc), token = SEC.tokens[acc.id], k = act + '|' + day;
   if (HRM[k] && Date.now() - HRM[k].at < 10 * 60e3) return HRM[k].v;
   const rows = await gall(G(act + '/insights', {level:'ad', time_range:JSON.stringify({since:day, until:day}), breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'ad_id,inline_link_clicks,actions', limit:500}, token), acc.label);
   const v = rows.map(x => ({ad:x.ad_id, h:parseInt(x.hourly_stats_aggregated_by_advertiser_time_zone, 10), n:Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click')) + av(x.actions, CONV)}));
   HRM[k] = {at:Date.now(), v}; return v;
 }
-async function adByHour(L){
+async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar trackear): vale também para contato antigo, pelo dia em que chegou */
   if (!L || L.none || !L.c) return null;
-  const hit = new Set();
+  const hit = new Set(); let gap = false; /* gap = conta que não respondeu ou anúncio desconhecido na hora: não dá para dizer "único" */
   for (const acc of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
     const act = actId(acc);
     if (!HRM['tz|' + act]) HRM['tz|' + act] = (await gget(G(act, {fields:'timezone_name'}, SEC.tokens[acc.id]), acc.label).catch(() => ({}))).timezone_name || 'America/Sao_Paulo';
     const {d, h} = hrParts(L.c, HRM['tz|' + act]);
-    if (d < addDays(tToday(), -3)) return null; // contato antigo (voltou depois): o horário não diz nada
-    const rows = await hourRows(acc, d).catch(() => []);
-    rows.filter(r => r.n > 0 && (r.h === h || r.h === h - 1) && ADS[r.ad]?.k && !ADS[r.ad].miss).forEach(r => hit.add(r.ad));
+    if (!old && d < addDays(tToday(), -3)) return null; // contato antigo (voltou depois): sozinho, o horário não diz nada
+    const rows = await hourAds(acc, d).catch(() => { gap = true; return []; });
+    for (const r of rows){ if (!(r.n > 0) || (r.h !== h && r.h !== h - 1)) continue;
+      const A = ADS[r.ad]; if (!A?.k || A.miss){ gap = true; continue; }
+      if (!A.site) hit.add(r.ad); } /* anúncio que leva para site não abre conversa */
   }
   const ids = [...hit];
-  return {one: ids.length === 1 ? ids[0] : null, cands: ids.map(id => ADS[id].l)};
+  const cands = [...new Map(ids.map(id => [ADS[id].k, ADS[id].l])).values()]; /* o mesmo criativo em 2 campanhas conta 1 vez */
+  return {one: cands.length === 1 && !gap ? ids[0] : null, cands};
 }
 /* Anúncio de site NO AR que não dá para rastrear: link sem {{ad.id}} e sem endereço só dele. Avisa uma vez por anúncio. */
 const NTK = 'painel-semrastreio-v1';
@@ -1286,6 +1290,18 @@ function checkTrack(){
   if (!bad.length) return;
   jset(NTK, seen);
   NT.push({k:'warn', title:`${bad.length} anúncio${bad.length > 1 ? 's' : ''} sem rastreio`, body:`<b>${bad.slice(0, 6).map(A => esc(A.n)).join(', ')}${bad.length > 6 ? '…' : ''}</b> · o link não leva o ID do anúncio. A venda vai aparecer sem criativo. Corrigir em Parâmetros de URL: <code>utm_content={{ad.name}}|{{ad.id}}</code>`, plain:'Anúncio no ar sem rastreio de venda'});
+}
+/* Criativo de uma cliente pelo TELEFONE: anúncio guardado no contato da Leona e, se não houver, o horário em que ela chegou */
+async function creativeOf(phone){
+  const n = String(phone || '').replace(/\D/g, ''); if (n.length < 8) return {how:'nada', cands:[]};
+  delete LEADS[n]; await loadLeads([{ln:n}]);
+  const L = LEADS[n], ids = L && !L.none ? [L.u, L.a, L.s].filter(Boolean) : [];
+  const id = ids.find(x => ADS[x]?.k && !ADS[x].miss);
+  if (id) return {k:ADS[id].k, l:ADS[id].l, sid:String(id), how:'contato', cands:[]};
+  if (ids.length) return {sid:String(ids[0]), how:'contato', cands:[]}; /* tem anúncio, mas ele não está nas contas ligadas */
+  const h = await adByHour(L, true).catch(() => null);
+  if (h?.one) return {k:ADS[h.one].k, l:ADS[h.one].l, how:'horario', cands:[]};
+  return {how:'nada', cands:h?.cands || []};
 }
 async function autoUn(){
   if (!VIEW?.un?.length) return;
@@ -1369,7 +1385,7 @@ function openUntrackedModal(){
       }
       extra[s.id] = { state: 'loading', msg: 'Cruzando cliques e conversas por hora na Meta…' };
       renderUn();
-      const h = await adByHour(L).catch(() => null);
+      const h = await adByHour(L, true).catch(() => null);
       if (h?.one){
         C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, auto: 2 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
@@ -3229,43 +3245,62 @@ function quickSale(){
     <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
-    <div class="qs-m"><input id="qsN" placeholder="Nome (busca na Leona)" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
+    <div class="qs-m"><input id="qsN" placeholder="Nome ou telefone" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
     <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts}</select>
-    <div class="qs-hint" id="qsHint" hidden></div>
+    <div class="qs-hint" id="qsHint" aria-live="polite" hidden></div>
+    <div class="qs-who" id="qsWho" role="group" aria-label="Qual cliente?" hidden></div>
     ${C.pixelId ? `<label class="qs-capi"><input type="checkbox" id="qsCapi" checked> Enviar Purchase para Meta Ads (CAPI)</label>` : ''}
     <button class="qs-ok" id="qsOk">Registrar</button>
     <div class="qs-l" id="qsL">${list()}</div></div>`;
   document.body.appendChild(el);
   const $q = sel => el.querySelector(sel), close = () => el.remove();
-  let matched = null, findT = null, findSeq = 0;
+  let matched = null, findT = null, findSeq = 0, wait = '', people = [];
+  const say = t => { const h = $q('#qsHint'); h.hidden = !t; h.textContent = t || ''; };
+  const reset = () => { matched = null; wait = ''; people = []; $q('#qsWho').hidden = true; $q('#qsWho').innerHTML = ''; say(''); if ($q('#qsC').dataset.auto){ $q('#qsC').value = ''; delete $q('#qsC').dataset.auto; } };
+  const fim = p => p ? '••' + p.slice(-4) : 'sem telefone';
+  const when = t => { if (!t) return ''; const p = tzParts(new Date(t)); return p.date === tToday() ? 'hoje ' + hhmm(new Date(t)) : brShort(p.date); };
+  /* várias com o mesmo nome: ele escolhe pelo final do telefone; nada é ligado a um criativo antes disso */
+  const ask = more => { wait = 'pick'; const w = $q('#qsWho');
+    say(`${people.length}${more ? '+' : ''} clientes com esse nome. Qual delas pagou?`);
+    w.innerHTML = people.map((p, i) => `<button type="button" data-qsp="${i}"><span>${esc(p.name || 'Sem nome')}</span><b>${fim(p.phone)}</b><small>${esc(when(p.last))}</small></button>`).join('') + '<button type="button" data-qsp="x"><span>Nenhuma dessas</span></button>';
+    w.hidden = false; };
+  const pick = async p => {
+    const seq = ++findSeq; $q('#qsWho').hidden = true; matched = {name:p.name, phone:p.phone, sid:''}; wait = 'cre';
+    const who = `${p.name || 'Cliente'} · ${fim(p.phone)}`; say(`${who} · procurando o criativo...`);
+    const r = await creativeOf(p.phone).catch(() => null);
+    if (seq !== findSeq || !el.isConnected) return;
+    wait = ''; matched.sid = r?.sid || '';
+    const cSel = $q('#qsC');
+    if (r?.k && (!cSel.value || cSel.dataset.auto)){
+      if (![...cSel.options].some(o => o.value === r.k)) cSel.add(new Option(r.l, r.k));
+      cSel.value = r.k; cSel.dataset.auto = '1';
+    }
+    say(!r ? `${who} · não consegui ver o criativo agora` : r.k ? `${who} · ${r.l}${r.how === 'horario' ? ' (pelo horário em que chegou)' : ''}`
+      : r?.cands?.length ? `${who} · sem anúncio salvo. Prováveis: ${r.cands.slice(0, 4).join(', ')}${r.cands.length > 4 ? '…' : ''}`
+      : `${who} · sem anúncio salvo na Leona`);
+  };
+  $q('#qsC').addEventListener('change', () => { delete $q('#qsC').dataset.auto; });
   $q('#qsN').addEventListener('input', () => {
-    clearTimeout(findT);
-    const q = $q('#qsN').value.trim(), hint = $q('#qsHint');
-    matched = null;
-    if (q.length < 3 || (!SEC.leona && !SEC.panelKey)) { hint.hidden = true; hint.textContent = ''; return; }
-    hint.hidden = false; hint.textContent = 'Buscando lead na Leona...';
-    const seq = ++findSeq;
+    clearTimeout(findT); const seq = ++findSeq; reset();
+    const q = $q('#qsN').value.trim(), dig = q.replace(/\D/g, ''), tel = dig.length >= 8 && !/[a-z]/i.test(q);
+    if (q.length < 3 || (!SEC.leona && !SEC.panelKey)) return;
+    wait = 'find'; say('Procurando na Leona...');
     findT = setTimeout(async () => {
       try {
-        const r = await leona({op:'findLead', query:q});
+        const query = tel ? dig : q;
+        const r = await leona({op:'findChats', query}).catch(async () => ({chats:((await leona({op:'findLead', query})).customers || []).map(c => ({name:c.name, phone:c.phone, last:c.created_at}))}));
         if (seq !== findSeq || !el.isConnected) return;
-        const cs = r.customers || [];
-        const c = cs.find(x => x.source_id && ADS[x.source_id]?.k) || cs.find(x => x.source_id) || cs[0];
-        if (!c) { hint.textContent = 'Nenhum lead encontrado na Leona'; return; }
-        matched = { name: c.name || q, phone: c.phone || '', sid: c.source_id || '' };
-        const k = matched.sid && ADS[matched.sid]?.k;
-        const cSel = $q('#qsC');
-        if (k && [...cSel.options].some(o => o.value === k)) cSel.value = k;
-        const creLbl = k && cSel.value === k ? (cSel.options[cSel.selectedIndex]?.textContent || k) : (matched.sid ? `ad ${matched.sid}` : 'sem anúncio');
-        hint.textContent = `Leona: ${matched.name}${matched.phone ? ' · ••' + matched.phone.slice(-4) : ''} · ${creLbl}`;
-      } catch(_) {
-        if (seq === findSeq && el.isConnected) { hint.hidden = true; hint.textContent = ''; }
-      }
+        people = (r.chats || []).filter(p => p.phone); wait = '';
+        if (!people.length) return say('Ninguém com esse nome na Leona. A venda entra sem criativo.');
+        if (people.length === 1) return pick(people[0]);
+        ask(r.has_more);
+      } catch(_) { if (seq === findSeq && el.isConnected) reset(); }
     }, 320);
   });
   const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
+    if (wait){ $q('#qsV').value = String(v).replace('.', ','); if (wait === 'pick'){ $q('#qsWho button')?.focus(); return toast('Escolha qual cliente pagou.'); } return toast('Só um instante: procurando a cliente.'); }
     const cSel = $q('#qsC'), cre = cSel?.value ? {k:cSel.value, l:cSel.options[cSel.selectedIndex]?.textContent || cSel.value} : null;
-    const nm = $q('#qsN').value.trim(), meta = matched, sendCapi = !!($q('#qsCapi')?.checked && C.pixelId);
+    const typed = $q('#qsN').value.trim(), nm = matched?.name && !/[a-z]/i.test(typed) ? matched.name : typed, meta = matched, sendCapi = !!($q('#qsCapi')?.checked && C.pixelId);
     const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, nm, cre, meta);
     if (!s) return toast('Data inválida.');
     (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada${cre ? ` em ${cre.l}` : ' no faturamento'}`, 'ok') : toast(`Venda de ${M(v)} registrada`));
@@ -3274,16 +3309,17 @@ function quickSale(){
         .then(() => window.NT?.info ? NT.info(`Purchase de ${M(v)} enviado à Meta (CAPI)`, 'ok') : toast('Purchase enviado à Meta (CAPI)'))
         .catch(e => window.NT?.info ? NT.info(`Meta CAPI: ${e.message}`, 'warn') : toast(`Meta CAPI: ${e.message}`));
     }
-    matched = null; $q('#qsHint').hidden = true; $q('#qsHint').textContent = '';
+    findSeq++; reset(); $q('#qsC').value = '';
     $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
     if (e.target === el || e.target.closest('#qsX')) return close();
+    const p = e.target.closest('[data-qsp]'); if (p){ if (p.dataset.qsp !== 'x') return pick(people[+p.dataset.qsp]); reset(); return say('A venda entra sem cliente da Leona. Escolha o criativo acima, se souber.'); }
     const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
     if (e.target.closest('#qsOk')) return go();
     const del = e.target.closest('[data-qsdel]');
     if (del){ manDel(del.dataset.qsdel); delete SALES[del.dataset.qsdel]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} $q('#qsL').innerHTML = list(); }
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); go(); } });
   setTimeout(() => $q('#qsV').focus(), 30);
 }
 addEventListener('keydown', e => {
@@ -3291,7 +3327,7 @@ addEventListener('keydown', e => {
 });
 
 window.CR = {
-  quickSale, addManual, reconcile,
+  quickSale, addManual, reconcile, creativeOf,
   /* opções do cadastro de oferta: produtos vistos nas vendas e pixels vistos nos conjuntos (com as campanhas que usam) */
   offerSources(draft){
     const R = autoRules(draft), offName = id => offerOf(id)?.name || (draft && draft.id === id ? draft.name : '');

@@ -1,4 +1,11 @@
 
+## 2026-12-11 — Registrar Venda escolhe a cliente certa e acha o criativo
+
+- **Nome repetido:** a janela lista as clientes (final do telefone e última conversa) e só registra depois da escolha. Antes pegava a primeira com anúncio, e a venda caía no criativo de outra pessoa.
+- **`CR.creativeOf(telefone)`**: anúncio salvo no contato da Leona; sem ele, o horário em que ela chegou × cliques/conversas por anúncio na Meta, inclusive contato antigo. Só crava com um único criativo e todas as contas respondendo; senão devolve `cands` (prováveis).
+- **Corrigido:** desde 09/12 (87b93ec) havia duas `hourRows`; a segunda anulava a primeira e nenhuma venda era vinculada pelo horário. A de anúncios agora é `hourAds`.
+- Proxy: `findChats` (`list_chats`, só leitura; devolve nome, telefone e data, nunca o texto).
+
 ## 2026-12-06 — Notificações de atualização
 - numflow.js: cada atualização gera no máximo 1 aviso, só se houver evento (+vendas, +conversas, +cliques). Ex.: "+1 conversa · +2 cliques".
 - Gasto/lucro/impressões/CPM não geram aviso; aparecem só como contexto (gasto/lucro só se mudarem ≥ R$1).

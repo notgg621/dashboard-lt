@@ -9,7 +9,7 @@
    token tenha permissão. Usado por api/leona.js (Vercel) e leona-proxy.js (local). */
 
 const MCP_URL = process.env.LEONA_MCP_URL || 'https://apiaws.leonasolutions.io/mcp';
-const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account']);
+const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account', 'list_chats']);
 const sessions = new Map(); // token -> {sid, proto}
 const pendingSessions = new Map(); // token -> Promise<{sid, proto}>
 const RPC_TIMEOUT_MS = 15000;
@@ -128,6 +128,19 @@ async function handle(q, token) {
       };
     });
     return { customers };
+  }
+  if (op === 'findChats') {
+    // conversas com esse nome/telefone, da mais recente para a mais antiga (quem acabou de pagar vem primeiro)
+    const query = String(q.query || '').trim();
+    if (query.length < 2 || query.length > 80) throw httpErr(400, 'busca inválida');
+    const r = await callTool(token, 'list_chats', { search: query, limit: 25 });
+    const seen = new Set(), chats = [];
+    for (const c of r.chats || []) {
+      const ph = String(c.customer?.phone_number || '').replace(/\D/g, '');
+      if (!ph || seen.has(ph)) continue; seen.add(ph);
+      chats.push({ name: c.customer?.name || '', phone: ph, last: c.last_message_at || null }); // sem o texto da conversa
+    }
+    return { chats, has_more: !!r.pagination?.has_more };
   }
   throw httpErr(400, 'op desconhecida');
 }

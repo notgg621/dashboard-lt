@@ -72,5 +72,9 @@ function drawPend|index.html|Aviso "Campanha nova: de qual oferta é?" (1 clique
 function liveDaysOf|criativos.js|Desempenho: conta do dia por oferta feita 1x por clique (não 1000x)
 function renderMainNow|index.html|Desempenho: vários redesenhos no mesmo clique viram 1
 function montaEvento|api/venda.js|Aviso de venda paga à Meta por oferta (desligado até criar o webhook na Cakto)
+async function creativeOf|criativos.js|Criativo da cliente pelo telefone: anúncio do contato ou horário de chegada
+data-qsp|criativos.js|Registrar Venda: lista para escolher quando o nome se repete
+'findChats'|api/_leona-core.js|Busca de conversas por nome (sem o texto da conversa)
+async function hourAds|criativos.js|Venda sem anúncio: horário por anúncio (nome próprio, não colide com hourRows)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
