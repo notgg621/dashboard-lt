@@ -110,3 +110,16 @@
 - Teste: `node qa/venda.test.js` (21 casos, sem internet).
 - Conferido no ar: a chave atual (META_WRITE_TOKEN, Painel Edicao) não vence e acessa os pixels do Mapa, Bíblia Oculta e Brincando, inclusive no endereço de envio (pedido vazio, sem evento). Nenhum evento enviado até aqui; falta o primeiro envio real ou op=teste.
 - fbc/fbp: 95 vendas de crochê conferidas na Cakto, fbc no link do checkout em 95, fbp em 84 (falta nas 8 de nov/dez). O webhook não traz IP nem navegador do cliente; a Cakto direta pode casar melhor. Recomendação: não trocar ofertas que já avisam; usar só em oferta nova.
+- Pixel do Calendário 2027 (1904229301017725, BM Secundária): a chave atual também alcança, leitura e endereço de envio (op=check, nenhum evento enviado).
+
+### Ligar uma oferta (só com o ok do usuário; só oferta nova)
+1. Conferir o pixel: `GET /api/venda?op=check&pixels=<pixel>` tem de dar `ok:true` e, em `envio`, "param data must be non-empty". Se vier "does not exist", ligar o pixel à conta C2 $new e repetir.
+2. Gerar o link: `GET /api/venda?op=link&produto=<uuid do produto na Cakto>&pixel=<pixel>`. Um link por produto.
+3. No pixel da Cakto desse produto: deixar só "Navegador" (sem API/servidor e sem token), Pix e boleto quando pago.
+4. Na Cakto, Integrações → Webhooks: criar com o link, só este produto e só o evento "compra aprovada" (`purchase_approved`).
+5. Na 1ª venda por Pix: o histórico do webhook tem de mostrar `enviado:true`, e o Gerenciador de Eventos, 1 compra com o valor certo.
+(op=check e op=link pedem o cabeçalho x-painel-key: rodar na própria Dashboard aberta.)
+
+### Desligar uma oferta
+1. Pausar o webhook dela na Cakto. Para na hora e não afeta as outras.
+2. Se a oferta continuar vendendo, religar no pixel da Cakto o modo servidor (aí sim com o token daquele pixel, colado pelo usuário); sem isso, Pix pago com a página fechada deixa de ser avisado.
