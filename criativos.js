@@ -1291,11 +1291,14 @@ function checkTrack(){
   jset(NTK, seen);
   NT.push({k:'warn', title:`${bad.length} anúncio${bad.length > 1 ? 's' : ''} sem rastreio`, body:`<b>${bad.slice(0, 6).map(A => esc(A.n)).join(', ')}${bad.length > 6 ? '…' : ''}</b> · o link não leva o ID do anúncio. A venda vai aparecer sem criativo. Corrigir em Parâmetros de URL: <code>utm_content={{ad.name}}|{{ad.id}}</code>`, plain:'Anúncio no ar sem rastreio de venda'});
 }
+/* anúncios do contato: só números. Sem anúncio, a Leona grava o texto "{source_id}" no campo, que não é um anúncio */
+const leadAds = L => L && !L.none ? [L.u, L.a, L.s].map(x => String(x || '').trim()).filter(x => /^d{6,}$/.test(x)) : [];
+const REL = new Set(); /* contatos já reconsultados nesta sessão: o anúncio às vezes entra na Leona depois da venda */
 /* Criativo de uma cliente pelo TELEFONE: anúncio guardado no contato da Leona e, se não houver, o horário em que ela chegou */
 async function creativeOf(phone){
   const n = String(phone || '').replace(/\D/g, ''); if (n.length < 8) return {how:'nada', cands:[]};
   delete LEADS[n]; await loadLeads([{ln:n}]);
-  const L = LEADS[n], ids = L && !L.none ? [L.u, L.a, L.s].filter(Boolean) : [];
+  const L = LEADS[n], ids = leadAds(L);
   const id = ids.find(x => ADS[x]?.k && !ADS[x].miss);
   if (id) return {k:ADS[id].k, l:ADS[id].l, sid:String(id), how:'contato', cands:[]};
   if (ids.length) return {sid:String(ids[0]), how:'contato', cands:[]}; /* tem anúncio, mas ele não está nas contas ligadas */
@@ -1304,16 +1307,18 @@ async function creativeOf(phone){
   return {how:'nada', cands:h?.cands || []};
 }
 async function autoUn(){
-  if (!VIEW?.un?.length) return;
+  if (!VIEW) return;
   const from = addDays(tToday(), -2);
-  const rec = VIEW.un.filter(s => s.d >= from);
+  /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
+  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= from);
   if (!rec.length) return;
+  for (const s of rec) if (s.ln && !REL.has(s.ln) && !leadAds(LEADS[s.ln]).length){ REL.add(s.ln); delete LEADS[s.ln]; }
   await loadLeads(rec).catch(()=>{});
   let seen = jget(UNK) || {}, changed = false;
   const auto = [], warn = [], hour = [];
   for (const s of rec){
     const L = LEADS[s.ln];
-    const id = L && !L.none ? [L.u, L.a, L.s].find(x => x && ADS[x]?.k && !ADS[x].miss) : null;
+    const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
     if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const h = await adByHour(L).catch(() => null);
@@ -1376,7 +1381,7 @@ function openUntrackedModal(){
     try {
       await loadLeads([s]).catch(() => {});
       const L = LEADS[s.ln];
-      const id = L && !L.none ? [L.u, L.a, L.s].find(x => x && ADS[x]?.k && !ADS[x].miss) : null;
+      const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
       if (id){
         C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, auto: 1 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}

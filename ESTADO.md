@@ -4,6 +4,7 @@
 - **Nome repetido:** a janela lista as clientes (final do telefone e última conversa) e só registra depois da escolha. Antes pegava a primeira com anúncio, e a venda caía no criativo de outra pessoa.
 - **`CR.creativeOf(telefone)`**: anúncio salvo no contato da Leona; sem ele, o horário em que ela chegou × cliques/conversas por anúncio na Meta, inclusive contato antigo. Só crava com um único criativo e todas as contas respondendo; senão devolve `cands` (prováveis).
 - **Corrigido:** desde 09/12 (87b93ec) havia duas `hourRows`; a segunda anulava a primeira e nenhuma venda era vinculada pelo horário. A de anúncios agora é `hourAds`.
+- **Corrigido:** contato sem anúncio vem da Leona com o texto `{source_id}`; a Dashboard tratava como anúncio e não cruzava o horário (`leadAds`). E o vínculo automático (`autoUn`) agora olha os últimos 3 dias, não só o período aberto na tela.
 - Proxy: `findChats` (`list_chats`, só leitura; devolve nome, telefone e data, nunca o texto).
 
 ## 2026-12-06 — Notificações de atualização
