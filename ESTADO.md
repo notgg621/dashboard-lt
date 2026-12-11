@@ -108,3 +108,5 @@
 - Evento de teste da Meta TAMBÉM conta na medição: por isso op=teste manda "TesteDashboard", nunca Purchase.
 - Ao ligar uma oferta: desligar na Cakto o aviso de servidor daquele pixel (deixar só o navegador), para não haver dois avisando.
 - Teste: `node qa/venda.test.js` (21 casos, sem internet).
+- Conferido no ar: a chave atual (META_WRITE_TOKEN, Painel Edicao) não vence e acessa os pixels do Mapa, Bíblia Oculta e Brincando, inclusive no endereço de envio (pedido vazio, sem evento). Nenhum evento enviado até aqui; falta o primeiro envio real ou op=teste.
+- fbc/fbp: 95 vendas de crochê conferidas na Cakto, fbc no link do checkout em 95, fbp em 84 (falta nas 8 de nov/dez). O webhook não traz IP nem navegador do cliente; a Cakto direta pode casar melhor. Recomendação: não trocar ofertas que já avisam; usar só em oferta nova.
