@@ -97,5 +97,5 @@
 - api/cakto.js devolve também utm_campaign; normSale guarda s.lk só quando a venda veio sem ID.
 - checkTrack(): aviso único por anúncio de site NO AR sem {{ad.id}} e sem link só dele.
 - Leitura dos links: tudo na 1ª vez ou com anúncio novo; depois só os ativos, a cada 30 min. Erro fica em C._lkErr e não bloqueia o resto.
-- Testado com dados simulados (13 casos, inclusive com todos os nomes trocados). Falta conferir com os dados reais.
+- Testado com dados simulados (13 casos, inclusive com todos os nomes trocados). No ar, com os dados reais: Bíblia 10 de 10 e Brincando 10 de 10 com link único, Mapa 10 de 10 e C4 27 de 27 com ID, zero anúncio no ar sem rastreio. Falta só ver a 1ª venda real dessas duas.
 - Pendente antigo: qa/features.sh acusa "--nmpre" faltando (não é desta mudança).
