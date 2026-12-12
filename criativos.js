@@ -1352,9 +1352,11 @@ function adByMeta(s, cands){
 }
 async function autoUn(){
   if (!VIEW) return;
-  const from = addDays(tToday(), -2);
+  const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
+  /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
+     Horário e compras da Meta seguem só nos últimos 3 dias. */
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= from);
+  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= (s.ln ? far : from));
   if (!rec.length) return;
   for (const s of rec) if (s.ln && !REL.has(s.ln) && !leadAds(LEADS[s.ln]).length){ REL.add(s.ln); delete LEADS[s.ln]; }
   await loadLeads(rec).catch(()=>{});
@@ -1364,6 +1366,7 @@ async function autoUn(){
     const L = LEADS[s.ln];
     const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
     if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
+    if (s.d < from) continue;
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const h = await adByHour(L).catch(() => null);
     if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }

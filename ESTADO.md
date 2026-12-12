@@ -1,4 +1,10 @@
 
+## 2026-12-12 — Venda sem criativo: o anúncio chega atrasado na Leona
+- **Causa medida:** desde 01/12 à noite, cerca de 1 em cada 4 contatos novos entra na Leona com a 1ª mensagem "não foi possível descriptografar". O anúncio vem dentro dela, então o contato e a venda nascem sem ele. Em cerca de 8 de cada 10 casos a Leona preenche o `source_id` do contato depois (minutos a horas), mas a venda continua vazia.
+- **Mudança (`autoUn`):** venda com telefone procura o anúncio do contato por 30 dias (antes 3). Horário e compras da Meta seguem só nos últimos 3 dias.
+- O que continua sem anúncio no contato e com 2 ou mais candidatos no horário fica sem criativo (não chuta).
+- A origem do defeito é a conexão da Leona/uazapi, fora deste código.
+
 ## 2026-12-11 — Venda sem criativo: ID de 14 dígitos e compras da Meta
 - Causa (Mapa, R$ 17,41 às 02h): o link trazia o anúncio (utm_content = ctv 8|52596220958556), mas a Dashboard só aceitava ID de 15+ dígitos. A conta C2 $new usa 14. Afetava toda oferta de página na C2 $new. Agora aceita de 13 a 20 (api/cakto.js e `utmAd`), e venda já guardada lê o ID do próprio link (`lkAd`).
 - A Dashboard lê as compras que a Meta dá a cada anúncio (`pu`). Criativo com compra na Meta acima das vendas ligadas nunca recebe "Cortar": vira "Observar" com o aviso "ligar a venda".
