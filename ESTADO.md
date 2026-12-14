@@ -1,4 +1,9 @@
 
+## 2026-12-14 — Campanha nova sumia em Campanhas (300 almoços)
+- Causa: campanha ativa que já veio da Meta com gasto 0 entrava na lista e era cortada pelo filtro "tem gasto ou venda". Agora campanha/conjunto/anúncio ativo aparece mesmo sem gasto (commit b068e97).
+- Oferta 300 almoços (urnmi7d0) ligada por ID: produtos Cakto 337c2cfc… e 1b04fb6e…, pixel 1171734401996874, campanha 52597879540756.
+- Oferta nova: vendas da Cakto vêm de todos os produtos (API de pedidos pagos); pixel ligado sem ID cai no aviso "sem oferta" ou é aprendido pelo nome; colar os IDs no ✎ da oferta deixa fixo. Regra na skill lancar-oferta (pré-voo).
+
 ## 2026-12-12 — Venda sem criativo: o anúncio chega atrasado na Leona
 - **Causa medida:** desde 01/12 à noite, cerca de 1 em cada 4 contatos novos entra na Leona com a 1ª mensagem "não foi possível descriptografar". O anúncio vem dentro dela, então o contato e a venda nascem sem ele. Em cerca de 8 de cada 10 casos a Leona preenche o `source_id` do contato depois (minutos a horas), mas a venda continua vazia.
 - **Mudança (`autoUn`):** venda com telefone procura o anúncio do contato por 30 dias (antes 3). Horário e compras da Meta seguem só nos últimos 3 dias.
