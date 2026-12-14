@@ -2318,7 +2318,8 @@ function levelRows(forceLv){
       if (!g[key]) g[key] = {key, kind:lv, name:lvName(lv, A, A.n, A.c, A.sn2), sub:lvSub(lv, A, A.c), thumb:A.th||'', t:zero(), accs:new Set([accLabel(A.a)]), act:on, ids:[id], idle:true};
       else if (!g[key].ids.includes(id)) g[key].ids.push(id);
     }
-    out = Object.values(g).filter(o => (C.product ? o.t.sn > 0 : (o.t.sp>0 || o.t.sn>0 || o.idle))).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
+    /* campanha ativa sem gasto ainda (acabou de subir) também aparece: antes sumia até gastar o 1º centavo (300 almoços, 14/12) */
+    out = Object.values(g).filter(o => (C.product ? o.t.sn > 0 : (o.t.sp>0 || o.t.sn>0 || o.idle || o.act === true))).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
     out.forEach(o => { o.dec = decide(o); });
     if (!C.tagF){
       if (C.status==='active') out = out.filter(o => o.active === true);
