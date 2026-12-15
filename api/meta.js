@@ -1,15 +1,16 @@
-/* Função Vercel: /api/meta — ESCRITA LIMITADA na Meta (opção 3: só liga/desliga e orçamento diário).
+/* Função Vercel: /api/meta — ESCRITA LIMITADA na Meta (liga/desliga, orçamento diário e nome da campanha).
    Segurança:
      - O token de escrita fica SÓ na Vercel (variável META_WRITE_TOKEN). Nunca vai pro navegador.
      - Toda chamada exige a chave do painel (PAINEL_KEY) no cabeçalho x-painel-key.
      - Só aceita campanhas/conjuntos das contas listadas em META_ACCOUNTS (ids separados por vírgula).
-     - Só duas operações: status (ACTIVE/PAUSED) e daily_budget. Não cria, não exclui, não renomeia.
+     - Só três operações: status (ACTIVE/PAUSED), daily_budget e nome (só de campanha). Não cria, não exclui.
      - Orçamento: mínimo 1,00 na moeda da conta, máximo META_MAX_DAILY (padrão 500,00) e no máximo
        META_MAX_STEP vezes o valor atual por alteração (padrão 3x). Orçamento vitalício é recusado.
      - "dry": true simula: valida tudo e devolve o antes/depois sem alterar nada.
    GET  /api/meta?op=ping            → conexão, contas liberadas e permissões do token
    POST /api/meta {op:'status', items:[{id}], value:'ACTIVE'|'PAUSED', dry}
-   POST /api/meta {op:'budget', items:[{id, cents}], dry} */
+   POST /api/meta {op:'budget', items:[{id, cents}], dry}
+   POST /api/meta {op:'rename', items:[{id, name}], dry} */
 const crypto = require('crypto');
 const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const V = process.env.META_API_VERSION || 'v21.0';
@@ -104,7 +105,7 @@ module.exports = async (req, res) => {
     const cached = checkIdemp(idempKey);
     if (cached) return res.status(200).json(cached);
     const items = Array.isArray(b.items) ? b.items.slice(0, 50) : [];
-    if (!['status', 'budget'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
+    if (!['status', 'budget', 'rename'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
     if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
 
     const curCache = new Map();
@@ -160,6 +161,16 @@ module.exports = async (req, res) => {
           row.before = o.status; row.after = b.value;
           if (o.status === b.value){ row.ok = true; row.skip = true; return row; }
           if (!b.dry) await postWithFallback({status:b.value});
+        } else if (b.op === 'rename'){
+          const nv = String(it.name || '').replace(/\s+/g, ' ').trim();
+          if (!nv) throw new Error('O nome não pode ficar vazio.');
+          if (nv.length > 200) throw new Error('Nome muito comprido (máximo 200 letras).');
+          row.before = o.name; row.after = nv;
+          if (nv === o.name){ row.ok = true; row.skip = true; return row; }
+          /* só campanha tem "objective": renomear anúncio mudaria o criativo a que a venda está ligada */
+          await graph(id, wTok, {q:{fields:'objective'}}).catch(e => { if (e.code === 100) throw new Error('Só o nome da campanha pode ser trocado por aqui.'); });
+          if (!b.dry) await postWithFallback({name:nv});
+          row.name = nv;
         } else {
           const cur = +o.daily_budget || 0, nv = Math.round(+it.cents);
           if (!Number.isFinite(nv)) throw new Error('Valor inválido.');

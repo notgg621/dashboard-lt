@@ -312,7 +312,8 @@ function autoRules(extra){
   /* 0. escolhido no aviso */
   const pgPin = {};
   for (const k in pins){ if (!byId(pins[k])) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
-    if (t === 'px:' && !pix[id]){ pix[id] = pins[k]; why['x|' + id] = 'escolhido por você'; } else if (t === 'pg:') pgPin[id] = pins[k]; }
+    if (t === 'px:' && !pix[id]){ pix[id] = pins[k]; why['x|' + id] = 'escolhido por você'; } else if (t === 'pg:') pgPin[id] = pins[k];
+    else if (t === 'ca:' && !ids[id]) ids[id] = pins[k]; /* campanha renomeada na Dashboard continua na oferta dela */ }
   /* palavras que só uma oferta automática tem — pelo radical (5 letras): "brincando" casa com "brincadeiras" */
   const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name).map(offStem)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
   const dist = ow.map(([o, w]) => [o, [...w].filter(x => cnt[x] === 1)]).filter(([, w]) => w.length);
@@ -700,6 +701,8 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
 /* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
 const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
+/* nome recém-trocado: leitura que já estava a caminho não traz o antigo de volta */
+const REN_AT = {}, renKeep = cid => { const r = REN_AT[cid]; return r && Date.now() - r.at < 120e3 ? r.n : ''; };
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
@@ -718,7 +721,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       const k = ckey(o.name);
       const camp = campMap[o.campaign_id] || {};
       const aset = setMap[o.adset_id] || {};
-      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
+      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:renKeep(o.campaign_id) || camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
         st:o.effective_status, ts:now, miss:false,
         cid:camp.id || o.campaign_id, cst:camp.effective_status || ADS[o.id]?.cst, cb:+camp.daily_budget||0, cbl:+camp.lifetime_budget||0,
         sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:aset.effective_status || ADS[o.id]?.sst, ab:+aset.daily_budget||0, abl:+aset.lifetime_budget||0};
@@ -728,7 +731,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       const A = ADS[id];
       if (!A || A.a !== acc.id || A.miss || A.ts === now) continue;
       A.st = 'DELETED';
-      const cp = campMap[A.cid]; if (cp){ A.cst = cp.effective_status; A.cb = +cp.daily_budget||0; A.cbl = +cp.lifetime_budget||0; }
+      const cp = campMap[A.cid]; if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = cp.effective_status; A.cb = +cp.daily_budget||0; A.cbl = +cp.lifetime_budget||0; }
       else if (!A.cst) A.cst = 'DELETED';
       const as = setMap[A.sid2]; if (as) A.sst = as.effective_status; else if (!A.sst) A.sst = 'DELETED';
       A.ts = now;
@@ -1032,7 +1035,7 @@ function compute(){
     addM((AD[x.ad] ||= {})[x.d] ||= zero(), x, brl);
     if (x.d>=r.start && x.d<=r.end){
       addM(c.t, x, brl); c.accs.add(x.acc);
-      const a = c.ads[x.ad] ||= {ad:x.ad, n:x.n, acc:x.acc, camp:x.camp, cid:x.cid, set:x.set, obj:x.obj, t:zero(), sales:[]};
+      const a = c.ads[x.ad] ||= {ad:x.ad, n:x.n, acc:x.acc, camp:ADS[x.ad]?.c || x.camp, cid:x.cid, set:x.set, obj:x.obj, t:zero(), sales:[]};
       addM(a.t, x, brl);
     }
   }
@@ -1222,7 +1225,7 @@ async function refresh(force){
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
-    rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:x.camp, o:x.obj, miss:false}; });
+    rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:ADS[x.ad]?.c || x.camp /* nome de hoje, não o do dia guardado */, o:x.obj, miss:false}; });
     await Promise.all([salesP, fxP, caktoP]);
     if (Object.keys(ADS).length){
       catP.then(() => { saveAds(); try { render(); window.renderMain?.(); } catch(_){} });
@@ -1946,6 +1949,7 @@ async function wApply(op, items, value){
   wLog(j); const done = j.results.filter(r => r.ok);
   done.forEach(r => { const rid = String(r.id); for (const id in ADS){ const a = ADS[id];
     if (op === 'status'){ if (String(a.cid) === rid) a.cst = r.after; if (String(a.sid2) === rid) a.sst = r.after; if (String(id) === rid) a.st = r.after; }
+    else if (op === 'rename'){ if (String(a.cid) === rid && (!REN_AT[rid] || REN_AT[rid].n === items[0].name)) a.c = r.after; }
     else { if (String(a.cid) === rid) a.cb = r.after; if (String(a.sid2) === rid) a.ab = r.after; } } });
   try { localStorage.setItem(AK, JSON.stringify(ADS)); } catch(_){}
   LVV++; VIEW && render();
@@ -2070,6 +2074,46 @@ document.addEventListener('click', async e => {
   const s = e.target.closest('[data-wst]'); if (s){ e.stopPropagation(); const r = rowByKey(s.dataset.wst); s.classList.toggle('on'); const on = s.classList.contains('on'); s.title = on ? 'Ativo · clique para pausar' : 'Pausado · clique para ativar'; s.setAttribute('aria-label', on ? 'Ativo' : 'Pausado'); s.classList.add('busy'); return Promise.resolve(wStatus([s.dataset.wst], r?.active ? 'PAUSED' : 'ACTIVE')).finally(() => s.classList.remove('busy')); }
   const b = e.target.closest('[data-wbud]'); if (b){ e.stopPropagation(); return wBudgetAsk([b.dataset.wbud]); }
 }, true);
+
+/* ---------- trocar o nome da campanha na própria linha ----------
+   lápis ou dois cliques no nome: Enter ou clicar fora salva, Esc cancela. O nome muda na hora e volta se a Meta recusar. */
+let REN = null;
+const canRen = r => WR.ok && r?.kind === 'camp' && /^\d+$/.test(r.key);
+function renStart(key){
+  const r = rowByKey(key), box = $c('#crTable').querySelector(`[data-ren="${key}"]`)?.closest('.cr-name'), w = box?.querySelector('.nmw');
+  if (REN || !canRen(r) || !w) return;
+  const inp = document.createElement('input'); inp.className = 'ren-in'; inp.value = r.name; inp.maxLength = 200; inp.spellcheck = false; inp.setAttribute('aria-label', 'Nome da campanha');
+  const hint = document.createElement('small'); hint.className = 'ren-h'; hint.textContent = 'Enter salva · Esc cancela';
+  REN = {key, inp}; box.classList.add('ren'); w.replaceWith(inp); inp.after(hint); inp.focus(); inp.select(); inp.scrollLeft = 0;
+  const end = save => {
+    if (REN?.inp !== inp) return;
+    const n = inp.value.replace(/\s+/g, ' ').trim(), go = save && n && n !== r.name, dirty = REN.dirty; REN = null;
+    const t = w.querySelector('.nmt'); if (go){ t.textContent = n; t.title = n; }
+    hint.remove(); inp.replaceWith(w); box.classList.remove('ren');
+    if (go) renSave(key, r.name, n); else if (dirty) setTimeout(() => VIEW && renderTable(), 250);
+  };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter'){ e.preventDefault(); end(true); } else if (e.key === 'Escape'){ e.preventDefault(); end(false); } });
+  inp.addEventListener('blur', () => { if (document.activeElement !== inp) end(true); }); /* trocar de janela para copiar um nome não fecha */
+}
+async function renSave(cid, old, n){
+  const ids = Object.keys(ADS).filter(id => String(ADS[id]?.cid) === cid), offs = () => ids.map(id => adOffer(id)?.id), back = msg => { if (REN_AT[cid] && REN_AT[cid].n !== n) return; /* já trocou de novo: vale o último */ delete REN_AT[cid]; put(old); if (pin){ delete C.pinOffer[pin]; saveC(); } LVV++; VIEW && render(); toast('O nome não mudou: ' + msg); };
+  const put = v => { ids.forEach(id => ADS[id].c = v); LVV++; };
+  let pin = '';
+  if (passCamp(old) && !passCamp(n)) return back('com ele a campanha sumiria da lista, por causa do filtro de nomes em Configurações.');
+  const was = offs(); REN_AT[cid] = {n, at:Date.now()}; put(n);
+  /* a oferta nunca depende do nome: se o novo nome mudasse a oferta, fica presa pelo ID */
+  const i = offs().findIndex((o, j) => o !== was[j]);
+  const to = i < 0 ? '' : [was[i], offs()[i]].find(x => S.offers.some(o => o.id === x)); /* sem oferta antes: vale a do nome novo, para o histórico todo */
+  if (to && !C.pinOffer?.['ca:' + cid]){ pin = 'ca:' + cid; (C.pinOffer ||= {})[pin] = to; saveC(); LVV++; }
+  try {
+    const j = await wApply('rename', [{id:cid, name:n}]), r = j.results[0] || {};
+    if (!r.ok) return back(r.error || 'erro na Meta');
+    if (REN_AT[cid]?.n === n) REN_AT[cid] = {n:r.after, at:Date.now()};
+    window.NT?.push ? NT.push({k:'ok', title:'Nome da campanha alterado', body:esc(r.after), sub:'antes: ' + old}) : toast('Nome da campanha alterado');
+  } catch(e){ back(e.message); }
+}
+document.addEventListener('click', e => { const b = e.target.closest('button[data-ren]'); if (b){ e.stopPropagation(); renStart(b.dataset.ren); } }, true);
+document.addEventListener('dblclick', e => { const k = e.target.closest('.cr-table td.nm .nmt')?.closest('.cr-name').querySelector('[data-ren]')?.dataset.ren; if (k){ e.preventDefault(); renStart(k); } });
 
 /* ---------- seleção múltipla ---------- */
 /* a seleção fica guardada por aba: campanhas marcadas filtram Conjuntos e Anúncios (como no Gerenciador) */
@@ -2448,6 +2492,7 @@ function fitTable(){
 addEventListener('resize', () => { clearTimeout(fitTable._t); fitTable._t = setTimeout(fitTable, 150); });
 new MutationObserver(() => requestAnimationFrame(fitTable)).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
 function renderTable(){
+  if (REN){ if (REN.inp.isConnected){ REN.dirty = true; return; } REN = null; } /* digitando o nome: atualização espera, para não apagar o que ele escreveu */
   if (!['camp','set','ad'].includes(C.level)){ C.level = 'camp'; saveC(); }
   const lv = C.level || 'camp', cols = visCols();
   SEL = PICK[lv];
@@ -2488,7 +2533,7 @@ function renderTable(){
     const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${stCls}" data-wst="${esc(r.key)}" title="${r.active===null?'Status desconhecido — atualize':stLabel+' · clique para '+(r.active?'pausar':'ativar')}" aria-label="${stLabel}"><i></i></button>` : `<span class="pill ${r.active===true?'on':r.active===null?'unk':'off'}">${stLabel}</span>`;
     let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
-      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}</span>${r.kind !== 'cre' ? `<span class="nm-pre">${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nm-act"><button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
+      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}</span>${r.kind !== 'cre' ? `<span class="nm-pre">${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nm-act">${canRen(r) ? `<button class="nm-b" data-ren="${esc(r.key)}" title="Trocar o nome" aria-label="Trocar o nome da campanha"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/></svg></button>` : ''}<button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
     if (ex) h += subRows(r.c, cols);
     return h;
   }).join('');
@@ -2999,7 +3044,7 @@ function openCfg(keep){
         <li>Na Vercel (<code>dashboard-lt</code> → Settings → Environment Variables), crie <b>META_WRITE_TOKEN</b>, <b>META_ACCOUNTS</b> (IDs separados por vírgula) e <b>PAINEL_KEY</b>. Depois faça <b>Redeploy</b>.</li>
       </ol></details>
       <div class="cfg-card w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
-        return L.length ? '<div class="cfg-ch">Histórico de alterações</div>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<div class="cfg-hint" style="margin:0">Nenhuma alteração feita pelo painel ainda.</div>'; })()}</div>
+        return L.length ? '<div class="cfg-ch">Histórico de alterações</div>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : x.op === 'rename' ? 'Nome trocado · antes: ' + esc(x.b) : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<div class="cfg-hint" style="margin:0">Nenhuma alteração feita pelo painel ainda.</div>'; })()}</div>
 
       <h4>Avançado</h4>
       <div class="note">Versão da Graph API, Meta CAPI (Pixel/Dataset), backup de tokens e limpeza de vínculos manuais.</div>

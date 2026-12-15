@@ -1744,3 +1744,14 @@ html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px
 #ntStack .nt-bar,#ntPanel .nt-bar{display:block;margin:7px 0 2px}
 /* não lido: bolinha no canto do ícone, sem roubar espaço do texto */
 #ntPanel#ntPanel .ntp-l .nt.un::after{top:13px!important;right:auto!important;left:39px!important;margin:0!important;width:8px!important;height:8px!important;box-shadow:0 0 0 2px #1a1a1d}.ntp-l .nt.un .nt-r1{padding-right:0!important}
+
+/* ---------- trocar o nome da campanha na linha (15/12) ---------- */
+.cr-name.ren{overflow:visible}.cr-name.ren .nm-pre,.cr-name.ren .nm-act{display:none!important}
+html body .cr-name .ren-in{flex:1 1 auto;min-width:0;height:26px!important;margin:0 0 0 -8px;padding:0 8px!important;border:0!important;outline:0!important;border-radius:7px!important;background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)!important;color:#fff!important;font:inherit!important;letter-spacing:inherit}
+.ren-h{flex:none;font-size:10.5px;color:rgba(255,255,255,.42)}
+.cr-table td.nm .nmt{cursor:text}
+/* Total: a célula do nome também fica presa embaixo (antes a última campanha passava por cima) */
+html body .cr-table tfoot td.nm{position:sticky!important;bottom:-1px!important;left:auto!important}
+html body .cr-table tfoot td.ck,html body .cr-table tfoot td.stc,html body .cr-table tfoot td.nm{background:#131317!important;z-index:4!important}
+/* celular: não existe passar o mouse, então o lápis fica visível; 16px evita o zoom do iPhone ao tocar no campo */
+@media (hover:none){.cr-table .nm-act{opacity:.7}.ren-h{display:none}html body .cr-name .ren-in{font-size:16px!important;height:32px!important}}

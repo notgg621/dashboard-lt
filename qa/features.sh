@@ -106,5 +106,7 @@ const RC14K|criativos.js|Fadiga com janela fixa de 14 dias, igual em qualquer pe
 Notificações do mesmo tamanho|mtm.css|Todas as notificações com a mesma altura
 const openTx|notif.js|Clicar no aviso comprido mostra o texto inteiro
 class="nt t-${n.k}|notif.js|Avisos amarelos visíveis na tela e no sino
+function renStart|criativos.js|Trocar o nome da campanha na linha
+b.op === 'rename'|api/meta.js|API troca só o nome de campanha
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
