@@ -99,7 +99,7 @@ function reconcile(){
   }
   if (done.length){
     try { jset(MCK, [...done, ...(jget(MCK) || [])].slice(0, 100)); } catch(_){}
-    setTimeout(() => done.forEach(c => (window.NT?.info ? NT.info(`Venda manual de ${M(c.v)} conciliada com a venda real${c.an ? ' de ' + c.an.split(' ')[0] : ''}`, 'ok') : toast('Venda manual conciliada'))), 0);
+    setTimeout(() => done.forEach(c => (window.NT?.seen?.(c.api), window.NT?.info ? NT.info(`Venda manual de ${M(c.v)} conciliada com a venda real${c.an ? ' de ' + c.an.split(' ')[0] : ''}`, 'ok') : toast('Venda manual conciliada'))), 0);
   }
   return done.length;
 }
@@ -402,6 +402,10 @@ function saleOffer(s){
 /* oferta explícita (off) + contas dela (accs): linha de gasto / venda / anúncio pertencem? */
 const rowMine = (x, off, accs) => { const r = rowOffer(x); return r ? r.id === off.id : accs.has(x.acc); };
 const saleMine = (s, off, accs, isPanel) => { const r = saleOffer(s); if (r) return r.id === off.id; const at = attrib(s), acc = at && at.acc; return acc ? accs.has(acc) : isPanel; };
+/* a oferta de uma venda (mesma regra das contas do painel) e a etiqueta dela nos avisos */
+const offerForSale = s => saleOffer(s) || S.offers.find(o => saleMine(s, o, accSetOf(o), sameOffer(o.name, C.offer.panelName))) || null;
+const offTag = o => o ? {name:o.name, color:o.color || '#a1a1aa'} : null;
+const creOffer = c => { for (const id in c?.ads || {}){ const o = adOffer(id); if (o) return offTag(o); } return offTag(activeOffer()); };
 /* contas a ler para uma oferta: as dela + as compartilhadas */
 const accsForOffer = off => C.accounts.filter(a => sameOffer(accOffer(a), off.name) || accOffer(a) === SHARED);
 const accSetOf = off => new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
@@ -1098,8 +1102,8 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } else if (loadOn){
     loadOn = false; loadProg = null;
     const hard = errs.length > 0 && !DATA?.rows?.length && !Object.keys(SALES).length;
-    const sub = errs.length ? errs.map(([s]) => s).join(', ') + ' com aviso' : 'Meta e Leona em dia';
-    window.NT.status('sync', hard ? 'Falha ao atualizar' : 'Dados atualizados', sub, {err:hard, progress:1});
+    const sub = errs.length ? 'Não veio: ' + [...new Set(errs.map(([s]) => s))].join(', ') : 'Meta e Leona em dia';
+    window.NT.status('sync', hard ? 'Falha ao atualizar' : errs.length ? 'Atualizado em parte' : 'Dados atualizados', sub, {err:hard, progress:1, ...(errs.length && !hard ? {kind:'warn', hold:8000} : {})});
     if (manualRef && !hard) try { window.NT.ding?.(); } catch(_) {}
   } }
 function note(t){ warns.push(t); renderAlert(); }
@@ -1162,7 +1166,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1172,6 +1176,7 @@ const OSNAP_K = 'painel-offer-snap-v1';
 let OFFER_SNAP = (() => { try { return JSON.parse(localStorage.getItem(OSNAP_K) || 'null'); } catch(_){ return null; } })();
 function notifyOfferDeltas(force){
   if (!DATA?.rows || typeof S === 'undefined' || !Array.isArray(S.offers)) return;
+  try { OFFER_SNAP = JSON.parse(localStorage.getItem(OSNAP_K) || 'null') || OFFER_SNAP; } catch(_){} /* outra aba pode ter avisado primeiro */
   const t = tToday(), iof = iofF();
   const cur = {};
   for (const off of S.offers){
@@ -1199,7 +1204,7 @@ function notifyOfferDeltas(force){
       const p = (same && OFFER_SNAP.byOffer?.[off.id]) || {sp:0, cl:0, cv:0, ic:0, sn:0}, c = cur[off.id]; /* dia novo ou oferta nova: conta desde zero */
       const offer = { name: off.name, color: off.color || '#a1a1aa' };
       const push = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer }, { quiet: true });
-      const dSn = Math.round(c.sn - p.sn); if (dSn >= 1) push('ok', `Vendas +${dSn}`);
+      /* venda não entra aqui: cada uma já tem o próprio aviso "Venda aprovada!", com valor e cliente */
       const dCv = Math.round(c.cv - p.cv); if (dCv >= 1) push('lead', `Leads +${dCv}`);
       const dIc = Math.round(c.ic - p.ic); if (dIc >= 1) push('ic', `Checkouts +${dIc}`);
       const dCl = Math.round(c.cl - p.cl); if (dCl >= 1) push('click', `Cliques +${dCl}`);
@@ -1381,10 +1386,10 @@ async function autoUn(){
   if (changed){ saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} }
   jset(UNK, seen);
   if (!window.NT?.push) return;
-  auto.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
-  hour.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pelo horário`, body:`Contato chegou sem anúncio na Leona. Único anúncio com clique/conversa na hora em que ela chamou: <b>${esc(l)}</b>`, plain:`Vinculada pelo horário a ${l}`, sub:s.nm || ''}, {silent:true}));
-  meta.forEach(([s, l]) => NT.push({k:'ok', title:`Venda de ${M(s.v)} vinculada pela Meta`, body:`Venda sem anúncio; a Meta deu a compra desse dia a um único criativo da oferta: <b>${esc(l)}</b>`, plain:`Vinculada pela Meta a ${l}`, sub:s.nm || ''}, {silent:true}));
-  warn.forEach(([s, cs]) => NT.push({k:'warn', title:`Venda de ${M(s.v)} sem anúncio`, body:`${esc(s.nm || 'Cliente')} · origem <code>${esc(s.sid || 'vazia')}</code>.${cs.length ? ` Prováveis pelo horário: <b>${cs.map(esc).join(', ')}</b>.` : ''} Abra Campanhas → Sem atribuição para vincular.`, plain:'Venda sem anúncio identificado — vincular manualmente'}));
+  auto.forEach(([s, l]) => NT.push({k:'ok', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
+  hour.forEach(([s, l]) => NT.push({k:'ok', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} vinculada pelo horário`, body:`Contato chegou sem anúncio na Leona. Único anúncio com clique/conversa na hora em que ela chamou: <b>${esc(l)}</b>`, plain:`Vinculada pelo horário a ${l}`, sub:s.nm || ''}, {silent:true}));
+  meta.forEach(([s, l]) => NT.push({k:'ok', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} vinculada pela Meta`, body:`Venda sem anúncio; a Meta deu a compra desse dia a um único criativo da oferta: <b>${esc(l)}</b>`, plain:`Vinculada pela Meta a ${l}`, sub:s.nm || ''}, {silent:true}));
+  warn.forEach(([s, cs], i) => NT.push({k:'warn', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} sem criativo`, body:`${esc(s.nm || 'Cliente')} · o anúncio pode chegar atrasado na Leona; procuro de novo a cada atualização.${cs.length ? ` Prováveis pelo horário: <b>${cs.map(esc).join(', ')}</b>.` : ''} Para escolher você: Campanhas → Sem atribuição.`, plain:'Venda ainda sem criativo identificado'}, {quiet:i > 0}));
 }
 
 function openUntrackedModal(){
@@ -3363,7 +3368,8 @@ function quickSale(){
     const typed = $q('#qsN').value.trim(), nm = matched?.name && !/[a-z]/i.test(typed) ? matched.name : typed, meta = matched, sendCapi = !!($q('#qsCapi')?.checked && C.pixelId);
     const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, nm, cre, meta);
     if (!s) return toast('Data inválida.');
-    (window.NT?.info ? NT.info(`Venda de ${M(v)} registrada${cre ? ` em ${cre.l}` : ' no faturamento'}`, 'ok') : toast(`Venda de ${M(v)} registrada`));
+    if (window.NT?.push){ NT.seen?.(s.id); NT.push({k:'sale', title:'Venda registrada', body:`Valor: <b>${M(v)}</b>`, plain:`Valor: ${M(v)}`, sub:[nm, cre?.l].filter(Boolean).join(' · '), offer:offTag(offerForSale(s))}, {quiet:true}); }
+    else toast(`Venda de ${M(v)} registrada`);
     if (sendCapi){
       metaW('POST', {op:'capi', pixelId:C.pixelId, value:v, currency:'BRL', eventId:s.id, phone:meta?.phone || '', name:nm, adId:meta?.sid || ''})
         .then(() => window.NT?.info ? NT.info(`Purchase de ${M(v)} enviado à Meta (CAPI)`, 'ok') : toast('Purchase enviado à Meta (CAPI)'))
@@ -3488,11 +3494,11 @@ window.CR = {
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
-      .map(c => ({key:c.key, label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
+      .map(c => ({key:c.key, offer:creOffer(c), label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
-    return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;
@@ -3568,7 +3574,20 @@ window.CR = {
       Tb:{sp, im, cl, cv, cpm:im ? sp / im * 1000 : null, ctr:im ? cl / im : null, cpc:cv ? sp / cv : null}
     };
   },
-  salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''})); },
+  salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || '', at:x.at, man:x.o === 'manual', offer:offTag(offerForSale(x))})); },
+  /* hoje de cada oferta, para os avisos: gasto, faturamento e vendas sempre da mesma oferta */
+  dayByOffer(){
+    if (busy || !DATA?.rows || errs.some(([s]) => s === 'Leona' || s === 'Cakto')) return []; /* faltando fonte, não afirma nada */
+    const t = tToday(), po = panelOffer(), sn = {};
+    for (const s of Object.values(SALES)) if (s.d === t && !C.excludedProducts.includes(s.pr)){ const o = offerForSale(s); if (o) sn[o.id] = (sn[o.id] || 0) + 1; }
+    return S.offers.map(o => {
+      const lv = liveDay(o.id, t), e = S.entries.find(x => x.offerId === o.id && x.date === t);
+      const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0);
+      return {id:o.id, offer:offTag(o), inv, fat, lu:fat - inv, vendas:sn[o.id] || 0, meta:po?.id === o.id ? metaDia().v : 0,
+        cpa(){ const a = addDays(t, -7); let n = 0; for (const s of Object.values(SALES)) if (s.d >= a && s.d < t && !C.excludedProducts.includes(s.pr) && offerForSale(s)?.id === o.id) n++;
+          return n ? S.entries.reduce((x, y) => y.offerId === o.id && y.date >= a && y.date < t ? x + (+y.inv || 0) : x, 0) / n : 0; }};
+    });
+  },
   salesList(a, b, offerId){
     const isAll = !offerId || offerId === 'all';
     const off = isAll ? null : S.offers.find(o => o.id === offerId);

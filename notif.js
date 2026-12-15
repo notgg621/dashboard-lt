@@ -1,5 +1,5 @@
 /* Notificações estilo macOS (canto superior direito) + central permanente com sino.
-   Vendas novas (checagem leve só na Leona a cada 60s, sem mexer nos números da dash) e avisos importantes.
+   Vendas novas, o que mudou em cada oferta e avisos importantes, sempre ao clicar em Atualizar (nada roda sozinho).
    Guarda os últimos 30 avisos neste navegador (painel-notif-v1). */
 (() => {
   const KEY = 'painel-notif-v1', MAX = 30; /* o sino guarda só os 30 últimos (pedido de 15/12); na tela aparecem todos */
@@ -15,6 +15,15 @@
   /* muitos avisos de uma vez: grava e redesenha a central uma vez só */
   let saveT = 0, panRaf = 0;
   const saveSoon = () => { saveT ||= setTimeout(() => { saveT = 0; save(); }, 60); };
+  /* Dashboard aberta em duas abas: o sino e o que já foi avisado valem para as duas */
+  addEventListener('storage', e => {
+    if (e.key !== KEY || !e.newValue) return;
+    try {
+      const o = JSON.parse(e.newValue), has = new Set((o.list || []).map(n => n.id)), mine = saveT ? st.list.filter(n => !has.has(n.id) && Date.now() - n.at < 2000) : [];
+      st = {...st, ...o, list:[...mine, ...(o.list || [])].slice(0, MAX), seen:{...st.seen, ...o.seen}};
+      syncBell(); if (panel.classList.contains('on')) renderPanel();
+    } catch(_){}
+  });
   addEventListener('pagehide', () => { if (saveT){ clearTimeout(saveT); saveT = 0; save(); } });
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -104,7 +113,7 @@
       ov.addEventListener('click', e => {
         const b = e.target.closest('[data-ntc]'); if (!b) return;
         ov.classList.remove('on');
-        if (b.dataset.ntc === 'yes'){ st.list = []; st.seen = {}; save(); syncBell(); renderPanel(); }
+        if (b.dataset.ntc === 'yes'){ st.list = []; save(); /* limpa só o histórico: o que já foi avisado não volta como novo */ syncBell(); renderPanel(); }
       });
     }
     ov.querySelector('#ntCfTxt').textContent = `Remover ${st.list.length} registro${st.list.length > 1 ? 's' : ''} do histórico.`;
@@ -263,7 +272,6 @@
         return saleBufs[url];
       } catch(_){ return null; }
       finally { delete saleLoading[url]; }
-      window.NT = { ...window.NT, ding };
 })();
     return saleLoading[url];
   }
@@ -338,13 +346,14 @@
     } catch(_){}
   };
   const chaChing = () => { if (st.sound) playSale(st.sSale); };
-  const ding = () => { if (st.sound) play('other', st.sOther); };
+  let dingAt = 0; /* vários avisos juntos: um som só */
+  const ding = () => { if (st.sound && Date.now() - dingAt > 900){ dingAt = Date.now(); play('other', st.sOther); } };
   const many = () => stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
   function hide(el){ el.classList.add('out'); setTimeout(() => { el.remove(); many(); }, 420); }
   function banner(n){
-    const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');
+    const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in'); el.dataset.ts = n.ts;
     stack.prepend(el); many(); /* sem limite na tela: passou da altura, a pilha rola */
-    const arm = ms => setTimeout(() => stack.matches(':hover') ? arm(4000) : hide(el), ms); /* mouse em cima da pilha segura todos */
+    const arm = ms => setTimeout(() => stack.matches(':hover') || document.hidden ? arm(4000) : hide(el), ms); /* mouse em cima da pilha, ou outra aba na frente, segura todos */
     arm(n.k === 'sale' ? 14000 : 18000);
   }
   let lastPushKey = '', lastPushAt = 0;
@@ -352,7 +361,7 @@
     const pk = `${n.k}|${n.title}|${n.body}|${n.sub || ''}|${n.offer?.name || ''}`; /* com a oferta: "Cliques +1" de duas ofertas são dois avisos */
     if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
     lastPushKey = pk; lastPushAt = Date.now();
-    n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.ts = n.ts || Date.now(); n.read = false;
+    n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.at = Date.now(); n.ts = n.ts || n.at; n.read = false;
     if (!test){ st.list.unshift(n); if (st.list.length > MAX) st.list.length = MAX; saveSoon(); syncBell(); }
     if (panel.classList.contains('on')) panRaf ||= requestAnimationFrame(() => { panRaf = 0; renderPanel(); });
     if (silent) return;
@@ -361,7 +370,7 @@
       try { new Notification(n.title, {body:n.plain || n.body.replace(/<[^>]+>/g, ''), tag:n.id, silent:!st.sound}); } catch(_){}
     }
   }
-  setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { const n = st.list.find(q => q.id === el.dataset.nid); if (n) el.querySelector('.nt-r1 > span').textContent = ago(n.ts); }); }, 30e3);
+  setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { if (el.dataset.ts) el.querySelector('.nt-r1 > span').textContent = ago(+el.dataset.ts); }); }, 30e3);
 
   /* ---------- vendas ---------- */
   function sales(list){
@@ -370,13 +379,13 @@
     fresh.forEach(s => st.seen['s:' + s.id] = 1);
     if (!st.boot){ st.boot = true; save(); return; } /* primeira vez: só marca o que já existia */
     if (!fresh.length){ save(); return; }
-    fresh.sort((a, b) => (a.d + String(a.h).padStart(2, '0')).localeCompare(b.d + String(b.h).padStart(2, '0')));
-    const today = new Date().toISOString().slice(0, 10);
-    fresh.forEach((s, i) => {
-      const ts = (() => { const d = new Date(s.d + 'T' + String(s.h).padStart(2, '0') + ':30:00-03:00'); return Math.min(Date.now(), +d || Date.now());   window.NT = { ...window.NT, ding };
-})();
+    const news = fresh.filter(s => !s.man); /* venda que ele registrou à mão já foi avisada na hora */
+    if (!news.length){ save(); return; }
+    news.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    news.forEach((s, i) => {
+      const ts = Math.min(Date.now(), Date.parse(s.at) || Date.now()); /* hora certa da venda, com minutos */
       /* todas aparecem; o som toca uma vez só, na última */
-      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), ts}, {quiet:i < fresh.length - 1});
+      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), offer:s.offer, ts}, {quiet:i < news.length - 1});
     });
   }
 
@@ -385,17 +394,25 @@
   const spHour = () => +(new Intl.DateTimeFormat('en-US', {timeZone:'America/Sao_Paulo', hour:'2-digit', hourCycle:'h23'}).format(new Date())) % 24;
   const once = (key, n) => { const k = spDate() + ':' + key; if (st.seen[k]) return; st.seen[k] = 1; push(n); };
   function check(D){
-    const h = D?.ck?.hoje; if (!h) return;
-    const mv = h.meta?.v || 0, H = spHour();
-    if (mv > 0 && h.lu >= mv) once('meta', {k:'goal', title:'Meta do dia batida!', body:`Lucro de hoje: <b>${brl(h.lu)}</b>`, sub:`Meta ${brl(mv)}`});
-    if (h.inv > 0 && h.fat > h.inv) once('roi1', {k:'up', title:'Hoje virou lucro', body:`Faturamento <b>${brl(h.fat)}</b> passou o gasto de ${brl(h.inv)}`, plain:`Faturamento ${brl(h.fat)} passou o gasto de ${brl(h.inv)}`});
-    const cpa = D.A?.cac || 0;
-    if (H >= 10 && h.vendas === 0 && cpa && h.inv > 2 * cpa) once('semvenda', {k:'warn', title:'Gasto sem venda hoje', body:`<b>${brl(h.inv)}</b> investidos e nenhuma venda até agora`, plain:`${brl(h.inv)} investidos e nenhuma venda`, sub:`CPA médio do período ${brl(cpa)}`});
-    (D.ck.att || []).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
-    if (D.ck.esc3 && D.ck.esc3.sn > 0 && D.ck.esc3.roi >= 1) once('esc:' + D.ck.esc3.key + ':v2', {k:'up', title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3d <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> · ${D.ck.esc3.sn} venda${D.ck.esc3.sn > 1 ? 's' : ''}`, plain:`ROI 3d ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x · ${D.ck.esc3.sn} vendas`, sub:D.ck.esc3.camps > 1 ? `em ${D.ck.esc3.camps} campanhas` : ''});
+    if (!D?.ck) return;
+    const H = spHour();
+    /* cada oferta com a conta dela: gasto, venda e custo por venda nunca se misturam */
+    (window.CR?.dayByOffer?.() || []).forEach(h => {
+    const offer = h.offer, mv = h.meta || 0, id = ':' + h.id;
+    if (mv > 0 && h.lu >= mv) once('meta' + id, {k:'goal', offer, title:'Meta do dia batida!', body:`Lucro de hoje: <b>${brl(h.lu)}</b>`, sub:`Meta ${brl(mv)}`});
+    if (h.inv > 0 && h.fat > h.inv) once('roi1' + id, {k:'up', offer, title:'Hoje virou lucro', body:`Faturamento <b>${brl(h.fat)}</b> passou o gasto de ${brl(h.inv)}`, plain:`Faturamento ${brl(h.fat)} passou o gasto de ${brl(h.inv)}`});
+    const cpa = H >= 10 && h.vendas === 0 && h.inv > 0 ? h.cpa() : 0;
+    if (cpa && h.inv > 2 * cpa) once('semvenda' + id, {k:'warn', offer, title:'Gasto sem venda hoje', body:`<b>${brl(h.inv)}</b> investidos e nenhuma venda até agora`, plain:`${brl(h.inv)} investidos e nenhuma venda`, sub:`Custo médio por venda em 7 dias ${brl(cpa)}`});
+    });
+    (D.ck.att || []).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
+    if (D.ck.esc3 && D.ck.esc3.sn > 0 && D.ck.esc3.roi >= 1) once('esc:' + D.ck.esc3.key + ':v2', {k:'up', offer:D.ck.esc3.offer, title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3d <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> · ${D.ck.esc3.sn} venda${D.ck.esc3.sn > 1 ? 's' : ''}`, plain:`ROI 3d ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x · ${D.ck.esc3.sn} vendas`, sub:D.ck.esc3.camps > 1 ? `em ${D.ck.esc3.camps} campanhas` : ''});
   }
-  function errors(errs){
-    (errs || []).forEach(([src, msg]) => { if (/token|expir|OAuth|permiss/i.test(msg)) once('err:' + src, {k:'err', title:`${src}: precisa de atenção`, body:esc(msg).slice(0, 140)}); });
+  /* clicou em Atualizar e uma fonte falhou: avisa sempre. Sem clique: uma vez por dia por fonte */
+  function errors(errs, manual){
+    (errs || []).forEach(([src, m]) => {
+      const msg = String(m || ''), n = {k:'err', title:/token|expir|OAuth|permiss/i.test(msg) ? `${src}: precisa de atenção` : `${src} não atualizou`, body:esc(msg.slice(0, 140))};
+      if (manual) push(n, {quiet:true}); else once('err:' + src, n);
+    });
   }
 
   /* atualização somente manual pelo botão Atualizar da navbar (sem polling automático em segundo plano) */
@@ -429,9 +446,9 @@
   addEventListener('pointerdown', firstTouch, true); addEventListener('keydown', firstTouch, true);
   /* status do sistema (carregando / pronto) e avisos rápidos: banner único com barra de progresso real */
   const live = {};
-  function status(id, title, body, {loading = false, err = false, hold, progress = null} = {}){
+  function status(id, title, body, {loading = false, err = false, hold, progress = null, kind} = {}){
     let el = live[id] && document.body.contains(live[id].el) ? live[id].el : null;
-    const k = err ? 'err' : loading ? 'load' : 'ok';
+    const k = kind || (err ? 'err' : loading ? 'load' : 'ok');
     const pct = progress != null ? Math.max(4, Math.min(100, Math.round(progress * 100))) : null;
     const isBar = loading && pct != null;
     const htmlBody = isBar ? `<span class="nt-bar"><i style="width:${pct}%"></i></span>` : esc(body || '');
@@ -461,7 +478,7 @@
         const bar = el.querySelector('.nt-bar > i');
         if (bar) bar.style.width = pct + '%';
       } else if (prev.body !== htmlBody || prev.isBar !== isBar){
-        el.querySelector('.nt-tx p').innerHTML = htmlBody;
+        const p = el.querySelector('.nt-tx p') || el.querySelector('.nt-tx').appendChild(document.createElement('p')); p.innerHTML = htmlBody; el.classList.remove('nt-min');
         prev.body = htmlBody;
         prev.isBar = isBar;
       }
@@ -470,10 +487,11 @@
     clearTimeout(live[id].tm);
     if (!loading) live[id].tm = setTimeout(() => { hide(el); delete live[id]; }, hold || (err ? 9000 : 3200));
   }
-  const info = (msg, k = 'info') => status('i' + Date.now(), k === 'ok' ? 'Feito' : 'Aviso', msg, {hold:4000});
+  let infoN = 0; /* número próprio: dois avisos juntos não se apagam */
+  const info = (msg, k = 'info') => status('i' + (++infoN), k === 'ok' ? 'Feito' : 'Aviso', msg, {hold:k === 'ok' ? 4000 : 6000, kind:k});
+  const seen = id => { st.seen['s:' + id] = 1; saveSoon(); };
   window.toast = m => info(m);
-  window.NT = {sales, check, errors, push, demo, status, info};
+  window.NT = {sales, check, errors, push, demo, status, info, seen, ding};
   syncBell();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
-  window.NT = { ...window.NT, ding };
 })();

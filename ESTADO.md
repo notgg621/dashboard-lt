@@ -1,4 +1,11 @@
 
+## 2026-12-15 — Revisão completa dos avisos
+- Avisos do dia (lucro, meta, gasto sem venda) usam `CR.dayByOffer()`: gasto e venda da MESMA oferta, para todas. Antes misturava o gasto da oferta principal com as vendas da oferta aberta e só avisava uma vez por dia no total.
+- Venda: 1 aviso só ("Venda aprovada!", com oferta, criativo e hora com minutos); saiu o "Vendas +N" repetido. Venda registrada à mão não volta como nova.
+- Limpar o histórico não traz vendas antigas de volta (st.seen fica). Duas abas abertas dividem o sino e a base dos números.
+- Fonte que falha: "Atualizado em parte" + aviso próprio a cada clique em Atualizar. Se Leona ou Cakto falhou, não afirma "sem venda".
+- NT.info: ícone certo para aviso/erro, e dois juntos não se apagam. Avisos esperam ele voltar para a aba.
+
 ## 2026-12-15 — Avisos sem limite na tela, cores e ordem das ofertas
 - Avisos: saiu o limite de 4 na tela; a pilha vai até o dock e rola por dentro (mais de 6 = sem desfoque, para não pesar). Mouse em cima segura todos.
 - Avisos que sumiam: mesmo texto em duas ofertas seguidas era tratado como repetido; abrir a página engolia a diferença (notifyOfferDeltas agora só troca a base quando avisa); 1ª atualização do dia e oferta nova contam desde zero.

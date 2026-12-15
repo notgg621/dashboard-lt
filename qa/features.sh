@@ -77,8 +77,11 @@ data-qsp|criativos.js|Registrar Venda: lista para escolher quando o nome se repe
 'findChats'|api/_leona-core.js|Busca de conversas por nome (sem o texto da conversa)
 async function hourAds|criativos.js|Venda sem anúncio: horário por anúncio (nome próprio, não colide com hourRows)
 const leadAds|criativos.js|Anúncio do contato: ignora o texto {source_id} que a Leona grava quando não há anúncio
-matches(':hover') ? arm|notif.js|Notificações sem limite na tela (a pilha rola)
+matches(':hover')|notif.js|Notificações sem limite na tela (a pilha rola)
 MAX = 30;|notif.js|Sino guarda os últimos 30 avisos
+dayByOffer(){|criativos.js|Avisos do dia com a conta de cada oferta (gasto e venda da mesma oferta)
+offer:s.offer|notif.js|Venda aprovada mostra a oferta
+key !== KEY|notif.js|Sino igual em duas abas abertas
 OFFER_SNAP && !tell|criativos.js|Avisos de gasto e cliques não perdem diferença
 function moveOffer|index.html|Arrastar oferta na barra muda a ordem
 mo-own|index.html|Cor da oferta à escolha (seletor livre)
