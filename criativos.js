@@ -443,14 +443,14 @@ function crRange(){
 /* busca ao menos 6 dias para a regra de fadiga (3d × 3d anteriores) */
 /* intervalo buscado na Meta: sempre vai até HOJE (o Resumo e o Lucro por Dia dependem disso, mesmo com a aba Campanhas em "Ontem")
    e cobre o período do Resumo; o filtro da tabela continua sendo r */
-const CUT_DIAS = 14; /* janela do "Cortar": igual em qualquer período da tela */
+const CUT_DIAS = 14; /* janela das etiquetas (Cortar, Fadiga...): igual em qualquer período da tela */
 const fetchRange = r => {
   const hoje = tToday(), end = r.end > hoje ? r.end : hoje;
   const per = String((typeof S !== 'undefined' && S.ui && S.ui.period) || ''), n = /^\d+$/.test(per) ? +per : per === 'yesterday' ? 2 : 1;
-  let bf = addDays(end, -Math.max(5, Math.min(n, 120) - 1));
-  if (r.start < bf) bf = r.start;
-  const min = addDays(end, 1 - CUT_DIAS); /* sempre lê os dias que o "Cortar" precisa; bf = início da base da Fadiga */
-  return {start:bf < min ? bf : min, end, bf};
+  let start = addDays(end, -Math.max(5, Math.min(n, 120) - 1));
+  if (r.start < start) start = r.start;
+  const min = addDays(end, 1 - CUT_DIAS); /* sempre lê os dias que as etiquetas precisam */
+  return {start:start < min ? start : min, end};
 };
 const panelOffer = () => (C.offer.panelId && S.offers.find(o=>o.id===C.offer.panelId)) || S.offers.find(o=>normOf(o.name)===normOf(C.offer.panelName)) || findOfferByName(C.offer.panelName);
 
@@ -633,6 +633,18 @@ function chunks(days){
   return out;
 }
 let histNoVideo = false;
+/* alcance dos últimos 14 dias por anúncio (a frequência da Fadiga não pode depender do período da tela); fica guardado no navegador */
+const RC14K = 'painel-alcance-14', RC14 = {};
+let RC14S = jget(RC14K) || {};
+const rc14Load = () => { for (const k in RC14) delete RC14[k]; for (const a in RC14S) Object.assign(RC14, RC14S[a].reach); };
+rc14Load();
+async function loadReach14(acc){
+  const act = actId(acc), t = tToday(), h = RC14S[act];
+  if (h && h.d === t && Date.now() - h.at < 30 * 60e3) return;
+  const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:addDays(t, 1 - CUT_DIAS), until:t}), limit:200, fields:'ad_id,reach'}, SEC.tokens[acc.id]), acc.label);
+  RC14S[act] = {d:t, at:Date.now(), reach:Object.fromEntries(tot.map(x => [x.ad_id, +x.reach || 0]))};
+  jset(RC14K, RC14S); rc14Load();
+}
 async function loadAccount(acc, fr, r, force, offline, progCb){
   const token = SEC.tokens[acc.id], act = actId(acc);
   const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
@@ -977,11 +989,10 @@ function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a &&
 
 /* métricas, recomendação e miniatura do criativo */
 function finishC(c, fs, fv){
-  const {r, fr} = DATA;
+  const {r} = DATA;
   c.m = met(c.t, fs, fv);
   c.l3 = met(sumDays(c, addDays(r.end,-2), r.end), fs, fv);
   c.p3 = met(sumDays(c, addDays(r.end,-5), addDays(r.end,-3)), fs, fv);
-  c.bf = met(sumDays(c, fr.bf || fr.start, addDays(r.end,-3)), fs, fv);
   c.cls = classify(c);
   c.thumb = Object.keys(c.ads).map(id=>ADS[id]?.th).find(Boolean) || '';
 }
@@ -1067,12 +1078,12 @@ function compute(){
 /* ---------- classificação ---------- */
 const CLS = {cortar:['🔴','Cortar',0], fadiga:['🟠','Fadiga',1], escalar:['🟢','Escalar',2], observar:['🟡','Observar',3], aquecendo:['🔵','Aquecendo',4]};
 function fatigueInfo(c){
-  const a = c.l3, b = c.p3, m = c.m;
+  const {a, b, freq} = c.fix || {};
   if (!a || !b) return null;
   const hookDrop = b.hook && ok(a.hook) ? (b.hook - a.hook) / b.hook : 0;
   const ctrDrop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr) / b.ctr : 0;
   const c2sDrop = b.c2s && ok(a.c2s) ? (b.c2s - a.c2s) / b.c2s : 0;
-  if (hookDrop >= .20 || (ctrDrop >= .22 && ok(m.freq) && m.freq >= 1.8)){
+  if (hookDrop >= .20 || (ctrDrop >= .22 && ok(freq) && freq >= 1.8)){
     return { type:'Fadiga de Hook', action:'Trocar os 3s iniciais (hook)', sar:c.w3?.sp || 0 };
   }
   if (c2sDrop >= .25 || (a.sp > 0 && (a.roi || 0) < 1)){
@@ -1094,15 +1105,18 @@ function classify(c){
   /* decisão SEMPRE pela janela dos últimos 3 dias (independe do filtro de período):
      evita "cortar" um criativo só porque o dia acabou de começar */
   const R = C.rules, t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
-  const w = met(sumDays(c, addDays(end, -2), end)), m = c.m;
+  const w = met(sumDays(c, addDays(end, -2), end)), ini = addDays(end, 1 - CUT_DIAS), wb = met(sumDays(c, ini, end));
   c.w3 = w;
+  /* Fadiga com janela fixa: 3 dias x 3 anteriores x os 11 antes dos últimos 3; frequência de 14 dias. Antes mudava com o período da tela (ctv 41, 15/12) */
+  const ant = met(sumDays(c, ini, addDays(end, -3))), rc = (c.ids ? [...new Set(c.ids)] : Object.keys(c.ads || {})).reduce((x, id) => x + (RC14[id] || 0), 0);
+  c.fix = {a:w, b:met(sumDays(c, addDays(end, -5), addDays(end, -3))), freq:rc ? wb.im / rc : null};
   c.fatInfo = fatigueInfo(c);
   const cut = R.cortarGasto;
   /* "Cortar" (regra do Rhuan, 15/12), olhando 14 dias:
      1. gastou 3x o valor médio da venda da oferta desde a última venda, sem vender nada; ou
      2. já tem 5 vendas de base e o ROI de 3 dias está abaixo do limite.
      Com 1 a 4 vendas só observa. Semana com ROI bom protege. */
-  const ini = addDays(end, 1 - CUT_DIAS), w7 = met(sumDays(c, addDays(end, -6), end)), wb = met(sumDays(c, ini, end));
+  const w7 = met(sumDays(c, addDays(end, -6), end));
   const ult = Object.keys(c.days).filter(d => d >= ini && d <= end && c.days[d].sn > 0).sort().pop();
   const seco = met(sumDays(c, ult ? addDays(ult, 1) : ini, end)), tk = ticketOf(c), minV = R.cortarVendas ?? 5, vezes = R.cortarTicket ?? 3;
   const roiCut = R.cortarRoi ?? 0.7, protegido = ok(w7.roi) && w7.roi >= 1.2;
@@ -1114,9 +1128,9 @@ function classify(c){
     if (wb.sn < minV) return ['observar', `ROI 3d ${X(w.roi)} · só ${wb.sn} venda(s), decide com ${minV}`];
   }
   if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s) · ROI 7d ${X(w7.roi || 0)}`];
-  if (ok(c.bf.roi) && c.bf.roi >= R.fadigaRoiBom){
-    const a = c.l3, b = c.p3, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
-    if (drop >= R.fadigaCtrQueda/100 && ok(m.freq) && m.freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(m.freq)}`];
+  if (ok(ant.roi) && ant.roi >= R.fadigaRoiBom){
+    const {a, b, freq} = c.fix, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
+    if (drop >= R.fadigaCtrQueda/100 && ok(freq) && freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(freq)}`];
     if (a.sp > 0 && (a.roi||0) < R.fadigaRoi3d) return ['fadiga', `ROI 3d ${X(a.roi||0)}`];
   }
   if (ok(w.roi) && w.roi >= R.escalarRoi && w.sn >= R.escalarVendas) return ['escalar', `ROI 3d ${X(w.roi)} · ${w.sn} vendas`];
@@ -1148,7 +1162,7 @@ async function loadCached(){
 }
 /* alcance não soma entre dias: ao trocar de período usa o do período novo, nunca o do anterior (a frequência saía errada) */
 const reachOf = r => Object.assign({}, ...C.accounts.map(a => MEM[`reach|${actId(a)}|${r.start}|${r.end}`]?.reach || {}));
-function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r, reach:reachOf(r), fr:{...DATA.fr, bf:fetchRange(r).bf}}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
+function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r, reach:reachOf(r)}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
 function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT || (!manualRef && (t || !loadOn))) return;
   if (!window.NT?.status) return;
   if (t){
@@ -1202,6 +1216,7 @@ async function refresh(force){
     const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); });
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
+    const rc14P = Promise.allSettled(accs.map(loadReach14)); /* falhou: usa o último alcance guardado */
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
@@ -1216,6 +1231,7 @@ async function refresh(force){
     }
     leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
+    await rc14P;
     DATA = {rows, reach, r, fr, at:Date.now()};
     resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
@@ -2345,11 +2361,10 @@ function decide(o){
   const AD = VIEW?.AD; if (!AD || !DATA) return null;
   const days = {};
   for (const id of new Set(o.ids)) for (const [d, t] of Object.entries(AD[id] || {})) addT(days[d] ||= zero(), t);
-  const end = DATA.r.end, has = Object.keys(days).some(d => d >= addDays(end, -2) && (days[d].sp > 0 || days[d].sn > 0)); /* sem gasto nos últimos 3 dias: nada a decidir */
+  const end = tToday(), has = Object.keys(days).some(d => d >= addDays(end, -2) && (days[d].sp > 0 || days[d].sn > 0)); /* sem gasto nos últimos 3 dias: nada a decidir */
   if (!has) return null;
   const c = {days, m:o.m, ids:o.ids};
   c.l3 = met(sumDays(c, addDays(end, -2), end)); c.p3 = met(sumDays(c, addDays(end, -5), addDays(end, -3)));
-  c.bf = met(sumDays(c, DATA.fr.bf || DATA.fr.start, addDays(end, -3)));
   try { return classify(c); } catch(_){ return null; }
 }
 /* Análise: a conta e o produto marcados valem também para o criativo (antes o botão "C2" ficava marcado e somava todas as contas) */

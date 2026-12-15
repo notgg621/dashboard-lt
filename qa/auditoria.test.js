@@ -64,12 +64,12 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
 }
 /* ---- regra do "Cortar": 5 vendas de base, ou 3x a venda média gasto sem vender ---- */
 {
-  const roda = (dias, {tk = 25, by = {}, row = {}, ids} = {}) => new Function('D', `const C = {rules:{cortarGasto:15, cortarVendas:5, cortarTicket:3, cortarRoi:.7, fadigaRoiBom:1.5, escalarRoi:1.5, escalarVendas:2}}, DATA = {fr:{end:'2026-12-15'}, r:{end:'2026-12-15'}};
-    const tToday = () => '2026-12-15', addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), ok = v => v !== null && v !== undefined && isFinite(v), fatigueInfo = () => null;
-    const zero = () => ({sp:0, sn:0, sv:0, pu:0}), addT = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k]; return a; }, met = t => ({...t, roi:t.sp ? t.sv / t.sp : null}), M0 = v => 'R$' + Math.round(v), X = v => v, D2 = v => v;
-    ${[linha('CUT_DIAS'), fn('sumDays'), pega(/function ticketOf.*/), fn('classify')].join('\n')}
-    const TK = D.TK, days = {}; D.dias.forEach(([d, sp, sn, sv, pu]) => days['2026-12-' + d] = {sp, sn, sv, pu:pu || 0});
-    return classify({days, m:{}, bf:{}, ids:D.ids})[0];`)({dias, ids, TK:{all:tk, by, row}});
+  const roda = (dias, {tk = 25, by = {}, row = {}, ids, rEnd = '2026-12-15', m = {}, rc = {}} = {}) => new Function('D', `const C = {rules:{cortarGasto:15, cortarVendas:5, cortarTicket:3, cortarRoi:.7, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1, escalarRoi:1.5, escalarVendas:2}}, DATA = {fr:{end:'2026-12-15'}, r:{end:D.rEnd}}, RC14 = D.rc;
+    const tToday = () => '2026-12-15', addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10), ok = v => v !== null && v !== undefined && isFinite(v), P = v => v;
+    const zero = () => ({sp:0, sn:0, sv:0, pu:0, im:0, cl:0}), addT = (a, b) => { for (const k in b) a[k] = (a[k] || 0) + b[k]; return a; }, met = t => ({...t, roi:t.sp ? t.sv / t.sp : null, ctr:t.im ? t.cl / t.im : null}), M0 = v => 'R$' + Math.round(v), X = v => v, D2 = v => v;
+    ${[linha('CUT_DIAS'), fn('sumDays'), fn('fatigueInfo'), pega(/function ticketOf.*/), fn('classify')].join('\n')}
+    const TK = D.TK, days = {}; D.dias.forEach(([d, sp, sn, sv, pu, im, cl]) => days['2026-12-' + d] = {sp, sn, sv, pu:pu || 0, im:im || 0, cl:cl || 0});
+    return classify({days, m:D.m, ids:D.ids})[0];`)({dias, ids, rEnd, m, rc, TK:{all:tk, by, row}});
   assert.equal(roda([['13', 20, 1, 10], ['14', 20, 1, 10], ['15', 12, 1, 10]]), 'observar', 'ctv 144: 3 vendas não corta');
   assert.equal(roda([['13', 40, 2, 20], ['14', 40, 2, 20], ['15', 20, 1, 10]]), 'cortar', '5 vendas e ROI 0,5 corta');
   assert.equal(roda([['13', 25, 0, 0], ['14', 25, 0, 0], ['15', 20, 0, 0]]), 'observar', 'R$ 70 sem vender: ainda não');
@@ -79,6 +79,12 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   assert.equal(roda([['13', 50, 0, 0, 0], ['14', 50, 0, 0, 1]]), 'observar', 'compra na Meta nunca corta');
   assert.equal(roda([['10', 50, 6, 200], ['13', 40, 0, 0], ['14', 40, 0, 0]]), 'observar', 'semana boa protege');
   assert.equal(roda([['13', 20, 0, 0], ['14', 20, 0, 0]], {by:{B:10}, row:{7:{id:'B'}}, ids:['7']}), 'cortar', 'usa a venda média da própria oferta');
+  /* Fadiga: mesma etiqueta em qualquer período da tela */
+  const cansou = [['05', 20, 2, 50], ['09', 20, 2, 50], ['14', 20, 1, 18], ['15', 5, 0, 0]], bom = [['05', 60, 2, 40], ['11', 20, 2, 50], ['14', 20, 1, 18], ['15', 5, 0, 0]];
+  for (const o of [{}, {rEnd:'2026-12-14'}, {rEnd:'2026-11-30'}, {m:{freq:9}}]){ assert.equal(roda(cansou, o), 'fadiga'); assert.equal(roda(bom, o), 'observar', 'base fraca nos 14 dias não é Fadiga'); }
+  const ctr = [['10', 20, 2, 60, 0, 1000, 40], ['11', 20, 2, 60, 0, 1000, 40], ['14', 20, 1, 25, 0, 1000, 10]];
+  assert.equal(roda(ctr, {ids:['7'], rc:{7:1000}, m:{freq:1}}), 'fadiga', 'frequência de 14 dias, não a da tela');
+  assert.equal(roda(ctr, {ids:['7'], rc:{7:2500}, m:{freq:9}}), 'observar');
 }
 /* ---- venda com data antiga: relê 45 dias ao clicar, no máximo a cada 6 h ---- */
 (async () => {

@@ -8,6 +8,7 @@
 - **Filtro de conta:** na Análise o botão "C2" ficava marcado e somava todas as contas (`creFiltered`); e, marcado em uma oferta, deixava vazia a lista da oferta de outra conta (`accSel`). Filtro de status e produto também valem na Análise.
 - **Status "Ativo":** ligar a campanha não atualizava o anúncio, e o criativo sumia do filtro Ativo e dos avisos até a próxima leitura. Usar sempre `isOn`/`adSt`, nunca `ADS[id].st` direto.
 - **Regra do "Cortar" (Rhuan aprovou em 15/12):** olha sempre 14 dias. Corta com 3x a venda média da oferta gasto sem vender nada desde a última venda, ou com 5+ vendas de base e ROI de 3 dias abaixo de 0,7. De 1 a 4 vendas fica "Observar". ROI de 7 dias a partir de 1,2 protege. Ajustável em Ajustes > Regras.
+- **Fadiga:** a base (11 dias antes dos últimos 3) e a frequência (14 dias, `painel-alcance-14`) são fixas; nenhuma etiqueta depende do período da tela. Limites iguais.
 - Trocar de período usava o alcance do período anterior na frequência (`reachOf`).
 - IOF/imposto fica fora (decisão do Rhuan). Teste: `qa/auditoria.test.js`.
 
