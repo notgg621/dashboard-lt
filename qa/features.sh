@@ -100,5 +100,7 @@ async peekSales|criativos.js|Aviso automático lê as vendas sem gravar
 function creFiltered|criativos.js|Filtro de conta vale na Análise
 const accSel|criativos.js|Conta de outra oferta marcada não esvazia a lista
 const adSt|criativos.js|Anúncio de campanha religada aparece como Ativo
+cortarVendas:5, cortarTicket:3|criativos.js|Cortar só com 5 vendas de base ou 3x a venda média sem vender
+const reachOf|criativos.js|Frequência usa o alcance do período escolhido
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
