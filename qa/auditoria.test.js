@@ -25,7 +25,7 @@ const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S
   const addM = (t, x, b) => { t.sp += b; t.im += 1; }, sumDays = () => zero(), met = t => ({...t}), classify = () => null;
   const PEND = {id:'__pend', name:'sem oferta'}, accSetOf = () => new Set(), rowOffer = x => S.offers.find(o => o.id === x.of);
   const offerForSale = s => S.offers.find(o => o.id === s.of), adIdOf = s => s.sid, salesIn = (a, b) => Object.values(SALES).filter(s => s.d >= a && s.d <= b);
-  ${[linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('OFK'), linha('baseK'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('compute')].join('\n')}
+  ${[linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('OFK'), linha('baseK'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
   return compute();`)({DATA:{r:{start:'2026-12-14', end:'2026-12-14'}, fr:{start:'2026-12-10', end:'2026-12-14'}, rows, reach:{}}, SALES, zero, activeOffer:() => ativa,
   S:{offers:[{id:'A', name:'Crochê'}, {id:'B', name:'Almoços'}], entries:[]}, C:{links:{sale:{}, source:{}}}, ADS:{11:{k:'ctv 1', l:'ctv 1', a:'x'}, 22:{k:'ctv 1', l:'ctv 1', a:'x'}, 33:{k:'ctv 41', l:'ctv 41', a:'x'}}});
 const rows = [{ad:'11', n:'ctv 1', d:'2026-12-14', sp:10, cur:'BRL', of:'A'}, {ad:'22', n:'ctv 1', d:'2026-12-14', sp:4, cur:'BRL', of:'B'}, {ad:'33', n:'ctv 41', d:'2026-12-14', sp:7, cur:'BRL', of:'A'}];
@@ -35,6 +35,18 @@ assert.deepEqual(por, {'ctv 1 · Crochê':[10, 0], 'ctv 1 · Almoços':[4, 25], 
 assert.equal(V.disp.length, 1); assert.equal(V.un.length, 1, 'disparo não vira "venda sem criativo"');
 assert.equal(V.realFat, 54, 'o total da oferta continua somando o disparo'); assert.equal(V.realInv, 21);
 assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), ['ctv 1'], 'dentro de uma oferta o nome não muda');
+/* ---- filtro de conta: vale na Análise e nunca esvazia a oferta de outra conta ---- */
+{
+  const roda = (account, daOferta, extra = '') => new Function('D', `const C = {account:D.account, product:D.product || ''}, offerAccIds = () => D.daOferta, zero = () => ({sp:0, sn:0, sv:0}), addT = (a, b) => { for (const k in b) a[k] += b[k]; return a; }, met = t => ({...t}), finishC = c => { c.m = met(c.t); };
+    const VIEW = {AD:{}, list:[{key:'ctv 41', accs:new Set(['c2', 'c3']), sales:[], t:{sp:30, sn:3, sv:60}, m:{sp:30, sn:3, sv:60}, ads:{1:{acc:'c2', t:{sp:10, sn:1, sv:20}, sales:[{pr:'x', v:20}]}, 2:{acc:'c3', t:{sp:20, sn:1, sv:20}, sales:[]}}}, {key:'só c4', accs:new Set(['c4']), sales:[], t:{sp:5, sn:0, sv:0}, m:{sp:5, sn:0, sv:0}, ads:{3:{acc:'c4', t:{sp:5, sn:0, sv:0}, sales:[]}}}]};
+    ${[linha('accSel'), linha('accOn'), fn('creFiltered')].join('\n')}\nreturn creFiltered().map(c => [c.key, c.m.sp, c.m.sn]);`)({account, daOferta, product:extra});
+  assert.deepEqual(roda('all', ['c2', 'c3', 'c4']), [['ctv 41', 30, 3], ['só c4', 5, 0]]);
+  assert.deepEqual(roda(['c2'], ['c2', 'c3', 'c4']), [['ctv 41', 10, 1]], 'C2 marcada mostra só a C2');
+  assert.deepEqual(roda(['c2', 'c3'], ['c2', 'c3', 'c4']), [['ctv 41', 30, 3]], 'todas as contas do criativo: igual ao total');
+  assert.deepEqual(roda(['c2'], ['c4']).length, 2, 'C2 marcada e oferta da C4 aberta: não esvazia');
+  assert.deepEqual(roda(['c2'], ['c2', 'c3'], 'x'), [['ctv 41', 10, 1]]);
+  assert.deepEqual(roda('none', ['c2']), []);
+}
 /* ---- venda com data antiga: relê 45 dias ao clicar, no máximo a cada 6 h ---- */
 (async () => {
   const dias = (a, b) => { const o = []; for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; };

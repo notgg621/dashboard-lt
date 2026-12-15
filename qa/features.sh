@@ -97,5 +97,7 @@ const OFK|criativos.js|Em Todas, criativo de mesmo nome separado por oferta
 painel-vendas-varredura|criativos.js|Venda registrada com data antiga entra (relê 45 dias)
 function watchSales|notif.js|Aviso automático de venda a cada minuto, sem mudar o painel
 async peekSales|criativos.js|Aviso automático lê as vendas sem gravar
+function creFiltered|criativos.js|Filtro de conta vale na Análise
+const accSel|criativos.js|Conta de outra oferta marcada não esvazia a lista
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

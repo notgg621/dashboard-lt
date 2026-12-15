@@ -5,6 +5,7 @@
 - **Todas as ofertas:** criativo de mesmo nome em ofertas diferentes vira linhas separadas ("ctv 1 · Oferta"). Chave com `OFK`; tag e vínculo usam `baseK`.
 - Gráfico: o dia em andamento não aparece mais como "abaixo da média".
 - **Aviso automático de venda** (pedido do Rhuan): `NT.watchSales` + `CR.peekSales`, a cada 60 s, aviso e som. NUNCA grava venda nem redesenha: o painel só muda no botão Atualizar. Com várias abas, só uma olha.
+- **Filtro de conta:** na Análise o botão "C2" ficava marcado e somava todas as contas (`creFiltered`); e, marcado em uma oferta, deixava vazia a lista da oferta de outra conta (`accSel`). Filtro de status e produto também valem na Análise.
 - Regra do "Cortar" e IOF: não mudados (decisão do Rhuan). Teste: `qa/auditoria.test.js`.
 
 ## 2026-12-15 — Estados: contatos de outros estados caíam no RS
