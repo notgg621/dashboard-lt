@@ -1019,7 +1019,7 @@ function renderChart(list, r, still){
   const accR = inR.reduce((s,i)=>s+pts[i].l,0);
   const ah = document.getElementById('chAcc');
   if (ah){ const t0 = today(), closed = inR.map(i => pts[i]).filter(p => !p.empty && p.date !== t0), av = closed.length ? closed.reduce((a, p) => a + p.l, 0) / closed.length : null, td = pts.find(p => p.date === t0);
-    const trend = td && av != null ? ` · hoje <b class="${sign(td.l)}">${money(td.l)}</b> vs média <b>${money(av)}</b>/dia ${td.l >= av ? '<span class="pos">acima da média</span>' : '<span class="neg">abaixo da média</span>'}` : (av != null ? ` · média <b>${money(av)}</b>/dia` : '');
+    const trend = td && av != null ? ` · hoje <b class="${sign(td.l)}">${money(td.l)}</b> vs média <b>${money(av)}</b>/dia ${td.l >= av ? '<span class="pos">acima da média</span>' : '<span class="ter">dia em andamento</span>'}` : (av != null ? ` · média <b>${money(av)}</b>/dia` : '');
     ah.innerHTML = `acumulado no período <b class="${sign(accR)}">${money(accR)}</b>${trend}`; }
   const vals = pts.map(p=>p.l).concat(ma.filter(v=>v!=null));
   let max = Math.max(0,...vals), min = Math.min(0,...vals);
@@ -1509,12 +1509,12 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1797400000"></script>
+<script src="criativos.js?v=1797500000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796700000"></script>
 <script src="wg.js?v=1796268800"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="notif.js?v=1797360000"></script>
+<script src="notif.js?v=1797500000"></script>
 <script src="hero.js?v=1796268800"></script>
 <script src="bg.js?v=1796268800"></script>
 <script src="numflow.js?v=1796268800"></script>

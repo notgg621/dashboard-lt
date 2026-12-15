@@ -80,18 +80,20 @@ const dropDeleted = () => { try { for (const id of (jget(MDK) || [])) MAN_DEL.ad
 dropDeleted();
 /* conciliação: quando a venda verdadeira chega (Leona), a manual equivalente sai sozinha.
    Regra: mesmo valor (±R$ 0,01), até 12 h de diferença, e, se a manual tiver nome, o primeiro nome precisa bater. */
+const firstName = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0] || '';
+const manName = m => m.nm && !/^(venda manual|lançamento manual)/i.test(m.nm) ? firstName(m.nm) : '';
+const manFits = (m, a, fm) => Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3 && (!fm || firstName(a.nm) === fm);
 function reconcile(){
-  const firstName = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0] || '';
   const used = new Set(Object.values(SALES).filter(x => x.o === 'manual' && x.rec).map(x => x.rec));
   const api = Object.values(SALES).filter(x => x.o !== 'manual');
   const done = [];
   for (const m of Object.values(SALES)){
     if (m.o !== 'manual') continue;
-    const fm = m.nm && !/^(venda manual|lançamento manual)/i.test(m.nm) ? firstName(m.nm) : '';
+    const fm = manName(m);
     const tm = Date.parse(m.at);
     if (!m.ex && !fm) continue; /* manual antiga sem nome: sem como saber qual é a real */
     const ex = new Set(m.ex || []);
-    const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - tm) <= 12 * 3600e3 && (!fm || firstName(a.nm) === fm))
+    const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && manFits(m, a, fm))
       .sort((a, b) => Math.abs(Date.parse(a.at) - tm) - Math.abs(Date.parse(b.at) - tm))[0];
     if (!cand) continue;
     used.add(cand.id); done.push({at:Date.now(), man:m.id, v:m.v, mn:m.nm || '', api:cand.id, an:cand.nm || '', d:m.d});
@@ -396,14 +398,15 @@ function saleOffer(s){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
   if (s.pid){ const o = offerOf(autoRules().ids[s.pid]); if (o) return o; }
   if (s.pr){ const id = autoRules().prod[s.pr]; if (id){ const o = offerOf(id); if (o) return o; } }
-  const at = attrib(s);
+  const at = attribAd(s);
   return at && at.ad ? adOffer(at.ad) : null;
 }
 /* oferta explícita (off) + contas dela (accs): linha de gasto / venda / anúncio pertencem? */
 const rowMine = (x, off, accs) => { const r = rowOffer(x); return r ? r.id === off.id : accs.has(x.acc); };
-const saleMine = (s, off, accs, isPanel) => { const r = saleOffer(s); if (r) return r.id === off.id; const at = attrib(s), acc = at && at.acc; return acc ? accs.has(acc) : isPanel; };
+const saleMine = (s, off, accs, isPanel) => { const r = saleOffer(s); if (r) return r.id === off.id; const at = attribAd(s), acc = at && at.acc; return acc ? accs.has(acc) : isPanel; };
 /* a oferta de uma venda (mesma regra das contas do painel) e a etiqueta dela nos avisos */
 const offerForSale = s => saleOffer(s) || S.offers.find(o => saleMine(s, o, accSetOf(o), sameOffer(o.name, C.offer.panelName))) || null;
+const saleNote = x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || '', at:x.at, man:x.o === 'manual', offer:offTag(offerForSale(x))});
 const offTag = o => o ? {name:o.name, color:o.color || '#a1a1aa'} : null;
 const creOffer = c => { for (const id in c?.ads || {}){ const o = adOffer(id); if (o) return offTag(o); } return offTag(activeOffer()); };
 /* contas a ler para uma oferta: as dela + as compartilhadas */
@@ -771,14 +774,17 @@ function normSale(x, origin){
     ...(x.product_id ? {pid:String(x.product_id)} : {}), ...(x.bumps ? {bp:x.bumps} : {}),
     ...(!x.source_id && !utmAd(x.utm) && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
 }
-const SDK = 'painel-criativos-sdone-v1';
+const SDK = 'painel-criativos-sdone-v1', SWK = 'painel-vendas-varredura';
 let SDONE = jget(SDK) || {};
 const rStartOrRecent = (fr, recentFrom) => fr.start > recentFrom ? fr.start : recentFrom;
 async function fetchSales(fr, force, progCb){
   const t = tToday(), recentFrom = addDays(t, -1), forceFrom = rStartOrRecent(fr, recentFrom);
   const key = `leona|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)){ progCb?.(1); return; }
-  const miss = dayList(fr.start, fr.end).filter(d => d >= forceFrom || !SDONE[d]);
+  /* dia fechado não era relido: venda registrada depois com data antiga (29/11 e 06/12) ou cancelada nunca entrava.
+     Ao clicar em Atualizar, a cada 6 h relê os últimos 45 dias. */
+  const sweep = force === true && Date.now() - (+localStorage.getItem(SWK) || 0) > 6 * 3600e3, swFrom = addDays(t, -45);
+  const miss = sweep ? dayList(fr.start < swFrom ? fr.start : swFrom, fr.end > t ? fr.end : t) : dayList(fr.start, fr.end).filter(d => d >= forceFrom || !SDONE[d]);
   if (!miss.length){ progCb?.(1); return; }
   const rs = miss[0], re = miss[miss.length-1];
   const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
@@ -794,6 +800,7 @@ async function fetchSales(fr, force, progCb){
   all.forEach(x => { const s = normSale(x,'api'); if (s && s.d>=rs && s.d<=re) SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
   for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
+  if (sweep) try { localStorage.setItem(SWK, String(Date.now())); } catch(_){}
 }
 /* ---------- Cakto (LATAM / LP) via /api/cakto, somente leitura ---------- */
 const caktoOn = () => !!(SEC.caktoId && SEC.caktoSecret);
@@ -822,18 +829,21 @@ function joinBumps(list, mine){
   }
   return out;
 }
+function caktoSales(list, a, b){
+  const ids = autoRules().ids;
+  return joinBumps(list || [], pid => !!ids[pid]).map(x => {
+    const s = normSale(x, 'cakto'); if (!s || s.d < a || s.d > b) return null;
+    if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) return null; s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
+    return s;
+  }).filter(Boolean);
+}
 async function fetchCakto(fr, force){
   if (!caktoOn()) return;
   const t = tToday(), key = `cakto|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)) return;
   const j = await cakto({op:'sales', start:addDays(fr.start,-1), end:addDays(fr.end,1)});
   for (const id in SALES){ const s = SALES[id]; if (s.o==='cakto' && s.d>=fr.start && s.d<=fr.end) delete SALES[id]; }
-  const ids = autoRules().ids;
-  joinBumps(j.sales || [], pid => !!ids[pid]).forEach(x => {
-    const s = normSale(x, 'cakto'); if (!s || s.d < fr.start || s.d > fr.end) return;
-    if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) return; s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
-    SALES[s.id] = s;
-  });
+  caktoSales(j.sales, fr.start, fr.end).forEach(s => { SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
 }
 async function loadLeads(sales){
@@ -935,14 +945,26 @@ function met(t0, fs=1, fv=1){
     cplpv:t.lpv?t.sp/t.lpv:null, c2lpv:t.cl?t.lpv/t.cl:null, cpl:leads?t.sp/leads:null, cpic:t.ic?t.sp/t.ic:null, cpcl:t.cl?t.sp/t.cl:null,
     tk:t.sn?t.sv/t.sn:null, lu:fromCents(toCents(sv) - toCents(sp)), roi:t.sp?t.sv/t.sp:null, cpv:t.sn?t.sp/t.sn:null};
 }
+/* Produto vendido por disparo na base (ID do produto na Leona): a venda chega com o anúncio ANTIGO da cliente.
+   Soma no total da oferta, mas não dá crédito a anúncio nenhum. Só conta para um criativo se ele escolher à mão. */
+const DISPARO = ['36994']; /* Papai Noel Porta-Rolo (Natal), 12/12 */
+const isDisparo = s => !!s.pid && (C.disparo || DISPARO).includes(String(s.pid));
 function attrib(s){
+  if (isDisparo(s)){ const lk = C.links.sale[s.id]; return lk && !lk.auto ? {k:lk.k, l:lk.l, acc:null, ad:null, manual:true} : null; }
+  return attribAd(s);
+}
+const crName = s => attrib(s)?.l || (isDisparo(s) ? 'Disparo' : null);
+/* em "Todas": dois "ctv 1" de ofertas diferentes são criativos diferentes */
+const OFK = '::of:';
+const baseK = k => String(k ?? '').split(OFK)[0];
+function attribAd(s){
   const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]);
   if (lk) return {k:lk.k, l:lk.l, acc:null, ad:null, manual:true};
   const aid = adIdOf(s), a = ADS[aid];
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:aid};
   return null;
 }
-const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const so = saleOffer(s); if (so) return so.id === off.id; const at = attrib(s); if (at?.acc) return !isShared(at.acc) && accInOffer(at.acc); return panelOffer()?.id === off.id; };
+const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const so = saleOffer(s); if (so) return so.id === off.id; const at = attribAd(s); if (at?.acc) return !isShared(at.acc) && accInOffer(at.acc); return panelOffer()?.id === off.id; };
 const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && saleInActiveOffer(s));
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
@@ -950,9 +972,14 @@ function compute(){
   const {r, fr} = DATA; const iof = iofF();
   const toBrl = x => x.cur==='BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
   const cr = {};
-  const getC = (key, label) => cr[key] ||= {key, label, ads:{}, days:{}, t:zero(), sales:[], accs:new Set()};
+  const byOf = {}, rowOf = {}; let split = () => null;
+  const getC = (k, l, of) => { const o = split(k, of), key = o ? k + OFK + o.id : k; return cr[key] ||= {key, label:o ? `${l} · ${o.name}` : l, ads:{}, days:{}, t:zero(), sales:[], accs:new Set()}; };
   const AD = {}; /* dias por anúncio: base da recomendação por campanha/conjunto/anúncio */
   const rows = DATA.rows.filter(x => rowInOffer(x) && passCamp(x.camp));
+  if (!activeOffer()){
+    rows.forEach(x => { if (!passObj(x.obj)) return; const o = rowOf[x.ad] ||= rowOffer(x) || S.offers.find(f => accSetOf(f).has(x.acc)) || PEND; (byOf[ckey(x.n).k] ||= new Set()).add(o.id); });
+    split = (k, of) => of && byOf[k]?.size > 1 ? of : null;
+  }
   // totais sem filtro de conta/objetivo (conciliação e ajuste)
   let allSp = 0; rows.forEach(x => { if (x.d>=r.start && x.d<=r.end) allSp += toBrl(x); });
   // ---- fatores por dia para bater com a planilha (lançamentos do painel = verdade) ----
@@ -972,7 +999,7 @@ function compute(){
   const kS = d => fsD[d] || 1, kV = d => fvD[d] || 1;
   for (const x of rows){
     if (!passObj(x.obj)) continue;
-    const kk = ckey(x.n), brl = toBrl(x) * kS(x.d), c = getC(kk.k, kk.l);
+    const kk = ckey(x.n), brl = toBrl(x) * kS(x.d), c = getC(kk.k, kk.l, rowOf[x.ad]);
     addM(c.days[x.d] ||= zero(), x, brl);
     addM((AD[x.ad] ||= {})[x.d] ||= zero(), x, brl);
     if (x.d>=r.start && x.d<=r.end){
@@ -983,16 +1010,16 @@ function compute(){
   }
   for (const c of Object.values(cr)) for (const a of Object.values(c.ads)){ const rc = DATA.reach[a.ad] || 0; a.t.rc = rc; c.t.rc += rc; }
   // vendas
-  const allSales = salesIn(fr.start, fr.end); const un = [], man = [];
+  const allSales = salesIn(fr.start, fr.end); const un = [], man = [], disp = [];
   let allSv = 0;
   for (const s of allSales){
     const inP = s.d>=r.start && s.d<=r.end; if (inP) allSv += s.v;
     const at = attrib(s);
-    if (!at){ if (inP) un.push(s); continue; }
+    if (!at){ if (inP) (isDisparo(s) ? disp : un).push(s); continue; }
     if (at.manual && inP) man.push(s);
     if (at.ad && ADS[at.ad] && (!passObj(ADS[at.ad].o) || ADS[at.ad].c && !passCamp(ADS[at.ad].c))) continue;
     const sv = s.v * kV(s.d);
-    const c = getC(at.k, at.l), dd = c.days[s.d] ||= zero(); dd.sn++; dd.sv += sv;
+    const c = getC(at.k, at.l, byOf[at.k]?.size > 1 ? rowOf[at.ad] || offerForSale(s) : null), dd = c.days[s.d] ||= zero(); dd.sn++; dd.sv += sv;
     if (at.ad){ const da = (AD[at.ad] ||= {})[s.d] ||= zero(); da.sn++; da.sv += sv; }
     if (!inP) continue;
     c.t.sn++; c.t.sv += sv; c.sales.push(s);
@@ -1023,7 +1050,7 @@ function compute(){
     c.cls = classify(c);
     c.thumb = Object.keys(c.ads).map(id=>ADS[id]?.th).find(Boolean) || '';
   });
-  return {AD, list, un, man, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
+  return {AD, list, un, man, disp, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
 }
 
 /* ---------- classificação ---------- */
@@ -1238,7 +1265,7 @@ function shell(){
     <div class="ut-box">
       <div class="ut-tool">
         <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
-        <span class="ut-badge" id="crUnBadge"></span>
+        <span class="ut-badge" id="crUnBadge"></span><span class="ter" id="crDisp" style="font-size:12px;white-space:nowrap"></span>
         <div class="tgf" id="crTagF"></div>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
@@ -1365,7 +1392,7 @@ async function autoUn(){
   /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
      Horário e compras da Meta seguem só nos últimos 3 dias. */
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !attrib(s))])].filter(s => s.d >= (s.ln ? far : from));
+  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && !attrib(s))])].filter(s => s.d >= (s.ln ? far : from));
   if (!rec.length) return;
   for (const s of rec) if (s.ln && !REL.has(s.ln) && !leadAds(LEADS[s.ln]).length){ REL.add(s.ln); delete LEADS[s.ln]; }
   await loadLeads(rec).catch(()=>{});
@@ -1574,7 +1601,7 @@ function renderConc(){
     const cl = Math.abs(p||0) <= .03 ? 'pos' : Math.abs(p||0) <= .1 ? 'g-ok' : 'neg';
     return `<div class="row diff"><span>Diferença (fonte − lançado)</span><span class="${cl}">${d>=0?'+':''}${M(d)} · ${p==null?'—':(p>=0?'+':'')+P(p)}</span></div>`;
   };
-  const unV = V.un.reduce((s,x)=>s+x.v,0);
+  const unV = V.un.concat(V.disp).reduce((s,x)=>s+x.v,0);
   const pc = (a, b) => b ? ((a-b)/b) : null;
   const di = pc(V.allSp, V.pInv), df = pc(V.allSv, V.pFat);
   $c('#crConcSum').textContent = V.ent ? `gasto ${di==null?'—':(di>=0?'+':'')+P(di)} · faturamento ${df==null?'—':(df>=0?'+':'')+P(df)} vs. lançado` : 'sem lançamento no período';
@@ -1749,7 +1776,7 @@ function renderResumo(){
   box('rsHealth').innerHTML = `<h3>Confiabilidade dos números</h3><p class="rs-note">quanto do lançado a Meta e a Leona conseguem explicar</p>
     <div class="hl"><div><small>Faturamento rastreado pela Leona</small><b class="${tone(cov)}">${ok(cov) ? P(Math.min(cov, 9.99), 0) : '—'}</b><span class="ter">${M(VIEW.allSv)} de ${M(pf)} lançados</span></div>
     <div><small>Gasto da Meta × lançado</small><b class="${sp && Math.abs(sp-1) <= .05 ? 'pos' : 'g-ok'}">${ok(sp) ? P(sp, 0) : '—'}</b><span class="ter">${M(VIEW.allSp)} na Meta · ${M(ps)} lançados</span></div>
-    <div><small>Vendas sem criativo</small><b class="${VIEW.un.length ? 'neg' : 'pos'}">${VIEW.un.length}</b><span class="ter">${VIEW.un.length ? M(VIEW.un.reduce((s,x)=>s+x.v,0)) + ' a conferir' : 'tudo ligado a um anúncio'}</span></div></div>`;
+    <div><small>Vendas sem criativo</small><b class="${VIEW.un.length ? 'neg' : 'pos'}">${VIEW.un.length}</b><span class="ter">${VIEW.un.length ? M(VIEW.un.reduce((s,x)=>s+x.v,0)) + ' a conferir' : 'tudo ligado a um anúncio'}${VIEW.disp.length ? ` · fora ${VIEW.disp.length} de disparo (${M(VIEW.disp.reduce((s,x)=>s+x.v,0))})` : ''}</span></div></div>`;
   // melhores criativos e pedidos de corte
   const top = [...VIEW.list].filter(x => x.m.sn > 0).sort((a,b) => b.m.lu - a.m.lu).slice(0, 5);
   const row = (x, right) => `<button class="rk" data-rsgo="${esc(x.key)}"><span class="thumb" style="${x.thumb?`background-image:url('${esc(x.thumb)}')`:''}"></span><span class="rk-n"><b>${esc(x.label)}</b><small><span class="pill ${x.cls[0]}">${CLS[x.cls[0]][1]}</span> ${esc(x.cls[1])}</small></span>${right}</button>`;
@@ -2086,7 +2113,7 @@ document.addEventListener('click', e => {
 
 /* ---------- tags locais (só no painel; não mexe na Meta) ---------- */
 const TAG_PRE = ['Teste Novo', 'Testando', 'Vencedor', 'Escalar', 'Escalar Depois', 'Religar', 'Observar', 'Pausar'];
-const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + key] || [];
+const tagsOf = (lv, key) => (C.tags || {})[lv + ':' + baseK(key)] || [];
 const TGI = {Testando:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/>', Religar:'<path d="M12 3v8"/><path d="M6.4 7.4a8 8 0 1 0 11.2 0"/>'};
 const tagMini = t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`; /* tag escrita e colorida (a pedido 06/12: nada de ícone) */
 const tagCls = t => ({'Teste Novo':'tes', 'Testando':'tes', 'Vencedor':'esc', 'Escalar':'esc', 'Escalar Depois':'esc', 'Religar':'rel', 'Observar':'obs', 'Pausar':'rel'})[t] || 'oth';
@@ -2116,7 +2143,7 @@ function tagPop(btn, key){
     p._pos = { x, y };
   }
   if (p._pos){ p.style.left = p._pos.x + 'px'; p.style.top = p._pos.y + 'px'; }
-  const set = (t, on) => { C.tags ||= {}; keys.forEach(kk => { const k = lv + ':' + kk, ts = new Set(C.tags[k] || []); on ? ts.add(t) : ts.delete(t); if (ts.size) C.tags[k] = [...ts]; else delete C.tags[k]; }); saveC(); VIEW && renderTable(); };
+  const set = (t, on) => { C.tags ||= {}; keys.forEach(kk => { const k = lv + ':' + baseK(kk), ts = new Set(C.tags[k] || []); on ? ts.add(t) : ts.delete(t); if (ts.size) C.tags[k] = [...ts]; else delete C.tags[k]; }); saveC(); VIEW && renderTable(); };
   p.onchange = e => { if (e.target.type === 'checkbox') set(e.target.value, e.target.checked); };
   p.querySelector('.tgp-n').onkeydown = e => {
     if (e.key === 'Escape'){ p.classList.remove('on'); return; }
@@ -2377,6 +2404,7 @@ function renderTable(){
   $c('#crPreset').innerHTML = ''; $c('#crPreset').hidden = true;
   levelTabs();
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
+  const dn = VIEW.disp.length; $c('#crDisp').textContent = dn ? `+ ${dn} venda${dn>1?'s':''} de disparo (${M(VIEW.disp.reduce((a,x)=>a+x.v,0))}), sem crédito para anúncio` : '';
   $c('#vCriativos .ut-box')?.classList.remove('is-cre');
   if (!L.length){
     LASTL = []; SEL.clear(); bulkBar();
@@ -3026,6 +3054,7 @@ function wire(){
 }
 function link(saleId, k, l){
   const s = SALES[saleId]; if (!s) return;
+  if (k !== baseK(k)){ k = baseK(k); if (/^ctv /.test(k)) l = k; }
   const all = $c('#crLinkSrc')?.checked && s.sid;
   if (all) C.links.source[s.sid] = {k, l}; else C.links.sale[saleId] = {k, l};
   saveC(); toast(all ? `Todas com source_id ${s.sid} → ${l}` : `Venda vinculada a ${l}`); render();
@@ -3322,7 +3351,7 @@ function addManual(v, d, h, n, cre, meta){
   if (meta?.sid) s.sid = meta.sid;
   s.ex = Object.values(SALES).filter(x => x.o !== 'manual' && Math.abs(Date.parse(x.at) - Date.parse(s.at)) <= 12 * 3600e3).map(x => x.id); /* vendas reais que já existiam: nunca conciliam com esta */
   SALES[s.id] = s;
-  if (cre?.k){ C.links.sale[s.id] = {k:cre.k, l:cre.l || cre.k}; saveC(); }
+  if (cre?.k){ const k = baseK(cre.k); C.links.sale[s.id] = {k, l:k !== cre.k && /^ctv /.test(k) ? k : cre.l || k}; saveC(); }
   saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
   return s;
 }
@@ -3485,7 +3514,7 @@ window.CR = {
     for (const x of DATA.rows) if (x.d === t && accs.has(x.acc)) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
     for (const s of Object.values(SALES)){
       if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
-      const at = attrib(s), acc = at && at.acc;
+      const at = attribAd(s), acc = at && at.acc;
       if (acc ? accs.has(acc) : isPanel) fat += s.v;
     }
     return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
@@ -3529,7 +3558,7 @@ window.CR = {
       .map(c => ({key:c.key, offer:creOffer(c), label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
-      .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || ''}));
+      .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
     return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
   },
   x1For(a, b){
@@ -3606,7 +3635,7 @@ window.CR = {
       Tb:{sp, im, cl, cv, cpm:im ? sp / im * 1000 : null, ctr:im ? cl / im : null, cpc:cv ? sp / cv : null}
     };
   },
-  salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:attrib(x)?.l || null, pr:x.pr || '', at:x.at, man:x.o === 'manual', offer:offTag(offerForSale(x))})); },
+  salesRecent(){ const t = tToday(), y = addDays(t, -1); return Object.values(SALES).filter(x => x.d >= y && !C.excludedProducts.includes(x.pr)).map(saleNote); },
   /* hoje de cada oferta, para os avisos: gasto, faturamento e vendas sempre da mesma oferta */
   dayByOffer(){
     if (busy || !DATA?.rows || errs.some(([s]) => s === 'Leona' || s === 'Cakto')) return []; /* faltando fonte, não afirma nada */
@@ -3634,10 +3663,22 @@ window.CR = {
       if (!off) return false;
       return saleMine(sl, off, accs, isPanel);
     }).sort((x, y) => (y.at || y.d).localeCompare(x.at || x.d))
-      .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:(sl.pr || '') + (sl.bp ? ` + ${sl.bp.length} bump${sl.bp.length > 1 ? 's' : ''}` : ''), cr:attrib(sl)?.l || '', manual:sl.o === 'manual', src:sl.src || ''}));
+      .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:(sl.pr || '') + (sl.bp ? ` + ${sl.bp.length} bump${sl.bp.length > 1 ? 's' : ''}` : ''), cr:crName(sl) || '', manual:sl.o === 'manual', src:sl.src || ''}));
   },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
-  async pollSales(){ if (busy) return null; const t = tToday(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; SILENT = true; try { await fetchSales({start:t, end:t}, true); } finally { SILENT = false; } return this.salesRecent(); },
+  /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
+  async peekSales(){
+    if (busy) return null;
+    const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];
+    const leo = async () => { if (!(SEC.leona || SEC.panelKey)) return;
+      for (let page = 1; page <= 5; page++){ const j = await leona({op:'sales', ...q, page}); (j.sales || []).forEach(x => { const s = normSale(x, 'api'); if (s) got.push(s); }); if (!j.has_more) break; } };
+    const cak = async () => { if (caktoOn()) got.push(...caktoSales((await cakto({op:'sales', ...q})).sales, y, t)); };
+    await Promise.all([leo().catch(() => {}), cak().catch(() => {})]);
+    const man = Object.values(SALES).filter(m => m.o === 'manual');
+    return got.filter(s => s.d >= y && !SALES[s.id] && !C.excludedProducts.includes(s.pr)
+      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */
+      .map(saleNote);
+  },
   /* campanhas ligadas que nenhum sinal liga a uma oferta: o gasto delas fica só em "Todas" até ele escolher (1 clique) */
   pendingList(){
     if (typeof S === 'undefined') return [];

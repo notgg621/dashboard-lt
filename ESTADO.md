@@ -1,3 +1,12 @@
+## 2026-12-15 — Auditoria dos números + aviso automático de venda
+- Conferido na fonte (16/11 a 14/12): gasto e impressões das 3 contas batem com o Gerenciador; vendas da Leona batem dia a dia, menos 29/11 (faltavam R$ 20) e 06/12 (faltavam R$ 10).
+- **Venda com data antiga:** dia fechado nunca era relido. Agora, ao clicar em Atualizar, a cada 6 h relê 45 dias da Leona (`painel-vendas-varredura`).
+- **Disparo (`DISPARO`, produto Leona 36994, Papai Noel):** a venda vem com o anúncio antigo da cliente. `attrib` não dá crédito a anúncio; `attribAd` (anúncio original) só serve para achar a oferta. Soma no total da oferta. Disparo novo com outro produto: incluir o ID em `DISPARO`. A Meta também não conta essas vendas.
+- **Todas as ofertas:** criativo de mesmo nome em ofertas diferentes vira linhas separadas ("ctv 1 · Oferta"). Chave com `OFK`; tag e vínculo usam `baseK`.
+- Gráfico: o dia em andamento não aparece mais como "abaixo da média".
+- **Aviso automático de venda** (pedido do Rhuan): `NT.watchSales` + `CR.peekSales`, a cada 60 s, aviso e som. NUNCA grava venda nem redesenha: o painel só muda no botão Atualizar. Com várias abas, só uma olha.
+- Regra do "Cortar" e IOF: não mudados (decisão do Rhuan). Teste: `qa/auditoria.test.js`.
+
 ## 2026-12-15 — Estados: contatos de outros estados caíam no RS
 - Causa: o contato era guardado só com os 11 últimos dígitos do telefone. Celular sem o nono dígito (55 + DDD + 8) virava "5" + DDD + 8 e o estado lido era 51/53/54/55 = RS. Vendas sempre vieram com o número inteiro.
 - Agora `api/_leona-core.js` manda o telefone inteiro com "+" e `ufOf` entende os dois formatos. Contato antigo "549…" pode ser RS (54) ou SC (49): fica sem estado até ser relido.

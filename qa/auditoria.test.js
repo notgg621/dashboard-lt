@@ -1,0 +1,68 @@
+/* node qa/auditoria.test.js — auditoria de 15/12: disparo sem crédito para anúncio, "ctv 1" de ofertas diferentes,
+   venda com data antiga e aviso automático que não mexe no painel. Dados inventados. */
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const s = fs.readFileSync(path.join(__dirname, '..', 'criativos.js'), 'utf8').replace(/\r\n/g, '\n');
+const pega = re => { const m = s.match(re); assert.ok(m, 'não achei ' + re); return m[0]; };
+const fn = n => pega(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n\\}`));
+const linha = n => pega(new RegExp(`const ${n} = .*`));
+/* ---- anúncio x disparo ---- */
+const at = new Function('C', 'ADS', 'adIdOf', [linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
+const ADS = {11:{k:'ctv 41', l:'ctv 41', a:'c3'}}, adIdOf = x => x.sid;
+let C = {links:{sale:{}, source:{}}}, T = at(C, ADS, adIdOf);
+const natal = {id:'1', pid:'36994', sid:'11', v:20}, comum = {id:'2', pid:'16397', sid:'11', v:20};
+assert.equal(T.attrib(comum).k, 'ctv 41');
+assert.equal(T.attrib(natal), null, 'disparo não dá crédito ao anúncio antigo');
+assert.equal(T.attribAd(natal).ad, '11', 'a oferta ainda é achada pelo anúncio original');
+assert.equal(T.crName(natal), 'Disparo');
+C.links.sale['1'] = {k:'ctv 41', l:'ctv 41', auto:1}; assert.equal(T.attrib(natal), null, 'vínculo automático não vale');
+C.links.sale['1'] = {k:'ctv 41', l:'ctv 41'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'escolhido à mão vale');
+for (const f of ['saleOffer', 'saleMine', 'saleInActiveOffer']) assert.ok(/attribAd\(s\)/.test(pega(new RegExp(`(?:function|const) ${f}\\b[\\s\\S]*?(?:\\n\\}|\\};)`))), f + ' usa o anúncio original');
+/* ---- compute: criativo de mesmo nome em duas ofertas ---- */
+const zero = () => ({sp:0, im:0, sn:0, sv:0});
+const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S, C, ADS, activeOffer, zero} = D;
+  const iofF = () => 1, rateFor = () => 1, rowInOffer = () => true, passCamp = () => true, passObj = () => true, panelOffer = () => null, isPartial = () => false, tToday = () => '2026-12-15';
+  const addDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const addM = (t, x, b) => { t.sp += b; t.im += 1; }, sumDays = () => zero(), met = t => ({...t}), classify = () => null;
+  const PEND = {id:'__pend', name:'sem oferta'}, accSetOf = () => new Set(), rowOffer = x => S.offers.find(o => o.id === x.of);
+  const offerForSale = s => S.offers.find(o => o.id === s.of), adIdOf = s => s.sid, salesIn = (a, b) => Object.values(SALES).filter(s => s.d >= a && s.d <= b);
+  ${[linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('OFK'), linha('baseK'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('compute')].join('\n')}
+  return compute();`)({DATA:{r:{start:'2026-12-14', end:'2026-12-14'}, fr:{start:'2026-12-10', end:'2026-12-14'}, rows, reach:{}}, SALES, zero, activeOffer:() => ativa,
+  S:{offers:[{id:'A', name:'Crochê'}, {id:'B', name:'Almoços'}], entries:[]}, C:{links:{sale:{}, source:{}}}, ADS:{11:{k:'ctv 1', l:'ctv 1', a:'x'}, 22:{k:'ctv 1', l:'ctv 1', a:'x'}, 33:{k:'ctv 41', l:'ctv 41', a:'x'}}});
+const rows = [{ad:'11', n:'ctv 1', d:'2026-12-14', sp:10, cur:'BRL', of:'A'}, {ad:'22', n:'ctv 1', d:'2026-12-14', sp:4, cur:'BRL', of:'B'}, {ad:'33', n:'ctv 41', d:'2026-12-14', sp:7, cur:'BRL', of:'A'}];
+const SV = {a:{id:'a', d:'2026-12-14', v:25, sid:'22', of:'B'}, n:{id:'n', d:'2026-12-14', v:20, sid:'33', pid:'36994', of:'A'}, u:{id:'u', d:'2026-12-14', v:9, sid:'', of:'A'}};
+const V = compute(null, rows, SV), por = Object.fromEntries(V.list.map(c => [c.label, [c.t.sp, c.t.sv]]));
+assert.deepEqual(por, {'ctv 1 · Crochê':[10, 0], 'ctv 1 · Almoços':[4, 25], 'ctv 41':[7, 0]});
+assert.equal(V.disp.length, 1); assert.equal(V.un.length, 1, 'disparo não vira "venda sem criativo"');
+assert.equal(V.realFat, 54, 'o total da oferta continua somando o disparo'); assert.equal(V.realInv, 21);
+assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), ['ctv 1'], 'dentro de uma oferta o nome não muda');
+/* ---- venda com data antiga: relê 45 dias ao clicar, no máximo a cada 6 h ---- */
+(async () => {
+  const dias = (a, b) => { const o = []; for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; };
+  const roda = async (force, ls) => { const q = []; const SALES = {velha:{id:'velha', d:'2026-11-29', o:'api'}};
+    const SDONE = Object.fromEntries(dias('2026-10-01', '2026-12-13').map(d => [d, 1]));
+    await new Function('SALES', 'SDONE', 'q', 'localStorage', 'dayList', `const MEM = {}, SDK = '', LIVE_TTL = 1, RECENT_TTL = 1, tToday = () => '2026-12-15', setLoad = () => {}, saveSales = () => {}, saveMem = () => {}, jset = () => {};
+      const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SWK = 'v', normSale = x => ({...x, o:'api'});
+      const leona = async p => { q.push(p); return {sales:[{id:'velha', d:'2026-11-29'}, {id:'tardia', d:'2026-11-29'}], has_more:false}; };
+      ${linha('rStartOrRecent')}\n${fn('fetchSales')}\nreturn fetchSales({start:'2026-12-09', end:'2026-12-15'}, ${JSON.stringify(force)});`)(SALES, SDONE, q, ls, dias);
+    return {SALES, q}; };
+  const ls = {m:{}, getItem(k){ return this.m[k] ?? null; }, setItem(k, v){ this.m[k] = v; }};
+  let r = await roda('p', ls); assert.equal(r.q[0].start, '2026-12-13'); assert.ok(!r.SALES.tardia, 'sem clicar não relê');
+  r = await roda(true, ls); assert.equal(r.q[0].start, '2026-10-30'); assert.ok(r.SALES.tardia && r.SALES.velha, 'venda com data antiga entra');
+  r = await roda(true, ls); assert.equal(r.q[0].start, '2026-12-13', 'de novo só depois de 6 h');
+  /* ---- aviso automático: acha a venda nova sem gravar nada ---- */
+  const peek = pega(/  async peekSales\(\)\{[\s\S]*?\n  \},/);
+  assert.ok(!/SALES\[[^\]]+\]\s*=|saveSales|saveMem|SDONE|MEM\[|render|refresh\(|notifyOfferDeltas/.test(peek), 'o aviso não grava nem redesenha');
+  const now = '2026-12-15T15:00:00Z', SALES = {ja:{id:'ja', d:'2026-12-15', o:'api', v:10, at:now}, m1:{id:'m1', o:'manual', nm:'Maria Silva', v:30, at:now, d:'2026-12-15', ex:[]}};
+  const antes = JSON.stringify(SALES);
+  const O = new Function('SALES', 'got', `const busy = false, tToday = () => '2026-12-15', addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SEC = {leona:'x'}, C = {excludedProducts:['fora']}, caktoOn = () => false, cakto = null, caktoSales = null;
+    const leona = async () => ({sales:got, has_more:false}), normSale = x => x, saleNote = x => ({id:x.id, v:x.v});
+    ${[linha('firstName'), linha('manName'), linha('manFits')].join('\n')}\nreturn {${peek}};`);
+  const got = [{id:'ja', d:'2026-12-15', v:10, at:now}, {id:'nova', d:'2026-12-15', v:20, at:now, nm:'Ana'}, {id:'manual real', d:'2026-12-15', v:30, at:now, nm:'Maria'}, {id:'velha', d:'2026-12-01', v:5, at:now}, {id:'x', pr:'fora', d:'2026-12-15', v:5, at:now}];
+  assert.deepEqual(await O(SALES, got).peekSales(), [{id:'nova', v:20}]);
+  assert.equal(JSON.stringify(SALES), antes, 'as vendas do painel ficam iguais');
+  const nt = fs.readFileSync(path.join(__dirname, '..', 'notif.js'), 'utf8'), w = nt.match(/function watchSales\(\)\{[\s\S]*?\n  \}/)[0];
+  assert.ok(/peekSales/.test(w) && /60e3/.test(w) && !/refresh|render/.test(w), 'a cada minuto, só o aviso');
+  const ix = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(!/abaixo da média/.test(ix), 'dia em andamento nunca vira "abaixo da média"');
+  console.log('ok: disparo, ofertas separadas, venda com data antiga e aviso automático');
+})().catch(e => { console.error(e); process.exit(1); });

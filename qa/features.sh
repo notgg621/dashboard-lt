@@ -92,5 +92,10 @@ if (w.pu > w.sn)|criativos.js|Cortar nunca aparece em criativo com compra na Met
 function joinBumps|criativos.js|Compra com order bump = 1 venda da oferta, com o total
 id="moIds"|index.html|Oferta ligada por ID: produto/bump da Cakto, pixel ou campanha
 function fullPhones|criativos.js|Estados: telefone inteiro do contato (cortado, outros estados caíam no RS)
+const isDisparo|criativos.js|Venda de disparo soma na oferta e não dá crédito a anúncio
+const OFK|criativos.js|Em Todas, criativo de mesmo nome separado por oferta
+painel-vendas-varredura|criativos.js|Venda registrada com data antiga entra (relê 45 dias)
+function watchSales|notif.js|Aviso automático de venda a cada minuto, sem mudar o painel
+async peekSales|criativos.js|Aviso automático lê as vendas sem gravar
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

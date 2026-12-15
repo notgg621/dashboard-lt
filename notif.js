@@ -1,5 +1,6 @@
 /* Notificações estilo macOS (canto superior direito) + central permanente com sino.
-   Vendas novas, o que mudou em cada oferta e avisos importantes, sempre ao clicar em Atualizar (nada roda sozinho).
+   Vendas novas, o que mudou em cada oferta e avisos importantes, ao clicar em Atualizar.
+   Só a venda avisa sozinha, de minuto em minuto (pedido de 15/12): aviso + som, sem mexer em nenhum número do painel.
    Guarda os últimos 30 avisos neste navegador (painel-notif-v1). */
 (() => {
   const KEY = 'painel-notif-v1', MAX = 30; /* o sino guarda só os 30 últimos (pedido de 15/12); na tela aparecem todos */
@@ -375,12 +376,14 @@
   /* ---------- vendas ---------- */
   function sales(list){
     if (!Array.isArray(list)) return;
+    try { Object.assign(st.seen, JSON.parse(localStorage.getItem(KEY) || '{}').seen); } catch(_){} /* outra aba pode ter avisado agora */
     const fresh = list.filter(s => !st.seen['s:' + s.id]);
     fresh.forEach(s => st.seen['s:' + s.id] = 1);
     if (!st.boot){ st.boot = true; save(); return; } /* primeira vez: só marca o que já existia */
     if (!fresh.length){ save(); return; }
     const news = fresh.filter(s => !s.man); /* venda que ele registrou à mão já foi avisada na hora */
     if (!news.length){ save(); return; }
+    save();
     news.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
     news.forEach((s, i) => {
       const ts = Math.min(Date.now(), Date.parse(s.at) || Date.now()); /* hora certa da venda, com minutos */
@@ -415,7 +418,14 @@
     });
   }
 
-  /* atualização somente manual pelo botão Atualizar da navbar (sem polling automático em segundo plano) */
+  /* venda nova avisa sozinha: olha a cada minuto só as vendas de ontem e hoje. O painel continua mudando só no botão Atualizar.
+     Com várias abas abertas, uma só olha (a trava passa para outra quando ela fecha). */
+  function watchSales(){
+    let on = false;
+    const tick = async () => { if (on) return; on = true; try { const l = await window.CR?.peekSales?.(); if (l?.length) sales(l); } catch(_){} on = false; };
+    const start = () => { setTimeout(tick, 15e3); setInterval(tick, 60e3); return new Promise(() => {}); };
+    navigator.locks?.request ? navigator.locks.request('dash-aviso-venda', start).catch(() => {}) : start();
+  }
 
   /* demonstração: não entra no histórico */
   let demoTimers = [];
@@ -493,5 +503,6 @@
   window.toast = m => info(m);
   window.NT = {sales, check, errors, push, demo, status, info, seen, ding};
   syncBell();
+  watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
 })();
