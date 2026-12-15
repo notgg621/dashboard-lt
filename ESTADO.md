@@ -11,6 +11,7 @@
 - Venda: 1 aviso só ("Venda aprovada!", com oferta, criativo e hora com minutos); saiu o "Vendas +N" repetido. Venda registrada à mão não volta como nova.
 - Limpar o histórico não traz vendas antigas de volta (st.seen fica). Duas abas abertas dividem o sino e a base dos números.
 - Fonte que falha: "Atualizado em parte" + aviso próprio a cada clique em Atualizar. Se Leona ou Cakto falhou, não afirma "sem venda".
+- "Leads +N" contava em dobro no WhatsApp (ld já repete cv): agora usa ld ou cv, nunca a soma.
 - NT.info: ícone certo para aviso/erro, e dois juntos não se apagam. Avisos esperam ele voltar para a aba.
 
 ## 2026-12-15 — Avisos sem limite na tela, cores e ordem das ofertas

@@ -1185,7 +1185,7 @@ function notifyOfferDeltas(force){
     for (const x of DATA.rows){
       if (x.d !== t || !rowMine(x, off, accIds)) continue;
       sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-      cl += x.cl || 0; cv += (x.cv || 0) + (x.ld || 0); ic += x.ic || 0;
+      cl += x.cl || 0; cv += x.ld || x.cv || 0; /* ld já repete a conversa do WhatsApp: somar os dois contava em dobro */ ic += x.ic || 0;
     }
     const isPanel = sameOffer(off.name, C.offer.panelName);
     for (const s of Object.values(SALES)){
@@ -3616,8 +3616,11 @@ window.CR = {
       const lv = liveDay(o.id, t), e = S.entries.find(x => x.offerId === o.id && x.date === t);
       const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0);
       return {id:o.id, offer:offTag(o), inv, fat, lu:fat - inv, vendas:sn[o.id] || 0, meta:po?.id === o.id ? metaDia().v : 0,
-        cpa(){ const a = addDays(t, -7); let n = 0; for (const s of Object.values(SALES)) if (s.d >= a && s.d < t && !C.excludedProducts.includes(s.pr) && offerForSale(s)?.id === o.id) n++;
-          return n ? S.entries.reduce((x, y) => y.offerId === o.id && y.date >= a && y.date < t ? x + (+y.inv || 0) : x, 0) / n : 0; }};
+        cpa(){ /* 7 dias até ontem, só os dias já baixados */
+          let sp = 0; const dias = new Set();
+          for (let k = 1; k <= 7; k++){ const d = addDays(t, -k), l = liveDay(o.id, d); if (l && l.inv > 0){ dias.add(d); sp += l.inv; } }
+          let n = 0; for (const s of Object.values(SALES)) if (dias.has(s.d) && !C.excludedProducts.includes(s.pr) && offerForSale(s)?.id === o.id) n++;
+          return n ? sp / n : 0; }};
     });
   },
   salesList(a, b, offerId){
