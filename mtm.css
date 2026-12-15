@@ -1755,3 +1755,5 @@ html body .cr-table tfoot td.nm{position:sticky!important;bottom:-1px!important;
 html body .cr-table tfoot td.ck,html body .cr-table tfoot td.stc,html body .cr-table tfoot td.nm{background:#131317!important;z-index:4!important}
 /* celular: não existe passar o mouse, então o lápis fica visível; 16px evita o zoom do iPhone ao tocar no campo */
 @media (hover:none){.cr-table .nm-act{opacity:.7}.ren-h{display:none}html body .cr-name .ren-in{font-size:16px!important;height:32px!important}}
+/* cabeçalho fixo: fundo sólido, as linhas não aparecem por trás ao rolar */
+html body .cr-table thead th,html body .cr-table thead th.ck,html body .cr-table thead th.stc,html body .cr-table thead th.nm{background:#131317!important}
