@@ -1,4 +1,11 @@
 
+## 2026-12-15 — Avisos sem limite na tela, cores e ordem das ofertas
+- Avisos: saiu o limite de 4 na tela; a pilha vai até o dock e rola por dentro (mais de 6 = sem desfoque, para não pesar). Mouse em cima segura todos.
+- Avisos que sumiam: mesmo texto em duas ofertas seguidas era tratado como repetido; abrir a página engolia a diferença (notifyOfferDeltas agora só troca a base quando avisa); 1ª atualização do dia e oferta nova contam desde zero.
+- Sino: guarda só os 30 últimos (pedido do Rhuan em 15/12; não aumentar).
+- Oferta: 23 cores + seletor livre; oferta nova já vem com cor que nenhuma outra usa.
+- Barra: arrastar a oferta muda a ordem (S.offers), com Alt + setas no teclado e segurar no celular. Não recalcula nada.
+
 ## 2026-12-14 — Campanha nova sumia em Campanhas (300 almoços)
 - Causa: campanha ativa que já veio da Meta com gasto 0 entrava na lista e era cortada pelo filtro "tem gasto ou venda". Agora campanha/conjunto/anúncio ativo aparece mesmo sem gasto (commit b068e97).
 - Oferta 300 almoços (urnmi7d0) ligada por ID: produtos Cakto 337c2cfc… e 1b04fb6e…, pixel 1171734401996874, campanha 52597879540756.

@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
 <link rel="stylesheet" href="criativos.css?v=1796268800">
-<link rel="stylesheet" href="mtm.css?v=1797002000">
+<link rel="stylesheet" href="mtm.css?v=1797350000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -172,6 +172,24 @@ tr:hover .act button,.act button:focus-visible{opacity:1}
 .ov.on .modal{transform:scale(1)}
 .modal h3{font-size:16px;font-weight:600;letter-spacing:-.01em;margin-bottom:18px}
 .modal .f{margin-bottom:14px}
+.mo-sw{display:grid;grid-template-columns:repeat(12,24px);justify-content:space-between;row-gap:12px;padding:4px 2px}
+.mo-sw>*{position:relative;width:24px;height:24px;border-radius:50%;background:var(--c);cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.mo-sw>*:hover{transform:scale(1.1)}
+.mo-sw>.on{box-shadow:0 0 0 2px #141416,0 0 0 3.5px #fafafa}
+.mo-sw .mo-own{display:block;margin:0;background:conic-gradient(#f87171,#facc15,#4ade80,#22d3ee,#818cf8,#e879f9,#f87171)}
+.mo-sw .mo-own::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#141416}
+.mo-sw .mo-own.on::after{background:var(--c)}
+.mo-sw .mo-own input{position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0;border:0;opacity:0;cursor:pointer}
+.mo-sw>:focus-visible,.mo-sw .mo-own:focus-within{outline:2px solid #fafafa;outline-offset:4px}
+@media (max-width:520px){.mo-sw{grid-template-columns:repeat(8,32px);row-gap:12px}.mo-sw>*{width:32px;height:32px}}
+#offers .chip[data-o]:not([data-o="all"]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#offers.drag,#offers.drag .chip{cursor:grabbing!important}
+html.th-graf #offers.drag .chip{transition:transform .24s cubic-bezier(.22,1,.36,1),color .2s}
+html.th-graf #offers.drag .chip .ed{opacity:0!important}
+html.th-graf #offers.drag .chip.lift{z-index:3;color:#fff!important;transition:none;background:rgba(62,62,68,.96)!important;border-color:rgba(255,255,255,.2)!important;box-shadow:0 6px 18px rgba(0,0,0,.45)!important}
+html.th-graf #offers.drag .chip.lift.drop{transition:transform .2s cubic-bezier(.22,1,.36,1)}
+#offers.drag .off-ind.hold{opacity:0!important;transition:none}
+@media (prefers-reduced-motion:reduce){html.th-graf #offers.drag .chip,html.th-graf #offers.drag .chip.lift.drop{transition:none}}
 .mo-chk{display:flex;flex-direction:column;gap:2px;max-height:168px;overflow-y:auto;padding:2px 0}
 .mo-chk label.cr-tog{display:flex;align-items:flex-start;gap:10px;padding:6px 0;color:var(--txt);font-size:14px;line-height:1.35;min-height:32px}
 .mo-chk label.cr-tog input{margin-top:2px;flex:none}
@@ -470,7 +488,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
 <div class="ov" id="mOffer"><div class="card modal" role="dialog" aria-modal="true" aria-labelledby="moTitle">
   <h3 id="moTitle">Nova oferta</h3>
   <div class="f"><label for="moName">Nome</label><input id="moName" placeholder="Ex.: Oferta 1"></div>
-  <div class="f"><label>Cor</label><div class="sw" id="moSw"></div></div>
+  <div class="f"><label>Cor</label><div class="mo-sw" id="moSw"></div></div>
   <div class="f"><label class="cr-tog mo-auto"><input type="checkbox" id="moAuto"><span>Ligar produtos e pixel sozinho<small>O Dashboard descobre pelas vendas, pela conta e pelo nome da oferta. Recomendado.</small></span></label></div>
   <div class="f"><label>Produtos desta oferta <span class="ter">· vendas</span></label><div class="mo-chk" id="moProds"></div></div>
   <div class="f"><label>Pixel desta oferta <span class="ter">· gasto das campanhas</span></label><div class="mo-chk" id="moPix"></div></div>
@@ -491,7 +509,8 @@ body.has-dock .wrap{padding-bottom:130px!important}
 
 <script>
 const KEY = 'painel-lt-v1';
-const COLORS = ['#e4e4e7','#34d399','#f472b6','#d4d4d8','#a78bfa','#d4d4d8','#22d3ee','#f87171'];
+const COLORS = ['#f87171','#fb7185','#f472b6','#e879f9','#c084fc','#a78bfa','#818cf8','#60a5fa','#38bdf8','#22d3ee','#2dd4bf','#34d399',
+  '#4ade80','#a3e635','#facc15','#fbbf24','#fb923c','#f97316','#d6a77a','#e8c9a0','#e4e4e7','#d4d4d8','#94a3b8'];
 const PERIODS = [['today','Hoje'],['yesterday','Ontem'],['2','2d'],['3','3d'],['7','7d'],['14','14d'],['30','30d'],['60','60d'],['90','90d'],['all','Tudo']];
 const $ = s => document.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2,10);
@@ -638,9 +657,10 @@ function posOfferInd(instant){
   ind.style.opacity = '1';
   if (instant){ ind.offsetHeight; ind.style.transition = ''; }
 }
+const offersSig = () => S.offers.map(f=>`${f.id}:${f.name}:${f.color}`).join('|');
 function renderTop(){
   const o = $('#offers');
-  const sig = S.offers.map(f=>`${f.id}:${f.name}:${f.color}`).join('|');
+  const sig = offersSig();
   if (o.dataset.sig !== sig){
     o.dataset.sig = sig;
     o.innerHTML = `<span class="off-ind" aria-hidden="true"></span>` +
@@ -658,6 +678,76 @@ function renderTop(){
   }
   renderPeriods();
 }
+/* arrastar a oferta na barra muda a ordem (mouse: puxar; celular: segurar e puxar; teclado: Alt + setas). Só a posição muda: nada é recalculado. */
+function moveOffer(id, to){
+  const from = S.offers.findIndex(f => f.id === id); if (from < 0) return false;
+  to = Math.max(0, Math.min(S.offers.length - 1, to)); if (to === from) return false;
+  S.offers.splice(to, 0, S.offers.splice(from, 1)[0]); save();
+  const o = $('#offers'), sep = o.querySelector('.off-sep');
+  S.offers.forEach(f => { const b = [...o.querySelectorAll('.chip[data-o]')].find(x => x.dataset.o === f.id); if (b) o.insertBefore(b, sep); });
+  o.dataset.sig = offersSig(); renderForm();
+  return true;
+}
+(() => {
+  const o = $('#offers'); let d = null, eat = false;
+  const chips = () => [...o.querySelectorAll('.chip[data-o]:not([data-o="all"])')];
+  const start = () => {
+    const L = chips(), r = d.el.getBoundingClientRect();
+    d.on = true; d.L = L; d.from = d.to = L.indexOf(d.el); d.k = (r.width / d.el.offsetWidth) || 1;
+    d.box = L.map(c => ({l:c.offsetLeft, w:c.offsetWidth})); d.gap = L.length > 1 ? d.box[1].l - d.box[0].l - d.box[0].w : 0; d.s0 = o.scrollLeft;
+    o.classList.add('drag'); d.el.classList.add('lift');
+    if (d.el.classList.contains('on')) o.querySelector('.off-ind')?.classList.add('hold');
+    try { o.setPointerCapture(d.pid); } catch(_){}
+    if (d.touch) try { navigator.vibrate?.(12); } catch(_){}
+    if (!d.raf) edge();
+  };
+  /* barra maior que a tela: encostar na ponta rola */
+  const edge = () => { if (!d?.on) return; const r = o.getBoundingClientRect(), v = d.x < r.left + 36 ? -6 : d.x > r.right - 36 ? 6 : 0;
+    if (v && o.scrollWidth > o.clientWidth + 1){ const b = o.scrollLeft; o.scrollLeft += v; if (o.scrollLeft !== b) place(); } d.raf = requestAnimationFrame(edge); };
+  const place = () => {
+    const B = d.box, me = B[d.from], last = B[B.length - 1];
+    const dx = Math.max(B[0].l - me.l, Math.min(last.l + last.w - me.l - me.w, (d.x - d.x0) / d.k + o.scrollLeft - d.s0));
+    d.el.style.transform = `translate3d(${dx}px,0,0)`;
+    const l = me.l + dx, r = l + me.w; let to = d.from;
+    B.forEach((b, i) => { const mid = b.l + b.w / 2; if (i > d.from && r > mid) to = Math.max(to, i); if (i < d.from && l < mid) to = Math.min(to, i); });
+    d.to = to; const sh = me.w + d.gap;
+    d.L.forEach((c, i) => { if (c === d.el) return; const m = i > d.from && i <= to ? -sh : i < d.from && i >= to ? sh : 0; c.style.transform = m ? `translate3d(${m}px,0,0)` : '';
+      if (c.classList.contains('on')){ const ind = o.querySelector('.off-ind'); if (ind) ind.style.transform = `translate3d(${B[i].l + m}px,0,0)`; } });
+  };
+  const finish = keep => {
+    if (!d) return; const q = d; d = null; clearTimeout(q.hold); if (!q.on) return;
+    cancelAnimationFrame(q.raf); eat = true; setTimeout(() => eat = false, 60);
+    const to = keep ? q.to : q.from, B = q.box, me = B[q.from];
+    const x = to > q.from ? B[to].l + B[to].w - me.w - me.l : B[to].l - me.l;
+    if (!keep) q.L.forEach(c => { if (c !== q.el) c.style.transform = ''; });
+    q.el.classList.add('drop'); q.el.style.transform = `translate3d(${x}px,0,0)`;
+    setTimeout(() => {
+      o.classList.remove('drag'); q.L.forEach(c => { c.style.transition = 'none'; c.style.transform = ''; }); q.el.classList.remove('lift', 'drop');
+      moveOffer(q.el.dataset.o, to); posOfferInd(true); o.offsetHeight;
+      q.L.forEach(c => c.style.transition = ''); o.querySelector('.off-ind')?.classList.remove('hold');
+    }, RM.matches ? 0 : 210);
+  };
+  o.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.chip[data-o]:not([data-o="all"])');
+    if (!el || e.button || d || o.classList.contains('drag') || e.target.closest('.ed') || S.offers.length < 2) return;
+    d = {el, pid:e.pointerId, x0:e.clientX, y0:e.clientY, x:e.clientX, touch:e.pointerType === 'touch', on:false};
+    if (d.touch) d.hold = setTimeout(() => { if (d && !d.on){ d.x0 = d.x; start(); place(); } }, 320);
+  });
+  addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.pid) return; d.x = e.clientX;
+    if (!d.on){ const far = Math.hypot(e.clientX - d.x0, e.clientY - d.y0); if (d.touch){ if (far > 8) finish(false); return; } if (far < 5) return; start(); }
+    place();
+  });
+  addEventListener('pointerup', e => { if (d && e.pointerId === d.pid) finish(true); });
+  addEventListener('pointercancel', e => { if (d && e.pointerId === d.pid) finish(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && d?.on) finish(false); });
+  o.addEventListener('touchmove', e => { if (d?.on) e.preventDefault(); }, {passive:false}); /* segurou: puxa a oferta em vez de rolar a barra */
+  o.addEventListener('dragstart', e => e.preventDefault());
+  o.addEventListener('contextmenu', e => { if (d?.touch) e.preventDefault(); });
+  addEventListener('click', e => { if (eat){ eat = false; e.stopPropagation(); e.preventDefault(); } }, true); /* soltar não conta como clique na oferta */
+  o.addEventListener('keydown', e => { const b = e.target.closest('.chip[data-o]'); if (!b || !e.altKey || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
+    if (moveOffer(b.dataset.o, S.offers.findIndex(f => f.id === b.dataset.o) + (e.key === 'ArrowLeft' ? -1 : 1))){ posOfferInd(false); b.focus(); } });
+})();
 function renderPeriods(){ $('#periods').innerHTML = PERIODS.map(([k,l])=>`<button class="${S.ui.period===k?'on':''}" data-p="${k}">${l}</button>`).join(''); }
 window.addEventListener('resize', () => posOfferInd(true));
 
@@ -1071,7 +1161,7 @@ function openOffer(id){
   offerEditId = id||null; const o = id && offerById(id);
   $('#moTitle').textContent = o ? 'Editar oferta' : 'Nova oferta';
   $('#moName').value = o ? o.name : '';
-  pickColor = o ? o.color : COLORS[S.offers.length % COLORS.length];
+  pickColor = o ? o.color : newColor();
   $('#moDel').style.visibility = o ? 'visible' : 'hidden';
   drawSw(); drawRules(o || null); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
 }
@@ -1111,8 +1201,17 @@ $('#moAuto').onchange = () => { const o = offerEditId && offerById(offerEditId);
     moAuto = false; drawRules(o ? {...o, manual:true, prods:Object.keys(A.prod).filter(k => A.prod[k] === moDraftId), pix:Object.keys(A.pix).filter(k => A.pix[k] === moDraftId)} : {id:moDraftId, manual:true, prods:Object.keys(A.prod).filter(k => A.prod[k] === moDraftId), pix:Object.keys(A.pix).filter(k => A.pix[k] === moDraftId)}, true);
   } else { moAuto = true; drawRules(o || null, true); } };
 let moNmT; $('#moName').addEventListener('input', () => { if (!moAuto) return; clearTimeout(moNmT); moNmT = setTimeout(() => drawRules(offerEditId ? offerById(offerEditId) : null, true), 250); });
-function drawSw(){ $('#moSw').innerHTML = COLORS.map(c=>`<button style="background:${c}" class="${c===pickColor?'on':''}" data-c="${c}" aria-label="Cor ${c}"></button>`).join(''); }
+/* oferta nova já vem com uma cor que nenhuma outra usa */
+const COLOR_NEW = ['#34d399','#60a5fa','#fb923c','#a78bfa','#facc15','#22d3ee','#f472b6','#f87171','#a3e635','#e879f9','#2dd4bf','#d6a77a'];
+const newColor = () => { const used = new Set(S.offers.map(o => String(o.color).toLowerCase())); return COLOR_NEW.find(c => !used.has(c)) || COLORS.find(c => !used.has(c)) || COLORS[S.offers.length % COLORS.length]; };
+function drawSw(){
+  const own = !COLORS.includes(pickColor);
+  $('#moSw').innerHTML = COLORS.map(c=>`<button type="button" style="--c:${c}" class="${c===pickColor?'on':''}" data-c="${c}" aria-label="Cor ${c}" aria-pressed="${c===pickColor}"></button>`).join('') +
+    `<label class="mo-own ${own?'on':''}" style="--c:${own?pickColor:'transparent'}" title="Escolher outra cor"><input type="color" value="${/^#[0-9a-f]{6}$/i.test(pickColor)?pickColor:'#f472b6'}" aria-label="Escolher outra cor"></label>`;
+}
 $('#moSw').onclick = e => { const c = e.target.dataset.c; if (c){ pickColor=c; drawSw(); } };
+$('#moSw').addEventListener('input', e => { if (e.target.type !== 'color') return; pickColor = e.target.value; const l = e.target.closest('label'); /* sem redesenhar: o seletor continua aberto */
+  $('#moSw').querySelectorAll('.on').forEach(b => b.classList.remove('on')); l.classList.add('on'); l.style.setProperty('--c', pickColor); });
 $('#moSave').onclick = () => {
   const name = $('#moName').value.trim(); if (!name) return $('#moName').focus();
   /* automático: não guarda lista (o Dashboard recalcula sozinho a cada venda/campanha nova) */
@@ -1410,12 +1509,12 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1797290000"></script>
+<script src="criativos.js?v=1797350000"></script>
 <script src="cartao.js?v=1796268800"></script>
 <script src="resumo.js?v=1796700000"></script>
 <script src="wg.js?v=1796268800"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="notif.js?v=1796268900"></script>
+<script src="notif.js?v=1797350000"></script>
 <script src="hero.js?v=1796268800"></script>
 <script src="bg.js?v=1796268800"></script>
 <script src="numflow.js?v=1796268800"></script>

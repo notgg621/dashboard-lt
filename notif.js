@@ -1,12 +1,21 @@
 /* Notificações estilo macOS (canto superior direito) + central permanente com sino.
    Vendas novas (checagem leve só na Leona a cada 60s, sem mexer nos números da dash) e avisos importantes.
-   Guarda o histórico permanente de avisos neste navegador (painel-notif-v1). */
+   Guarda os últimos 30 avisos neste navegador (painel-notif-v1). */
 (() => {
-  const KEY = 'painel-notif-v1', MAX = 500;
+  const KEY = 'painel-notif-v1', MAX = 30; /* o sino guarda só os 30 últimos (pedido de 15/12); na tela aparecem todos */
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_){}
   st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false, vol:0.85}, st || {});
+  if (st.list.length > MAX) st.list.length = MAX;
   let optsOpen = false;
-  const save = () => { try { if (st.list.length > MAX) st.list.length = MAX; const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]); localStorage.setItem(KEY, JSON.stringify(st)); } catch(_){} };
+  const save = () => {
+    if (st.list.length > MAX) st.list.length = MAX;
+    const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]);
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(_){}
+  };
+  /* muitos avisos de uma vez: grava e redesenha a central uma vez só */
+  let saveT = 0, panRaf = 0;
+  const saveSoon = () => { saveT ||= setTimeout(() => { saveT = 0; save(); }, 60); };
+  addEventListener('pagehide', () => { if (saveT){ clearTimeout(saveT); saveT = 0; save(); } });
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
   const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return 'agora'; if (m < 60) return `há ${m} min`; const h = Math.round(m / 60); if (h < 24) return `há ${h}h`; const d = Math.round(h / 24); return d === 1 ? 'ontem' : `há ${d} dias`; };
@@ -48,7 +57,7 @@
   document.body.append(bell, stack, panel);
 
   const unread = () => st.list.filter(n => !n.read).length;
-  const syncBell = () => { const n = unread(), b = bell.querySelector('b'); b.textContent = n > 99 ? '99+' : n; b.style.display = n ? '' : 'none'; bell.classList.toggle('has', !!n); };
+  const syncBell = () => { const n = unread(), b = bell.querySelector('b'); b.textContent = n; b.style.display = n ? '' : 'none'; bell.classList.toggle('has', !!n); };
 
   const card = (n, banner) => {
     const hasDet = !banner && Array.isArray(n.details) && n.details.length > 0;
@@ -67,7 +76,7 @@
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
     const nTot = st.list.length;
     const volPct = Math.round((st.vol ?? 0.85) * 100);
-    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · histórico fixo` : 'Tudo em dia'}</small></div><div class="ntp-act">
+    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · guarda os últimos ${MAX}` : 'Tudo em dia'}</small></div><div class="ntp-act">
         ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
         <button data-a="mute" class="${!st.sound ? 'on' : ''}" data-tip="${st.sound ? 'Silenciar sons' : 'Ativar sons'}">${st.sound ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'}</button>
         <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
@@ -330,21 +339,22 @@
   };
   const chaChing = () => { if (st.sound) playSale(st.sSale); };
   const ding = () => { if (st.sound) play('other', st.sOther); };
-  function hide(el){ el.classList.add('out'); setTimeout(() => el.remove(), 420); }
+  const many = () => stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
+  function hide(el){ el.classList.add('out'); setTimeout(() => { el.remove(); many(); }, 420); }
   function banner(n){
     const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in');
-    stack.prepend(el); while (stack.children.length > 4) stack.lastElementChild.remove();
-    let tm = setTimeout(() => hide(el), n.k === 'sale' ? 14000 : 18000);
-    el.addEventListener('mouseenter', () => clearTimeout(tm)); el.addEventListener('mouseleave', () => { tm = setTimeout(() => hide(el), 6000); });
+    stack.prepend(el); many(); /* sem limite na tela: passou da altura, a pilha rola */
+    const arm = ms => setTimeout(() => stack.matches(':hover') ? arm(4000) : hide(el), ms); /* mouse em cima da pilha segura todos */
+    arm(n.k === 'sale' ? 14000 : 18000);
   }
   let lastPushKey = '', lastPushAt = 0;
   function push(n, {silent = false, quiet = false, test = false} = {}){
-    const pk = `${n.k}|${n.title}|${n.body}`;
+    const pk = `${n.k}|${n.title}|${n.body}|${n.sub || ''}|${n.offer?.name || ''}`; /* com a oferta: "Cliques +1" de duas ofertas são dois avisos */
     if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
     lastPushKey = pk; lastPushAt = Date.now();
     n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.ts = n.ts || Date.now(); n.read = false;
-    if (!test){ st.list.unshift(n); save(); syncBell(); }
-    if (panel.classList.contains('on')) renderPanel();
+    if (!test){ st.list.unshift(n); if (st.list.length > MAX) st.list.length = MAX; saveSoon(); syncBell(); }
+    if (panel.classList.contains('on')) panRaf ||= requestAnimationFrame(() => { panRaf = 0; renderPanel(); });
     if (silent) return;
     banner(n); if (!quiet) (n.k === 'sale' ? chaChing : ding)();
     if (st.native && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible'){
@@ -365,8 +375,8 @@
     fresh.forEach((s, i) => {
       const ts = (() => { const d = new Date(s.d + 'T' + String(s.h).padStart(2, '0') + ':30:00-03:00'); return Math.min(Date.now(), +d || Date.now());   window.NT = { ...window.NT, ding };
 })();
-      const loud = i >= fresh.length - 3; /* banner só para as 3 mais recentes; o resto vai direto para a central */
-      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), ts, count:fresh.length}, {silent:!loud});
+      /* todas aparecem; o som toca uma vez só, na última */
+      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), ts}, {quiet:i < fresh.length - 1});
     });
   }
 
@@ -428,8 +438,7 @@
     const n = {id:'s-' + id, k, title, body:htmlBody, ts:Date.now(), read:true};
     if (!el){
       const w = document.createElement('div'); w.innerHTML = card(n, true); el = w.firstElementChild;
-      el.classList.add('in', 'sys'); el.dataset.k = k; stack.prepend(el);
-      while (stack.children.length > 5) stack.lastElementChild.remove();
+      el.classList.add('in', 'sys'); el.dataset.k = k; stack.prepend(el); many();
       live[id] = {el, k, title, body:htmlBody, isBar};
     } else {
       const prev = live[id];

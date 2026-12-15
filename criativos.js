@@ -1189,10 +1189,14 @@ function notifyOfferDeltas(force){
     }
     cur[off.id] = { sp, cl, cv, ic, sn };
   }
-  if (force && !SILENT && OFFER_SNAP?.day === t && window.NT?.push){
+  const same = OFFER_SNAP?.day === t, tell = force && !SILENT && OFFER_SNAP && window.NT?.push;
+  /* abrir a página ou busca em segundo plano não avisa: guarda a base antiga, e a diferença aparece inteira no próximo Atualizar */
+  if (OFFER_SNAP && !tell) return;
+  /* alguma fonte falhou: número menor é falta de dado, não vira base (senão a volta dele seria avisada como gasto novo) */
+  if (same && errs.length) for (const id in cur){ const p = OFFER_SNAP.byOffer?.[id]; if (p) for (const k in cur[id]) cur[id][k] = Math.max(cur[id][k], p[k] || 0); }
+  if (tell){
     for (const off of S.offers){
-      const p = OFFER_SNAP.byOffer?.[off.id], c = cur[off.id];
-      if (!p || !c) continue;
+      const p = (same && OFFER_SNAP.byOffer?.[off.id]) || {sp:0, cl:0, cv:0, ic:0, sn:0}, c = cur[off.id]; /* dia novo ou oferta nova: conta desde zero */
       const offer = { name: off.name, color: off.color || '#a1a1aa' };
       const push = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer }, { quiet: true });
       const dSn = Math.round(c.sn - p.sn); if (dSn >= 1) push('ok', `Vendas +${dSn}`);
