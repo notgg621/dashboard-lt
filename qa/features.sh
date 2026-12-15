@@ -99,5 +99,6 @@ function watchSales|notif.js|Aviso automático de venda a cada minuto, sem mudar
 async peekSales|criativos.js|Aviso automático lê as vendas sem gravar
 function creFiltered|criativos.js|Filtro de conta vale na Análise
 const accSel|criativos.js|Conta de outra oferta marcada não esvazia a lista
+const adSt|criativos.js|Anúncio de campanha religada aparece como Ativo
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

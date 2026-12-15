@@ -47,6 +47,20 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   assert.deepEqual(roda(['c2'], ['c2', 'c3'], 'x'), [['ctv 41', 10, 1]]);
   assert.deepEqual(roda('none', ['c2']), []);
 }
+/* ---- campanha ligada pela Dashboard: o anúncio não pode continuar como pausado ---- */
+{
+  const on = new Function(`${['ST_OFF', 'setSt', 'adSt', 'isOn'].map(linha).join('\n')}\nreturn isOn;`)();
+  const A = (st, sst, cst) => on({st, sst, cst});
+  assert.equal(A('CAMPAIGN_PAUSED', 'ACTIVE', 'ACTIVE'), true, 'campanha religada');
+  assert.equal(A('CAMPAIGN_PAUSED', 'CAMPAIGN_PAUSED', 'ACTIVE'), true);
+  assert.equal(A('ADSET_PAUSED', 'ACTIVE', 'ACTIVE'), true, 'conjunto religado');
+  assert.equal(A('ACTIVE', 'ACTIVE', 'ACTIVE'), true);
+  assert.equal(A('PAUSED', 'ACTIVE', 'ACTIVE'), false, 'anúncio pausado à mão continua pausado');
+  assert.equal(A('CAMPAIGN_PAUSED', 'PAUSED', 'ACTIVE'), false);
+  assert.equal(A('ACTIVE', 'ACTIVE', 'PAUSED'), false, 'campanha acabou de ser pausada');
+  assert.equal(A('DELETED', 'ACTIVE', 'ACTIVE'), false);
+  assert.equal(on(undefined), false);
+}
 /* ---- venda com data antiga: relê 45 dias ao clicar, no máximo a cada 6 h ---- */
 (async () => {
   const dias = (a, b) => { const o = []; for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; };

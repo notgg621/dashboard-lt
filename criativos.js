@@ -285,7 +285,12 @@ async function loadLinks(acc, act, token, force){
    pergunta uma vez, com a imagem do criativo. Nunca mais cai calado na oferta da conta.
    Campanha sem pixel: nome → senão, página do Facebook nunca vista antes + ligada = "sem oferta"; senão oferta da conta. */
 const PEND = {id:'__pend', name:'sem oferta'};
-const isOn = A => [A.st, A.cst, A.sst].every(s => !s || s === 'ACTIVE') && (A.st || A.cst) === 'ACTIVE';
+/* ligar a campanha (ou o conjunto) muda só o status dela; o do anúncio fica "campanha pausada" até a próxima leitura da Meta.
+   setSt/adSt corrigem essa sobra: antes o ctv 41 da C2 $new sumia do filtro "Ativo" com a campanha ligada (15/12) */
+const ST_OFF = ['PAUSED', 'DELETED', 'ARCHIVED', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'];
+const setSt = A => A.sst === 'CAMPAIGN_PAUSED' && A.cst === 'ACTIVE' ? 'ACTIVE' : A.sst;
+const adSt = A => A.cst === 'ACTIVE' && (A.st === 'CAMPAIGN_PAUSED' || A.st === 'ADSET_PAUSED') ? (setSt(A) === 'ACTIVE' ? 'ACTIVE' : 'ADSET_PAUSED') : A.st;
+const isOn = A => !!A && (adSt(A) || A.cst) === 'ACTIVE' && !ST_OFF.includes(A.cst) && !ST_OFF.includes(setSt(A));
 const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
 const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao','pixel']);
 const offStem = w => w.length > 5 ? w.slice(0, 5) : w;
@@ -1717,7 +1722,7 @@ function renderNow(){
   const tk7 = (() => { const S7 = salesIn(addDays(t, -7), addDays(t, -1)); return S7.length ? S7.reduce((a, x) => a + x.v, 0) / S7.length : null; })();
   const convMin = cpl && tk7 ? cpl / tk7 : null, md = metaDia(), hh = tzParts(new Date()).hour;
   const box = (k, v, cls) => `<div class="nb"><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
-  const pills = (VIEW?.list || []).filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
+  const pills = (VIEW?.list || []).filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])))
     .sort((a, b) => ((b.w3?.roi) || 0) - ((a.w3?.roi) || 0)).slice(0, 14)
     .map(c => `<button class="cp ${c.cls?.[0] || ''}" data-rsgo="${esc(c.key)}" data-fp="${esc(`<b>${c.label}</b> · ${CLS[c.cls?.[0]]?.[1] || ''}<br>3 dias: gasto ${M(c.w3?.sp || 0)} · ${c.w3?.sn || 0} venda(s)${c.w3?.sn ? ' · ROI ' + X(c.w3.roi || 0) : ''}`)}"><i></i>${esc(c.label)}${c.w3?.sn ? `<span>${X(c.w3.roi || 0)}</span>` : ''}</button>`).join('');
   el.innerHTML = `<div class="now-h"><h3>Agora</h3><span class="ter">hoje até ${String(hh).padStart(2, '0')}h · ao vivo (Meta + Leona + lançado)</span></div>
@@ -1736,7 +1741,7 @@ function renderMix(){
   let ok = 0, bad = 0, none = 0, sv = 0;
   VIEW.list.forEach(c => { const sp = c.t.sp; sv += c.t.sv; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
   const tot = ok + bad + none || 1, seg = (v, cl) => v > 0 ? `<i class="${cl}" style="width:${v / tot * 100}%"></i>` : '';
-  const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'));
+  const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])));
   const esc3 = act.filter(c => c.cls?.[0] === 'escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
   const cut = act.filter(c => c.cls?.[0] === 'cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
   const fad = act.filter(c => c.cls?.[0] === 'fadiga')[0];
@@ -1787,7 +1792,7 @@ function renderResumo(){
   const row = (x, right) => `<button class="rk" data-rsgo="${esc(x.key)}"><span class="thumb" style="${x.thumb?`background-image:url('${esc(x.thumb)}')`:''}"></span><span class="rk-n"><b>${esc(x.label)}</b><small><span class="pill ${x.cls[0]}">${CLS[x.cls[0]][1]}</span> ${esc(x.cls[1])}</small></span>${right}</button>`;
   box('rsTop').innerHTML = `<h3>Criativos que mais lucraram</h3><p class="rs-note">lucro rastreado no período</p>` +
     (top.length ? top.map(x => row(x, `<span class="rk-v"><b class="${sgn(x.m.lu)}">${M(x.m.lu)}</b><small>ROI ${X(x.m.roi)} · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhuma venda rastreada no período.</div>');
-  const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => ADS[id]?.st === 'ACTIVE')).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
+  const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => isOn(ADS[id]))).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
   box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">sinais dos últimos 3 dias, não só do período escolhido</p>` +
     (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.w3.sp)}</b><small>gasto em 3 dias · ${x.w3.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
 }
@@ -2177,7 +2182,7 @@ setTimeout(tagReminder, 6000);
 const lvKey = (lv, adId, acc, camp, set) => { const A = ADS[adId] || {};
   return lv === 'ad' ? adId : lv === 'set' ? (A.sid2 || (acc||'') + '|' + (camp||'') + '|' + (set||'')) : (A.cid || (acc||'') + '|' + (camp || '(sem campanha)')); };
 const lvName = (lv, A, n, camp, set) => lv === 'ad' ? n : lv === 'set' ? (A?.sn2 || set || '(sem conjunto)') : (camp || '(sem campanha)');
-const lvOn = (lv, A) => { if (!A) return false; const s = lv === 'ad' ? A.st : lv === 'set' ? (A.sst || A.st) : (A.cst || A.st); return s ? s === 'ACTIVE' : null; /* null = desconhecido */ };
+const lvOn = (lv, A) => { if (!A) return false; const s = lv === 'ad' ? adSt(A) : lv === 'set' ? (setSt(A) || A.st) : (A.cst || A.st); return s ? s === 'ACTIVE' : null; /* null = desconhecido */ };
 const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad' ? [A?.c, A?.sn2].filter(Boolean).join(' · ') : '';
 
 /* ---------- análise individual do criativo ---------- */
@@ -2350,7 +2355,7 @@ function levelRows(forceLv){
   if (_lvCache.key === mKey && _lvCache.v === VIEW && _lvCache.out) return _lvCache.out.slice();
   let out;
   if (lv === 'cre') out = creFiltered().map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
-    active:Object.keys(c.ads).some(id=>ADS[id]?.st==='ACTIVE'), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c})).filter(o => C.status === 'active' ? o.active : C.status === 'paused' ? !o.active : true);
+    active:Object.keys(c.ads).some(id=>isOn(ADS[id])), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c})).filter(o => C.status === 'active' ? o.active : C.status === 'paused' ? !o.active : true);
   else {
     const g = {}, sel = accSel();
     for (const c of VIEW.list) for (const a of Object.values(c.ads)){
@@ -2495,7 +2500,7 @@ function subRows(c, cols){
     h += `<tr class="sub"><td class="ck"></td><td class="stc"></td><td class="nm"><b>${esc(accLabel(acc))}</b> · conta</td>${cellsFor(met(t,fs,fv), cols, {accs:accLabel(acc)}, true)}</tr>`;
   });
   Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).forEach(a => {
-    const st = ADS[a.ad]?.st;
+    const st = isOn(ADS[a.ad]) ? 'ACTIVE' : '';
     h += `<tr class="sub"><td class="ck"></td><td class="stc"><span class="pill ${st==='ACTIVE'?'on':'off'}">${st==='ACTIVE'?'Ativo':'Pausado'}</span></td><td class="nm" title="${esc(a.camp)}">${esc(a.n)}<small class="ter" style="display:block">${esc(a.camp||'')}</small></td>${cellsFor(met(a.t,fs,fv), cols, {accs:accLabel(a.acc), bud:budgetOf([a.ad])}, true)}</tr>`;
   });
   const man = c.sales.filter(s=>attrib(s)?.manual);
@@ -2707,7 +2712,7 @@ function openDetail(key, keep){
   const m = c.m, [cl, why] = c.cls, dg = diagCreative(c), a3 = c.l3 || {}, p3 = c.p3 || {};
   const g = groupByAcc(c);
   const accRows = Object.entries(g).map(([a,t]) => { const x = met(t,fs,fv); return `<tr><td>${esc(accLabel(a))}</td><td>${M(x.sp)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="blue">${M(x.sv)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
-  const adRows = Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).map(a => { const x = met(a.t,fs,fv), st = ADS[a.ad]?.st || '';
+  const adRows = Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).map(a => { const x = met(a.t,fs,fv), st = isOn(ADS[a.ad]) ? 'ACTIVE' : (ADS[a.ad]?.st || '');
     return `<tr><td title="${esc(a.ad)}">${esc(a.n)}<span class="st-dot" style="background:${st==='ACTIVE'?'var(--green)':'var(--ter)'}" title="${esc(st)}"></span><small class="ter" style="display:block">${esc(accLabel(a.acc))} · ${esc(a.camp||'')}</small></td><td>${M(x.sp)}</td><td class="${grade('hook',x.hook)}">${P(x.hook)}</td><td class="${grade('ctr',x.ctr)}">${P(x.ctr,2)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
   // funil individual do criativo
   const fSteps = [['Impressões', m.im], ['Views 3s', m.v3], ['Cliques no link', m.cl], ['Conversas', m.cv], ['Vendas', m.sn]];
@@ -3559,11 +3564,11 @@ window.CR = {
     const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0);
     const Lh = leadsIn(t, t).length, Sh = salesIn(t, t).length, md = metaDia();
     let ok = 0, bad = 0, none = 0; VIEW.list.forEach(c => { const sp = c.t.sp; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
-    const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'));
+    const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])));
     const pick = k => act.filter(c => c.cls?.[0] === k);
     const esc3 = pick('escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
     const cut = pick('cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
-    const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => ADS[id]?.st === 'ACTIVE'))
+    const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => isOn(ADS[id])))
       .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
       .sort((a, b) => b.lu - a.lu);
     const r = rr || DATA.r, SL = salesIn(r.start, r.end), hrs = Array.from({length:24}, () => ({n:0, v:0}));
