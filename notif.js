@@ -74,12 +74,19 @@
     const detHTML = hasDet ? `<div class="nt-det">${n.details.map(d => `<div class="nt-dr"><span class="nt-dl">${esc(d.label)}</span><span class="nt-dv">${esc(d.from)} → <b>${esc(d.to)}</b></span><em class="nt-dd ${d.good?'pos':'neg'}">${esc(d.delta)}</em></div>`).join('')}</div>` : '';
     const hasBody = !!(n.body || n.sub);
     /* oferta em linha própria embaixo do título (antes ficava dentro do título e era cortada com "...") */
-    const offLine = n.offer?.name ? `<div class="nt-of"><i style="--c:${esc(n.offer.color || '#a1a1aa')}"></i><span>${esc(n.offer.name)}</span></div>` : '';
-    return `<div class="nt ${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''} ${hasBody || offLine ? '' : 'nt-min'}" data-nid="${n.id}">
+    const dot = n.offer?.name ? `<i style="--c:${esc(n.offer.color || '#a1a1aa')}"></i>` : '';
+    /* todos os avisos têm a mesma altura: título + 2 linhas. Texto comprido divide a linha com a oferta; o que ainda sobrar abre ao clicar */
+    const txt = String(n.body || '').replace(/<[^>]+>/g, '') + (n.sub ? ' · ' + n.sub : ''), long = !!dot && txt.length > 38;
+    const offLine = dot && !long ? `<div class="nt-of">${dot}<span>${esc(n.offer.name)}</span></div>` : '';
+    return `<div class="nt t-${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''} ${hasBody || offLine ? '' : 'nt-min'}" data-nid="${n.id}"${txt.length > 70 ? ` title="${esc(txt)}"` : ''}>
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
-    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div>${offLine}${hasBody ? `<p>${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>` : ''}${detHTML}</div>
+    <div class="nt-tx"><div class="nt-r1"><b>${esc(n.title)}</b><span>${ago(n.ts)}</span>${hasDet ? '<i class="nt-chev" aria-hidden="true">▾</i>' : ''}</div>${offLine}${hasBody ? `<p class="${offLine ? 'l1' : ''}">${long ? `<span class="nt-oi">${dot}${esc(n.offer.name)}</span> · ` : ''}${n.body}${n.sub ? `<em> · ${esc(n.sub)}</em>` : ''}</p>` : ''}${detHTML}</div>
     ${banner ? '<button class="nt-x" aria-label="Fechar"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' : ''}</div>`;
   };
+
+  /* texto que não coube: clicar no aviso abre e fecha */
+  const openTx = c => { const p = c.querySelector('.nt-tx p'); if (c.classList.contains('open') || (p && p.scrollHeight > p.clientHeight + 2)) c.classList.toggle('open'); };
+  stack.addEventListener('click', e => { const c = e.target.closest('.nt'); if (c && !e.target.closest('.nt-x')) openTx(c); });
 
   function renderPanel(){
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
@@ -131,7 +138,7 @@
     if (a === 'mute'){ st.sound = !st.sound; save(); renderPanel(); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
     if (a === 'opts'){ optsOpen = !optsOpen; panel.querySelector('[data-a="opts"]')?.classList.toggle('on', optsOpen); panel.querySelector('.ntp-opts-w')?.classList.toggle('on', optsOpen); return; }
-    const c = e.target.closest('.nt'); if (c){ if (c.classList.contains('has-det')) c.classList.toggle('open'); const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
+    const c = e.target.closest('.nt'); if (c){ if (c.classList.contains('has-det')) c.classList.toggle('open'); else openTx(c); const n = st.list.find(q => q.id === c.dataset.nid); if (n && !n.read){ n.read = true; save(); syncBell(); c.classList.remove('un'); } }
   });
   panel.addEventListener('input', e => {
     if (!e.target.hasAttribute('data-vol')) return;
@@ -470,7 +477,7 @@
     } else {
       const prev = live[id];
       if (prev.k !== k){
-        el.className = `nt ${k} sys`;
+        el.className = `nt t-${k} sys`;
         el.dataset.k = k;
         const icEl = el.querySelector('.nt-ic');
         if (icEl){
