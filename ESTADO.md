@@ -1,3 +1,10 @@
+## 2026-12-15 — Estados: contatos de outros estados caíam no RS
+- Causa: o contato era guardado só com os 11 últimos dígitos do telefone. Celular sem o nono dígito (55 + DDD + 8) virava "5" + DDD + 8 e o estado lido era 51/53/54/55 = RS. Vendas sempre vieram com o número inteiro.
+- Agora `api/_leona-core.js` manda o telefone inteiro com "+" e `ufOf` entende os dois formatos. Contato antigo "549…" pode ser RS (54) ou SC (49): fica sem estado até ser relido.
+- `fullPhones()`: relê uma vez, em segundo plano, os contatos antigos (cerca de 135 páginas) e grava o número inteiro. Retoma de onde parou (`NL.fp`); pronto = `NL.full`.
+- O quadro de países usava o mesmo telefone cortado para os contatos; agora também usa o inteiro.
+- Referência de 15/11 a 14/12: SP 1245, MG 623, PR 470, RS 387, RJ 312, GO 304, SC 293, BA 260. Teste: `qa/estado.test.js`.
+
 
 ## 2026-12-15 — Revisão completa dos avisos
 - Avisos do dia (lucro, meta, gasto sem venda) usam `CR.dayByOffer()`: gasto e venda da MESMA oferta, para todas. Antes misturava o gasto da oferta principal com as vendas da oferta aberta e só avisava uma vez por dia no total.

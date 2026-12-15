@@ -3221,7 +3221,28 @@ async function fetchNewLeads(start){
     }
     NL.max = Math.max(NL.max || 0, NL.maxSeen || 0); saveNL();
   } finally { const d0 = done; nlP = null; d0(); }
-  if (NL.from > start) backfillLeads(start);
+  if (NL.from > start) backfillLeads(start); else fullPhones();
+}
+/* uma vez só: relê os contatos guardados com o telefone cortado e grava o número inteiro (segundo plano, retoma da página NL.fp) */
+let fpP = null;
+function fullPhones(){
+  if (NL.full || fpP || blP) return;
+  const cut = Object.values(NL.by).filter(l => l.p && !l.p.startsWith('+')).map(l => l.d).sort()[0];
+  if (!cut){ NL.full = 1; return saveNL(); }
+  fpP = (async () => {
+    try {
+      for (let page = NL.fp || 1, n = 0; n < 400; page++, n++){
+        await sleep(900); while (busy || nlP) await sleep(1500);
+        const r = await leonaRetry({op:'leads', page});
+        if (r.leads?.some(l => l.p && !l.p.startsWith('+'))) return; /* servidor antigo: tenta na próxima */
+        const {oldest} = addLeads(r.leads);
+        NL.fp = page;
+        if (!r.has_more || !r.leads?.length || (oldest && oldest < cut)){ NL.full = 1; delete NL.fp; break; }
+        if (n % 10 === 9){ saveNL(); window.renderCockpit?.(); }
+      }
+    } catch(e){ console.warn('telefone dos contatos', e.message); }
+    finally { saveNL(); fpP = null; window.renderCockpit?.(); }
+  })();
 }
 let blP = null;
 function backfillLeads(start){
@@ -3245,7 +3266,18 @@ function backfillLeads(start){
   })();
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
-const ufOf = ph => { const d = String(ph || '').replace(/\D/g, ''); const n = d.length >= 12 && d.startsWith('55') ? d.slice(2) : d; return DDD_UF[+n.slice(0, 2)] || null; };
+/* estado pelo DDD. Telefone inteiro (contato novo vem com "+") não tem dúvida. Contato antigo foi guardado só com os 11
+   últimos dígitos: celular sem o nono dígito (55 + DDD + 8) virou "5" + DDD + 8 e caía todo no RS. "549…" pode ser
+   DDD 54 (RS) ou 49 (SC): fica sem estado até fullPhones() trazer o número inteiro. */
+const ufOf = ph => {
+  const t = String(ph || ''), d = t.replace(/\D/g, ''), uf = n => DDD_UF[+n] || null;
+  if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return uf(d.slice(2, 4));
+  if (t.startsWith('+') || d.length > 11 || d.length < 10) return null; /* outro país ou número incompleto */
+  if (d.length === 10) return uf(d.slice(0, 2));
+  if (d[2] !== '9') return d[0] === '5' ? uf(d.slice(1, 3)) : null;
+  if (d.startsWith('54')) return null;
+  return uf(d.slice(0, 2)) || (d[0] === '5' ? uf(d.slice(1, 3)) : null);
+};
 function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const acc = l.s && ADS[l.s]?.a; return acc ? adInOffer(l.s) : panelOffer()?.id === off.id; }); }
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
@@ -3490,7 +3522,7 @@ window.CR = {
     const uf = Object.entries(ufm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const DDI_MAP = [['593','EC'],['591','BO'],['595','PY'],['598','UY'],['506','CR'],['507','PA'],['502','GT'],['503','SV'],['504','HN'],['505','NI'],['351','PT'],['52','MX'],['57','CO'],['54','AR'],['56','CL'],['51','PE'],['58','VE'],['55','BR'],['34','ES'],['1','US']];
     const countryOf = p => { const d = String(p || '').replace(/\D/g, ''); if (!d || d.length < 10) return null; if (/^1(809|829|849)/.test(d)) return 'DO'; const h = DDI_MAP.find(([pre]) => d.startsWith(pre)); return h ? h[1] : null; };
-    const ctm = {}; leadsIn(r.start, r.end).forEach(l => { const c = countryOf(l.p); if (c) (ctm[c] ||= {L:0, S:0, v:0}).L++; });
+    const ctm = {}; leadsIn(r.start, r.end).forEach(l => { const c = String(l.p || '').startsWith('+') ? countryOf(l.p) : ufOf(l.p) ? 'BR' : null; if (c) (ctm[c] ||= {L:0, S:0, v:0}).L++; });
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)

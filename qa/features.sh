@@ -91,5 +91,6 @@ function adByMeta|criativos.js|Venda sem anúncio: compra que a Meta dá a um ú
 if (w.pu > w.sn)|criativos.js|Cortar nunca aparece em criativo com compra na Meta
 function joinBumps|criativos.js|Compra com order bump = 1 venda da oferta, com o total
 id="moIds"|index.html|Oferta ligada por ID: produto/bump da Cakto, pixel ou campanha
+function fullPhones|criativos.js|Estados: telefone inteiro do contato (cortado, outros estados caíam no RS)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

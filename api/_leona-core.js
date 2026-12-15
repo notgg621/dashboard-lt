@@ -107,7 +107,7 @@ async function handle(q, token) {
     const r = await callTool(token, 'list_customers', { limit: 100, page, compact: false, skip_total_count: true });
     const leads = (r.customers || []).map(c => {
       const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');
-      return { id: c.id, n: c.name || c.customer_name || c.push_name || '', c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph.slice(-11) };
+      return { id: c.id, n: c.name || c.customer_name || c.push_name || '', c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph ? '+' + ph : '' }; /* telefone inteiro: cortado, o estado saía errado */
     });
     return { leads, has_more: !!r.pagination?.has_more, page };
   }
