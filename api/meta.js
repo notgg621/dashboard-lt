@@ -109,9 +109,9 @@ module.exports = async (req, res) => {
     if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
 
     const curCache = new Map();
-    const getCur = async aid => {
+    const getCur = async (aid, tk = token) => {
       if (!aid) return '';
-      if (!curCache.has(aid)) curCache.set(aid, graph('act_' + aid, token, {q:{fields:'currency'}}).then(x => x.currency || '').catch(() => ''));
+      if (!curCache.has(aid)) curCache.set(aid, graph('act_' + aid, tk, {q:{fields:'currency'}}).then(x => x.currency || '').catch(() => ''));
       return curCache.get(aid);
     };
     const envToks = {};
@@ -128,25 +128,26 @@ module.exports = async (req, res) => {
       try {
         if (!id) throw new Error('ID inválido.');
         /* campanha, conjunto ou anúncio: só campos comuns aos três (o nó genérico não tem "account") */
-        let o;
-        try { o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); }
+        let o, rTok = token;
+        const F = 'name,account_id,status,effective_status', denied = e => [10, 100, 200, 294].includes(e.code); /* 100 também é "não existe ou sem acesso" */
+        try { o = await graph(id, token, {q:{fields:F + ',daily_budget,lifetime_budget'}}); }
         catch (e){
-          if (e.code === 10 || e.code === 200 || e.code === 294){
-            let found = null;
-            for (const tk of [...new Set([...Object.values(envToks), ...Object.values(reqToks)])]){
-              if (!tk || tk === token) continue;
-              try { found = await graph(id, tk, {q:{fields:'name,account_id,status,effective_status,daily_budget,lifetime_budget'}}); break; } catch(_){}
+          if (!denied(e)) throw e;
+          /* anúncio não tem orçamento: tenta sem; conta de outra BM (C5): tenta com a chave própria dela */
+          for (const tk of [...new Set([token, ...Object.values(envToks), ...Object.values(reqToks)])]){
+            if (!tk || typeof tk !== 'string') continue;
+            for (const f of tk === token ? [F] : [F + ',daily_budget,lifetime_budget', F]){
+              try { o = await graph(id, tk, {q:{fields:f}}); rTok = tk; break; } catch(x){ if (!denied(x)) throw x; }
             }
-            if (!found) throw e;
-            o = found;
-          } else if (e.code !== 100) throw e;
-          else o = await graph(id, token, {q:{fields:'name,account_id,status,effective_status'}});
+            if (o) break;
+          }
+          if (!o) throw e;
         }
         row.name = o.name;
-        row.currency = await getCur(o.account_id);
+        row.currency = await getCur(o.account_id, rTok);
         if (!allowed.includes(String(o.account_id))) throw new Error('Conta não liberada para edição.');
         const accId = String(o.account_id);
-        const wTok = envToks[accId] || token;
+        const wTok = envToks[accId] || rTok;
         const fbTok = typeof reqToks[accId] === 'string' ? reqToks[accId] : '';
         const postWithFallback = async post => {
           try { return await graph(id, wTok, {post}); }
