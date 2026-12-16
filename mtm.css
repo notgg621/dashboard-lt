@@ -1745,6 +1745,17 @@ html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px
 /* não lido: bolinha no canto do ícone, sem roubar espaço do texto */
 #ntPanel#ntPanel .ntp-l .nt.un::after{top:13px!important;right:auto!important;left:39px!important;margin:0!important;width:8px!important;height:8px!important;box-shadow:0 0 0 2px #1a1a1d}.ntp-l .nt.un .nt-r1{padding-right:0!important}
 
+/* ---------- Fechar todas as notificações (16/12): ao lado do sino, só com 2 ou mais na tela ---------- */
+#ntAll{position:fixed;top:22px;right:68px;z-index:511;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px 0 9px;border-radius:999px;border:.5px solid rgba(255,255,255,.1);background:rgba(38,38,42,.6);backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);color:rgba(235,235,245,.66);font-size:12px;font-weight:500;letter-spacing:-.005em;line-height:1;white-space:nowrap;cursor:pointer;opacity:0;visibility:hidden;transform:translateX(6px);transition:opacity .2s var(--e),transform .24s var(--e),visibility 0s .24s,color .16s,background .16s}
+#ntAll.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s var(--e),transform .24s var(--e),visibility 0s,color .16s,background .16s}
+#ntAll:hover{color:#fff;background:rgba(62,62,68,.78)}
+#ntAll:active{transform:scale(.96)}
+#ntAll:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:2px}
+body:has(#ntPanel.on) #ntAll{right:376px}
+@media (max-width:1280px){#ntAll{background:#26262a}}
+@media (max-width:600px){#ntAll{height:34px;top:18px;right:60px;padding:0 14px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.4)}body:has(#ntPanel.on) #ntAll{display:none}}
+@media (prefers-reduced-motion:reduce){#ntAll,#ntAll.on{transform:none;transition:none}}
+
 /* ---------- trocar o nome da campanha na linha (15/12) ---------- */
 .cr-name.ren{overflow:visible}.cr-name.ren .nm-pre,.cr-name.ren .nm-act{display:none!important}
 html body .cr-name .ren-in{flex:1 1 auto;min-width:0;height:26px!important;margin:0 0 0 -8px;padding:0 8px!important;border:0!important;outline:0!important;border-radius:7px!important;background:rgba(255,255,255,.08)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)!important;color:#fff!important;font:inherit!important;letter-spacing:inherit}

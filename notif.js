@@ -64,7 +64,10 @@
   bell.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><b></b>';
   const stack = document.createElement('div'); stack.id = 'ntStack';
   const panel = document.createElement('aside'); panel.id = 'ntPanel';
-  document.body.append(bell, stack, panel);
+  /* fecha de uma vez tudo o que está na tela; o histórico do sino continua guardado */
+  const allBtn = document.createElement('button'); allBtn.id = 'ntAll'; allBtn.type = 'button'; allBtn.title = 'Fechar todas as notificações da tela';
+  allBtn.innerHTML = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Fechar todas</span>';
+  document.body.append(bell, allBtn, stack, panel);
 
   const unread = () => st.list.filter(n => !n.read).length;
   const syncBell = () => { const n = unread(), b = bell.querySelector('b'); b.textContent = n; b.style.display = n ? '' : 'none'; bell.classList.toggle('has', !!n); };
@@ -356,8 +359,16 @@
   const chaChing = () => { if (st.sound) playSale(st.sSale); };
   let dingAt = 0; /* vários avisos juntos: um som só */
   const ding = () => { if (st.sound && Date.now() - dingAt > 900){ dingAt = Date.now(); play('other', st.sOther); } };
-  const many = () => stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
-  function hide(el){ el.classList.add('out'); setTimeout(() => { el.remove(); many(); }, 420); }
+  const closable = () => [...stack.children].filter(el => !el.matches('.out,.t-load')); /* o "Atualizando" fica: ele some sozinho quando termina */
+  const many = () => {
+    stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
+    allBtn.classList.toggle('on', closable().length > 1);
+  };
+  function hide(el){ el.classList.add('out'); many(); setTimeout(() => { el.remove(); many(); }, 420); }
+  allBtn.addEventListener('click', () => {
+    allBtn.blur(); stack.scrollTop = 0;
+    closable().forEach((el, i) => { const d = Math.min(i, 7) * 16; el.style.setProperty('animation-delay', d + 'ms', 'important'); hide(el); });
+  });
   function banner(n){
     const w = document.createElement('div'); w.innerHTML = card(n, true); const el = w.firstElementChild; el.classList.add('in'); el.dataset.ts = n.ts;
     stack.prepend(el); many(); /* sem limite na tela: passou da altura, a pilha rola */
@@ -485,7 +496,7 @@
           icEl.innerHTML = ICON[k];
           setTimeout(() => icEl.classList.remove('nt-pop'), 280);
         }
-        prev.k = k;
+        prev.k = k; many();
       }
       if (prev.title !== title){
         el.querySelector('.nt-r1 b').textContent = title;

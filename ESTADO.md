@@ -11,6 +11,7 @@
 - **C5 (act 1483836910605715, BM NOVA, oferta Porteira):** acesso separado, sem ligação com a BM 3. Chave própria colada na conta C5 em Configurações; edição liberada em `EXTRA_ACCOUNTS` (api/meta.js), que usa a chave própria quando a principal não enxerga a conta.
 - **Nome da campanha:** lápis ou dois cliques na linha (`renStart`), `op:'rename'` em api/meta.js, só campanha. Se o nome novo mudasse a oferta, ela fica presa pelo ID (`C.pinOffer['ca:'+id]`).
 - **Notificações:** todas com 70px (título + 2 linhas), na tela e no sino; texto maior abre ao clicar. Corrigido: avisos amarelos ficavam escondidos por `.warn{display:none}` do index.html.
+- **Fechar todas (16/12):** botão `#ntAll` ao lado do sino, só com 2 ou mais avisos na tela. Fecha os da tela, não apaga o histórico do sino, e deixa o "Atualizando" até terminar.
 - **Fadiga:** a base (11 dias antes dos últimos 3) e a frequência (14 dias, `painel-alcance-14`) são fixas; nenhuma etiqueta depende do período da tela. Limites iguais.
 - Trocar de período usava o alcance do período anterior na frequência (`reachOf`).
 - IOF/imposto fica fora (decisão do Rhuan). Teste: `qa/auditoria.test.js`.
