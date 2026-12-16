@@ -519,7 +519,8 @@
   const info = (msg, k = 'info') => status('i' + (++infoN), k === 'ok' ? 'Feito' : 'Aviso', msg, {hold:k === 'ok' ? 4000 : 6000, kind:k});
   const seen = id => { st.seen['s:' + id] = 1; saveSoon(); };
   window.toast = m => info(m);
-  window.NT = {sales, check, errors, push, demo, status, info, seen, ding};
+  const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
+  window.NT = {drop, sales, check, errors, push, demo, status, info, seen, ding};
   syncBell();
   watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);

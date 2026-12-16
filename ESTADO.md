@@ -12,6 +12,8 @@
 - **Nome da campanha:** lápis ou dois cliques na linha (`renStart`), `op:'rename'` em api/meta.js, só campanha. Se o nome novo mudasse a oferta, ela fica presa pelo ID (`C.pinOffer['ca:'+id]`).
 - **Notificações:** todas com 70px (título + 2 linhas), na tela e no sino; texto maior abre ao clicar. Corrigido: avisos amarelos ficavam escondidos por `.warn{display:none}` do index.html.
 - **Fechar todas (16/12):** botão `#ntAll` ao lado do sino, só com 2 ou mais avisos na tela. Fecha os da tela, não apaga o histórico do sino, e deixa o "Atualizando" até terminar.
+- **Dia ou período escolhido (16/12):** `periodo.js`, botão de calendário na barra de períodos. Fica em `S.ui.period` e `C.period` como `d:início:fim`; quem lê é `perPick()` (index.html). Dia antigo que não está guardado no navegador é baixado sozinho (`fillDays`); os demais só mudam no botão Atualizar. O botão Backgrounds saiu do Resumo (segue na barra de baixo).
+- **Só computador:** o Rhuan usa a Dashboard só no PC (16/12). Não ajustar nem testar celular.
 - **Fadiga:** a base (11 dias antes dos últimos 3) e a frequência (14 dias, `painel-alcance-14`) são fixas; nenhuma etiqueta depende do período da tela. Limites iguais.
 - Trocar de período usava o alcance do período anterior na frequência (`reachOf`).
 - IOF/imposto fica fora (decisão do Rhuan). Teste: `qa/auditoria.test.js`.

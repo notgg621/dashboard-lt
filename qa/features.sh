@@ -108,6 +108,9 @@ const openTx|notif.js|Clicar no aviso comprido mostra o texto inteiro
 class="nt t-${n.k}|notif.js|Avisos amarelos visíveis na tela e no sino
 function renStart|criativos.js|Trocar o nome da campanha na linha
 b.op === 'rename'|api/meta.js|API troca só o nome de campanha
+function perPick|index.html|Período do calendário (dia ou intervalo)
+data-day=|periodo.js|Calendário na barra de períodos
+async function fillDays|criativos.js|Dia antigo do calendário é baixado sozinho
 allBtn.id = 'ntAll'|notif.js|Botão Fechar todas as notificações da tela
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

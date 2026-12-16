@@ -75,7 +75,7 @@
       prevLabel: st && !st.loading ? st.label : 'Período Anterior',
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
       proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
-      per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
+      per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || perName(P) || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
       offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#D4D4D8',
     };
   }
@@ -265,7 +265,7 @@
   };
 
   W.placar = (el, D) => {
-    const end = D.r.end, short = S.ui.period === 'today' || S.ui.period === 'yesterday';
+    const end = D.r.end, short = D.r.start === D.r.end;
     const w = el.clientWidth || 720, maxCols = w < 540 ? 5 : w < 680 ? 6 : w < 820 ? 7 : 9;
     const minFrom = addDays(end, -(maxCols - 1));
     const from = short ? addDays(end, -Math.min(6, maxCols - 1)) : (D.r.start < minFrom ? minFrom : D.r.start);

@@ -426,7 +426,8 @@ const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWit
 
 /* ---------- período ---------- */
 function crRange(){
-  const t = tToday(), p = C.period;
+  const t = tToday(), p = C.period, pk = window.perPick?.(p);
+  if (pk) return pk; /* dia ou período do calendário */
   if (p==='today') return {start:t, end:t};
   if (p==='yesterday'){ const y = addDays(t,-1); return {start:y, end:y}; }
   if (p==='month') return {start:t.slice(0,8)+'01', end:t};
@@ -450,6 +451,7 @@ const fetchRange = r => {
   const per = String((typeof S !== 'undefined' && S.ui && S.ui.period) || ''), n = /^\d+$/.test(per) ? +per : per === 'yesterday' ? 2 : 1;
   let start = addDays(end, -Math.max(5, Math.min(n, 120) - 1));
   if (r.start < start) start = r.start;
+  if (window.perPick?.(per)){ const p0 = prevStart(r); if (p0 < start) start = p0; } /* calendário: lê também o período anterior, para a comparação */
   const min = addDays(end, 1 - CUT_DIAS); /* sempre lê os dias que as etiquetas precisam */
   return {start:start < min ? start : min, end};
 };
@@ -1165,7 +1167,35 @@ async function loadCached(){
 }
 /* alcance não soma entre dias: ao trocar de período usa o do período novo, nunca o do anterior (a frequência saía errada) */
 const reachOf = r => Object.assign({}, ...C.accounts.map(a => MEM[`reach|${actId(a)}|${r.start}|${r.end}`]?.reach || {}));
-function quickPeriod(){ try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r, reach:reachOf(r)}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
+/* calendário: dia antigo que ainda não está guardado neste navegador é baixado sozinho, uma vez. Dia já guardado e o dia de hoje
+   continuam mudando só no botão Atualizar. */
+let fillN = 0;
+async function fillDays(){
+  const my = ++fillN, live = () => my === fillN && !!window.perPick?.(C.period), r = crRange(), from = prevStart(r), last = addDays(tToday(), -RECENT_DAYS), to = r.end < last ? r.end : last;
+  if (from > to) return;
+  for (let i = 0; busy && activeRefresh && i < 5; i++) await activeRefresh.catch(() => {});
+  if (!live()) return;
+  const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]), days = dayList(from, to), jobs = [];
+  for (const a of accs){ const have = await IDB.getMany(days.map(d => actId(a) + '|' + d)).catch(() => ({})); for (const c of chunks(days.filter(d => !have[actId(a) + '|' + d]))) jobs.push(() => loadAccount(a, c, r)); }
+  const sd = days.filter(d => !SDONE[d]);
+  if (sd.length && SEC.leona) jobs.push(() => fetchSales({start:sd[0], end:sd[sd.length - 1]}, false));
+  if (!jobs.length || !live()) return;
+  if (caktoOn()) jobs.push(() => fetchCakto({start:from, end:to}, false));
+  jobs.push(() => fetchFxDaily(from, to));
+  let n = 0, bad = 0; const say = () => window.NT?.status?.('dias', 'Buscando os dias escolhidos', '', {loading:true, progress:.08 + .9 * n / jobs.length});
+  say();
+  await Promise.all(jobs.map(f => f().catch(e => { bad++; console.warn('calendário', e.message); }).then(() => { n++; if (my === fillN) say(); })));
+  if (NL.from && NL.from > from && SEC.leona) backfillLeads(from);
+  if (my !== fillN) return;
+  window.NT?.status?.('dias', bad ? 'Parte dos dias não veio' : 'Dias carregados', bad ? 'Clique em Atualizar para tentar de novo' : '', bad ? {kind:'warn', hold:8000} : {});
+  if (live()) await loadCached();
+}
+function quickPeriod(){ if (window.perPick?.(C.period)) return pickPeriod(); fillN++; window.NT?.drop?.('dias'); try { const r = crRange(); if (DATA && DATA.fr && r.start >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r, reach:reachOf(r)}; render(); window.renderMain?.(); return; } } catch(e){} loadCached(); }
+function pickPeriod(){
+  const r = crRange(), go = () => fillDays().catch(e => console.warn('calendário', e.message));
+  if (DATA?.fr && prevStart(r) >= DATA.fr.start && r.end <= DATA.fr.end){ ++loadGen; DATA = {...DATA, r, reach:reachOf(r)}; render(); window.renderMain?.(); return go(); }
+  loadCached().then(go);
+}
 function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove('on'); } if (SILENT || (!manualRef && (t || !loadOn))) return;
   if (!window.NT?.status) return;
   if (t){
@@ -3844,7 +3874,7 @@ linkOffers();
 wireModals();
 /* página única: carrega só do cache salvo; só busca na Meta/Leona ao clicar em Atualizar */
 (() => { const pmap = {today:'today', yesterday:'yesterday', '2':'2', '3':'3', '7':'7', '14':'14', '30':'30', '60':'60', '90':'90', month:'30', all:'all'};
-  try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period; if (p && pmap[p]) { C.period = pmap[p]; saveC(); } } catch(_) {}
+  try { const st = JSON.parse(localStorage.getItem('painel-lt-v1') || 'null'); const p = st?.ui?.period, v = pmap[p] || (window.perPick?.(p) && p); if (v) { C.period = v; saveC(); } } catch(_) {}
   shell(); loadCached();
   /* busca dados novos ao abrir (sem isso, depois da meia-noite "Hoje" fica zerado até clicar em Atualizar) */
   if (C.accounts.some(a => actId(a) && SEC.tokens[a.id]) || SEC.leona) setTimeout(() => { refresh(false).catch(()=>{}); }, 300);

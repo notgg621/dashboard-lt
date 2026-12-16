@@ -119,8 +119,5 @@
     modal.classList.add('on');
   }
 
-  document.addEventListener('click', e => {
-    if (e.target.closest('#bgBtn')) openBg();
-  });
   window.BG = { open: openBg, apply };
 })();
