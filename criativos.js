@@ -3461,10 +3461,10 @@ function confLocal(){
   const N = V.filter(s => !isDisparo(s)), un = N.filter(s => !attrib(s)).sort((a, b) => b.d.localeCompare(a.d) || b.h - a.h), pu = N.length ? un.length / N.length : 0;
   out.push({k:'un', st:pu > .1 ? 'warn' : 'ok', t:'Vendas sem anúncio', s:`${un.length} de ${N.length} em 30 dias (${P(pu, 0)})`, l:un.slice(0, 15).map(s => `${brShort(s.d)} · ${M(s.v)} · ${semAnuncioPq(s)}`)});
   /* contatos que a Leona entrega sem anúncio */
-  const tx = (a, b) => { const l = Object.values(NL.by).filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !/^\d{6,}$/.test(String(x.a || ''))).length / l.length : 0}; };
-  const NLA = '2026-11-28', ini = addDays(t, -36); /* antes de 28/11 o anúncio do contato não era guardado */
+  const tx = (a, b) => { const l = Object.values(NL.by).filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !adLead(x)).length / l.length : 0}; };
+  const ini = addDays(t, -36), pr = presos();
   const a7 = tx(addDays(t, -6), t), a30 = tx(ini > NLA ? ini : NLA, addDays(t, -7));
-  if (a7.n >= 20) out.push({k:'nl', st:a7.p > .4 ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias vieram da Leona sem o anúncio (antes: ${P(a30.p, 0)}). A contagem está certa, e na venda o anúncio é procurado de novo`});
+  if (a7.n >= 20) out.push({k:'nl', st:presoMuito(pr) ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias (antes: ${P(a30.p, 0)}). ` + (presoMuito(pr) ? `${pr.n} das últimas 24 h ainda esperam: abra o WhatsApp no celular da Rose por 1 minuto` : 'Nas últimas 24 h está normal')});
   /* tudo tem oferta? */
   const so = V.filter(s => !offerForSale(s)), cs = {}, iof = iofF();
   for (const x of DATA?.rows || []) if (x.sp > 0 && x.d >= d30){ const o = rowOffer(x); if (o ? o === PEND : !S.offers.some(f => accSetOf(f).has(x.acc))) cs[x.camp] = (cs[x.camp] || 0) + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); }
@@ -3513,12 +3513,16 @@ async function leonaRetry(params, tries = 4){
     catch(e){ if (k >= tries) throw e; await sleep(2500 * 2 ** k); }
   }
 }
+/* anúncio do contato: o campo do fluxo é gravado no início da conversa, muitas vezes antes de o anúncio chegar (fica o texto "{source_id}");
+   o da Leona (s) é preenchido quando chega, até 1 dia depois */
+const adLead = l => [l.a, l.s].map(x => String(x || '')).find(x => /^\d{6,}$/.test(x)) || null;
+const NLA = '2026-11-28'; /* antes disso o anúncio do contato não era guardado */
 function addLeads(list){
   let oldest = null, allKnown = true;
   for (const l of list || []){
     if (!l.c) continue;
     const p = tzParts(new Date(l.c));
-    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:l.a || null, p:l.p || ''};
+    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || ''};
     if (!(l.id <= (NL.max || 0))) allKnown = false;
     NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
     if (!oldest || p.date < oldest) oldest = p.date;
@@ -3529,25 +3533,39 @@ async function fetchNewLeads(start){
   while (nlP) { try { await nlP; } catch(_){} }
   let done; nlP = new Promise(r => done = r);
   try {
+    const de = addDays(tToday(), -2), falta = Object.values(NL.by).filter(l => l.d >= de && !adLead(l)).map(l => l.d).sort()[0]; /* relê até o mais antigo que ainda espera o anúncio */
     for (let page = 1; page <= 60; page++){
       const r = await leonaRetry({op:'leads', page}, 1);
       const {oldest, allKnown} = addLeads(r.leads);
       if (!NL.from && oldest) NL.from = oldest;
       if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
-      if (allKnown && NL.max) break;
+      if (allKnown && NL.max && (!falta || oldest < falta || page >= 5)) break;
       if (!NL.max && oldest && oldest < start){ NL.from = addDays(oldest, 1); NL.dp = page; break; }
       if (!NL.max) NL.dp = page;
     }
     NL.max = Math.max(NL.max || 0, NL.maxSeen || 0); saveNL();
   } finally { const d0 = done; nlP = null; d0(); }
+  avisaPresos();
   if (NL.from > start) backfillLeads(start); else fullPhones();
+}
+/* anúncio preso no celular: a 1ª mensagem só abre quando o WhatsApp do celular responde, e aí todos chegam juntos (medido em 17/12: lotes de 3 a 12 no mesmo instante; nenhum depois de 25 h) */
+function presos(now = Date.now()){
+  const t = tzParts(new Date(now)), y = tzParts(new Date(now - 864e5)), q = Object.values(NL.by).filter(l => l.d === t.date || (l.d === y.date && l.h >= t.hour));
+  return {n:q.filter(l => !adLead(l)).length, de:q.length};
+}
+const presoMuito = p => p.n >= 4 && p.n / p.de > .12;
+function avisaPresos(){
+  const p = presos(); if (!presoMuito(p) || Date.now() - (NL.pa || 0) < 4 * 3600e3 || !window.NT?.push) return;
+  NL.pa = Date.now(); saveNL();
+  NT.push({k:'warn', title:`${p.n} contatos esperando o anúncio`, body:'Abra o <b>WhatsApp no celular da Rose</b> por 1 minuto: os anúncios presos chegam juntos. Depois clique em Atualizar.', plain:'Abra o WhatsApp no celular da Rose'});
 }
 /* uma vez só: relê os contatos guardados com o telefone cortado e grava o número inteiro (segundo plano, retoma da página NL.fp) */
 let fpP = null;
 function fullPhones(){
-  if (NL.full || fpP || blP) return;
-  const cut = Object.values(NL.by).filter(l => l.p && !l.p.startsWith('+')).map(l => l.d).sort()[0];
-  if (!cut){ NL.full = 1; return saveNL(); }
+  if (NL.full === 2 || fpP || blP) return; /* 2: também o anúncio que chegou depois */
+  if (NL.full === 1){ NL.full = 0; delete NL.fp; }
+  const cut = Object.values(NL.by).filter(l => (l.p && !l.p.startsWith('+')) || (l.d >= NLA && !adLead(l))).map(l => l.d).sort()[0];
+  if (!cut){ NL.full = 2; return saveNL(); }
   fpP = (async () => {
     try {
       for (let page = NL.fp || 1, n = 0; n < 400; page++, n++){
@@ -3556,7 +3574,7 @@ function fullPhones(){
         if (r.leads?.some(l => l.p && !l.p.startsWith('+'))) return; /* servidor antigo: tenta na próxima */
         const {oldest} = addLeads(r.leads);
         NL.fp = page;
-        if (!r.has_more || !r.leads?.length || (oldest && oldest < cut)){ NL.full = 1; delete NL.fp; break; }
+        if (!r.has_more || !r.leads?.length || (oldest && oldest < cut)){ NL.full = 2; delete NL.fp; break; }
         if (n % 10 === 9){ saveNL(); window.renderCockpit?.(); }
       }
     } catch(e){ console.warn('telefone dos contatos', e.message); }

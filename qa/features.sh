@@ -118,5 +118,7 @@ async function confMeta|criativos.js|Saúde dos dados: gasto de cada conta compa
 function semSumico|criativos.js|Resposta vazia da Leona ou Cakto não apaga venda
 const diaVelho|criativos.js|Dia lido pela metade é baixado de novo
 const DA_ABA|criativos.js|Vínculos feitos em outra aba não são perdidos
+const adLead|criativos.js|Anúncio do contato que chega depois vale
+function avisaPresos|criativos.js|Aviso de anúncio preso no celular da Rose
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

@@ -1,3 +1,9 @@
+## 2026-12-17 — Anúncio do contato: lia o campo errado + aviso de anúncio preso no celular
+- **Medido (01 a 17/12, 1.200 contatos):** 906 com o anúncio na hora, 186 com o anúncio depois (metade em até 3 h 30, o mais lento em 25 h), 108 nunca. Dos 108, 73 caíram entre 13/12 8h e 15/12 10h45 (de 270 contatos). Fora dessa janela: 4%.
+- **Causa:** a 1ª mensagem do anúncio não abre no aparelho conectado (Leona/uazapi); a Leona espera 2 min e grava "Não foi possível descriptografar". O anúncio só chega quando o WhatsApp do celular responde, e aí chegam em lote (12 em 12 s em 06/12, 11 em 10/12, 6 em 16/12 22h59).
+- **Defeito nosso:** `NL.by[].a` guardava `primeiro_anuncio` (o fluxo grava no início, muitas vezes o texto "{source_id}") e jogava fora o `source_id` da Leona; contato já visto nunca era relido. Agora `adLead` (a, depois s), relê até o mais antigo sem anúncio dos últimos 2 dias, e `NL.full = 2` relê uma vez desde 28/11.
+- **Novo:** `presos()`/`avisaPresos()`: 4 ou mais contatos e mais de 12% sem anúncio em 24 h = aviso para abrir o WhatsApp no celular da Rose (no Atualizar, no máximo a cada 4 h) e atenção na Saúde dos dados.
+
 ## 2026-12-17 — Caminho dos dados revisado de ponta a ponta + Saúde dos dados
 **De onde vem cada número:** gasto e cliques = Meta, por anúncio e por dia (IndexedDB `painel-criativos-hist`, chave `act|dia`); vendas = Leona e Cakto (`painel-vendas-*`, `SALES`); contatos = Leona (`NL`); dólar = AwesomeAPI (`C.fx.daily`); oferta = `S.offers`.
 **Defeitos que falhavam calados, corrigidos:**
