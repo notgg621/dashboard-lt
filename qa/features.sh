@@ -114,5 +114,9 @@ function perPick|index.html|Período do calendário (dia ou intervalo)
 data-day=|periodo.js|Calendário na barra de períodos
 async function fillDays|criativos.js|Dia antigo do calendário é baixado sozinho
 allBtn.id = 'ntAll'|notif.js|Botão Fechar todas as notificações da tela
+async function confMeta|criativos.js|Saúde dos dados: gasto de cada conta comparado com a Meta
+function semSumico|criativos.js|Resposta vazia da Leona ou Cakto não apaga venda
+const diaVelho|criativos.js|Dia lido pela metade é baixado de novo
+const DA_ABA|criativos.js|Vínculos feitos em outra aba não são perdidos
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

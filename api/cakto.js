@@ -51,6 +51,7 @@ module.exports = async (req, res) => {
         const r = await fetch(u, {headers:{Authorization:'Bearer ' + t}});
         const j = await r.json().catch(() => ({}));
         if (!r.ok){ const e = new Error('Cakto: ' + (j.detail || 'HTTP ' + r.status)); e.status = r.status; throw e; }
+        if (!Array.isArray(j.results)){ const e = new Error('Cakto respondeu sem a lista de vendas'); e.status = 502; throw e; }
         /* Valor da venda = comissão do produtor (o que cai no saldo, igual a "Vendas no período" da Cakto).
            `amount` é o que a cliente pagou, com a taxa do meio de pagamento local (PayPal, Nequi…) — não é seu. */
         (j.results || []).forEach(o => out.push({
@@ -66,6 +67,7 @@ module.exports = async (req, res) => {
           net: (o.commissions || []).filter(c => c.type === 'producer').reduce((a, c) => a + (+c.commissionValue || 0), 0)
         }));
         if (!j.next) break;
+        if (page === 50){ const e = new Error('Cakto: vendas demais para o intervalo'); e.status = 502; throw e; }
       }
     }
     res.status(200).json({sales:out});

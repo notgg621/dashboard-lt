@@ -1,3 +1,17 @@
+## 2026-12-17 — Caminho dos dados revisado de ponta a ponta + Saúde dos dados
+**De onde vem cada número:** gasto e cliques = Meta, por anúncio e por dia (IndexedDB `painel-criativos-hist`, chave `act|dia`); vendas = Leona e Cakto (`painel-vendas-*`, `SALES`); contatos = Leona (`NL`); dólar = AwesomeAPI (`C.fx.daily`); oferta = `S.offers`.
+**Defeitos que falhavam calados, corrigidos:**
+- Dia da Meta lido antes de acabar virava definitivo depois de 2 dias. Agora `diaVelho`: relê se foi lido antes do fim do dia e, por 72 h, a cada 6 h. O mesmo em "por hora" e no alcance.
+- Conta da Meta que falhava sumia do gasto (o lucro parecia maior). Agora usa o último salvo e avisa.
+- Lista da Meta cortada no meio era aceita como completa. Agora é erro.
+- Leona ou Cakto respondendo vazio apagava as vendas do período. Agora `semSumico` + os proxies devolvem erro se não vier lista.
+- Cakto não era relida: agora 45 dias a cada 6 h (`painel-cakto-varredura`), pega reembolso.
+- Dólar: valia a 1ª cotação da manhã (até 1,7% errado). Agora vale a de fechamento; dias antigos relidos uma vez (`fx.dv = 2`).
+- Duas abas abertas: a antiga apagava vínculos feitos na outra. Agora escuta `storage` (`DA_ABA` = o que continua só da aba).
+- Contato da Leona usava `l.s` (0/1) como ID do anúncio; agora `l.a`.
+**Saúde dos dados** (`conferir()`, topo da Conferência): roda no fim do Atualizar. Pede o total por conta e dia (45 dias) à Meta, compara com a soma dos anúncios e baixa de novo só os dias diferentes. Mostra também vendas sem anúncio com o motivo, contatos sem anúncio, gasto ou venda sem oferta, dólar, status e memória cheia. Aviso só para erro novo. Ler de fora: `CR.saude()`.
+- Teste: `node qa/saude.test.js`.
+
 ## 2026-12-17 — Vendas do crochê sem anúncio
 - Medido de 08 a 17/12: 109 vendas, 71 ligadas, 32 do disparo de Natal, 6 sem anúncio de verdade (2 delas na manhã de 17/12).
 - **Causa das 6:** a 1ª mensagem chega na Leona como "Não foi possível descriptografar" e o anúncio vem dentro dela. Em parte dos contatos ele aparece horas depois.

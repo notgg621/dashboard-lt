@@ -98,7 +98,8 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
     await new Function('SALES', 'SDONE', 'q', 'localStorage', 'dayList', `const MEM = {}, SDK = '', LIVE_TTL = 1, RECENT_TTL = 1, tToday = () => '2026-12-15', setLoad = () => {}, saveSales = () => {}, saveMem = () => {}, jset = () => {};
       const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SWK = 'v', normSale = x => ({...x, o:'api'});
       const leona = async p => { q.push(p); return {sales:[{id:'velha', d:'2026-11-29'}, {id:'tardia', d:'2026-11-29'}], has_more:false}; };
-      ${linha('rStartOrRecent')}\n${fn('fetchSales')}\nreturn fetchSales({start:'2026-12-09', end:'2026-12-15'}, ${JSON.stringify(force)});`)(SALES, SDONE, q, ls, dias);
+      const logVarredura = () => {};
+      ${linha('rStartOrRecent')}\n${fn('semSumico')}\n${fn('fetchSales')}\nreturn fetchSales({start:'2026-12-09', end:'2026-12-15'}, ${JSON.stringify(force)});`)(SALES, SDONE, q, ls, dias);
     return {SALES, q}; };
   const ls = {m:{}, getItem(k){ return this.m[k] ?? null; }, setItem(k, v){ this.m[k] = v; }};
   let r = await roda('p', ls); assert.equal(r.q[0].start, '2026-12-13'); assert.ok(!r.SALES.tardia, 'sem clicar não relê');

@@ -852,3 +852,14 @@ body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
 
 
 .ut-tabs .lv-n{font-style:normal;font-size:11px;margin-left:8px;padding:1px 7px;border-radius:99px;background:#fff;color:#000;font-weight:600}
+/* Saúde dos dados (Conferência) */
+#crSaude{padding:20px 22px;margin-bottom:12px}
+.sd-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:10px;font-size:15px}
+.sd-h .ter{font-size:13.5px}
+.sd-r{display:grid;grid-template-columns:8px 210px minmax(0,1fr);gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px}
+.sd-r b{font-weight:500}.sd-r span{color:var(--mut)}
+.sd-d{width:8px;height:8px;border-radius:50%;background:#34c26b;align-self:center}
+.sd-fix{background:#8ab4f8}.sd-warn{background:#e0b040}.sd-err{background:#f26d5f}
+.sd-x>summary{list-style:none;cursor:pointer}.sd-x>summary::-webkit-details-marker{display:none}
+.sd-x>summary span::after{content:' · ver lista';color:var(--ter)}.sd-x[open]>summary span::after{content:' · fechar'}
+.sd-x ul{margin:0 0 10px 242px;padding:0;list-style:none;font-size:13.5px;color:var(--mut);line-height:1.8}

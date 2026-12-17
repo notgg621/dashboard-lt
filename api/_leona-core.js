@@ -89,7 +89,8 @@ async function handle(q, token) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(q.start || '') || !/^\d{4}-\d{2}-\d{2}$/.test(q.end || '')) throw httpErr(400, 'start/end inválidos');
     const page = Math.min(200, Math.max(1, parseInt(q.page || '1', 10) || 1));
     const r = await callTool(token, 'list_sales_history', { start_date: q.start, end_date: q.end, limit: 100, page, skip_total_count: true });
-    return { sales: r.sales || [], has_more: !!r.pagination?.has_more, page };
+    if (!Array.isArray(r.sales)) throw httpErr(502, 'A Leona respondeu sem a lista de vendas.'); // sem isso, o painel entendia "zero vendas"
+    return { sales: r.sales, has_more: !!r.pagination?.has_more, page };
   }
   if (op === 'lead') {
     const n = String(q.number || '').replace(/\D/g, '');
@@ -105,7 +106,8 @@ async function handle(q, token) {
     // contatos novos, do mais recente para o mais antigo (ordem por id), só os campos necessários
     const page = Math.min(200, Math.max(1, parseInt(q.page || '1', 10) || 1));
     const r = await callTool(token, 'list_customers', { limit: 100, page, compact: false, skip_total_count: true });
-    const leads = (r.customers || []).map(c => {
+    if (!Array.isArray(r.customers)) throw httpErr(502, 'A Leona respondeu sem a lista de contatos.');
+    const leads = r.customers.map(c => {
       const cf = c.custom_fields || {}, ph = String(c.phone_number || '').replace(/\D/g, '');
       return { id: c.id, n: c.name || c.customer_name || c.push_name || '', c: c.created_at || null, s: c.source_id || null, a: cf.primeiro_anuncio || null, p: ph ? '+' + ph : '' }; /* telefone inteiro: cortado, o estado saía errado */
     });

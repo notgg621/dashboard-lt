@@ -45,7 +45,8 @@ const DEF = () => ({
 
 /* ---------- armazenamento ---------- */
 const jget = (k, st=localStorage) => { try { return JSON.parse(st.getItem(k)); } catch(e){ return null; } };
-const jset = (k, v, st=localStorage) => { try { st.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } };
+const CHEIO = new Set(); /* chaves que o navegador não conseguiu gravar: aparecem na Saúde dos dados */
+const jset = (k, v, st=localStorage) => { try { st.setItem(k, JSON.stringify(v)); if (st === localStorage) CHEIO.delete(k); return true; } catch(e){ if (st === localStorage) CHEIO.add(k); return false; } };
 function merge(d, v){
   if (!v || typeof v!=='object' || Array.isArray(v)) return v===undefined ? d : v;
   const o = {...d};
@@ -116,6 +117,13 @@ function saveSales(){
   if (!jset(VK, SALES)) note('Armazenamento do navegador cheio — vendas antigas não foram salvas.');
   else window.SYNC?.emit?.('sales');
 }
+/* outra aba mudou vínculos, ofertas ou contas: recarrega aqui, senão esta aba gravaria por cima a cópia antiga dela.
+   O que é só da tela (período, filtros, ordem) continua o desta aba. */
+const DA_ABA = ['period', 'custom', 'account', 'objective', 'status', 'sort', 'level', 'cols', 'preset', 'product', 'q', 'creSort', 'creCls', 'tagF'];
+addEventListener('storage', ev => {
+  if (ev.key !== CK || !ev.newValue) return;
+  try { const n = merge(DEF(), JSON.parse(ev.newValue)); for (const k of DA_ABA) if (k in C) n[k] = C[k]; else delete n[k]; C = n; LVV++; if (VIEW){ VIEW = compute(); render(); window.renderMain?.(); } } catch(_) {}
+});
 window.SYNC?.on?.('sales', () => {
   try {
     const st = jget(VK) || {};
@@ -481,25 +489,30 @@ async function fetchFxDaily(start, end){
   C.fx.daily ||= {};
   // começa 7 dias antes para cobrir fim de semana/feriado no início do período
   const s0 = addDays(start, -7), t = tToday();
-  const need = []; for (let d = s0; d <= end; d = addDays(d, 1)) if (!C.fx.daily[d] && d < t) need.push(d);
-  if (!need.length && C.fx.daily[t]) return;
+  /* a 1ª cotação da manhã ficava valendo para sempre (10/12 saiu 1,7% errado): os últimos 4 dias são relidos até valer a de fechamento;
+     fx.dv = 2 marca que os dias antigos já foram relidos uma vez */
+  const fixo = addDays(t, -3), todos = C.fx.dv !== 2;
+  const need = []; for (let d = s0; d <= end; d = addDays(d, 1)) if (d < t && (!C.fx.daily[d] || d >= fixo || todos)) need.push(d);
+  if (todos) for (const d in C.fx.daily) if (d < s0) need.unshift(d);
+  need.sort();
   // fins de semana/feriados nunca têm cotação: não repetir a busca do mesmo intervalo por 6h
   const fk = 'crFxTry|' + s0 + '|' + end;
-  try { if (Date.now() - (+sessionStorage.getItem(fk) || 0) < 6*3600e3) return; sessionStorage.setItem(fk, Date.now()); } catch(_) {}
+  try { if (!todos && Date.now() - (+sessionStorage.getItem(fk) || 0) < 3600e3) return; sessionStorage.setItem(fk, Date.now()); } catch(_) {}
   try {
     const n = Math.min(400, need.length + 10);
     const u = `https://economia.awesomeapi.com.br/json/daily/USD-BRL/${n}?start_date=${ymd(need[0] || t)}&end_date=${ymd(end)}`;
-    const arr = await (await fto(u)).json();
-    if (Array.isArray(arr)) for (const q of arr){
+    const arr = await (await fto(u)).json(), lidos = new Set();
+    if (!Array.isArray(arr) || !arr.length) throw new Error('resposta vazia');
+    for (const q of arr){
       const v = parseFloat(q.bid), ts = +q.timestamp;
       if (!(v > 0) || !ts) continue;
       const d = new Date(ts*1000).toLocaleDateString('sv-SE', {timeZone: TZ});
-      if (!C.fx.daily[d]) C.fx.daily[d] = +v.toFixed(4); // 1ª cotação do dia que aparecer (lista vem da mais nova p/ mais antiga → fica a última do dia)
+      if (!lidos.has(d)){ lidos.add(d); C.fx.daily[d] = +v.toFixed(4); } // 1ª cotação do dia que aparecer (lista vem da mais nova p/ mais antiga → fica a última do dia)
     }
     // guarda só ~2 anos
     const keep = addDays(t, -730); for (const d in C.fx.daily) if (d < keep) delete C.fx.daily[d];
-    saveC();
-  } catch(e){ warns.push('Cotação diária indisponível — usando a última cotação salva nos dias sem dado.'); }
+    C.fx.dv = 2; saveC();
+  } catch(e){ try { sessionStorage.removeItem(fk); } catch(_) {} /* falhou: tenta de novo no próximo Atualizar */ warns.push('Cotação diária indisponível — usando a última cotação salva nos dias sem dado.'); }
 }
 async function fetchFx(force){
   if (!C.fx.auto && C.fx.rate) return;
@@ -576,8 +589,8 @@ async function gall(url, label){
       if (e instanceof ReduceDataError){
         /* reduz limit pela metade na URL atual e retenta */
         const pu = new URL(u); let lim = +(pu.searchParams.get('limit') || 200);
+        if (lim <= minLim) throw e; /* já no mínimo: falha avisada, nunca uma lista pela metade */
         lim = Math.max(minLim, Math.floor(lim / 2));
-        if (lim <= minLim && out.length === 0) throw e; /* já no mínimo e sem dados — desiste */
         pu.searchParams.set('limit', lim);
         u = pu.toString();
         continue;
@@ -585,6 +598,7 @@ async function gall(url, label){
       throw e;
     }
   }
+  if (u) throw new Error('a Meta não terminou de mandar a lista');
   return out;
 }
 const F_BASE = ['ad_id','ad_name','adset_name','campaign_name','campaign_id','objective','account_currency','spend','impressions','reach','frequency','cpm','clicks','inline_link_clicks','outbound_clicks','inline_link_click_ctr','actions','cost_per_action_type'];
@@ -626,6 +640,10 @@ const IDB = (() => {
 const RECENT_DAYS = 2;          // últimos dias sempre rebuscados (a Meta ainda ajusta os números)
 const LIVE_TTL = 45e3;          // hoje: tempo quase real (45s) para bater com a Meta/UTMify
 const RECENT_TTL = 3*60e3;      // ontem: reconsulta a cada 3 min
+/* dia guardado está bom? Lido antes de o dia acabar = incompleto. Até 3 dias depois a Meta ainda corrige: relê a cada 6 h.
+   Antes, com 2 dias ele virava definitivo, mesmo lido pela metade. */
+const fimDia = d => Date.parse(d + 'T23:59:59-03:00');
+const diaVelho = (h, d) => !h || h.at < fimDia(d) || (h.at < fimDia(d) + 72 * 3600e3 && Date.now() - h.at > 6 * 3600e3);
 function dayList(a, b){ const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; }
 function chunks(days){
   const out = []; let cur = null;
@@ -658,7 +676,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
     if (d >= addDays(t, -7) && h.rows.length && h.rows[0].pu === undefined) return true; /* dia guardado antes de ler as compras da Meta */
     if (d === t) return force || Date.now() - h.at > LIVE_TTL;
     if (d >= recentFrom) return force || Date.now() - h.at > RECENT_TTL;
-    return false; });
+    return diaVelho(h, d); });
   if (offline){
     const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
     const rk = `reach|${act}|${r.start}|${r.end}`;
@@ -689,7 +707,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   let reach = {};
   if (daysBetween(r.start, r.end) <= 92){
     const rk = `reach|${act}|${r.start}|${r.end}`;
-    const fresh = MEM[rk] && (r.end < recentFrom || Date.now() - MEM[rk].at < (r.end >= t ? LIVE_TTL : RECENT_TTL));
+    const fresh = MEM[rk] && (r.end < recentFrom && MEM[rk].at > fimDia(r.end) || Date.now() - MEM[rk].at < (r.end >= t ? LIVE_TTL : RECENT_TTL));
     if (fresh) reach = MEM[rk].reach;
     else try {
       const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:r.start, until:r.end}), limit:200, fields:'ad_id,reach'}, token), acc.label);
@@ -798,7 +816,19 @@ function normSale(x, origin){
     ...(x.product_id ? {pid:String(x.product_id)} : {}), ...(x.bumps ? {bp:x.bumps} : {}),
     ...(!x.source_id && !utmAd(x.utm) && x.utm ? {lk:lkKey(x.utm_campaign, x.utm)} : {})}; /* link que trouxe a venda, quando veio sem o ID do anúncio */
 }
-const SDK = 'painel-criativos-sdone-v1', SWK = 'painel-vendas-varredura';
+/* a fonte respondeu sem nenhuma venda num intervalo que já tinha várias: é falha dela, não cancelamento em massa. Não apaga nada. */
+function semSumico(novas, o, a, b){
+  if (novas.length) return;
+  const n = Object.values(SALES).filter(s => s.o === o && s.d >= a && s.d <= b).length;
+  if (n >= 3) throw new Error(`respondeu sem nenhuma venda, e aqui já havia ${n} nesses dias. Mantive as salvas`);
+}
+/* o que mudou em dias já fechados na última releitura de 45 dias (aparece na Saúde dos dados) */
+const VRK = 'painel-varredura-log';
+function logVarredura(o, novas, a, b, fechado){
+  const ids = new Set(novas.filter(s => s.d < fechado).map(s => s.id)), antes = new Set(Object.values(SALES).filter(s => s.o === o && s.d >= a && s.d <= b && s.d < fechado).map(s => s.id));
+  const L = jget(VRK) || {}; L[o] = {at:Date.now(), add:[...ids].filter(x => !antes.has(x)).length, rem:[...antes].filter(x => !ids.has(x)).length}; jset(VRK, L);
+}
+const SDK = 'painel-criativos-sdone-v1', SWK = 'painel-vendas-varredura', SWC = 'painel-cakto-varredura';
 let SDONE = jget(SDK) || {};
 const rStartOrRecent = (fr, recentFrom) => fr.start > recentFrom ? fr.start : recentFrom;
 async function fetchSales(fr, force, progCb){
@@ -820,8 +850,11 @@ async function fetchSales(fr, force, progCb){
     setLoad(true);
     if (!j.has_more) break;
   }
+  const novas = all.map(x => normSale(x, 'api')).filter(s => s && s.d >= rs && s.d <= re);
+  semSumico(novas, 'api', rs, re);
+  if (sweep) logVarredura('api', novas, rs, re, recentFrom);
   for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.o==='api') delete SALES[id]; }
-  all.forEach(x => { const s = normSale(x,'api'); if (s && s.d>=rs && s.d<=re) SALES[s.id] = s; });
+  novas.forEach(s => { SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
   for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
   if (sweep) try { localStorage.setItem(SWK, String(Date.now())); } catch(_){}
@@ -857,17 +890,24 @@ function caktoSales(list, a, b){
   const ids = autoRules().ids;
   return joinBumps(list || [], pid => !!ids[pid]).map(x => {
     const s = normSale(x, 'cakto'); if (!s || s.d < a || s.d > b) return null;
-    if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) return null; s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
+    if (s.cur !== 'BRL'){ const fx = rateFor(s.d) || C.fx.rate; if (!fx) throw new Error('sem cotação do dólar para converter a venda'); s.vo = s.v; s.v = Math.round(s.v * fx * 100) / 100; }
     return s;
   }).filter(Boolean);
 }
 async function fetchCakto(fr, force){
   if (!caktoOn()) return;
-  const t = tToday(), key = `cakto|${fr.start}|${fr.end}`;
+  const t = tToday(), key = `cakto|${fr.start}|${fr.end}`, lim = addDays(t, -45);
+  /* a cada 6 h relê 45 dias, como na Leona: pega reembolso e venda que entrou atrasada */
+  const sweep = force === true && Date.now() - (+localStorage.getItem(SWC) || 0) > 6 * 3600e3;
+  if (sweep && fr.start > lim) fr = {start:lim, end:fr.end};
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)) return;
   const j = await cakto({op:'sales', start:addDays(fr.start,-1), end:addDays(fr.end,1)});
+  const novas = caktoSales(j.sales, fr.start, fr.end);
+  semSumico(novas, 'cakto', fr.start, fr.end);
+  if (sweep) logVarredura('cakto', novas, fr.start, fr.end, addDays(t, -1));
   for (const id in SALES){ const s = SALES[id]; if (s.o==='cakto' && s.d>=fr.start && s.d<=fr.end) delete SALES[id]; }
-  caktoSales(j.sales, fr.start, fr.end).forEach(s => { SALES[s.id] = s; });
+  novas.forEach(s => { SALES[s.id] = s; });
+  if (sweep) try { localStorage.setItem(SWC, String(Date.now())); } catch(_){}
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
 }
 async function loadLeads(sales){
@@ -1179,7 +1219,7 @@ async function fillDays(){
   for (let i = 0; busy && activeRefresh && i < 5; i++) await activeRefresh.catch(() => {});
   if (!live()) return;
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]), days = dayList(from, to), jobs = [];
-  for (const a of accs){ const have = await IDB.getMany(days.map(d => actId(a) + '|' + d)).catch(() => ({})); for (const c of chunks(days.filter(d => !have[actId(a) + '|' + d]))) jobs.push(() => loadAccount(a, c, r)); }
+  for (const a of accs){ const have = await IDB.getMany(days.map(d => actId(a) + '|' + d)).catch(() => ({})); for (const c of chunks(days.filter(d => diaVelho(have[actId(a) + '|' + d], d)))) jobs.push(() => loadAccount(a, c, r)); }
   const sd = days.filter(d => !SDONE[d]);
   if (sd.length && SEC.leona) jobs.push(() => fetchSales({start:sd[0], end:sd[sd.length - 1]}, false));
   if (!jobs.length || !live()) return;
@@ -1253,7 +1293,10 @@ async function refresh(force){
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const rc14P = Promise.allSettled(accs.map(loadReach14)); /* falhou: usa o último alcance guardado */
-    const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(e => { prog.meta[i] = 1; setLoad(true); throw e; })));
+    const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
+      /* conta que falhou sumia do investimento e o lucro parecia maior: usa o último número salvo e avisa */
+      const c = await loadAccount(a, fr, r, false, true); if (!c.rows.length) throw e;
+      errs.push([a.label, e.message + ' — usando o último gasto salvo']); return c; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
@@ -1274,7 +1317,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1366,6 +1409,8 @@ function shell(){
   <details class="card cx-more" id="crUnW"><summary><span>Vendas não trackeadas</span><span class="ter" id="crUnSum"></span></summary><div id="crUn"></div></details>
   <details class="card cx-more" id="crHeatW"><summary><span>Vendas por dia da semana × hora</span></summary><div id="crHeat"></div></details>`;
   const conf = document.getElementById('vConf');
+  if (conf && !document.getElementById('crSaude')) conf.insertAdjacentHTML('afterbegin', '<div class="card sd" id="crSaude"></div>');
+  renderSaude();
   if (conf) ['#crConcW', '#crManW', '#crUnW', '#crHeatW'].forEach(id => { const el = $c(id); if (el) conf.appendChild(el); });
   wire();
   const ch = (id, fn) => $c(id).addEventListener('change', e => { fn(e.target.value); saveC(); VIEW && renderTable(); });
@@ -3331,7 +3376,7 @@ async function autoFor(date, offerId){
 const hrKey = (a, date) => `hr3|${actId(a)}|${date}`;
 async function hourRows(a, date){
   const t = tToday(), key = hrKey(a, date), h = MEM[key];
-  if (h && (date < t || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true};
+  if (h && (date < t && h.at > fimDia(date) || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true}; /* lido ainda durante o dia não vale como dia fechado */
   try {
     const list = await gall(G(actId(a) + '/insights', {level:'campaign', time_range:JSON.stringify({since:date, until:date}),
       breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:200}, SEC.tokens[a.id]), a.label);
@@ -3368,6 +3413,93 @@ async function hourly(date, offerId){
     if (isAll || saleMine(sl, off, accIds, isPanel)){ fat[sl.h] += sl.v; n[sl.h]++; }
   }
   return {inv, fat, n, im, cl, cv, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
+}
+
+/* ---------- Saúde dos dados: a Dashboard confere sozinha com as fontes ----------
+   Roda no fim de cada Atualizar. Meta: pede o total de cada conta por dia (45 dias) e compara com a soma dos anúncios guardados;
+   dia diferente é baixado de novo na hora. Vendas, contatos, ofertas e dólar: mostra o que falta e o motivo. Nada some calado. */
+const CFK = 'painel-conferencia-v1', CF_DIAS = 45;
+let CF = jget(CFK), cfP = null;
+const somaDia = h => (h?.rows || []).reduce((a, x) => a + x.sp, 0);
+const diaDif = (have, real, act, days) => days.filter(d => { const h = have[act + '|' + d]; return h && Math.abs(somaDia(h) - (real[d] || 0)) > Math.max(.05, (real[d] || 0) * .002); });
+async function confMeta(acc){
+  const act = actId(acc), tk = SEC.tokens[acc.id], t = tToday(), from = addDays(t, 1 - CF_DIAS), days = dayList(from, addDays(t, -1)), keys = days.map(d => act + '|' + d), out = [];
+  const tot = await gall(G(act + '/insights', {level:'account', time_increment:1, time_range:JSON.stringify({since:from, until:t}), fields:'spend,account_currency', limit:100}, tk), acc.label), real = {}, cur = tot[0]?.account_currency === 'BRL' ? 'R$' : 'US$';
+  tot.forEach(x => { real[x.date_start] = +x.spend || 0; });
+  let have = await IDB.getMany(keys), bad = diaDif(have, real, act, days); const n0 = bad.length;
+  if (n0){
+    const velho = {}; for (const d of bad) velho[act + '|' + d] = {...have[act + '|' + d], at:0}; await IDB.putMany(velho);
+    await loadAccount(acc, {start:bad[0], end:bad[bad.length - 1]}, DATA.r);
+    have = await IDB.getMany(keys); bad = diaDif(have, real, act, days);
+  }
+  const ok1 = days.filter(d => have[act + '|' + d]).length, dif = bad.reduce((a, d) => a + (real[d] || 0) - somaDia(have[act + '|' + d]), 0);
+  out.push({k:'meta:' + acc.id, st:bad.length ? 'err' : n0 ? 'fix' : 'ok', t:'Gasto da ' + acc.label,
+    s:bad.length ? `${bad.length} dia${bad.length > 1 ? 's' : ''} com ${dif >= 0 ? 'menos' : 'mais'} gasto aqui do que na Meta (${cur} ${Math.abs(dif).toFixed(2).replace('.', ',')}): ${bad.slice(0, 5).map(brShort).join(', ')}`
+      : n0 ? `${n0} dia${n0 > 1 ? 's estavam diferentes' : ' estava diferente'} da Meta e já foi corrigido` : `${ok1} dias conferidos, iguais à Meta`});
+  HRM['tz|' + act] ||= (await gget(G(act, {fields:'timezone_name'}, tk), acc.label).catch(() => ({}))).timezone_name || '';
+  const z = HRM['tz|' + act]; if (z && z !== TZ && z !== 'America/Bahia' && z !== 'America/Fortaleza') out.push({k:'tz:' + acc.id, st:'warn', t:'Horário da ' + acc.label, s:`a conta usa o fuso ${z}: o dia dela vira em outra hora que a das vendas`});
+  return {out, fix:n0 - bad.length};
+}
+/* por que esta venda está sem anúncio */
+function semAnuncioPq(s){
+  if (s.sid) return 'veio de um anúncio que não está nas contas ligadas';
+  if (s.o === 'cakto') return s.lk ? 'o link do anúncio não leva o ID dele' : 'chegou à página sem passar por anúncio';
+  if (!s.ln) return s.o === 'manual' ? 'registrada à mão sem criativo' : 'a venda veio sem telefone';
+  return 'a Leona não conseguiu abrir a 1ª mensagem, que traz o anúncio';
+}
+function confLocal(){
+  const t = tToday(), out = [], d30 = addDays(t, -29), pl = (n, a, b) => n === 1 ? a : b;
+  /* vendas */
+  const V = Object.values(SALES).filter(s => s.d >= d30 && !C.excludedProducts.includes(s.pr)), L = jget(VRK) || {};
+  for (const [o, n] of [['api', 'Vendas da Leona'], ['cakto', 'Vendas da Cakto']]){
+    if (o === 'cakto' ? !caktoOn() : !(SEC.leona || SEC.panelKey)) continue;
+    const q = V.filter(s => s.o === o), v = L[o], mud = v ? [v.add && `${v.add} atrasada${v.add > 1 ? 's' : ''} ${pl(v.add, 'entrou', 'entraram')}`, v.rem && `${v.rem} cancelada${v.rem > 1 ? 's' : ''} ${pl(v.rem, 'saiu', 'saíram')}`].filter(Boolean).join(' e ') : '';
+    const at = v?.at || (o === 'api' ? +localStorage.getItem(SWK) : 0) || 0, velho = Date.now() - at > 36 * 3600e3;
+    out.push({k:'v:' + o, st:!at || velho ? 'warn' : mud ? 'fix' : 'ok', t:n, s:`${q.length} em 30 dias, ${M(q.reduce((a, s) => a + s.v, 0))}. ` + (at ? `45 dias relidos na fonte ${brShort(tzParts(new Date(at)).date)} às ${hhmm(new Date(at))}${mud ? ': ' + mud : ''}` : 'Ainda não foram relidas na fonte')});
+  }
+  /* vendas sem anúncio */
+  const N = V.filter(s => !isDisparo(s)), un = N.filter(s => !attrib(s)).sort((a, b) => b.d.localeCompare(a.d) || b.h - a.h), pu = N.length ? un.length / N.length : 0;
+  out.push({k:'un', st:pu > .1 ? 'warn' : 'ok', t:'Vendas sem anúncio', s:`${un.length} de ${N.length} em 30 dias (${P(pu, 0)})`, l:un.slice(0, 15).map(s => `${brShort(s.d)} · ${M(s.v)} · ${semAnuncioPq(s)}`)});
+  /* contatos que a Leona entrega sem anúncio */
+  const tx = (a, b) => { const l = Object.values(NL.by).filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !/^\d{6,}$/.test(String(x.a || ''))).length / l.length : 0}; };
+  const a7 = tx(addDays(t, -6), t), a30 = tx(addDays(t, -36), addDays(t, -7));
+  if (a7.n >= 20) out.push({k:'nl', st:a7.p > .2 ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias (antes: ${P(a30.p, 0)}). É a Leona que não abre a 1ª mensagem; o número de contatos está certo, falta só o anúncio`});
+  /* tudo tem oferta? */
+  const so = V.filter(s => !offerForSale(s)), cs = {}, iof = iofF();
+  for (const x of DATA?.rows || []) if (x.sp > 0 && x.d >= d30){ const o = rowOffer(x); if (o ? o === PEND : !S.offers.some(f => accSetOf(f).has(x.acc))) cs[x.camp] = (cs[x.camp] || 0) + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); }
+  const cp = Object.entries(cs).sort((a, b) => b[1] - a[1]);
+  out.push({k:'of', st:so.length || cp.length ? 'warn' : 'ok', t:'Tudo dentro de uma oferta', s:so.length || cp.length ? [so.length && `${so.length} ${pl(so.length, 'venda', 'vendas')} sem oferta`, cp.length && `${cp.length} ${pl(cp.length, 'campanha', 'campanhas')} sem oferta`].filter(Boolean).join(' e ') + '. Aparece só em Todas' : 'toda venda e todo gasto têm oferta',
+    l:[...so.slice(0, 8).map(s => `${brShort(s.d)} · ${M(s.v)} · ${s.pr || 'sem produto'}`), ...cp.slice(0, 8).map(([n, v]) => `${n} · ${M(v)}`)]});
+  /* dólar, status dos anúncios e gravação no navegador */
+  if (C.fx.auto){ const h = (Date.now() - (C.fx.fetchedAt || 0)) / 36e5; out.push({k:'fx', st:h > 24 ? 'warn' : 'ok', t:'Dólar', s:`R$ ${(+C.fx.rate || 0).toFixed(4).replace('.', ',')}${h > 24 ? ', sem atualizar há mais de 1 dia' : ', dias passados com a cotação de fechamento'}`}); }
+  const cat = C.accounts.filter(a => SEC.tokens[a.id] && Date.now() - (C._catAt?.[a.id] || 0) > 3 * 3600e3).map(a => a.label);
+  if (cat.length || C._lkErr) out.push({k:'cat', st:'warn', t:'Nome e status dos anúncios', s:cat.length ? 'sem resposta da Meta há mais de 3 h: ' + cat.join(', ') : C._lkErr});
+  if (CHEIO.size) out.push({k:'disk', st:'err', t:'Memória do navegador cheia', s:'parte dos dados não está sendo guardada'});
+  return out;
+}
+function conferir(force){
+  if (cfP) return cfP;
+  if (!DATA || Date.now() - (CF?.at || 0) < (force ? 3 * 60e3 : 6 * 3600e3)) return Promise.resolve(CF);
+  return cfP = (async () => {
+    const it = [...new Map(errs.map(([s, m]) => [s, {k:'src:' + s, st:'err', t:s, s:m}])).values()]; let fix = 0;
+    for (const a of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
+      try { const r = await confMeta(a); it.push(...r.out); fix += r.fix; } catch(e){ it.push({k:'meta:' + a.id, st:'err', t:'Gasto da ' + a.label, s:'não deu para conferir agora: ' + e.message}); }
+    }
+    if (fix) await loadCached(); /* dia corrigido já aparece na tela */
+    it.push(...confLocal());
+    const antes = new Set((CF?.it || []).filter(x => x.st === 'err').map(x => x.k)), novos = it.filter(x => x.st === 'err' && !x.k.startsWith('src:') && !antes.has(x.k));
+    CF = {at:Date.now(), it}; jset(CFK, CF); renderSaude();
+    if (novos.length) window.NT?.push?.({k:'warn', title:'Um dado não bate com a fonte', body:novos.map(x => `<b>${esc(x.t)}</b>: ${esc(x.s)}`).join(' · '), plain:novos[0].t});
+    else if (fix) window.NT?.push?.({k:'ok', title:`${fix} dia${fix > 1 ? 's' : ''} de gasto corrigido${fix > 1 ? 's' : ''}`, body:'Estava diferente da Meta; baixei de novo.', plain:'Gasto corrigido'}, {quiet:true});
+    return CF;
+  })().finally(() => { cfP = null; });
+}
+function renderSaude(){
+  const el = document.getElementById('crSaude'); if (!el) return;
+  if (!CF){ el.innerHTML = '<div class="sd-h"><b>Saúde dos dados</b><span class="ter">Clique em Atualizar para conferir com as fontes</span></div>'; return; }
+  const n = CF.it.filter(x => x.st === 'err').length, w = CF.it.filter(x => x.st === 'warn').length;
+  el.innerHTML = `<div class="sd-h"><b>Saúde dos dados</b><span class="ter">${n ? `${n} ${n > 1 ? 'erros' : 'erro'}` : w ? `${w} ${w > 1 ? 'pontos' : 'ponto'} de atenção` : 'Tudo bate com as fontes'} · conferido ${brShort(tzParts(new Date(CF.at)).date)} às ${hhmm(new Date(CF.at))}</span></div>`
+    + CF.it.map(x => { const r = `<i class="sd-d sd-${x.st}"></i><b>${esc(x.t)}</b><span>${esc(x.s)}</span>`; return x.l?.length ? `<details class="sd-x"><summary class="sd-r">${r}</summary><ul>${x.l.map(y => `<li>${esc(y)}</li>`).join('')}</ul></details>` : `<div class="sd-r">${r}</div>`; }).join('');
 }
 
 /* ---------- leads novos (contatos da Leona) ---------- */
@@ -3464,7 +3596,7 @@ const ufOf = ph => {
   if (d.startsWith('54')) return null;
   return uf(d.slice(0, 2)) || (d[0] === '5' ? uf(d.slice(1, 3)) : null);
 };
-function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const acc = l.s && ADS[l.s]?.a; return acc ? adInOffer(l.s) : panelOffer()?.id === off.id; }); }
+function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const o = l.a && ADS[l.a] ? adOffer(l.a) : null; /* l.s é só 0/1: o anúncio do contato está em l.a */ return (o || panelOffer())?.id === off.id; }); }
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
 function isPartial(e){
@@ -3640,6 +3772,7 @@ window.CR = {
     saveC(); VIEW && renderTable(); return out;
   },
   range(){ return DATA?.fr; },
+  saude(){ return CF; },
   backup(){
     const b = {config:C, sales:SALES};
     if (C.backupTokens) b.secrets = SEC;
@@ -3744,7 +3877,7 @@ window.CR = {
     if (!accs.length) return null;
     const now = tzParts(new Date()), nowH = now.hour, nowM = now.min, nowMin = nowH * 60 + nowM;
     const prev = addDays(now.date, -1), iof = iofF(), rate = rateFor(prev);
-    const missing = accs.some(a => !MEM[hrKey(a, prev)]);
+    const missing = accs.some(a => !(MEM[hrKey(a, prev)]?.at > fimDia(prev)));
     if (missing){
       const fk = `${prev}|${offerId || 'all'}`;
       if (!window._stTried) window._stTried = new Set();
