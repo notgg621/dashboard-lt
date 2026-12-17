@@ -617,6 +617,12 @@ function normRow(x, acc){
     p100:avSum(x.video_p100_watched_actions), at:avSum(x.video_avg_time_watched_actions),
     pu:Math.max(av(x.actions,'omni_purchase'), av(x.actions,'purchase'), av(x.actions,'offsite_conversion.fb_pixel_purchase'), av(x.actions,'onsite_conversion.purchase'))}; /* compras que a Meta dá ao anúncio */
 }
+/* campanha que leva ao WhatsApp (tem conversa e nenhuma visita a página) não tem checkout: às vezes a Meta conta 1 solto, que virava aviso em oferta x1 */
+function semIcWpp(rows){
+  const G = {}, k = x => x.cid || x.ad;
+  for (const x of rows){ const g = G[k(x)] ||= {cv:0, lpv:0}; g.cv += x.cv || 0; g.lpv += x.lpv || 0; }
+  return rows.map(x => x.ic && G[k(x)].cv && !G[k(x)].lpv ? {...x, ic:0} : x);
+}
 /* ---------- histórico salvo (IndexedDB): 1 registro por conta+dia ---------- */
 const IDB = (() => {
   let dbp = null;
@@ -1204,7 +1210,7 @@ async function loadCached(){
     const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
     if (gen !== loadGen) return; // descarta resposta obsoleta se o usuário trocou período rápido
     const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
-    DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true};
+    DATA = {rows:semIcWpp(rows), reach, r, fr, at: DATA?.at || Date.now(), stale:true};
   } catch(_) { if (gen !== loadGen) return; DATA ||= {rows:[], reach:{}, r, fr, at: Date.now(), stale:true}; }
   render(); try { window.renderMain?.(); } catch(_){}
 }
@@ -1276,7 +1282,7 @@ async function refresh(force){
   try {
     const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
     const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
-    if (rows.length || salesIn(fr.start, fr.end).length){ DATA = {rows, reach, r, fr, at: DATA?.at || Date.now(), stale:true}; render(); }
+    if (rows.length || salesIn(fr.start, fr.end).length){ DATA = {rows:semIcWpp(rows), reach, r, fr, at: DATA?.at || Date.now(), stale:true}; render(); }
   } catch(_) {}
   setLoad(true); renderAlert();
   try {
@@ -1311,7 +1317,7 @@ async function refresh(force){
     leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
     await rc14P;
-    DATA = {rows, reach, r, fr, at:Date.now()};
+    DATA = {rows:semIcWpp(rows), reach, r, fr, at:Date.now()};
     resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();

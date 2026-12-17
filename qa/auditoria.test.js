@@ -127,3 +127,10 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   assert.ok(/porDica\(s\)\)\)\]\)\]/.test(un) && /s\.d < from \|\| porDica\(s\)/.test(un), 'vínculo pelo horário é corrigido pelo anúncio do contato');
   console.log('ok: disparo, ofertas separadas, venda com data antiga e aviso automático');
 })().catch(e => { console.error(e); process.exit(1); });
+/* ---- checkout solto da Meta em campanha de WhatsApp (17/12) ---- */
+{
+  const semIc = new Function(fn('semIcWpp') + '\nreturn semIcWpp;')();
+  const orig = [{cid:'1', ad:'a', cv:4, lpv:0, ic:1}, {cid:'2', ad:'b', cv:0, lpv:4, ic:2}, {cid:'3', ad:'c', cv:0, lpv:0, ic:1}, {cid:'4', ad:'d', cv:1, lpv:0, ic:1}, {cid:'4', ad:'e', cv:0, lpv:9, ic:3}, {cid:'1', ad:'f', cv:0, lpv:0, ic:1}];
+  assert.deepEqual(semIc(orig).map(x => x.ic), [0, 2, 1, 1, 3, 0], 'só campanha de conversa sem página perde o checkout');
+  assert.equal(orig[0].ic, 1, 'o dado salvo da Meta não muda');
+}
