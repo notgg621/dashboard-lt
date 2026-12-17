@@ -3445,7 +3445,7 @@ function semAnuncioPq(s){
   if (s.sid) return 'veio de um anúncio que não está nas contas ligadas';
   if (s.o === 'cakto') return s.lk ? 'o link do anúncio não leva o ID dele' : 'chegou à página sem passar por anúncio';
   if (!s.ln) return s.o === 'manual' ? 'registrada à mão sem criativo' : 'a venda veio sem telefone';
-  return 'a Leona não conseguiu abrir a 1ª mensagem, que traz o anúncio';
+  return 'a Leona não mandou o anúncio deste contato';
 }
 function confLocal(){
   const t = tToday(), out = [], d30 = addDays(t, -29), pl = (n, a, b) => n === 1 ? a : b;
@@ -3462,8 +3462,9 @@ function confLocal(){
   out.push({k:'un', st:pu > .1 ? 'warn' : 'ok', t:'Vendas sem anúncio', s:`${un.length} de ${N.length} em 30 dias (${P(pu, 0)})`, l:un.slice(0, 15).map(s => `${brShort(s.d)} · ${M(s.v)} · ${semAnuncioPq(s)}`)});
   /* contatos que a Leona entrega sem anúncio */
   const tx = (a, b) => { const l = Object.values(NL.by).filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !/^\d{6,}$/.test(String(x.a || ''))).length / l.length : 0}; };
-  const a7 = tx(addDays(t, -6), t), a30 = tx(addDays(t, -36), addDays(t, -7));
-  if (a7.n >= 20) out.push({k:'nl', st:a7.p > .2 ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias (antes: ${P(a30.p, 0)}). É a Leona que não abre a 1ª mensagem; o número de contatos está certo, falta só o anúncio`});
+  const NLA = '2026-11-28', ini = addDays(t, -36); /* antes de 28/11 o anúncio do contato não era guardado */
+  const a7 = tx(addDays(t, -6), t), a30 = tx(ini > NLA ? ini : NLA, addDays(t, -7));
+  if (a7.n >= 20) out.push({k:'nl', st:a7.p > .4 ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias vieram da Leona sem o anúncio (antes: ${P(a30.p, 0)}). A contagem está certa, e na venda o anúncio é procurado de novo`});
   /* tudo tem oferta? */
   const so = V.filter(s => !offerForSale(s)), cs = {}, iof = iofF();
   for (const x of DATA?.rows || []) if (x.sp > 0 && x.d >= d30){ const o = rowOffer(x); if (o ? o === PEND : !S.offers.some(f => accSetOf(f).has(x.acc))) cs[x.camp] = (cs[x.camp] || 0) + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); }

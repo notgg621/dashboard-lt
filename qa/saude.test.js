@@ -49,6 +49,6 @@ for (const [p, re] of [['api/_leona-core.js', /!Array\.isArray\(r\.sales\)/], ['
   assert.deepEqual(await fx({status:500}, C), {}, 'falhou: tenta de novo no próximo Atualizar'); assert.equal(C.fx.daily['2026-12-14'], 5.8);
   /* motivo da venda sem anúncio */
   const pq = new Function(fn('semAnuncioPq') + '\nreturn semAnuncioPq;')();
-  assert.ok(/1ª mensagem/.test(pq({o:'api', ln:'55'}))); assert.ok(/não está nas contas/.test(pq({sid:'1'}))); assert.ok(/sem passar por anúncio/.test(pq({o:'cakto'}))); assert.ok(/não leva o ID/.test(pq({o:'cakto', lk:'a'})));
+  assert.ok(/não mandou o anúncio/.test(pq({o:'api', ln:'55'}))); assert.ok(/não está nas contas/.test(pq({sid:'1'}))); assert.ok(/sem passar por anúncio/.test(pq({o:'cakto'}))); assert.ok(/não leva o ID/.test(pq({o:'cakto', lk:'a'})));
   console.log('ok: saúde dos dados');
 })().catch(e => { console.error(e); process.exit(1); });
