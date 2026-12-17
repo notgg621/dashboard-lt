@@ -93,6 +93,8 @@ function joinBumps|criativos.js|Compra com order bump = 1 venda da oferta, com o
 id="moIds"|index.html|Oferta ligada por ID: produto/bump da Cakto, pixel ou campanha
 function fullPhones|criativos.js|Estados: telefone inteiro do contato (cortado, outros estados caíam no RS)
 const isDisparo|criativos.js|Venda de disparo soma na oferta e não dá crédito a anúncio
+const relOk|criativos.js|Venda sem anúncio: contato reconsultado a cada Atualizar
+data-unpick|criativos.js|Venda sem anúncio: escolher o criativo na própria janela
 const OFK|criativos.js|Em Todas, criativo de mesmo nome separado por oferta
 painel-vendas-varredura|criativos.js|Venda registrada com data antiga entra (relê 45 dias)
 function watchSales|notif.js|Aviso automático de venda a cada minuto, sem mudar o painel

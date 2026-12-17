@@ -6,14 +6,17 @@ const pega = re => { const m = s.match(re); assert.ok(m, 'não achei ' + re); re
 const fn = n => pega(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n\\}`));
 const linha = n => pega(new RegExp(`const ${n} = .*`));
 /* ---- anúncio x disparo ---- */
-const at = new Function('C', 'ADS', 'adIdOf', [linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
+const at = new Function('C', 'ADS', 'adIdOf', 'LEADS', [linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
 const ADS = {11:{k:'ctv 41', l:'ctv 41', a:'c3'}}, adIdOf = x => x.sid;
-let C = {links:{sale:{}, source:{}}}, T = at(C, ADS, adIdOf);
-const natal = {id:'1', pid:'36994', sid:'11', v:20}, comum = {id:'2', pid:'16397', sid:'11', v:20};
+let C = {links:{sale:{}, source:{}}}, LEADS = {}, T = at(C, ADS, adIdOf, LEADS);
+const natal = {id:'1', pid:'36994', sid:'11', v:20, d:'2026-12-14', at:'2026-12-14T15:00:00Z', ln:'5511'}, comum = {id:'2', pid:'16397', sid:'11', v:20};
 assert.equal(T.attrib(comum).k, 'ctv 41');
 assert.equal(T.attrib(natal), null, 'disparo não dá crédito ao anúncio antigo');
 assert.equal(T.attribAd(natal).ad, '11', 'a oferta ainda é achada pelo anúncio original');
 assert.equal(T.crName(natal), 'Disparo');
+assert.equal(T.attrib({...natal, d:'2026-12-06'}).k, 'ctv 41', 'antes do 1º disparo a venda é do anúncio');
+LEADS['5511'] = {c:'2026-12-13T09:00:00Z'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'cliente que acabou de chegar veio do anúncio');
+LEADS['5511'] = {c:'2026-11-20T09:00:00Z'}; assert.equal(T.attrib(natal), null, 'cliente antiga: disparo');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41', auto:1}; assert.equal(T.attrib(natal), null, 'vínculo automático não vale');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'escolhido à mão vale');
 for (const f of ['saleOffer', 'saleMine', 'saleInActiveOffer']) assert.ok(/attribAd\(s\)/.test(pega(new RegExp(`(?:function|const) ${f}\\b[\\s\\S]*?(?:\\n\\}|\\};)`))), f + ' usa o anúncio original');
@@ -25,7 +28,8 @@ const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S
   const addM = (t, x, b) => { t.sp += b; t.im += 1; }, sumDays = () => zero(), met = t => ({...t}), classify = () => null;
   const PEND = {id:'__pend', name:'sem oferta'}, accSetOf = () => new Set(), rowOffer = x => S.offers.find(o => o.id === x.of);
   const offerForSale = s => S.offers.find(o => o.id === s.of), adIdOf = s => s.sid, salesIn = (a, b) => Object.values(SALES).filter(s => s.d >= a && s.d <= b);
-  ${[linha('DISPARO'), linha('isDisparo'), fn('attrib'), linha('OFK'), linha('baseK'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
+  const LEADS = {};
+  ${[linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), fn('attrib'), linha('OFK'), linha('baseK'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
   let TK; const tickets = () => null;
   return compute();`)({DATA:{r:{start:'2026-12-14', end:'2026-12-14'}, fr:{start:'2026-12-10', end:'2026-12-14'}, rows, reach:{}}, SALES, zero, activeOffer:() => ativa,
   S:{offers:[{id:'A', name:'Crochê'}, {id:'B', name:'Almoços'}], entries:[]}, C:{links:{sale:{}, source:{}}}, ADS:{11:{k:'ctv 1', l:'ctv 1', a:'x'}, 22:{k:'ctv 1', l:'ctv 1', a:'x'}, 33:{k:'ctv 41', l:'ctv 41', a:'x'}}});
@@ -115,5 +119,10 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   assert.ok(/peekSales/.test(w) && /60e3/.test(w) && !/refresh|render/.test(w), 'a cada minuto, só o aviso');
   const ix = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
   assert.ok(!/abaixo da média/.test(ix), 'dia em andamento nunca vira "abaixo da média"');
+  /* venda sem anúncio: o contato é reconsultado a cada Atualizar, não uma vez por página aberta */
+  let agora = 1e12; const rk = new Function('Date', `${linha('REL')}\n${linha('relOk')}\nreturn relOk;`)({now:() => agora});
+  assert.equal(rk('1'), true); assert.equal(rk('1'), false, 'no máximo 1 vez a cada 5 min'); agora += 6 * 60e3; assert.equal(rk('1'), true, 'procura de novo');
+  const un = fn('autoUn').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/porDica\(s\)\)\)\]\)\]/.test(un) && /s\.d < from \|\| porDica\(s\)/.test(un), 'vínculo pelo horário é corrigido pelo anúncio do contato');
   console.log('ok: disparo, ofertas separadas, venda com data antiga e aviso automático');
 })().catch(e => { console.error(e); process.exit(1); });

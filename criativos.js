@@ -972,7 +972,10 @@ function met(t0, fs=1, fv=1){
 /* Produto vendido por disparo na base (ID do produto na Leona): a venda chega com o anúncio ANTIGO da cliente.
    Soma no total da oferta, mas não dá crédito a anúncio nenhum. Só conta para um criativo se ele escolher à mão. */
 const DISPARO = ['36994']; /* Papai Noel Porta-Rolo (Natal), 12/12 */
-const isDisparo = s => !!s.pid && (C.disparo || DISPARO).includes(String(s.pid));
+const DISP0 = '2026-12-12'; /* 1º disparo: antes disso o mesmo produto foi vendido por anúncio */
+/* cliente que chegou até 3 dias antes da compra veio do anúncio, não da lista antiga: a venda é do anúncio dela */
+const dispNovo = s => { const c = LEADS[s.ln]?.c; return !!c && !!s.at && new Date(s.at) - new Date(c) < 3 * 864e5; };
+const isDisparo = s => !!s.pid && s.d >= DISP0 && (C.disparo || DISPARO).includes(String(s.pid)) && !dispNovo(s);
 function attrib(s){
   if (isDisparo(s)){ const lk = C.links.sale[s.id]; return lk && !lk.auto ? {k:lk.k, l:lk.l, acc:null, ad:null, manual:true} : null; }
   return attribAd(s);
@@ -1438,7 +1441,8 @@ function checkTrack(){
 }
 /* anúncios do contato: só números. Sem anúncio, a Leona grava o texto "{source_id}" no campo, que não é um anúncio */
 const leadAds = L => L && !L.none ? [L.u, L.a, L.s].map(x => String(x || '').trim()).filter(x => /^\d{6,}$/.test(x)) : [];
-const REL = new Set(); /* contatos já reconsultados nesta sessão: o anúncio às vezes entra na Leona depois da venda */
+const REL = new Map(); /* contato -> última reconsulta. O anúncio às vezes entra na Leona horas depois da venda: procura de novo a cada Atualizar (no máximo 1 vez a cada 5 min) */
+const relOk = n => { if (Date.now() - (REL.get(n) || 0) < 5 * 60e3) return false; REL.set(n, Date.now()); return true; };
 /* Criativo de uma cliente pelo TELEFONE: anúncio guardado no contato da Leona e, se não houver, o horário em que ela chegou */
 async function creativeOf(phone){
   const n = String(phone || '').replace(/\D/g, ''); if (n.length < 8) return {how:'nada', cands:[]};
@@ -1472,9 +1476,13 @@ async function autoUn(){
   /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
      Horário e compras da Meta seguem só nos últimos 3 dias. */
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && !attrib(s))])].filter(s => s.d >= (s.ln ? far : from));
+  const porDica = s => C.links.sale[s.id]?.auto > 1; /* ligada pelo horário ou pela Meta: se o anúncio do contato aparecer depois, ele manda */
+  /* venda de disparo sem o contato guardado: busca uma vez, para saber se a cliente é antiga ou acabou de chegar */
+  const semC = Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && isDisparo(s) && s.d >= far);
+  if (semC.length){ await loadLeads(semC).catch(()=>{}); if (semC.some(s => !isDisparo(s))){ VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} } }
+  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from));
   if (!rec.length) return;
-  for (const s of rec) if (s.ln && !REL.has(s.ln) && !leadAds(LEADS[s.ln]).length){ REL.add(s.ln); delete LEADS[s.ln]; }
+  for (const s of rec) if (s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)) delete LEADS[s.ln];
   await loadLeads(rec).catch(()=>{});
   let seen = jget(UNK) || {}, changed = false;
   const auto = [], warn = [], hour = [], meta = [];
@@ -1482,7 +1490,7 @@ async function autoUn(){
     const L = LEADS[s.ln];
     const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
     if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
-    if (s.d < from) continue;
+    if (s.d < from || porDica(s)) continue;
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const h = await adByHour(L).catch(() => null);
     if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }
@@ -1518,13 +1526,13 @@ function openUntrackedModal(){
       <div style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow-y:auto;padding-right:2px">
         ${snapshot.map(s => {
           const st = extra[s.id] || {};
-          const cause = s.sid ? `Origem "${s.sid}" não encontrada nos anúncios` : 'Chegou sem ID de anúncio (source_id vazio)';
+          const cause = s.sid ? `Origem "${s.sid}" não encontrada nos anúncios` : 'A Leona não conseguiu abrir a 1ª mensagem, que traz o anúncio';
           const statusBox = st.state === 'loading'
             ? `<div style="display:flex;align-items:center;font-size:12px;color:rgba(255,255,255,.85);padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)">${spinSvg}<span>${esc(st.msg)}</span></div>`
             : st.state === 'ok'
             ? `<div style="font-size:12px;color:var(--green);padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.22)"><b>✓ Trackeada</b> · ${esc(st.msg)}</div>`
             : st.state === 'fail'
-            ? `<div style="font-size:12px;color:#fbbf24;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2)"><b>Não foi possível trackear</b> · ${esc(st.msg)}</div>`
+            ? `<div style="font-size:12px;color:#fbbf24;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2)"><b>Ainda sem anúncio</b> · ${esc(st.msg)}${st.cands?.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${st.cands.map(l => `<button type="button" class="btn" data-unpick="${esc(s.id)}" data-l="${esc(l)}" style="padding:5px 10px;font-size:11.5px;border-radius:9px">${esc(l)}</button>`).join('')}</div>` : ''}</div>`
             : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:11.5px;color:var(--sec)">${esc(cause)}</span><button type="button" class="btn" data-untry="${esc(s.id)}" style="padding:6px 12px;font-size:12px;border-radius:10px;flex-shrink:0">Tentar trackear</button></div>`;
           return `<div style="padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
@@ -1545,7 +1553,10 @@ function openUntrackedModal(){
     extra[s.id] = { state: 'loading', msg: 'Consultando contato na Leona…' };
     renderUn();
     try {
+      const velho = LEADS[s.ln];
+      if (s.ln && !leadAds(velho).length) delete LEADS[s.ln]; /* ele clicou: busca o contato agora, não a cópia guardada */
       await loadLeads([s]).catch(() => {});
+      if (s.ln && !LEADS[s.ln] && velho) LEADS[s.ln] = velho;
       const L = LEADS[s.ln];
       const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
       if (id){
@@ -1566,8 +1577,9 @@ function openUntrackedModal(){
       const cands = h?.cands || [];
       extra[s.id] = {
         state: 'fail',
+        cands,
         msg: cands.length
-          ? `${cands.length} anúncios tiveram cliques/conversas nessa hora (${cands.slice(0, 4).join(', ')}), então não dá para cravar qual foi.`
+          ? `${cands.length} anúncios tiveram conversa nessa hora. Se souber qual foi, clique nele:`
           : (!L || L.none ? 'Contato sem anúncio salvo na Leona e sem janela de horário identificável.' : 'Nenhum anúncio teve clique/conversa na janela de horário da chegada do contato.')
       };
     } catch(e){
@@ -1579,6 +1591,13 @@ function openUntrackedModal(){
   m.classList.add('on');
   m.onclick = async e => {
     if (e.target === m || e.target.closest('[data-unx]')){ m.classList.remove('on'); return; }
+    const pk = e.target.closest('[data-unpick]');
+    if (pk){
+      const s = snapshot.find(x => String(x.id) === String(pk.dataset.unpick)), A = Object.values(ADS).find(a => a.k && !a.miss && a.l === pk.dataset.l);
+      if (!s || !A) return;
+      C.links.sale[s.id] = {k:A.k, l:A.l}; saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
+      extra[s.id] = {state:'ok', msg:`Ligada a ${A.l} (escolha sua)`}; renderUn(); return;
+    }
     const bt = e.target.closest('[data-untry]');
     if (bt){ const s = snapshot.find(x => String(x.id) === String(bt.dataset.untry)); if (s) await tryOne(s); return; }
     if (e.target.closest('[data-untryall]')){

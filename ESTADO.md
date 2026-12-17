@@ -1,3 +1,12 @@
+## 2026-12-17 — Vendas do crochê sem anúncio
+- Medido de 08 a 17/12: 109 vendas, 71 ligadas, 32 do disparo de Natal, 6 sem anúncio de verdade (2 delas na manhã de 17/12).
+- **Causa das 6:** a 1ª mensagem chega na Leona como "Não foi possível descriptografar" e o anúncio vem dentro dela. Em parte dos contatos ele aparece horas depois.
+- **Defeito nosso 1:** `autoUn` só reconsultava o contato uma vez por página aberta. Agora `relOk`: a cada Atualizar, no máximo 1 vez a cada 5 min, por 30 dias.
+- **Defeito nosso 2:** "Tentar trackear" usava a cópia guardada do contato. Agora busca na hora e, sem resposta, mostra os anúncios daquela hora para ele escolher (`data-unpick`).
+- **Disparo:** só a partir de 12/12 (`DISP0`) e só cliente que já existia 3 dias antes da compra (`dispNovo`). Vendas de 29/11 (ctv 72) e 06/12 (ctv 76) voltaram para o anúncio.
+- Vínculo pelo horário ou pela Meta (auto 2/3) é trocado pelo anúncio do contato quando ele aparece.
+- **NÃO usar:** "conversas da Meta por hora menos contatos já identificados". Testado em 5 dias: 80 acertos e 21 erros.
+
 ## 2026-12-15 — Auditoria dos números + aviso automático de venda
 - Conferido na fonte (16/11 a 14/12): gasto e impressões das 3 contas batem com o Gerenciador; vendas da Leona batem dia a dia, menos 29/11 (faltavam R$ 20) e 06/12 (faltavam R$ 10).
 - **Venda com data antiga:** dia fechado nunca era relido. Agora, ao clicar em Atualizar, a cada 6 h relê 45 dias da Leona (`painel-vendas-varredura`).
