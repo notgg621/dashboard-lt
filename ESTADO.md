@@ -1,3 +1,9 @@
+## 2026-12-18 — Registrar Venda escolhe a oferta
+- **Defeito:** `addManual` não guardava a oferta; sem produto nem anúncio a venda caía sempre na oferta principal (Crochês x1), mesmo registrada com outra aberta. O formulário da Conferência e o valor a mais do lançamento do dia tinham o mesmo defeito.
+- **Agora:** a venda manual guarda `s.of` (ID da oferta), que vem antes de qualquer regra em `saleOffer`. A janela começa na oferta aberta; em "Todas" ele precisa escolher. A lista de criativos é só da oferta escolhida (`offCres`), a cliente só é ligada ao criativo se o anúncio dela for da mesma oferta (`adOwner`), e o Purchase só vai para o pixel se for a oferta principal.
+- **Conciliação:** venda real de outra oferta não tira a manual (`manSameOffer`). Manuais antigas, sem `of`, seguem como eram.
+- O formulário da Conferência virou um botão que abre a mesma janela.
+
 ## 2026-12-17 — "Checkouts +1" na Crochês x1
 - **O que era:** a Meta contou 1 `initiate_checkout` no ctv 152 (C2, WhatsApp) em 17/12: o primeiro em 420 anúncios de WhatsApp desde 01/10, sem nenhuma visita a página. O fluxo da Rose só manda "Compra"; a origem do sinal na Meta não foi identificada.
 - **Ajuste:** `semIcWpp` zera o checkout de campanha com conversa e sem visita a página, só na tela (aviso, coluna e totais). O dado salvo fica como a Meta mandou. Ofertas com página continuam avisando checkout.

@@ -84,6 +84,8 @@ dropDeleted();
 const firstName = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0] || '';
 const manName = m => m.nm && !/^(venda manual|lançamento manual)/i.test(m.nm) ? firstName(m.nm) : '';
 const manFits = (m, a, fm) => Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3 && (!fm || firstName(a.nm) === fm);
+/* manual com oferta escolhida só sai para venda da MESMA oferta. Com nome igual, basta a verdadeira não ser comprovadamente de outra */
+const manSameOffer = (m, a, fm) => { if (!m.of || typeof S === 'undefined' || !Array.isArray(S.offers)) return true; const o = saleOffer(a) || (fm ? null : offerForSale(a)); return !o || o.id === m.of; };
 function reconcile(){
   const used = new Set(Object.values(SALES).filter(x => x.o === 'manual' && x.rec).map(x => x.rec));
   const api = Object.values(SALES).filter(x => x.o !== 'manual');
@@ -94,7 +96,7 @@ function reconcile(){
     const tm = Date.parse(m.at);
     if (!m.ex && !fm) continue; /* manual antiga sem nome: sem como saber qual é a real */
     const ex = new Set(m.ex || []);
-    const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && manFits(m, a, fm))
+    const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && manFits(m, a, fm) && manSameOffer(m, a, fm))
       .sort((a, b) => Math.abs(Date.parse(a.at) - tm) - Math.abs(Date.parse(b.at) - tm))[0];
     if (!cand) continue;
     used.add(cand.id); done.push({at:Date.now(), man:m.id, v:m.v, mn:m.nm || '', api:cand.id, an:cand.nm || '', d:m.d});
@@ -410,6 +412,7 @@ const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c)
 const adOffer = id => { const A = ADS[id]; return A && !A.miss ? ruleOffer(A.cid, A.c) : null; };
 function saleOffer(s){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  if (s.of){ const o = offerOf(s.of); if (o) return o; } /* venda manual: a oferta que ele escolheu */
   if (s.pid){ const o = offerOf(autoRules().ids[s.pid]); if (o) return o; }
   if (s.pr){ const id = autoRules().prod[s.pr]; if (id){ const o = offerOf(id); if (o) return o; } }
   const at = attribAd(s);
@@ -1503,7 +1506,7 @@ async function creativeOf(phone){
   if (id) return {k:ADS[id].k, l:ADS[id].l, sid:String(id), how:'contato', cands:[]};
   if (ids.length) return {sid:String(ids[0]), how:'contato', cands:[]}; /* tem anúncio, mas ele não está nas contas ligadas */
   const h = await adByHour(L, true).catch(() => null);
-  if (h?.one) return {k:ADS[h.one].k, l:ADS[h.one].l, how:'horario', cands:[]};
+  if (h?.one) return {k:ADS[h.one].k, l:ADS[h.one].l, how:'horario', ad:h.one, cands:[]};
   return {how:'nada', cands:h?.cands || []};
 }
 /* 3º caminho (depois do contato e do horário): compras que a Meta dá a cada anúncio no dia da venda, pelo ID do anúncio.
@@ -2700,28 +2703,13 @@ function creativeOptions(){
 function renderMan(){
   const box = $c('#crMan'); if (!box) return;
   const list = Object.values(SALES).filter(x => x.o === 'manual').sort((a, b) => b.at < a.at ? -1 : 1);
-  const cnt = {}; Object.values(SALES).forEach(x => { if (x.pr && !C.excludedProducts.includes(x.pr)) cnt[x.pr] = (cnt[x.pr] || 0) + 1; });
-  const prods = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
-  const now = new Date(), d = tToday(), h = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   $c('#crManSum').textContent = list.length ? `${list.length} venda(s) · ${M(list.reduce((a, x) => a + x.v, 0))}` : 'Nenhuma';
-  box.innerHTML = `<p class="note">Para Pix que chegou sem passar pela Leona (ex.: outra pessoa pagou, sem comprovante). Entra só no faturamento da oferta do painel — não mexe em campanha, criativo nem ROI por anúncio.</p>
-    <div class="man-f"><label>Valor (R$)<input id="manV" inputmode="decimal" placeholder="29,90"></label>
-      <label>Data<input id="manD" type="date" value="${d}"></label><label>Hora<input id="manH" type="time" value="${h}"></label>
-      <label class="w">Nome / Observação<input id="manN" placeholder="Ex.: Pix de Helio (sem comprovante)" maxlength="80"></label>
-      <label class="w">Produto<select id="manP">${prods.map(p => `<option>${esc(p)}</option>`).join('')}</select></label>
-      <button class="btn" type="button" data-manadd>Registrar Venda</button></div>
-    ${list.length ? `<div class="man-l">${list.map(x => `<div class="man-r"><span>${br(x.d)} ${String(x.h).padStart(2, '0')}h</span><span>${esc(x.nm || '—')}</span><b>${M(x.v)}</b><button class="t" data-mandel="${esc(x.id)}" title="Remover">✕</button></div>`).join('')}</div>` : ''}`;
+  box.innerHTML = `<p class="note">Para Pix que chegou sem passar pela Leona (ex.: outra pessoa pagou, sem comprovante). Você escolhe a oferta e, se souber, o criativo.</p>
+    <button class="btn" type="button" data-manadd>Registrar Venda</button>
+    ${list.length ? `<div class="man-l">${list.map(x => `<div class="man-r"><span>${br(x.d)} ${String(x.h).padStart(2, '0')}h</span><span>${esc(x.nm || '—')}${offerForSale(x) ? ` · ${esc(offerForSale(x).name)}` : ''}</span><b>${M(x.v)}</b><button class="t" data-mandel="${esc(x.id)}" title="Remover">✕</button></div>`).join('')}</div>` : ''}`;
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-manadd]')){
-    const v = num($c('#manV').value), d = $c('#manD').value, h = $c('#manH').value || '12:00';
-    if (!(v > 0) || !d) return toast('Informe valor e data.');
-    const id = 'manual-' + d + '-' + h.replace(':', '') + '-' + Math.round(v * 100) + '-' + Date.now().toString(36);
-    const s = normSale({id, amount:v, sold_at:`${d}T${h}:00-03:00`, customer_name:$c('#manN').value.trim() || 'Venda manual', product_name:$c('#manP').value, source:'manual'}, 'manual');
-    if (!s) return toast('Data inválida.');
-    SALES[s.id] = s; saveSales(); render(); try { window.renderMain?.(); } catch(_){}
-    toast(`Venda de ${M(v)} registrada no faturamento`); return;
-  }
+  if (e.target.closest('[data-manadd]')) return quickSale();
   const del = e.target.closest('[data-mandel]');
   if (del){ const s = SALES[del.dataset.mandel]; if (!s || s.o !== 'manual') return; if (!confirm(`Remover a venda manual de ${M(s.v)}?`)) return;
     manDel(del.dataset.mandel); delete SALES[del.dataset.mandel]; saveSales(); render(); try { window.renderMain?.(); } catch(_){} toast('Venda manual removida'); }
@@ -3635,7 +3623,7 @@ let LDC = null;
 function liveDaysOf(offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off) return null;
   const accs = accSetOf(off);
-  if (!accs.size && !hasRule(off)) return null;
+  if (!accs.size && !hasRule(off) && !Object.values(SALES).some(x => x.of === offerId)) return null; /* oferta nova, só com venda registrada à mão, também soma */
   const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF(), by = {};
   const day = d => by[d] ||= {inv:0, fat:0, rows:0};
   for (const x of DATA.rows) if (rowMine(x, off, accs)){ const b = day(x.d); b.rows++; b.inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
@@ -3663,40 +3651,51 @@ function addManual(v, d, h, n, cre, meta){
   if (!s) return null;
   if (meta?.phone) s.ln = meta.phone;
   if (meta?.sid) s.sid = meta.sid;
+  if (meta?.of) s.of = meta.of;
   s.ex = Object.values(SALES).filter(x => x.o !== 'manual' && Math.abs(Date.parse(x.at) - Date.parse(s.at)) <= 12 * 3600e3).map(x => x.id); /* vendas reais que já existiam: nunca conciliam com esta */
   SALES[s.id] = s;
   if (cre?.k){ const k = baseK(cre.k); C.links.sale[s.id] = {k, l:k !== cre.k && /^ctv /.test(k) ? k : cre.l || k}; saveC(); }
   saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){}
   return s;
 }
+/* criativos de uma oferta para a lista da janela: os mais recentes primeiro, depois os que mais gastaram */
+function offCres(off){
+  const accs = accSetOf(off), by = {};
+  for (const x of DATA?.rows || []){ if (!rowMine(x, off, accs)) continue; const k = ckey(x.n), c = by[k.k] ||= {k:k.k, l:k.l, d:'', sp:0}; if (x.d > c.d) c.d = x.d; c.sp += x.sp || 0; }
+  return Object.values(by).sort((a, b) => a.d === b.d ? b.sp - a.sp : a.d < b.d ? 1 : -1).slice(0, 60);
+}
+const adOwner = id => { const o = id && (adOffer(id) || S.offers.find(f => accSetOf(f).has(ADS[id]?.a))); return o && offerOf(o.id) || null; };
 function quickSale(){
   document.getElementById('qs')?.remove();
   const now = new Date(), pad = x => String(x).padStart(2, '0');
   const d0 = tToday(), h0 = pad(now.getHours()) + ':' + pad(now.getMinutes());
   const el = document.createElement('div'); el.id = 'qs'; el.className = 'qs-ov';
   const today = () => Object.values(SALES).filter(x => x.o === 'manual' && x.d === tToday()).sort((a, b) => a.at < b.at ? 1 : -1);
-  const cres = [...(VIEW?.list || [])].sort((a, b) => (b.t?.sp || 0) - (a.t?.sp || 0)).slice(0, 40);
-  const creOpts = `<option value="">Criativo (opcional · só faturamento)</option>` + cres.map(c => `<option value="${esc(c.key)}">${esc(c.label)}</option>`).join('');
+  let sel = activeOffer()?.id || (S.offers.length === 1 ? S.offers[0].id : ''); /* em "Todas" ele escolhe; nunca vai sozinha para o crochê */
+  const creOpts = () => `<option value="">Criativo (opcional · só faturamento)</option>` + (sel ? offCres(offerOf(sel)) : []).map(c => `<option value="${esc(c.k)}">${esc(c.l)}</option>`).join('');
+  const dot = o => `<i style="background:${esc(o?.color || '#a1a1aa')}"></i>`;
+  const offs = () => S.offers.map(o => `<button type="button" role="radio" data-qso="${esc(o.id)}" aria-checked="${o.id === sel}">${dot(o)}${esc(o.name)}</button>`).join('');
   const list = () => today().map(x => {
-    const lk = attrib(x);
-    return `<div class="qs-r"><span>${esc(x.nm || 'Venda manual')}${lk?.l ? ` · <em class="ter">${esc(lk.l)}</em>` : ''}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`;
+    const lk = attrib(x), o = offerForSale(x);
+    return `<div class="qs-r"><span title="${esc(o?.name || 'Sem oferta')}">${dot(o)}${esc(x.nm || 'Venda manual')}${o ? ` · ${esc(o.name)}` : ''}${lk?.l ? ` · <em class="ter">${esc(lk.l)}</em>` : ''}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`;
   }).join('');
   el.innerHTML = `<div class="qs" role="dialog" aria-modal="true" aria-label="Registrar Venda">
     <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
+    <div class="qs-o" id="qsO" role="radiogroup" aria-label="Oferta da venda">${offs()}</div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
     <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
     <div class="qs-m"><input id="qsN" placeholder="Nome ou telefone" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
-    <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts}</select>
+    <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts()}</select>
     <div class="qs-hint" id="qsHint" aria-live="polite" hidden></div>
     <div class="qs-who" id="qsWho" role="group" aria-label="Qual cliente?" hidden></div>
-    ${C.pixelId ? `<label class="qs-capi"><input type="checkbox" id="qsCapi" checked> Enviar Purchase para Meta Ads (CAPI)</label>` : ''}
+    ${C.pixelId ? `<label class="qs-capi" id="qsCapiL"><input type="checkbox" id="qsCapi" checked> Enviar Purchase para Meta Ads (CAPI)</label>` : ''}
     <button class="qs-ok" id="qsOk">Registrar</button>
     <div class="qs-l" id="qsL">${list()}</div></div>`;
   document.body.appendChild(el);
   const $q = sel => el.querySelector(sel), close = () => el.remove();
-  let matched = null, findT = null, findSeq = 0, wait = '', people = [];
+  let matched = null, findT = null, findSeq = 0, wait = '', people = [], found = null;
   const say = t => { const h = $q('#qsHint'); h.hidden = !t; h.textContent = t || ''; };
-  const reset = () => { matched = null; wait = ''; people = []; $q('#qsWho').hidden = true; $q('#qsWho').innerHTML = ''; say(''); if ($q('#qsC').dataset.auto){ $q('#qsC').value = ''; delete $q('#qsC').dataset.auto; } };
+  const reset = () => { matched = null; found = null; wait = ''; people = []; $q('#qsWho').hidden = true; $q('#qsWho').innerHTML = ''; say(''); if ($q('#qsC').dataset.auto){ $q('#qsC').value = ''; delete $q('#qsC').dataset.auto; } };
   const fim = p => p ? '••' + p.slice(-4) : 'sem telefone';
   const when = t => { if (!t) return ''; const p = tzParts(new Date(t)); return p.date === tToday() ? 'hoje ' + hhmm(new Date(t)) : brShort(p.date); };
   /* várias com o mesmo nome: ele escolhe pelo final do telefone; nada é ligado a um criativo antes disso */
@@ -3709,8 +3708,18 @@ function quickSale(){
     const who = `${p.name || 'Cliente'} · ${fim(p.phone)}`; say(`${who} · procurando o criativo...`);
     const r = await creativeOf(p.phone).catch(() => null);
     if (seq !== findSeq || !el.isConnected) return;
-    wait = ''; matched.sid = r?.sid || '';
-    const cSel = $q('#qsC');
+    wait = ''; found = {p, r, who, of:adOwner(r?.ad || r?.sid)};
+    if (!sel && found.of) setOff(found.of.id); else apply();
+  };
+  /* liga a cliente ao criativo só quando o anúncio dela é da oferta escolhida */
+  const apply = () => {
+    if (!found) return;
+    const {p, r, who, of} = found, cSel = $q('#qsC');
+    if (of && sel && of.id !== sel){
+      matched = {name:p.name, phone:'', sid:''}; if (cSel.dataset.auto){ cSel.value = ''; delete cSel.dataset.auto; }
+      return say(`${who} · veio de um anúncio da oferta ${of.name}${r?.l ? ` (${r.l})` : ''}. Se a venda for de lá, troque a oferta acima.`);
+    }
+    matched = {name:p.name, phone:p.phone, sid:r?.sid || ''};
     if (r?.k && (!cSel.value || cSel.dataset.auto)){
       if (![...cSel.options].some(o => o.value === r.k)) cSel.add(new Option(r.l, r.k));
       cSel.value = r.k; cSel.dataset.auto = '1';
@@ -3719,6 +3728,15 @@ function quickSale(){
       : r?.cands?.length ? `${who} · sem anúncio salvo. Prováveis: ${r.cands.slice(0, 4).join(', ')}${r.cands.length > 4 ? '…' : ''}`
       : `${who} · sem anúncio salvo na Leona`);
   };
+  const capiOk = () => !!C.pixelId && sel === panelOffer()?.id; /* o pixel salvo é o da oferta principal: venda de outra não vai para ele */
+  const setOff = id => {
+    sel = id; $q('#qsO').classList.remove('falta');
+    for (const b of el.querySelectorAll('[data-qso]')) b.setAttribute('aria-checked', b.dataset.qso === id);
+    const cSel = $q('#qsC'); cSel.innerHTML = creOpts(); cSel.value = ''; delete cSel.dataset.auto;
+    if ($q('#qsCapiL')) $q('#qsCapiL').hidden = !capiOk();
+    apply();
+  };
+  if ($q('#qsCapiL')) $q('#qsCapiL').hidden = !capiOk();
   $q('#qsC').addEventListener('change', () => { delete $q('#qsC').dataset.auto; });
   $q('#qsN').addEventListener('input', () => {
     clearTimeout(findT); const seq = ++findSeq; reset();
@@ -3738,9 +3756,10 @@ function quickSale(){
     }, 320);
   });
   const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
+    if (!sel){ $q('#qsV').value = String(v).replace('.', ','); $q('#qsO').classList.add('falta'); $q('[data-qso]')?.focus(); return toast('Escolha a oferta da venda.'); }
     if (wait){ $q('#qsV').value = String(v).replace('.', ','); if (wait === 'pick'){ $q('#qsWho button')?.focus(); return toast('Escolha qual cliente pagou.'); } return toast('Só um instante: procurando a cliente.'); }
     const cSel = $q('#qsC'), cre = cSel?.value ? {k:cSel.value, l:cSel.options[cSel.selectedIndex]?.textContent || cSel.value} : null;
-    const typed = $q('#qsN').value.trim(), nm = matched?.name && !/[a-z]/i.test(typed) ? matched.name : typed, meta = matched, sendCapi = !!($q('#qsCapi')?.checked && C.pixelId);
+    const typed = $q('#qsN').value.trim(), nm = matched?.name && !/[a-z]/i.test(typed) ? matched.name : typed, meta = {...matched, of:sel}, sendCapi = !!($q('#qsCapi')?.checked && capiOk());
     const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, nm, cre, meta);
     if (!s) return toast('Data inválida.');
     if (window.NT?.push){ NT.seen?.(s.id); NT.push({k:'sale', title:'Venda registrada', body:`Valor: <b>${M(v)}</b>`, plain:`Valor: ${M(v)}`, sub:[nm, cre?.l].filter(Boolean).join(' · '), offer:offTag(offerForSale(s))}, {quiet:true}); }
@@ -3754,6 +3773,7 @@ function quickSale(){
     $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
     if (e.target === el || e.target.closest('#qsX')) return close();
+    const of = e.target.closest('[data-qso]'); if (of){ setOff(of.dataset.qso); $q('#qsV').focus(); return; }
     const p = e.target.closest('[data-qsp]'); if (p){ if (p.dataset.qsp !== 'x') return pick(people[+p.dataset.qsp]); reset(); return say('A venda entra sem cliente da Leona. Escolha o criativo acima, se souber.'); }
     const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
     if (e.target.closest('#qsOk')) return go();
@@ -3991,7 +4011,7 @@ window.CR = {
     await Promise.all([leo().catch(() => {}), cak().catch(() => {})]);
     const man = Object.values(SALES).filter(m => m.o === 'manual');
     return got.filter(s => s.d >= y && !SALES[s.id] && !C.excludedProducts.includes(s.pr)
-      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */
+      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm) && manSameOffer(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */
       .map(saleNote);
   },
   /* campanhas ligadas que nenhum sinal liga a uma oferta: o gasto delas fica só em "Todas" até ele escolher (1 clique) */

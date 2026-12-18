@@ -12,8 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797640000">
-<link rel="stylesheet" href="mtm.css?v=1797640000">
+<link rel="stylesheet" href="criativos.css?v=1797650000">
+<link rel="stylesheet" href="mtm.css?v=1797650000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -1126,7 +1126,7 @@ $('#form').onsubmit = e => {
     if (lv && window.CR?.addManual && fat > lv.fat + 0.009){
       const diff = Math.round((fat - lv.fat) * 100) / 100, now = new Date(), today = date === new Date(now - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
       const h = today ? String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') : '12:00';
-      if (window.CR.addManual(diff, date, h, 'Lançamento manual')) toast(`R$ ${diff.toFixed(2).replace('.', ',')} registrado como venda manual: conta em vendas, sem anúncio. Quando a venda real chegar, ela substitui sozinha.`);
+      if (window.CR.addManual(diff, date, h, 'Lançamento manual', null, {of:offerId})) toast(`R$ ${diff.toFixed(2).replace('.', ',')} registrado como venda manual: conta em vendas, sem anúncio. Quando a venda real chegar, ela substitui sozinha.`);
     } }
   if (editingId){
     S.entries = S.entries.filter(x=>x.id===editingId || !(x.offerId===offerId && x.date===date));
@@ -1518,15 +1518,15 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1797640000"></script>
+<script src="criativos.js?v=1797650000"></script>
 <script src="cartao.js?v=1796268800"></script>
-<script src="resumo.js?v=1797640000"></script>
+<script src="resumo.js?v=1797650000"></script>
 <script src="wg.js?v=1796268800"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797640000"></script>
-<script src="notif.js?v=1797640000"></script>
+<script src="periodo.js?v=1797650000"></script>
+<script src="notif.js?v=1797650000"></script>
 <script src="hero.js?v=1796268800"></script>
-<script src="bg.js?v=1797640000"></script>
+<script src="bg.js?v=1797650000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>

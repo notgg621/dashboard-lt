@@ -112,7 +112,7 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   const antes = JSON.stringify(SALES);
   const O = new Function('SALES', 'got', `const busy = false, tToday = () => '2026-12-15', addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SEC = {leona:'x'}, C = {excludedProducts:['fora']}, caktoOn = () => false, cakto = null, caktoSales = null;
     const leona = async () => ({sales:got, has_more:false}), normSale = x => x, saleNote = x => ({id:x.id, v:x.v});
-    ${[linha('firstName'), linha('manName'), linha('manFits')].join('\n')}\nreturn {${peek}};`);
+    ${[linha('firstName'), linha('manName'), linha('manFits'), linha('manSameOffer')].join('\n')}\nreturn {${peek}};`);
   const got = [{id:'ja', d:'2026-12-15', v:10, at:now}, {id:'nova', d:'2026-12-15', v:20, at:now, nm:'Ana'}, {id:'manual real', d:'2026-12-15', v:30, at:now, nm:'Maria'}, {id:'velha', d:'2026-12-01', v:5, at:now}, {id:'x', pr:'fora', d:'2026-12-15', v:5, at:now}];
   assert.deepEqual(await O(SALES, got).peekSales(), [{id:'nova', v:20}]);
   assert.equal(JSON.stringify(SALES), antes, 'as vendas do painel ficam iguais');
@@ -133,4 +133,20 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   const orig = [{cid:'1', ad:'a', cv:4, lpv:0, ic:1}, {cid:'2', ad:'b', cv:0, lpv:4, ic:2}, {cid:'3', ad:'c', cv:0, lpv:0, ic:1}, {cid:'4', ad:'d', cv:1, lpv:0, ic:1}, {cid:'4', ad:'e', cv:0, lpv:9, ic:3}, {cid:'1', ad:'f', cv:0, lpv:0, ic:1}];
   assert.deepEqual(semIc(orig).map(x => x.ic), [0, 2, 1, 1, 3, 0], 'só campanha de conversa sem página perde o checkout');
   assert.equal(orig[0].ic, 1, 'o dado salvo da Meta não muda');
+}
+/* ---- venda manual entra na oferta escolhida (18/12) ---- */
+{
+  const S = {offers:[{id:'cro', name:'Crochês x1'}, {id:'por', name:'Porteira'}]}, offerOf = id => S.offers.find(o => o.id === id) || null;
+  const so = new Function('S', 'offerOf', 'autoRules', 'attribAd', 'adOffer', fn('saleOffer') + '\nreturn saleOffer;')(S, offerOf, () => ({ids:{77:'cro'}, prod:{}}), x => x.sid ? {ad:x.sid} : null, () => S.offers[0]);
+  assert.equal(so({of:'por'}).id, 'por'); assert.equal(so({of:'por', sid:'11'}).id, 'por', 'a escolha dele vale mais que o anúncio');
+  assert.equal(so({of:'apagada', pid:'77'}).id, 'cro', 'oferta apagada volta para a regra normal'); assert.equal(so({}), null);
+  const ms = new Function('S', 'saleOffer', 'offerForSale', linha('manSameOffer') + '\nreturn manSameOffer;')(S, so, x => so(x) || S.offers[0]);
+  assert.equal(ms({}, {pid:'77'}, ''), true, 'manual antiga, sem oferta, continua como era');
+  assert.equal(ms({of:'por'}, {pid:'77'}, 'ana'), false, 'venda de outra oferta nunca tira a manual');
+  assert.equal(ms({of:'cro'}, {pid:'77'}, 'ana'), true); assert.equal(ms({of:'por'}, {}, ''), false, 'sem nome e sem oferta certa: não mexe'); assert.equal(ms({of:'por'}, {}, 'ana'), true);
+  const qs = fn('quickSale');
+  assert.ok(/data-qso/.test(qs) && /if \(!sel\)/.test(qs) && /of:sel/.test(qs), 'a janela sempre manda a oferta');
+  assert.ok(/capiOk\(\)\)/.test(qs), 'Purchase só para o pixel da própria oferta');
+  const ix = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const m of ix.match(/CR\.addManual\(.*/g).slice(-1)) assert.ok(/of:offerId/.test(m), 'lançamento do dia leva a oferta');
 }
