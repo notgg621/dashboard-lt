@@ -1828,7 +1828,7 @@ html body .cr-table tfoot td.ck,html body .cr-table tfoot td.stc,html body .cr-t
 html body .cr-table thead th,html body .cr-table thead th.ck,html body .cr-table thead th.stc,html body .cr-table thead th.nm{background:#131317!important}
 
 /* aba Vendas > Clientes */
-.cli-tela{margin-bottom:14px}body.vd-cli .cli-tela{margin-top:16px}
+.cli-tela{margin-bottom:14px}html body #sec-lanc #cliTela{margin:14px 0!important}body.vd-cli #sec-lanc .sec-h>:not(h2):not(h3){visibility:hidden}
 body.vd-cli[data-screen=sec-lanc] #perBar,body.vd-cli #form{display:none!important}
 .cli-s{height:34px;padding:0 10px;border-radius:10px!important;font-size:12.5px;max-width:270px}
 .cli-kp{display:flex;gap:34px;flex-wrap:wrap;padding:6px 2px 16px}.cli-kp small{display:block;font-size:11.5px;color:var(--ter);margin-bottom:4px}.cli-kp b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}.cli-kp i{font-style:normal;font-size:13px;color:var(--mut);font-weight:500}

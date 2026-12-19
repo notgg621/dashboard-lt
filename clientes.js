@@ -13,7 +13,7 @@
     for (const s of [...vendas].sort((a, b) => String(a.at || a.d).localeCompare(String(b.at || b.d)))){
       const k = chave(s.ln); if (!k){ sem++; continue; }
       let c = M.get(k); if (!c) M.set(k, c = {k, tel:'', nm:'', v:0, n:0, ds:new Set(), prs:new Set(), cr:'', ofs:new Set()});
-      c.tel = String(s.ln).replace(/\D/g, ''); if (s.nm && s.nm !== 'Venda manual') c.nm = s.nm;
+      c.tel = String(s.ln).replace(/\D/g, ''); if (k.startsWith('55') && !/^55\d{10,11}$/.test(c.tel)) c.tel = '55' + c.tel; if (s.nm && s.nm !== 'Venda manual') c.nm = s.nm;
       c.v += s.v; c.n++; c.ds.add(s.d); if (peca(s.pr)) c.prs.add(peca(s.pr)); if (!c.cr && s.cr) c.cr = s.cr; if (s.of) c.ofs.add(s.of); c.ult = s.d;
     }
     const L = [...M.values()].map(c => ({...c, prs:[...c.prs], ofs:[...c.ofs], vezes:c.ds.size, par:Math.max(0, dias(c.ult, hoje)), v:Math.round(c.v * 100) / 100}));

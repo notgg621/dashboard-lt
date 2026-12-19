@@ -17,6 +17,8 @@ assert.equal(nomes({}, [r('a', '2026-12-10', [ana.k])]), 'Bia'); assert.equal(no
 /* voltou = comprou até 7 dias depois; venda conta uma vez, na última rodada; antes da chamada não conta */
 const bia = K.chave('5511988887777'), res = K.resultado([r('a', '2026-12-05', [bia, ana.k]), r('b', '2026-12-08', [bia]), r('c', '2026-12-11', [bia]), r('d', '2026-11-25', [bia])], V);
 assert.deepEqual(res.map(x => [x.id, x.n, x.vol, x.v]), [['a', 2, 0, 0], ['b', 1, 1, 15], ['c', 1, 0, 0], ['d', 1, 0, 0]]);
+/* número salvo sem o 55 sai completo; o de fora fica como veio */
+assert.equal(K.monta([v('41991234567', '2026-11-01', 5)], '2026-12-19').L[0].tel, '5541991234567'); assert.equal(K.monta([v('41791234567', '2026-11-01', 5)], '2026-12-19').L[0].tel, '41791234567');
 /* planilha: uma linha por cliente e nome que começa com = não vira fórmula */
 const csv = K.planilha([{...ana, nm:'=SOMA(1)'}]); assert.equal(csv.split('\r\n').length, 2); assert(csv.includes('"\'=SOMA(1)"')); assert(csv.includes('"30,00"') && csv.includes('"01/11/2026"')); assert.equal(K.primeiro('ANA CRISTINA'), 'Ana');
 console.log('ok: clientes');
