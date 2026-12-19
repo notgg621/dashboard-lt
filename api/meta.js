@@ -109,6 +109,8 @@ module.exports = async (req, res) => {
     if (!['status', 'budget', 'rename'].includes(b.op) || !items.length) return res.status(400).json({ error:'Operação inválida.' });
     if (b.op === 'status' && !['ACTIVE', 'PAUSED'].includes(b.value)) return res.status(400).json({ error:'Status inválido.' });
 
+    /* 613 = a Meta recusou por excesso de pedidos juntos (nada foi alterado): espera e tenta de novo. 1487632 é o limite de trocas de orçamento por hora: insistir não adianta */
+    const tenta = async (id, tk, post) => { for (const ms of [1500, 4000, 0]){ try { return await graph(id, tk, {post}); } catch(e){ if (e.code !== 613 || e.sub === 1487632 || !ms) throw e; await sleep(process.env.QA_RAPIDO ? 1 : ms); } } };
     const curCache = new Map();
     const getCur = async (aid, tk = token) => {
       if (!aid) return '';
@@ -151,10 +153,10 @@ module.exports = async (req, res) => {
         const wTok = envToks[accId] || rTok;
         const fbTok = typeof reqToks[accId] === 'string' ? reqToks[accId] : '';
         const postWithFallback = async post => {
-          try { return await graph(id, wTok, {post}); }
+          try { return await tenta(id, wTok, post); }
           catch (e){
             if ((e.code === 10 || e.code === 200 || e.code === 294) && fbTok && fbTok !== wTok){
-              return await graph(id, fbTok, {post});
+              return await tenta(id, fbTok, post);
             }
             throw e;
           }
@@ -189,14 +191,14 @@ module.exports = async (req, res) => {
           ? `Sem permissão na conta ${row.name ? '' : id + ' '}(BM diferente do META_WRITE_TOKEN? Gere token com ads_management nesta BM).`
           /* a Meta diz "reconecte o WhatsApp", mas quem não enxerga a Página é o token de edição (sem pages_* / Página não atribuída) */
           : e.sub === 2446880 ? 'O acesso da Dashboard não enxerga a Página deste anúncio. Seu WhatsApp está certo. Pause pelo Gerenciador.'
-          : e.code === 613 ? 'A Meta limita alterações seguidas. Espere 30 segundos e tente de novo.'
+          : e.code === 613 ? (e.sub === 1487632 ? 'A Meta só deixa trocar este orçamento poucas vezes por hora. Tente mais tarde.' : 'A Meta recusou por excesso de pedidos. Tentei 3 vezes; espere 1 minuto e tente de novo.')
           : e.message;
       }
       return row;
     };
     const out = [];
-    for (let i = 0; i < items.length; i += 8){
-      out.push(...await Promise.all(items.slice(i, i + 8).map(runOne)));
+    for (let i = 0; i < items.length; i += 2){
+      out.push(...await Promise.all(items.slice(i, i + 2).map(runOne)));
     }
     const payload = { op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString() };
     if (idempKey) IDEMP.set(idempKey, { at:Date.now(), res:payload });

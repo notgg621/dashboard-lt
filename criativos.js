@@ -2100,6 +2100,8 @@ async function wPing(){
   VIEW && renderTable(); return WR;
 }
 setTimeout(wPing, 2500);
+/* curva de retenção: toda etapa sobre as impressões (r25… vêm sobre as views de 3s; misturar as bases fazia a curva subir) */
+const retCurve = (m, lb) => [m.hook, m.r25, m.r50, m.r75, m.r100].map((v, i) => [lb[i], !i ? v : ok(v) && ok(m.hook) ? v * m.hook : NaN]);
 const campOf = r => { const id = r?.ids?.find(i => ADS[i]?.cid === r.key) || r?.ids?.[0]; return id ? ADS[id] : null; };
 const rowByKey = k => LASTL.find(r => r.key === k);
 const brl = v => M(v);
@@ -2505,10 +2507,10 @@ function creGallery(L, allCre){
     const cls = r.cls ? `<span class="pill ${cl}">${CLS[cl][1]}</span>` : '';
     const actB = `<span class="cg-st ${r.active===true?'on':r.active===null?'unk':'off'}"><i></i>${r.active===true?'Ativo':r.active===null?'?':'Pausado'}</span>`;
     const st = (k, l, extra = '') => `<div class="cg-m"><span>${l}</span><b class="${extra}">${f(k, m[k])}</b></div>`;
-    const retSteps = [['3s', m.hook], ['25%', m.r25], ['50%', m.r50], ['75%', m.r75], ['100%', m.r100]];
+    const retSteps = retCurve(m, ['3s', '25%', '50%', '75%', '100%']);
     const hasVid = ok(m.hook) || ok(m.r25);
     const retHTML = hasVid
-      ? `<div class="cg-ret"><div class="cg-reth"><span>Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val]) => `<div class="cg-rs" title="${lb}: ${P(val)}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
+      ? `<div class="cg-ret"><div class="cg-reth"><span title="De cada 100 vezes que o anúncio apareceu, quantas chegaram em cada ponto do vídeo">Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val]) => `<div class="cg-rs" title="${lb}: ${P(val)}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
       : `<div class="cg-ret empty"><span>Imagem estática ou sem dados de vídeo</span></div>`;
     const isCmp = CMP.has(r.key);
     return `<article class="cg-c is-${cl} ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
@@ -2553,7 +2555,7 @@ function renderAnalise(){
     ? `<button type="button" class="an-sp ${cls}" data-cdet="${esc(r.key)}"><small>${lbl}</small><b>${esc(r.name)}</b><span class="an-spv">${valTxt}</span><em>${subTxt}</em></button>`
     : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>Sem dados suficientes</em></div>`;
   const spot = `<div class="an-spot">
-    ${spCard('Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${bestLu.m.sn} vendas · ROI ${X(bestLu.m.roi)}` : '')}
+    ${spCard(bestLu && bestLu.m.lu < 0 ? 'Menor Prejuízo' : 'Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${bestLu.m.sn} vendas · ROI ${X(bestLu.m.roi)}` : '')}
     ${spCard('Melhor ROI', bestRoi, `<span class="pos">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${bestRoi.m.sn} vendas · ${M(bestRoi.m.lu)}` : '')}
     ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
     ${att ? spCard('Pedindo Atenção', att, M(att.c.w3?.sp || att.m.sp), `${CLS[att.cls[0]][1]} · ${att.c.w3?.sn||0} vendas (3d)`, 'warn') : ''}
@@ -2968,7 +2970,7 @@ function openDetail(key, keep){
     return `<div class="df-r"><div class="df-t"><span>${lb}</span><b>${I(val)}</b></div><div class="df-b"><i style="width:${val ? Math.max(4, Math.sqrt(val / fMx) * 100) : 0}%"></i></div><small>${i ? (rate ? rate + ' da etapa anterior' : '—') : `CPM ${M(m.cpm)}`}</small></div>`;
   }).join('');
   // curva de retenção do vídeo
-  const rSteps = [['Hook (3s)', m.hook], ['25% vídeo', m.r25], ['50% vídeo', m.r50], ['75% vídeo', m.r75], ['100% vídeo', m.r100]];
+  const rSteps = retCurve(m, ['Hook (3s)', '25% vídeo', '50% vídeo', '75% vídeo', '100% vídeo']);
   const rHTML = ok(m.hook) || ok(m.r25)
     ? rSteps.map(([lb, v]) => `<div class="hb"><span>${lb}</span><div class="bar"><i style="width:${ok(v)?Math.min(100, v*100):0}%;background:linear-gradient(90deg,#71717a,#f4f4f5)"></i></div><span>${P(v)}</span></div>`).join('') + `<div class="ter" style="font-size:12.5px;margin-top:8px">Tempo médio assistido: <b>${SECS(m.avgT)}</b> · Frequência: <b>${D2(m.freq)}</b></div>`
     : '<div class="ter">Sem dados de retenção de vídeo para este criativo no período.</div>';

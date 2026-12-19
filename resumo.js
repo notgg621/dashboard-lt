@@ -30,6 +30,8 @@
   const ic = (k, s = 14) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
   const tip = (title, rows = [], note = '') => esc(`<div class="tp-t">${title}</div>` +
     rows.filter(Boolean).map(([k, l, v, t]) => `<div class="tp-r ${t || ''}">${k ? ic(k, 13) : '<i></i>'}<span>${l}</span><b>${v}</b></div>`).join('') + (note ? `<div class="tp-n">${note}</div>` : ''));
+  /* anterior zerado existe, só não dá para calcular a variação */
+  const semAnt = p => `<span class="dl">${p === 0 ? 'Antes Era Zero' : 'Sem Período Anterior'}</span>`;
   const dl = (a, b, good = 'up') => {
     if (a == null || b == null || !isFinite(a) || !isFinite(b) || !b) return '';
     const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
@@ -94,8 +96,8 @@
     hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['coin', 'Gasto', fM(D.ck.hoje.inv)], ['cart', 'Faturamento', fM(D.ck.hoje.fat)], ['tag', 'Vendas', fN(D.ck.hoje.vendas)]] : []},
     proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), tip:() => [], note:'Lucro médio por dia do mês × dias do mês.'},
     dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
-    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.best?.l, cls:D => sg(D.best?.l), sub:D => D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
-    pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.worst?.l, cls:D => sg(D.worst?.l), sub:D => D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
+    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.best.l : null, cls:D => D.nd > 1 ? sg(D.best.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
+    pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.worst.l : null, cls:D => D.nd > 1 ? sg(D.worst.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
     leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', D.prevLabel, fN(D.B.L)]]},
     conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Clique → Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : '—']]},
     cpl:{l:'Custo por Lead', ic:'coin', g:'X1 WhatsApp', f:'m', v:D => D.A?.cpl, p:D => D.B?.cpl, good:'down', tip:D => [['coin', 'Agora', fM(D.A?.cpl)], D.A?.tk && ['target', 'Máximo no Empate', fM(D.A.tk * (D.A.conv || 0))]], note:'Ticket × Conversão = quanto o lead pode custar sem prejuízo.'},
@@ -133,7 +135,7 @@
     el.innerHTML = `<div class="mt-w" data-fp="${tip(m.l, rows, m.note || '')}">
       <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : D.fixedPer ? `<em>${D.per}</em>` : ''}</div>
       <div class="mt-v ${cls}">${val}</div>
-      <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? '<span class="dl">Sem Período Anterior</span>' : '')}</div>
+      <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? semAnt(p) : '')}</div>
       ${sz !== 'P' && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}
       ${sz === 'G' ? `<div class="mt-rows">${rows.map(([k, l, val2, t]) => `<div class="${t || ''}">${ic(k, 13)}<span>${l}</span><b>${val2}</b></div>`).join('')}</div>` : ''}
     </div>`;
@@ -143,7 +145,7 @@
     const ms = (o.ms || []).filter(k => M[k]);
     const pf = D.A?.partialFrom && ms.some(k => ['leads', 'cpl', 'conv', 'convMin', 'leadsVenda'].includes(k)) ? ` · Leads desde ${brShort(D.A.partialFrom)}` : '';
     el.innerHTML = (o.t ? head(o.t, D.per + pf) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
-      return `<div class="gp-m" data-k="${k}" data-fp="${tip(m.l, (m.tip?.(D) || []).filter(Boolean), m.note || '')}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? '<span class="dl">Sem Período Anterior</span>' : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
+      return `<div class="gp-m" data-k="${k}" data-fp="${tip(m.l, (m.tip?.(D) || []).filter(Boolean), m.note || '')}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? semAnt(p) : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
   };
 
   W.chart = (el, D) => {

@@ -1,3 +1,9 @@
+## 2026-12-19 — Retenção do vídeo, envio à Meta e rótulos do Resumo
+- **Retenção:** 3s era sobre impressões e 25–100% sobre views de 3s; a curva subia. Agora tudo sobre impressões (`retCurve`). A coluna da tabela e o comparador seguem sobre views de 3s, como o título diz.
+- **Meta recusava por excesso (613):** iam 8 alterações juntas. Agora 2 por vez e até 3 tentativas; limite de trocas por hora (1487632) não insiste. Teste: `qa/limite.test.js`.
+- **Resumo:** Melhor/Pior Dia só com 2 dias ou mais; "Antes Era Zero" quando o período anterior existe e é zero; Análise mostra "Menor Prejuízo" quando ninguém lucrou.
+- **Medido, sem mudança:** Cortar em 1,5x em vez de 3x quase não economiza (campanhas desde 11/11: pouparia R$ 419 e perderia R$ 384 em vendas). Contatos sem anúncio de 13 a 15/12 = disparo de Natal na base.
+
 ## 2026-12-19 — Base na nuvem (melhoria 1 de 7), pronta e ainda desligada
 - `nuvem/` = Cloudflare Worker + D1. Cron de 1 min, 1 tarefa por vez (`src/fila.js`). Só LÊ Meta, Leona e Cakto; não altera campanha nem venda. Leona e Cakto usam o mesmo código de `api/`; a linha de gasto é a mesma de `normRow` (teste garante).
 - **Ainda não alimenta a tela.** `NUVEM_URL` vazio em criativos.js = aba escondida. Para ligar: criar o D1 (id em `wrangler.jsonc`), segredo `COFRE`, `wrangler deploy`, pôr o endereço em `NUVEM_URL` e no `connect-src` do vercel.json. Depois o Rhuan clica em Configurações > Nuvem > Ligar.
