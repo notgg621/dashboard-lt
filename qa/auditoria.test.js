@@ -19,7 +19,8 @@ LEADS['5511'] = {c:'2026-12-13T09:00:00Z'}; assert.equal(T.attrib(natal).k, 'ctv
 LEADS['5511'] = {c:'2026-11-20T09:00:00Z'}; assert.equal(T.attrib(natal), null, 'cliente antiga: disparo');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41', auto:1}; assert.equal(T.attrib(natal), null, 'vínculo automático não vale');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'escolhido à mão vale');
-for (const f of ['saleOffer', 'saleMine', 'saleInActiveOffer']) assert.ok(/attribAd\(s\)/.test(pega(new RegExp(`(?:function|const) ${f}\\b[\\s\\S]*?(?:\\n\\}|\\};)`))), f + ' usa o anúncio original');
+for (const f of ['saleOffer', 'saleMine']) assert.ok(/attribAd\(s\)/.test(pega(new RegExp(`(?:function|const) ${f}\\b[\\s\\S]*?(?:\\n\\}|\\};)`))), f + ' usa o anúncio original');
+assert.ok(/saleMine\(s, off, accs, main\)/.test(linha('salesIn')), 'tabela e topo: a mesma regra de oferta');
 /* ---- compute: criativo de mesmo nome em duas ofertas ---- */
 const zero = () => ({sp:0, im:0, sn:0, sv:0});
 const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S, C, ADS, activeOffer, zero} = D;

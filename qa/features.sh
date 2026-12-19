@@ -26,7 +26,7 @@ status(id, title|notif.js|Avisos de sistema como notificação
 sSale|notif.js|Escolha do som de venda
 safeEq|api/meta.js|api/meta: chave do painel (constant-time)
 dry|api/meta.js|api/meta: modo simulação
-META_MAX_STEP|api/meta.js|api/meta: limite de aumento
+META_MAX_DAILY|api/meta.js|api/meta: teto por dia
 safeEq|api/leona.js|api/leona: chave do painel
 hero.js|index.html|Topo: dia, hora e clima
 .tg.t-rel|mtm.css|Cores das tags
@@ -128,5 +128,8 @@ const lost = new Set|criativos.js|Trava: pixel ou produto de oferta que saiu nã
 function liveSem|criativos.js|Gasto e venda sem oferta entram em Todas
 function setHide|index.html|Ocultar oferta sem perder o dinheiro dela em Todas
 const delOff|index.html|Nenhuma oferta some ao salvar
+function hojeDe|criativos.js|Hoje ao Vivo com o dinheiro da oferta da tela
+function leadsFor|criativos.js|Contato segue a oferta do anúncio dele
+const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

@@ -1,3 +1,14 @@
+## 2026-12-19 — Auditoria: toda tela com a mesma regra de dono + cópia automática
+- **Regra única:** venda = `saleMine`, gasto = `rowMine`, conta = `accIs`, contato = `leadsFor`, principal = `isMain` (pelo ID; nome parecido só em configuração antiga sem ID). Tabela, Resumo, Hoje e topo usam as mesmas. Oferta desconhecida não vira a principal.
+- **Hoje ao Vivo (`hojeDe`):** mostrava sempre o gasto e o faturamento da principal, com os contatos e vendas da oferta aberta (medido: Cardigã R$ 12, certo R$ 2). Meta do dia só vale na principal e em Todas.
+- **Contatos:** anúncio de oferta ligada pela conta caía na principal; "ontem até esta hora" somava contatos de todas as ofertas.
+- **Oferta ligada só por campanha ou página:** `liveDaysOf` devolvia nulo e o dinheiro sumia dela e de Todas.
+- **Oferta que anuncia na conta de outra (Cardigã na C2):** hora a hora e lançamento automático vinham zerados (`accsForOffer`).
+- **Lançamentos (31, só do crochê, até 01/12):** eram aplicados por cima de outras ofertas e de Todas; agora cada um troca só a parte da oferta dele.
+- **Vigia (`isolamento`):** confere também a soma das vendas.
+- **Cópia automática (`COPIA`, banco `painel-copias`):** 1 por dia, 14 dias, sem chaves. Configurações > Avançado > Restaurar; antes de voltar guarda o estado de agora. Não protege contra perda do computador: para isso, Exportar backup.
+- Programa externo (gridstack) só roda se for idêntico ao conferido (`integrity`). Falha ao salvar avisa na tela. A trava de 3x no orçamento saiu em 06/12 (28716e8); o texto que ainda a prometia foi tirado.
+
 ## 2026-12-19 — Ofertas nunca se misturam + ocultar oferta
 - **O que aconteceu:** 5 ofertas foram excluídas em 18/12. 10 vendas delas (R$ 366,48) e gasto de 4 contas/pixels passaram a contar no Crochês x1, porque tudo que ficava sem dono caía na oferta principal. A conta C5 (Porteira) foi religada sozinha ao crochê.
 - **Dados:** as 5 voltaram com o MESMO ID (Porteira, Crochês Latam, 7 Selos, Mapa Refrigeração, Brincadeiras). Cópia de antes em `painel-lt-v1-backup-2026-12-19` e `painel-criativos-v1-backup-2026-12-19` (localStorage).

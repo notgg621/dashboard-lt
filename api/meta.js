@@ -4,8 +4,7 @@
      - Toda chamada exige a chave do painel (PAINEL_KEY) no cabeçalho x-painel-key.
      - Só aceita campanhas/conjuntos das contas listadas em META_ACCOUNTS ou EXTRA_ACCOUNTS (ids separados por vírgula).
      - Só três operações: status (ACTIVE/PAUSED), daily_budget e nome (só de campanha). Não cria, não exclui.
-     - Orçamento: mínimo 1,00 na moeda da conta, máximo META_MAX_DAILY (padrão 500,00) e no máximo
-       META_MAX_STEP vezes o valor atual por alteração (padrão 3x). Orçamento vitalício é recusado.
+     - Orçamento: mínimo 1,00 na moeda da conta, máximo META_MAX_DAILY (padrão 500,00). Orçamento vitalício é recusado.
      - "dry": true simula: valida tudo e devolve o antes/depois sem alterar nada.
    GET  /api/meta?op=ping            → conexão, contas liberadas e permissões do token
    POST /api/meta {op:'status', items:[{id}], value:'ACTIVE'|'PAUSED', dry}
@@ -52,7 +51,7 @@ module.exports = async (req, res) => {
   if (!rateOk(req, 30)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error:'Limite de requisições atingido. Aguarde 1 minuto.' }); }
   const token = process.env.META_WRITE_TOKEN, key = process.env.PAINEL_KEY;
   const allowed = (String(process.env.META_ACCOUNTS || '') + ',' + EXTRA_ACCOUNTS).split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
-  const MAX = Math.round(+(process.env.META_MAX_DAILY || 500) * 100), STEP = +(process.env.META_MAX_STEP || 3);
+  const MAX = Math.round(+(process.env.META_MAX_DAILY || 500) * 100);
   try {
     if (!key) return res.status(503).json({ configured:false, error:'Falta PAINEL_KEY na Vercel.' });
     if (!safeEq(req.headers['x-painel-key'], key)) return res.status(401).json({ error:'Chave do painel inválida.' });
@@ -73,7 +72,7 @@ module.exports = async (req, res) => {
     if (req.method === 'GET'){
       const [me, perms] = await Promise.all([graph('me', token, {q:{fields:'id,name'}}), graph('me/permissions', token)]);
       const scopes = (perms.data || []).filter(p => p.status === 'granted').map(p => p.permission);
-      return res.status(200).json({ configured:true, name:me.name, scopes, canWrite:scopes.includes('ads_management'), accounts:allowed, maxDaily:MAX / 100, maxStep:STEP });
+      return res.status(200).json({ configured:true, name:me.name, scopes, canWrite:scopes.includes('ads_management'), accounts:allowed, maxDaily:MAX / 100 });
     }
     if (req.method !== 'POST') return res.status(405).json({ error:'Método não permitido.' });
 

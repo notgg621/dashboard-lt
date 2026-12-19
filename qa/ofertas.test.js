@@ -19,7 +19,7 @@ const fn = (n, t = s) => pega(t, new RegExp(`(?:async )?function ${n}\\([\\s\\S]
 /* 2) salvar nunca perde oferta; excluir de propósito e restaurar cópia continuam funcionando */
 {
   const ini = {offers:[{id:'a'}, {id:'b'}], entries:[]}, ls = {k:JSON.stringify(ini)};
-  const T = new Function('localStorage', 'S0', `const KEY = 'k'; let S = S0; ${pega(h, /function load\(\)\{.*/)}\n${pega(h, /const delOff = [\s\S]*?catch\(e\)\{\} \}/)}\nreturn {save, delOff, troca:v => trocaTudo = v, S:() => S, set:x => S = x};`)({getItem:k => ls[k], setItem:(k, v) => ls[k] = v}, {offers:[{id:'a'}], entries:[]});
+  const T = new Function('localStorage', 'S0', `const KEY = 'k'; let S = S0; ${pega(h, /function load\(\)\{.*/)}\n${pega(h, /const delOff = [\s\S]*?catch\(_\)\{\} \} \}/)}\nreturn {save, delOff, troca:v => trocaTudo = v, S:() => S, set:x => S = x};`)({getItem:k => ls[k], setItem:(k, v) => ls[k] = v}, {offers:[{id:'a'}], entries:[]});
   const ids = () => JSON.parse(ls.k).offers.map(o => o.id).join();
   T.save(); assert.equal(ids(), 'a,b', 'aba antiga não apaga a oferta b');
   T.set({offers:[{id:'a'}], entries:[]}); T.delOff.add('b'); T.save(); assert.equal(ids(), 'a', 'excluída de propósito');
@@ -39,7 +39,7 @@ const fn = (n, t = s) => pega(t, new RegExp(`(?:async )?function ${n}\\([\\s\\S]
 {
   const cro = {id:'cro', name:'Crochê'}, S = {offers:[cro]}, lost = new Set(['pr:Mapa']);
   const bloco = pega(s, /const semDono = [\s\S]*?const offerForSale = .*/);
-  const of = new Function('S', 'C', 'saleOffer', 'offerOf', 'attribAd', 'autoRules', 'accSetOf', 'sameOffer', bloco + '\nreturn offerForSale;')(S, {offer:{panelName:'Crochê'}}, x => x.pr === 'Boneca' ? cro : null, id => S.offers.find(o => o.id === id) || null, () => null, () => ({lost}), () => new Set(['c3']), (a, b) => a === b);
+  const of = new Function('S', 'C', 'saleOffer', 'offerOf', 'attribAd', 'autoRules', 'accSetOf', 'isMain', bloco + '\nreturn offerForSale;')(S, {offer:{panelName:'Crochê'}}, x => x.pr === 'Boneca' ? cro : null, id => S.offers.find(o => o.id === id) || null, () => null, () => ({lost}), () => new Set(['c3']), o => o?.id === 'cro');
   assert.equal(of({pr:'Boneca', d:'2026-12-19'}), cro);
   assert.equal(of({pr:'Mapa', d:'2026-12-10'}), null, 'produto de oferta excluída');
   assert.equal(of({of:'sumiu', d:'2026-12-18'}), null, 'venda manual de oferta excluída');
@@ -49,4 +49,37 @@ const fn = (n, t = s) => pega(t, new RegExp(`(?:async )?function ${n}\\([\\s\\S]
 /* 5) pixel e produto com dono que sumiu não são herdados, e não existe mais excluir com dados */
 assert.ok(/if \(lost\.has\('px:' \+ px\)/.test(s)); assert.ok(/lost\.has\('pr:' \+ s\.pr\)\) continue/.test(s));
 assert.ok(/CR\?\.offerUsed\?\.\(o\.id\) !== false\) return toast/.test(h)); assert.equal(h.split('S.offers.filter(f => f !== o)').length, 2); assert.ok(!/S\.entries\s*=\s*S\.entries\.filter\(e\s*=>\s*e\.offerId\s*!==/.test(h));
+/* 6) auditoria de 19/12: toda tela usa a mesma regra de dono */
+{
+  const cro = {id:'cro', name:'Crochê'}, card = {id:'card', name:'Cardigã'}, gem = {id:'gem', name:'Crochê'};
+  const monta = (ativa, entries = []) => {
+    const S = {offers:[cro, card, gem], entries}, C = {accounts:[{id:'c2', offerId:'cro'}, {id:'c5', offerId:'card'}, {id:'solta', offerId:null, offer:''}], offer:{panelId:'cro', panelName:'Crochê'}, excludedProducts:[]};
+    const ADS = {a1:{a:'c2'}, a2:{a:'c2'}, a3:{a:'solta'}}, PEND = {id:'__pend'};
+    const DATA = {rows:[{acc:'c2', ad:'a1'}, {acc:'c2', ad:'a2'}]}, live = {cro:{inv:10, fat:20}, card:{inv:2, fat:0}, gem:null, __pend:{inv:1, fat:5}};
+    const NL = {by:[{d:'2026-12-19', a:'a1'}, {d:'2026-12-19', a:'a2'}, {d:'2026-12-19', a:''}, {d:'2026-12-19', a:'a3'}, {d:'2026-12-18', a:'a1'}]};
+    const src = [/const accIs = .*/, /const accInOffer = .*/, /const accSetOf = .*/, /const accsForOffer = .*/, /const rowMine = .*/, /const panelOffer = .*/, /const isMain = .*/].map(r => pega(s, r)).join('\n') + '\n' + fn('leadsFor') + '\n' + fn('hojeDe');
+    const ctx = {S, C, ADS, PEND, DATA, NL, SHARED:'*', activeOffer:() => S.offers.find(o => o.id === ativa) || null, offerOf:id => S.offers.find(o => o.id === id) || null, accOffer:a => S.offers.find(o => o.id === a.offerId)?.name || a.offer || '',
+      accById:id => C.accounts.find(a => a.id === id), sameOffer:(a, b) => a.toUpperCase() === b.toUpperCase(), rowOffer:x => x.ad === 'a2' ? card : null, adOffer:id => id === 'a2' ? card : null, liveDay:id => live[id], normOf:x => String(x || '').toUpperCase(), findOfferByName:() => assert.fail('com ID guardado não se procura por nome')};
+    return new Function(...Object.keys(ctx), src + '\nreturn {accInOffer, accSetOf, accsForOffer, panelOffer, isMain, leadsFor, hojeDe, C};')(...Object.values(ctx));
+  };
+  const T = monta('card'), t = '2026-12-19';
+  assert.deepEqual(T.hojeDe(t), {inv:2, fat:0}, 'Hoje do Cardigã não mostra o gasto do crochê');
+  assert.deepEqual(monta(null).hojeDe(t), {inv:13, fat:25}, 'Todas soma tudo, com o que está sem oferta');
+  assert.deepEqual(monta('cro', [{offerId:'cro', date:t, inv:12, fat:20}]).hojeDe(t), {inv:12, fat:20});
+  assert.deepEqual([cro, card, gem].map(o => T.leadsFor(t, t, o).length), [2, 1, 0], 'contato segue a oferta do anúncio; o de conta solta não é de ninguém');
+  assert.equal(T.leadsFor(t, t, null).length, 4);
+  assert.deepEqual(T.accsForOffer(card).map(a => a.id), ['c2', 'c5'], 'lê também a conta de outra oferta onde ela anuncia');
+  assert.ok(!monta('cro').accInOffer('solta'), 'conta sem oferta não vai para a principal');
+  assert.deepEqual([cro, card, gem].map(o => T.isMain(o)), [true, false, false], 'nome igual não divide a principal');
+  T.C.offer.panelId = 'sumiu'; T.C.offer.panelName = 'Outra'; assert.equal(T.panelOffer(), null, 'principal que sumiu não vira outra parecida');
+}
+assert.ok(!/sameOffer\([^)]*C\.offer\.panelName\)/.test(s), 'principal só pelo ID'); assert.ok(!/\|\| panelOffer\(\)\)/.test(s), 'oferta desconhecida não vira a principal');
+/* oferta ligada só por campanha: o dinheiro dela aparece, e a soma fecha */
+{
+  const b = {id:'b', name:'B'};
+  const f = new Function('S', 'C', 'DATA', 'SALES', 'PEND', 'accSetOf', 'isMain', 'iofF', 'rateFor', 'rowMine', 'saleMine', fn('liveDaysOf') + '\nreturn liveDaysOf;')({offers:[b]}, {excludedProducts:[]}, {rows:[{d:'1', sp:2, cur:'BRL', of:'b'}]}, {x:{d:'1', v:30, of:'b'}}, {id:'__pend'}, () => new Set(), () => false, () => 1, () => 1, (x, o) => x.of === o.id, (x, o) => x.of === o.id);
+  assert.deepEqual(f('b'), {1:{inv:2, fat:30, rows:1}});
+}
+/* 7) cópia automática: nunca leva as chaves */
+assert.ok(/const CPK = \['painel-lt-v1', CK, VK\];/.test(s)); assert.ok(/COPIA\.diaria\(\)/.test(s));
 console.log('ok: ofertas nunca se misturam');

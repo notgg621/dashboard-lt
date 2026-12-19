@@ -212,7 +212,7 @@ function linkOffers(){
   let ch = false;
   // painel
   let po = C.offer.panelId && S.offers.find(o => o.id === C.offer.panelId);
-  if (!po){ po = findOfferByName(C.offer.panelName); if (po){ C.offer.panelId = po.id; ch = true; } }
+  if (!po){ po = panelOffer(); if (po){ C.offer.panelId = po.id; ch = true; } }
   if (po && C.offer.panelName !== po.name){ C.offer.panelName = po.name; ch = true; }
   // contas
   C.accounts.forEach(a => {
@@ -228,7 +228,8 @@ function linkOffers(){
 const sameOffer = (a, b) => String(a||'').trim().toUpperCase() === String(b||'').trim().toUpperCase();
 /* conta pertence à oferta do painel? (campo vazio = todas as ofertas) */
 const activeOffer = () => (!S.ui?.offer || S.ui.offer === 'all') ? null : S.offers.find(o => o.id === S.ui.offer) || null;
-const accInOffer = id => { const a = accById(id), off = activeOffer(); if (!off) return true; const o = accOffer(a); if (o === SHARED) return true; return (a?.offerId && a.offerId === off.id) || (o ? sameOffer(o, off.name) : sameOffer(off.name, C.offer.panelName)); };
+const accIs = (a, off) => !!a && (a.offerId && offerOf(a.offerId) ? a.offerId === off.id : sameOffer(accOffer(a), off.name)); /* pelo ID: conta sem oferta não vai para a principal */
+const accInOffer = id => { const a = accById(id), off = activeOffer(); return !off || accOffer(a) === SHARED || accIs(a, off); };
 
 /* ---------- oferta por produto (vendas) e por pixel/campanha (gasto) ----------
    Várias ofertas na mesma conta (ex.: testes na C2): a conta fica como "separar por produto" (SHARED).
@@ -387,7 +388,6 @@ function autoRules(extra){
   return out;
 }
 const offerOf = id => (typeof S !== 'undefined' && S.offers.find(o => o.id === id)) || null;
-const hasRule = o => { if (!o) return false; if (normOf(o.tag)) return true; const R = autoRules(); return Object.values(R.prod).includes(o.id) || Object.values(R.pix).includes(o.id); };
 /* página do Facebook de cada campanha (a do 1º anúncio visto) */
 let CPG = {}, CPGv = -1;
 const campPg = cid => {
@@ -429,13 +429,14 @@ const rowMine = (x, off, accs) => { const r = rowOffer(x); return r ? r.id === o
 const semDono = s => (s.of && !offerOf(s.of)) || (s.pr && autoRules().lost.has('pr:' + s.pr)) || (s.pr && s.d >= '2026-12-19');
 const saleMine = (s, off, accs, isPanel) => { const r = saleOffer(s); if (r) return r.id === off.id; if (s.of && !offerOf(s.of)) return false; const at = attribAd(s), acc = at && at.acc; return acc ? accs.has(acc) : isPanel && !semDono(s); };
 /* a oferta de uma venda (mesma regra das contas do painel) e a etiqueta dela nos avisos */
-const offerForSale = s => saleOffer(s) || S.offers.find(o => saleMine(s, o, accSetOf(o), sameOffer(o.name, C.offer.panelName))) || null;
+const offerForSale = s => saleOffer(s) || S.offers.find(o => saleMine(s, o, accSetOf(o), isMain(o))) || null;
 const saleNote = x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || '', at:x.at, man:x.o === 'manual', offer:offTag(offerForSale(x))});
 const offTag = o => o ? {name:o.name, color:o.color || '#a1a1aa'} : null;
 const creOffer = c => { for (const id in c?.ads || {}){ const o = adOffer(id); if (o) return offTag(o); } return offTag(activeOffer()); };
 /* contas a ler para uma oferta: as dela + as compartilhadas */
-const accsForOffer = off => C.accounts.filter(a => sameOffer(accOffer(a), off.name) || accOffer(a) === SHARED);
-const accSetOf = off => new Set(C.accounts.filter(a => a.offerId && offerOf(a.offerId) ? a.offerId === off.id : sameOffer(accOffer(a), off.name)).map(a => a.id)); /* pelo ID: duas ofertas de mesmo nome não dividem a conta */
+/* …e as de outra oferta onde ela também anuncia (o Cardigã roda na C2, que é do crochê): antes a hora a hora dela vinha zerada */
+const accsForOffer = off => { const own = accSetOf(off); return C.accounts.filter(a => own.has(a.id) || accOffer(a) === SHARED || (DATA?.rows || []).some(x => x.acc === a.id && rowMine(x, off, own))); };
+const accSetOf = off => new Set(C.accounts.filter(a => accIs(a, off)).map(a => a.id)); /* duas ofertas de mesmo nome não dividem a conta */
 /* oferta ativa no topo */
 const rowInOffer = x => { const off = activeOffer(); if (!off) return true; const r = rowOffer(x); if (r) return r.id === off.id; return !isShared(x.acc) && accInOffer(x.acc); };
 const adInOffer = id => { const A = ADS[id]; if (!A || !A.a) return false; const off = activeOffer(); if (!off) return true; const r = adOffer(id); if (r) return r.id === off.id; return !isShared(A.a) && accInOffer(A.a); };
@@ -473,7 +474,9 @@ const fetchRange = r => {
   const min = addDays(end, 1 - CUT_DIAS); /* sempre lê os dias que as etiquetas precisam */
   return {start:start < min ? start : min, end};
 };
-const panelOffer = () => (C.offer.panelId && S.offers.find(o=>o.id===C.offer.panelId)) || S.offers.find(o=>normOf(o.name)===normOf(C.offer.panelName)) || findOfferByName(C.offer.panelName);
+/* oferta principal: pelo ID. Nome parecido só vale em configuração antiga, sem ID guardado */
+const panelOffer = () => C.offer.panelId ? S.offers.find(o => o.id === C.offer.panelId) || S.offers.find(o => normOf(o.name) === normOf(C.offer.panelName)) || null : findOfferByName(C.offer.panelName);
+const isMain = off => !!off && panelOffer()?.id === off.id;
 
 /* ---------- câmbio ---------- */
 const iofF = () => 1 + (+C.fx.iof || 0)/100;
@@ -653,6 +656,20 @@ const IDB = (() => {
     clear: () => tx('readwrite', st => st.clear()),
   };
 })();
+/* ---------- cópia automática: 1 por dia, 14 dias, num banco à parte (a limpeza do histórico não apaga). Sem chaves. ---------- */
+const CPK = ['painel-lt-v1', CK, VK];
+const COPIA = (() => {
+  let dbp = null;
+  const open = () => dbp ||= new Promise((res, rej) => { const q = indexedDB.open('painel-copias', 1); q.onupgradeneeded = () => q.result.createObjectStore('c'); q.onsuccess = () => res(q.result); q.onerror = () => { dbp = null; rej(q.error); }; });
+  const tx = async (mode, fn) => { const db = await open(); return new Promise((res, rej) => { const t = db.transaction('c', mode), g = fn(t.objectStore('c')); t.oncomplete = () => res(g?.result); t.onerror = t.onabort = () => rej(t.error); }); };
+  const dias = async () => ((await tx('readonly', s => s.getAllKeys())) || []).sort().reverse();
+  const tirar = async k => { const v = {at:Date.now()}; for (const n of CPK) v[n] = localStorage.getItem(n); if (!JSON.parse(v[CPK[0]] || 'null')?.offers?.length) return false; await tx('readwrite', s => { s.put(v, k); }); return true; };
+  return {dias, tirar,
+    async diaria(){ const t = tToday(), L = await dias(); if (L.includes(t)) return; if (!await tirar(t)) return; const velhas = [t, ...L].slice(14); if (velhas.length) await tx('readwrite', s => { velhas.forEach(k => s.delete(k)); }); },
+    /* antes de voltar guarda o estado de agora, para dar para desfazer */
+    async voltar(k){ const v = await tx('readonly', s => s.get(k)); if (!v || !JSON.parse(v[CPK[0]] || 'null')?.offers?.length) throw new Error('cópia vazia'); await tirar(k === tToday() + ' antes' ? k + ' 2' : tToday() + ' antes'); for (const n of CPK) if (v[n] != null) localStorage.setItem(n, v[n]); }};
+})();
+setTimeout(() => { navigator.storage?.persist?.().catch(() => {}); COPIA.diaria().catch(e => console.warn('cópia automática', e?.message)); }, 8000);
 const RECENT_DAYS = 2;          // últimos dias sempre rebuscados (a Meta ainda ajusta os números)
 const LIVE_TTL = 45e3;          // hoje: tempo quase real (45s) para bater com a Meta/UTMify
 const RECENT_TTL = 3*60e3;      // ontem: reconsulta a cada 3 min
@@ -1047,8 +1064,8 @@ function attribAd(s){
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:aid};
   return null;
 }
-const saleInActiveOffer = s => { const off = activeOffer(); if (!off) return true; const so = saleOffer(s); if (so) return so.id === off.id; const at = attribAd(s); if (at?.acc) return !isShared(at.acc) && accInOffer(at.acc); return panelOffer()?.id === off.id; };
-const salesIn = (a, b) => Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && saleInActiveOffer(s));
+/* mesma regra do total (saleMine): a tabela e o topo nunca discordam */
+const salesIn = (a, b) => { const off = activeOffer(), accs = off && accSetOf(off), main = isMain(off); return Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && (!off || saleMine(s, off, accs, main))); };
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
 /* métricas, recomendação e miniatura do criativo */
@@ -1075,7 +1092,8 @@ function compute(){
   // totais sem filtro de conta/objetivo (conciliação e ajuste)
   let allSp = 0; rows.forEach(x => { if (x.d>=r.start && x.d<=r.end) allSp += toBrl(x); });
   // ---- fatores por dia para bater com a planilha (lançamentos do painel = verdade) ----
-  const off0 = panelOffer(), entD = {};
+  /* lançamento de uma oferta só ajusta ela mesma: em "Todas" não há ajuste por dia */
+  const off0 = activeOffer(), entD = {};
   if (off0) S.entries.forEach(e => { if (e.offerId===off0.id && e.date>=fr.start && e.date<=fr.end) entD[e.date] = e; });
   const spD = {}, svD = {};
   rows.forEach(x => { spD[x.d] = (spD[x.d]||0) + toBrl(x); });
@@ -1121,16 +1139,16 @@ function compute(){
     }
   }
   // ajuste aos valores lançados (opcional)
-  const off = panelOffer(), ent = off ? S.entries.filter(e=>e.offerId===off.id && e.date>=r.start && e.date<=r.end) : [];
+  const ent = S.entries.filter(e => (!off0 || e.offerId === off0.id) && e.date >= r.start && e.date <= r.end);
   const pInv = ent.reduce((s,e)=>s+e.inv,0), pFat = ent.reduce((s,e)=>s+e.fat,0);
   const fs = 1, fv = 1; // o ajuste agora é feito dia a dia (fsD/fvD) acima
   // totais "reais" do período: planilha nos dias lançados, Meta/Leona nos dias sem lançamento
   let realInv = 0, realFat = 0, daysPlan = 0, daysAuto = 0;
   for (let d = r.start; d <= r.end; d = addDays(d, 1)){
-    const e = entD[d], aInv = spD[d] || 0, aFat = salesIn(d, d).reduce((a, s) => a + s.v, 0);
-    if (e && (d === today0 || isPartial(e))){ realInv += Math.max(e.inv, aInv); realFat += Math.max(e.fat, aFat); daysPlan++; }
-    else if (e){ realInv += e.inv; realFat += e.fat; daysPlan++; }
-    else { realInv += aInv; realFat += aFat; daysAuto++; }
+    /* cada lançamento troca só a parte automática da oferta dele */
+    let inv = spD[d] || 0, fat = salesIn(d, d).reduce((a, s) => a + s.v, 0); const E = ent.filter(e => e.date === d);
+    for (const e of E){ const lv = liveDay(e.offerId, d) || {inv:0, fat:0}, par = d === today0 || isPartial(e), di = e.inv - lv.inv, df = e.fat - lv.fat; inv += par ? Math.max(di, 0) : di; fat += par ? Math.max(df, 0) : df; }
+    realInv += inv; realFat += fat; E.length ? daysPlan++ : daysAuto++;
   }
   // lista final
   let list = Object.values(cr).filter(c => c.t.im>0 || c.t.sp>0 || c.t.sn>0);
@@ -1347,14 +1365,14 @@ function notifyOfferDeltas(force){
   const t = tToday(), iof = iofF();
   const cur = {};
   for (const off of S.offers){
-    const accIds = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
+    const accIds = accSetOf(off);
     let sp = 0, cl = 0, cv = 0, ic = 0, sn = 0;
     for (const x of DATA.rows){
       if (x.d !== t || !rowMine(x, off, accIds)) continue;
       sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
       cl += x.cl || 0; cv += x.ld || x.cv || 0; /* ld já repete a conversa do WhatsApp: somar os dois contava em dobro */ ic += x.ic || 0;
     }
-    const isPanel = sameOffer(off.name, C.offer.panelName);
+    const isPanel = isMain(off);
     for (const s of Object.values(SALES)){
       if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
       if (saleMine(s, off, accIds, isPanel)) sn++;
@@ -1753,7 +1771,7 @@ function renderKpis(){
   $c('#crStrip').innerHTML = S2.map(([t,v,s]) => `<div class="card stat"><small>${t}</small><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
 }
 function renderConc(){
-  const V = VIEW, off = panelOffer(), nm = esc(off?.name || C.offer.panelName);
+  const V = VIEW, nm = esc(activeOffer()?.name || 'todas as ofertas');
   const row = (a,b) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
   const diff = (meta, lanc) => {
     if (!V.ent) return `<div class="row diff"><span>Diferença</span><span class="ter">sem lançamento no período</span></div>`;
@@ -1783,10 +1801,10 @@ let X1LAST = null;
 function renderX1(){
   const el = document.getElementById('rsX1'); if (!el || !DATA) return;
   const r = DATA.r, n = daysBetween(r.start, r.end) + 1, pr = {start:addDays(r.start, -n), end:addDays(r.start, -1)};
-  const off = panelOffer();
+  const off = activeOffer();
   const spend = (a, b) => { let t = 0; const iof = iofF(), f0 = DATA.fr.start;
     for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) t += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-    if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) t += e.inv; }); // dias fora do cache da Meta: usa o lançado
+    if (a < f0) S.entries.forEach(e => { if ((!off || e.offerId === off.id) && e.date >= a && e.date <= b && e.date < f0) t += e.inv; }); // dias fora do cache da Meta: usa o lançado
     return t; };
   const sum = (a, b) => { const L = leadsIn(a, b), S = salesIn(a, b), sp = spend(a, b), fat = S.reduce((t, x) => t + x.v, 0);
     return {L:L.length, Lads:L.filter(l => l.s).length, S:S.length, fat, sp, cpl: L.length ? sp / L.length : null, conv: L.length ? S.length / L.length : null, tk: S.length ? fat / S.length : null, cac: S.length ? sp / S.length : null, roas: sp ? fat / sp : null}; };
@@ -1852,7 +1870,14 @@ function renderX1(){
 }
 /* ---------- Resumo: card "Agora" (sempre hoje) + composição do dinheiro ---------- */
 const N = v => v == null ? '—' : Number(v).toLocaleString('pt-BR');
+/* gasto e faturamento de hoje da oferta da tela (ou de todas): antes era sempre o da principal, com os contatos e vendas da outra */
+function hojeDe(t){
+  const off = activeOffer(); let inv = 0, fat = 0;
+  for (const id of off ? [off.id] : [...S.offers.map(o => o.id), PEND.id]){ const lv = liveDay(id, t), e = S.entries.find(x => x.offerId === id && x.date === t); inv += Math.max(e?.inv || 0, lv?.inv || 0); fat += Math.max(e?.fat || 0, lv?.fat || 0); }
+  return {inv, fat};
+}
 function metaDia(){
+  if (activeOffer() && !isMain(activeOffer())) return {v:0, auto:true}; /* a meta é da principal */
   if (+C.metaDia > 0) return {v:+C.metaDia, auto:false};
   const off = panelOffer(), t = tToday(), a = addDays(t, -14);
   const E = off ? S.entries.filter(e => e.offerId === off.id && e.date >= a && e.date < t) : [];
@@ -1865,9 +1890,7 @@ function ring(pct, label, sub, tone){
 }
 function renderNow(){
   const el = document.getElementById('rsNow'); if (!el || !DATA) return;
-  const t = tToday(), off = panelOffer(), lv = off ? liveDay(off.id, t) : null;
-  const e = off ? S.entries.find(x => x.offerId === off.id && x.date === t) : null;
-  const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0), lu = fat - inv;
+  const t = tToday(), {inv, fat} = hojeDe(t), lu = fat - inv;
   const L = leadsIn(t, t).length, Sv = salesIn(t, t), nS = Sv.length, cpl = L ? inv / L : null, conv = L ? nS / L : null;
   const tk7 = (() => { const S7 = salesIn(addDays(t, -7), addDays(t, -1)); return S7.length ? S7.reduce((a, x) => a + x.v, 0) / S7.length : null; })();
   const convMin = cpl && tk7 ? cpl / tk7 : null, md = metaDia(), hh = tzParts(new Date()).hour;
@@ -1912,7 +1935,7 @@ function renderResumo(){
   const box = id => document.getElementById(id); if (!box('rsFunnel') || !VIEW) return;
   const T = VIEW.list.reduce((t,c)=>addT(t, c.t), zero()), m = met(T);
   const r = DATA.r, per = r.start === r.end ? br(r.start) : `${br(r.start)} a ${br(r.end)}`;
-  if (box('rsSub')) box('rsSub').textContent = `${per} · totais da planilha; funil e criativos de ${panelOffer()?.name || C.offer.panelName || 'todas as ofertas'} (Meta + vendas)`;
+  if (box('rsSub')) box('rsSub').textContent = `${per} · totais da planilha; funil e criativos de ${activeOffer()?.name || 'todas as ofertas'} (Meta + vendas)`;
   // funil
   const steps = [['Impressões', T.im], ['Cliques no link', T.cl], ['Conversas no WhatsApp', T.cv], ['Vendas rastreadas', T.sn]];
   const mx = Math.max(1, T.im);
@@ -3124,7 +3147,7 @@ function openCfg(keep){
       <div class="note">Pausar, ativar ou ajustar orçamento diário direto pelo painel com confirmação prévia. O token fica protegido no servidor da Vercel.</div>
       <div class="cfg-card w-card ${WR.ok ? 'is-ok' : 'is-off'}">
         <div class="w-top">
-          <div class="w-st" id="wSt">${WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) · limite R$ ${WR.info?.maxDaily}/dia (até ${WR.info?.maxStep}x por ajuste)` : `<b>○ Não conectado</b> · ${esc(WR.err || 'verificando…')}`}</div>
+          <div class="w-st" id="wSt">${WR.ok ? `<b class="ok">● Conectado</b> · ${esc(WR.info?.name || '')} · ${(WR.info?.accounts || []).length} conta(s) · limite R$ ${WR.info?.maxDaily}/dia` : `<b>○ Não conectado</b> · ${esc(WR.err || 'verificando…')}`}</div>
           <button class="t" id="wPingB" type="button">Testar conexão</button>
         </div>
         ${!WR.ok ? `<div class="w-chk">
@@ -3149,11 +3172,14 @@ function openCfg(keep){
           <div class="f"><label for="cfgPix">Pixel / Dataset ID (Meta CAPI)</label><input id="cfgPix" value="${esc(C.pixelId || '')}" placeholder="Ex.: 123456789012345"></div>
           <div class="f"><label>Segurança do backup</label><label class="cr-tog" style="height:38px"><input type="checkbox" id="cfgBkTok" ${C.backupTokens?'checked':''}> Incluir tokens no "Exportar backup"</label></div>
           <div class="f"><label>Vínculos</label><button class="t" type="button" id="cfgClrLinks" style="width:100%">Limpar ${Object.keys(C.links.sale).length + Object.keys(C.links.source).length} vínculo(s)</button></div>
+          <div class="f"><label for="cfgCop">Cópia automática (uma por dia)</label><select id="cfgCop"><option value="">Carregando…</option></select></div>
+          <div class="f"><label>Voltar para essa cópia</label><button class="t" type="button" id="cfgCopBt" style="width:100%" disabled>Restaurar</button></div>
         </div>
       </div>
     </div>
     <div class="mrow"><span></span><div class="r"><button class="btn" id="cfgSave">Salvar alterações</button></div></div>`;
   cfgTabs(cfgHost);
+  COPIA.dias().then(L => { const s = $c('#cfgCop'); if (!s) return; s.innerHTML = L.length ? L.map(k => `<option value="${esc(k)}">${esc(brShort(k.slice(0, 10)) + k.slice(10))}</option>`).join('') : '<option value="">Nenhuma ainda</option>'; $c('#cfgCopBt').disabled = !L.length; }).catch(() => {});
 }
 const CFG_IC = {'Edição na Meta':'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', 'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
 let cfgSec = 0;
@@ -3325,6 +3351,10 @@ function wireModals(){
     if (t.id==='cfgImport') return $c('#cfgFile').click();
     if (t.id==='cfgClrSales'){ if (!confirm('Apagar as vendas salvas neste navegador? (não mexe na Leona)')) return; SALES = {}; saveSales(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; saveMem(); $c('#cfgLSt').textContent = '0 venda(s) salvas'; return; }
     if (t.id==='cfgFx'){ C.fx.auto = true; await fetchFx(true); $c('#cfgRate').value = C.fx.rate ? String(C.fx.rate).replace('.',',') : ''; $c('#cfgAuto').checked = true; toast(C.fx.rate ? `Cotação ${D2(C.fx.rate)}` : 'Cotação indisponível'); return; }
+    if (t.id==='cfgCopBt'){
+      const k = $c('#cfgCop').value; if (!k || !confirm(`Voltar ofertas, lançamentos, vendas e ajustes para a cópia de ${brShort(k.slice(0, 10))}? O estado de agora fica guardado como "antes".`)) return;
+      t.disabled = true; COPIA.voltar(k).then(() => location.reload()).catch(x => { t.disabled = false; toast('Não deu para restaurar: ' + x.message); }); return;
+    }
     if (t.id==='cfgClrLinks'){ if (!confirm('Remover todos os vínculos manuais?')) return; C.links = {sale:{}, source:{}}; saveC(); t.textContent = 'Limpar 0 vínculo(s)'; return; }
   });
   box.addEventListener('change', async e => {
@@ -3354,7 +3384,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() 
 async function autoFor(date, offerId){
   const off = S.offers.find(o => o.id === offerId); if (!off || !date) return null;
   const accs = accsForOffer(off).filter(a => SEC.tokens[a.id]);
-  const isPanel = sameOffer(off.name, C.offer.panelName);
+  const isPanel = isMain(off);
   const fr = {start:date, end:date}, iof = iofF();
   const offAccs = accSetOf(off);
   let inv = 0, metaOk = accs.length > 0, errs = [];
@@ -3396,10 +3426,10 @@ async function hourRows(a, date){
 }
 async function hourly(date, offerId){
   const isAll = !offerId || offerId === 'all';
-  const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
+  const off = isAll ? null : S.offers.find(o => o.id === offerId);
   if (!isAll && !off) return null;
   const accs = (isAll ? C.accounts : accsForOffer(off)).filter(a => actId(a) && SEC.tokens[a.id]);
-  const isPanel = isAll || sameOffer(off.name, C.offer.panelName), t = tToday(), iof = iofF();
+  const isPanel = isAll || isMain(off), t = tToday(), iof = iofF();
   const inv = Array(24).fill(0), fat = Array(24).fill(0), n = Array(24).fill(0), im = Array(24).fill(0), cl = Array(24).fill(0), cv = Array(24).fill(0);
   const accIds = isAll ? null : accSetOf(off);
   let ok = true;
@@ -3489,11 +3519,12 @@ const DNK = 'painel-dono-v1';
 function donos(){ const m = {}; for (const x of DATA?.rows || []) if (x.sp > 0 && x.cid && !m[x.cid]){ const o = rowOffer(x) || S.offers.find(f => accSetOf(f).has(x.acc)); m[x.cid] = {o:o && o !== PEND ? o.id : '', c:x.camp || ''}; } return m; }
 function isolamento(){
   const L = [], nm = id => offerName(id) || 'sem oferta', r2 = v => Math.round(v * 100) / 100; let bad = 0;
-  const sets = S.offers.map(o => [o, accSetOf(o), sameOffer(o.name, C.offer.panelName)]), V = Object.values(SALES).filter(s => !C.excludedProducts.includes(s.pr));
+  const sets = S.offers.map(o => [o, accSetOf(o), isMain(o)]), V = Object.values(SALES).filter(s => !C.excludedProducts.includes(s.pr));
   const two = V.filter(s => sets.filter(([o, a, p]) => saleMine(s, o, a, p)).length > 1); if (two.length){ bad++; L.push(two.length + ' venda(s) contada(s) em duas ofertas'); }
   if (DATA?.rows?.length){
-    const iof = iofF(), tot = DATA.rows.reduce((a, x) => a + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof), 0);
-    const soma = [...S.offers.map(o => o.id), PEND.id].reduce((a, id) => a + Object.values(liveDaysOf(id) || {}).reduce((b, d) => b + d.inv, 0), 0);
+    const iof = iofF(), tot = DATA.rows.reduce((a, x) => a + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof), 0), dias = [...S.offers.map(o => o.id), PEND.id].flatMap(id => Object.values(liveDaysOf(id) || {}));
+    const soma = dias.reduce((a, d) => a + d.inv, 0), fat = dias.reduce((a, d) => a + d.fat, 0) - V.reduce((a, s) => a + s.v, 0);
+    if (Math.abs(fat) > .05){ bad++; L.push('a soma das vendas por oferta difere do total em ' + M(Math.abs(r2(fat)))); }
     if (Math.abs(tot - soma) > .05){ bad++; L.push('a soma das ofertas difere do total em ' + M(Math.abs(r2(tot - soma)))); }
   }
   for (const a of C.accounts) if (a.offerId && !offerOf(a.offerId)){ bad++; L.push('a conta ' + a.label + ' está ligada a uma oferta que não existe'); }
@@ -3644,7 +3675,13 @@ const ufOf = ph => {
   if (d.startsWith('54')) return null;
   return uf(d.slice(0, 2)) || (d[0] === '5' ? uf(d.slice(1, 3)) : null);
 };
-function leadsIn(a, b){ const off = activeOffer(); return Object.values(NL.by).filter(l => { if (l.d < a || l.d > b) return false; if (!off) return true; const o = l.a && ADS[l.a] ? adOffer(l.a) : null; /* l.s é só 0/1: o anúncio do contato está em l.a */ return (o || panelOffer())?.id === off.id; }); }
+/* contato → oferta do anúncio dele, ou da conta do anúncio; sem anúncio conhecido é da principal (o WhatsApp é o dela) */
+function leadsFor(a, b, off){
+  const L = Object.values(NL.by).filter(l => l.d >= a && l.d <= b); if (!off) return L;
+  const own = {}, main = panelOffer(); for (const o of S.offers) for (const c of accSetOf(o)) own[c] ||= o;
+  return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : main)?.id === off.id; });
+}
+const leadsIn = (a, b) => leadsFor(a, b, activeOffer());
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
 function isPartial(e){
@@ -3666,15 +3703,14 @@ function liveDaysOf(offerId){
   if (offerId === PEND.id) return liveSem();
   const off = S.offers.find(o => o.id === offerId); if (!off) return null;
   const accs = accSetOf(off);
-  if (!accs.size && !hasRule(off) && !Object.values(SALES).some(x => x.of === offerId)) return null; /* oferta nova, só com venda registrada à mão, também soma */
-  const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF(), by = {};
+  const isPanel = isMain(off), iof = iofF(), by = {};
   const day = d => by[d] ||= {inv:0, fat:0, rows:0};
   for (const x of DATA.rows) if (rowMine(x, off, accs)){ const b = day(x.d); b.rows++; b.inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; }
   for (const sl of Object.values(SALES)){
     if (C.excludedProducts.includes(sl.pr)) continue;
     if (saleMine(sl, off, accs, isPanel)) day(sl.d).fat += sl.v;
   }
-  return by;
+  return accs.size || Object.keys(by).length ? by : null; /* oferta ligada só por campanha ou página também soma: antes dava zero e o dinheiro sumia de Todas */
 }
 function liveDay(offerId, d){
   if (!DATA || !DATA.fr || DATA.fr.end < d || DATA.fr.start > d) return null;
@@ -3861,6 +3897,7 @@ window.CR = {
   },
   range(){ return DATA?.fr; },
   saude(){ return CF; },
+  copias(){ return COPIA.dias(); },
   backup(){
     const b = {config:C, sales:SALES};
     if (C.backupTokens) b.secrets = SEC;
@@ -3886,21 +3923,6 @@ window.CR = {
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
-  _liveTodayOld(offerId){
-    const t = tToday(); if (!DATA || !DATA.fr || DATA.fr.end < t || DATA.fr.start > t) return null;
-    const off = S.offers.find(o => o.id === offerId); if (!off) return null;
-    const accs = new Set(C.accounts.filter(a => sameOffer(accOffer(a), off.name)).map(a => a.id));
-    if (!accs.size) return null;
-    const isPanel = sameOffer(off.name, C.offer.panelName), iof = iofF();
-    let inv = 0, fat = 0;
-    for (const x of DATA.rows) if (x.d === t && accs.has(x.acc)) inv += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-    for (const s of Object.values(SALES)){
-      if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
-      const at = attribAd(s), acc = at && at.acc;
-      if (acc ? accs.has(acc) : isPanel) fat += s.v;
-    }
-    return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100};
-  },
   async refreshNow(){
     SILENT = false; manualRef = true;
     try { window.NF?.arm?.(); } catch(_) {}
@@ -3914,9 +3936,7 @@ window.CR = {
   updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
     if (!DATA || !VIEW) return null;
-    const t = tToday(), off = panelOffer();
-    const lv = off ? liveDay(off.id, t) : null, e = off ? S.entries.find(x => x.offerId === off.id && x.date === t) : null;
-    const inv = Math.max(e?.inv || 0, lv?.inv || 0), fat = Math.max(e?.fat || 0, lv?.fat || 0);
+    const t = tToday(), {inv, fat} = hojeDe(t);
     const Lh = leadsIn(t, t).length, Sh = salesIn(t, t).length, md = metaDia();
     let ok = 0, bad = 0, none = 0; VIEW.list.forEach(c => { const sp = c.t.sp; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
     const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])));
@@ -3941,20 +3961,20 @@ window.CR = {
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
-    return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:off?.name || ''};
+    return {r, hours:hrs, uf, countries, att, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;
-    const off = panelOffer(), iof = iofF(), f0 = DATA.fr.start; let sp = 0;
+    const off = activeOffer(), iof = iofF(), f0 = DATA.fr.start; let sp = 0;
     for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-    if (a < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= a && e.date <= b && e.date < f0) sp += e.inv; });
+    if (a < f0) S.entries.forEach(e => { if ((!off || e.offerId === off.id) && e.date >= a && e.date <= b && e.date < f0) sp += e.inv; });
     const L = leadsIn(a, b), Sv = salesIn(a, b), fat = Sv.reduce((t, x) => t + x.v, 0);
     const A = {L:L.length, S:Sv.length, fat, sp, cpl:L.length ? sp / L.length : null, conv:L.length ? Sv.length / L.length : null, tk:Sv.length ? fat / Sv.length : null, cac:Sv.length ? sp / Sv.length : null, roas:sp ? fat / sp : null};
     /* leads ainda não baixados até o início do período: taxas por lead usam só a janela coberta */
     const lf = NL.from || '9999';
     if (a < lf && lf <= b){
       let spw = 0; for (const x of DATA.rows) if (x.d >= lf && x.d <= b && x.d >= f0 && rowInOffer(x)) spw += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-      if (lf < f0 && off) S.entries.forEach(e => { if (e.offerId === off.id && e.date >= lf && e.date <= b && e.date < f0) spw += e.inv; });
+      if (lf < f0) S.entries.forEach(e => { if ((!off || e.offerId === off.id) && e.date >= lf && e.date <= b && e.date < f0) spw += e.inv; });
       const Sw = salesIn(lf, b).length;
       A.cpl = L.length ? spw / L.length : null; A.conv = L.length ? Sw / L.length : null; A.partialFrom = lf;
     }
@@ -3963,7 +3983,7 @@ window.CR = {
   },
   sameTimePrev(offerId){
     const isAll = !offerId || offerId === 'all';
-    const off = isAll ? null : (S.offers.find(o => o.id === offerId) || panelOffer());
+    const off = isAll ? null : S.offers.find(o => o.id === offerId);
     if (!isAll && !off) return null;
     const accs = (isAll ? C.accounts : accsForOffer(off)).filter(a => actId(a) && SEC.tokens[a.id]);
     if (!accs.length) return null;
@@ -3981,7 +4001,7 @@ window.CR = {
     }
     const frac = Math.max(1, nowM + 1) / 60;
     let sp = 0, im = 0, cl = 0, cv = 0;
-    const accIds = isAll ? null : accSetOf(off), isPanel = isAll || sameOffer(off.name, C.offer.panelName);
+    const accIds = isAll ? null : accSetOf(off), isPanel = isAll || isMain(off);
     for (const a of accs){
       const rows = MEM[hrKey(a, prev)]?.rows || [];
       for (const x of rows){
@@ -4001,8 +4021,7 @@ window.CR = {
       if (sm <= nowMin){ fat += sl.v; sv++; }
     }
     let L = 0;
-    for (const l of Object.values(NL.by)){
-      if (l.d !== prev) continue;
+    for (const l of leadsFor(prev, prev, off)){
       if (l.m != null){ if (l.h * 60 + l.m <= nowMin) L++; }
       else if (l.h < nowH) L++;
       else if (l.h === nowH) L += frac;
@@ -4038,7 +4057,7 @@ window.CR = {
     const isAll = !offerId || offerId === 'all';
     const off = isAll ? null : S.offers.find(o => o.id === offerId);
     const accs = off ? accSetOf(off) : null;
-    const isPanel = isAll || (off && sameOffer(off.name, C.offer.panelName));
+    const isPanel = isAll || (off && isMain(off));
     return Object.values(SALES).filter(sl => {
       if (sl.d < a || sl.d > b || C.excludedProducts.includes(sl.pr)) return false;
       if (isAll) return true;
