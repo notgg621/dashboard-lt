@@ -1,3 +1,9 @@
+## 2026-12-19 — Idade do criativo e aviso de cansaço
+- `idade.js` faz a conta; `vidas()` em criativos.js junta o histórico guardado (até 120 dias) por oferta|criativo, sem depender do período, da conta ou da oferta da tela. Idade = dias em que gastou.
+- Cansando = 7+ dias gastando, 5+ vendas, ROI total 1,1+, R$ 40+ nos últimos 7 dias, ROI de 7 dias abaixo de 1,3 e 15% menor que na 1ª semana. Hoje não entra. Só avisa: não muda Escalar, Fadiga nem Cortar.
+- Medido no crochê (out a dez), sem o ctv 41: ROI 1,53 nos dias 1 a 3, 1,33 nos dias 4 a 7, 1,04 na 2ª semana, 0,86 na 3ª. Depois do 1º aviso, 7 dias seguintes deram 0,75 (10 criativos); depois da etiqueta Fadiga, 1,01. Queda de CTR, gancho e CPM quase não separou.
+- Navegador sem o começo do criativo guardado mostra "N+ dias" e não avisa. Aviso no sino: 1 por criativo a cada 7 dias. Leitura pronta: `CR.vidas()`. Teste: `qa/idade.test.js`.
+
 ## 2026-12-19 — Placar por gancho (Análise > Ganchos)
 - `ganchos.js`: agrupa os criativos da oferta aberta pelo gancho. Mesma conta da tabela (`creFiltered`), incluindo pausados; período, conta e produto valem, busca e status não.
 - O gancho vem da marcação dele (`C.gan`, por ID do anúncio e por oferta|criativo) ou da lista `INICIAL` (por ID da oferta). Criativo novo cai em "Sem Gancho Marcado": abrir a linha e escolher. Lote novo do crochê: pode entrar em `INICIAL`.

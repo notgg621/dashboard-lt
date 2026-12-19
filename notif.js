@@ -425,7 +425,11 @@
     const cpa = H >= 10 && h.vendas === 0 && h.inv > 0 ? h.cpa() : 0;
     if (cpa && h.inv > 2 * cpa) once('semvenda' + id, {k:'warn', offer, title:'Gasto sem venda hoje', body:`<b>${brl(h.inv)}</b> investidos e nenhuma venda até agora`, plain:`${brl(h.inv)} investidos e nenhuma venda`, sub:`Custo médio por venda em 7 dias ${brl(cpa)}`});
     });
-    (D.ck.att || []).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
+    /* cansaço: um aviso por criativo a cada 7 dias, com a oferta dele */
+    const can = D.ck.cansa || [], x2 = v => v.toFixed(2).replace('.', ',') + 'x';
+    can.forEach(c => { const k = 'cansa:' + c.key; if (Date.now() - (st.seen[k] || 0) < 7 * 864e5) return; delete st.seen[k]; st.seen[k] = Date.now();
+      push({k:'warn', offer:c.offer, title:`${c.label} está cansando`, body:`ROI ${x2(c.de)} na 1ª semana, <b>${x2(c.para)}</b> nos últimos 7 dias`, plain:`ROI ${x2(c.de)} na 1ª semana, ${x2(c.para)} nos últimos 7 dias`, sub:`${c.n} dias rodando: hora de um vídeo novo`}); });
+    (D.ck.att || []).filter(c => c.cls !== 'fadiga' || !can.some(x => x.label === c.label && x.offer?.name === c.offer?.name)).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
     if (D.ck.esc3 && D.ck.esc3.sn > 0 && D.ck.esc3.roi >= 1) once('esc:' + D.ck.esc3.key + ':v2', {k:'up', offer:D.ck.esc3.offer, title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3d <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> · ${D.ck.esc3.sn} venda${D.ck.esc3.sn > 1 ? 's' : ''}`, plain:`ROI 3d ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x · ${D.ck.esc3.sn} vendas`, sub:D.ck.esc3.camps > 1 ? `em ${D.ck.esc3.camps} campanhas` : ''});
   }
   /* clicou em Atualizar e uma fonte falhou: avisa sempre. Sem clique: uma vez por dia por fonte */
