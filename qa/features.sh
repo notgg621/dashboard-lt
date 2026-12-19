@@ -135,6 +135,8 @@ const retCurve|criativos.js|Retenção do vídeo com uma base só
 const tenta|api/meta.js|Meta recusou por excesso: tenta de novo sozinho
 function monta|clientes.js|Clientes: quem comprou e está parada
 clientesVendas|criativos.js|Clientes: só as vendas da oferta da tela
+function ganchoDe|ganchos.js|Placar por gancho: marcação por ID do anúncio
+const ganLista|criativos.js|Placar por gancho: mesma lista da tabela, com os pausados
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

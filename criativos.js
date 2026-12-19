@@ -2533,6 +2533,9 @@ function creGallery(L, allCre){
   }).join('');
   return toolbar + sum + `<div class="cg">${cards}</div>`;
 }
+let anV = 'cre'; /* Análise: Criativos ou Ganchos; abre sempre em Criativos */
+/* mesma lista da tabela (conta e produto valem), com os pausados: o placar precisa de tudo que já rodou */
+const ganLista = () => creFiltered().map(c => ({key:c.key, k:baseK(c.key), l:c.label, th:c.thumb, ads:Object.keys(c.ads), on:Object.keys(c.ads).some(id => isOn(ADS[id])), sp:c.m.sp || 0, sv:c.m.sv || 0, sn:c.m.sn || 0}));
 function renderAnalise(){
   const host = $c('#vAnalise'); if (!host) return;
   if (!DATA || !VIEW){ host.innerHTML = `<div class="empty">Carregando…</div>`; return; }
@@ -2574,7 +2577,10 @@ function renderAnalise(){
   const curPos = activeEl ? document.activeElement.selectionStart : null;
   const bar = document.getElementById('perBar');
   if (bar && host.contains(bar)) document.getElementById('tabs')?.prepend(bar);
-  host.innerHTML = `<div class="top"></div>${spot}<div class="ut-box is-cre">${filterRow}${creGallery(L, allCre)}</div>`;
+  const gan = anV === 'gan' && window.GAN, seg = `<div class="vd-seg an-seg"><button type="button" data-anv="cre" class="${gan ? '' : 'on'}">Criativos</button><button type="button" data-anv="gan" class="${gan ? 'on' : ''}">Ganchos</button></div>`;
+  host.innerHTML = `<div class="top"></div>${seg}` + (gan
+    ? `<div class="chips an-gacc">${accs}</div>${C.product ? `<p class="gn-nt">Só vendas de ${esc(C.product)} (filtro de Produto ligado em Criativos).</p>` : ''}${GAN.html(activeOffer()?.id, ganLista(), C.gan, VIEW.un.length)}`
+    : `${spot}<div class="ut-box is-cre">${filterRow}${creGallery(L, allCre)}</div>`);
   if (activeEl){ const inp = $c('#anQ'); if (inp){ inp.focus(); if (curPos != null) inp.setSelectionRange(curPos, curPos); } }
   if (document.body.dataset.screen === 'sec-analise'){
     const top = host.querySelector('.top');
@@ -3331,6 +3337,8 @@ function wire(){
     let aqt;
     va.addEventListener('click', e => {
       const a = e.target.closest('[data-a]'); if (a){ toggleAcc(a.dataset.a); saveC(); return renderAnalise(); }
+      const av = e.target.closest('[data-anv]'); if (av){ anV = av.dataset.anv; return renderAnalise(); }
+      if (window.GAN?.clique(e, renderAnalise)) return;
       const cl = e.target.closest('[data-crecls]'); if (cl){ C.creCls = cl.dataset.crecls; saveC(); return renderAnalise(); }
       if (e.target.closest('#crCreDir')){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderAnalise(); }
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
@@ -3340,6 +3348,7 @@ function wire(){
     va.addEventListener('change', e => {
       const t = e.target;
       if (t.id === 'crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
+      if (window.GAN?.troca(e)) return;
       if (t.id === 'anStaSel'){ C.status = t.value; saveC(); return render(); }
       if (t.id === 'anProdSel'){ C.product = t.value; saveC(); return render(); }
     });
@@ -4141,6 +4150,8 @@ window.CR = {
   /* vendas da oferta da tela para a lista de Clientes, e as marcações de quem ele já chamou */
   clientesVendas(){ return salesIn('0000', '9999').map(s => ({d:s.d, at:s.at, v:s.v, ln:s.ln, nm:s.nm, pr:s.pr, cr:crName(s) || '', of:activeOffer() ? '' : offerForSale(s)?.name || ''})); },
   rmk(L){ if (L){ C.rmk = L; saveC(); } return C.rmk || []; },
+  ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
+  ganRefaz(){ renderAnalise(); },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
   async peekSales(){

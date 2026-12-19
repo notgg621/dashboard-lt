@@ -1,3 +1,9 @@
+## 2026-12-19 — Placar por gancho (Análise > Ganchos)
+- `ganchos.js`: agrupa os criativos da oferta aberta pelo gancho. Mesma conta da tabela (`creFiltered`), incluindo pausados; período, conta e produto valem, busca e status não.
+- O gancho vem da marcação dele (`C.gan`, por ID do anúncio e por oferta|criativo) ou da lista `INICIAL` (por ID da oferta). Criativo novo cai em "Sem Gancho Marcado": abrir a linha e escolher. Lote novo do crochê: pode entrar em `INICIAL`.
+- Testado = gastou R$ 15 ou mais. Leitura: Repetir (lucro mesmo sem o criativo que mais vendeu), Só um Puxa, Fraco (2+ testados, gasto de 3 vendas e ROI abaixo de 1), Poucos Dados. É só leitura: não muda Escalar/Cortar.
+- Em "Todas" pede para escolher a oferta: ganchos não se misturam. Teste: `qa/ganchos.test.js`.
+
 ## 2026-12-19 — Clientes: quem comprou e está parada (Vendas > Clientes)
 - `clientes.js` só lê as vendas salvas (`CR.clientesVendas`, sempre da oferta da tela). **Não envia mensagem.** Junta a pessoa por DDD + 8 finais; venda sem telefone (Cakto) fica fora e aparece contada no rodapé.
 - Filtros: dias parada, produto que ainda não levou, busca. Copiar números, baixar planilha, marcar como chamadas (`C.rmk`, até 60 rodadas, some da lista por 15 dias, × desfaz).

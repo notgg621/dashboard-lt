@@ -1841,3 +1841,16 @@ body.vd-cli[data-screen=sec-lanc] #perBar,body.vd-cli #form{display:none!importa
 body.is-priv .cli-kp b,body.is-priv .cli-r b{filter:blur(8px)}
 html body #cliBox .tw td:nth-child(3){white-space:normal!important;max-width:230px;line-height:1.35}
 html body #cliBox .tw td:first-child{max-width:210px;overflow:hidden;text-overflow:ellipsis}
+
+/* Análise > Ganchos */
+html body #vAnalise .an-seg{margin:0 0 16px!important}.an-gacc{margin-bottom:14px}
+.gn .cli-kp{padding:18px 20px 14px}.gn .tw{margin:0}.gn table{width:100%;font-variant-numeric:tabular-nums}
+html body .gn .tw th:first-child,html body .gn .tw td:first-child{text-align:left}html body .gn .tw th:nth-child(2),html body .gn .tw td:nth-child(2){text-align:left}
+.gn-r{cursor:pointer}.gn-r:hover td{background:rgba(255,255,255,.025)}.gn-r small{color:var(--ter)}
+.gn-r button{display:flex;align-items:center;gap:10px;color:#f4f4f5;font:inherit;font-weight:500;text-align:left;white-space:normal;max-width:300px;line-height:1.35}
+.gn-r button i{flex:none;width:6px;height:6px;border-right:1.5px solid var(--ter);border-bottom:1.5px solid var(--ter);transform:rotate(-45deg);transition:transform .2s}.gn-r.on button i{transform:rotate(45deg)}
+.gn-l{display:inline-block;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:500;border:1px solid rgba(255,255,255,.12);color:var(--mut);white-space:nowrap}
+.gn-l.repetir{background:#f4f4f5;color:#09090b;border-color:#f4f4f5;font-weight:600}.gn-l.um{color:#f4f4f5;border-color:rgba(255,255,255,.3)}.gn-l.pouco,.gn-l.sem{border-style:dashed}
+.gn-c td{background:rgba(255,255,255,.018)}.gn-c button{display:flex;align-items:center;gap:10px;color:inherit;font:inherit;padding-left:16px}.gn-c button:hover{color:#fff}.gn-c em{font-style:normal;font-size:11px;color:var(--ter)}
+.gn-c img,.gn-n{width:26px;height:34px;border-radius:6px;object-fit:cover;background:rgba(255,255,255,.05);flex:none}.gn-c .cli-s{width:250px;height:32px}
+.gn-nt{font-size:12.5px;color:var(--ter);margin:0;padding:14px 20px 18px}
