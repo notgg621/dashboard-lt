@@ -3884,7 +3884,7 @@ window.CR = {
   liveToday(offerId){ return liveDay(offerId, tToday()); },
   /* para o painel de ofertas: tem dado ligado a ela (então não pode ser excluída)? tem campanha no ar? */
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
-  offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOffer(k)?.id === id); },
+  offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
   _liveTodayOld(offerId){
     const t = tToday(); if (!DATA || !DATA.fr || DATA.fr.end < t || DATA.fr.start > t) return null;
