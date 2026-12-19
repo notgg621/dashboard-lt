@@ -1839,3 +1839,5 @@ body.vd-cli[data-screen=sec-lanc] #perBar,body.vd-cli #form{display:none!importa
 .cli-r{display:grid;grid-template-columns:2fr 1fr 1.2fr 1fr 26px;align-items:center;gap:12px;font-size:13px;padding:5px 0;color:var(--mut)}.cli-r b{color:#f4f4f5;text-align:right;font-variant-numeric:tabular-nums}.cli-r b.pos{color:var(--green)}
 .cli-mais{text-align:center;padding-top:14px}.cli-mais .btn{height:36px;font-size:12.5px}.cli-mais p{font-size:12.5px;margin:10px 0 0}
 body.is-priv .cli-kp b,body.is-priv .cli-r b{filter:blur(8px)}
+html body #cliBox .tw td:nth-child(3){white-space:normal!important;max-width:230px;line-height:1.35}
+html body #cliBox .tw td:first-child{max-width:210px;overflow:hidden;text-overflow:ellipsis}
