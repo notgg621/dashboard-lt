@@ -3,6 +3,7 @@
 - **Ainda não alimenta a tela.** `NUVEM_URL` vazio em criativos.js = aba escondida. Para ligar: criar o D1 (id em `wrangler.jsonc`), segredo `COFRE`, `wrangler deploy`, pôr o endereço em `NUVEM_URL` e no `connect-src` do vercel.json. Depois o Rhuan clica em Configurações > Nuvem > Ligar.
 - Acesso só com a Chave do painel (guardado só o hash); chaves das fontes cifradas. Venda que some da fonte fica marcada, nunca apagada; fonte vazia é tratada como falha.
 - Só trocar a fonte da tela depois de 7 dias seguidos batendo (`CR.nuvem.seguidos()`).
+- `src/escada.js` = motor da escada de orçamento (melhoria 3): só decide, não fala com a Meta e ainda não está ligado na fila.
 - Teste: `cd nuvem && npm run teste`. `.vercelignore` deixa a pasta fora do site.
 
 ## 2026-12-19 — Auditoria: toda tela com a mesma regra de dono + cópia automática
