@@ -123,5 +123,10 @@ function avisaPresos|criativos.js|Aviso de anúncio preso no celular da Rose
 function semIcWpp|criativos.js|Checkout solto da Meta não aparece em campanha de WhatsApp
 data-qso|criativos.js|Escolha da oferta na janela Registrar Venda
 ouvir('change'|criativos.js|Vincular venda a um criativo pela Conferência
+function isolamento|criativos.js|Vigia: cada gasto e cada venda em uma oferta só
+const lost = new Set|criativos.js|Trava: pixel ou produto de oferta que saiu não passa para outra
+function liveSem|criativos.js|Gasto e venda sem oferta entram em Todas
+function setHide|index.html|Ocultar oferta sem perder o dinheiro dela em Todas
+const delOff|index.html|Nenhuma oferta some ao salvar
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

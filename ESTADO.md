@@ -1,3 +1,12 @@
+## 2026-12-19 — Ofertas nunca se misturam + ocultar oferta
+- **O que aconteceu:** 5 ofertas foram excluídas em 18/12. 10 vendas delas (R$ 366,48) e gasto de 4 contas/pixels passaram a contar no Crochês x1, porque tudo que ficava sem dono caía na oferta principal. A conta C5 (Porteira) foi religada sozinha ao crochê.
+- **Dados:** as 5 voltaram com o MESMO ID (Porteira, Crochês Latam, 7 Selos, Mapa Refrigeração, Brincadeiras). Cópia de antes em `painel-lt-v1-backup-2026-12-19` e `painel-criativos-v1-backup-2026-12-19` (localStorage).
+- **Trava (`lost` em autoRules, `semDono`, `linkOffers`, `accSetOf`):** conta, pixel, campanha, produto ou venda com dono que saiu da lista fica "sem oferta". Nunca é herdado. Produto que nenhuma oferta conhece (a partir de 19/12) também. Conta liga pelo ID da oferta, nunca por nome parecido.
+- **"Todas"** = todas as ofertas + ocultas + "Sem oferta" (`SEM`/`liveSem`, id `__pend`). Antes só somava as ofertas existentes.
+- **Ocultar (`o.hide`, `setHide`, janela `#mOrg`):** sai da barra e das listas de escolha; o dinheiro continua nela e em Todas. Excluir só existe para oferta sem nenhum dado. `save()` devolve oferta que sumiu sem ordem (`delOff`).
+- **Vigia (`isolamento()`, na Saúde dos dados):** venda em duas ofertas, soma diferente do total, conta ligada a oferta inexistente, campanha que trocou de oferta sozinha (`painel-dono-v1`, pelo ID da campanha). Avisa como erro.
+- Lançamento manual não troca mais de oferta sozinho: pergunta. Teste: `qa/ofertas.test.js`.
+
 ## 2026-12-18 — Conferência: "vincular a…" não gravava
 - **Defeito:** as listas foram movidas para `#vConf`, mas `wire()` só escutava `#vCriativos`. Na Conferência, vincular, desvincular, usar o anúncio sugerido, buscar o contato e "Ajustar tabela à planilha" não faziam nada, sem avisar.
 - **Agora:** `ouvir()` liga os mesmos cliques nas duas telas.

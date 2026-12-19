@@ -12,8 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797660000">
-<link rel="stylesheet" href="mtm.css?v=1797660000">
+<link rel="stylesheet" href="criativos.css?v=1797670000">
+<link rel="stylesheet" href="mtm.css?v=1797670000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -496,6 +496,13 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <div class="mrow"><button class="del" id="moDel">Excluir oferta</button><div class="r"><button class="btn ghost" data-close>Cancelar</button><button class="btn" id="moSave">Salvar</button></div></div>
 </div></div>
 
+<!-- organizar ofertas -->
+<div class="ov" id="mOrg"><div class="card modal og" role="dialog" aria-modal="true" aria-labelledby="ogTitle">
+  <div class="og-top"><h3 id="ogTitle">Organizar ofertas</h3><span class="ter" id="orgPer"></span></div>
+  <div id="orgBox"></div>
+  <div class="mrow"><span class="ter">Ocultar tira só da barra. O dinheiro dela continua em Todas.</span><div class="r"><button class="btn" data-close>Pronto</button></div></div>
+</div></div>
+
 <!-- modal colar -->
 <div class="ov" id="mPaste"><div class="card modal" role="dialog" aria-modal="true" aria-label="Colar da planilha">
   <h3>Colar da planilha</h3>
@@ -564,7 +571,11 @@ function seed(){
   return {offers:[{id:uid(),name:'Oferta 1',color:'#e4e4e7'}],entries:[],ui:{offer:'all',period:'today'}};
 }
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+/* nenhuma oferta some ao salvar: se estava guardada e ninguém mandou excluir, ela volta (aba antiga, versão velha, erro) */
+const delOff = new Set(); let trocaTudo = false;
+function save(){ try {
+  if (!trocaTudo && Array.isArray(S?.offers)) for (const o of load()?.offers || []) if (o?.id && !delOff.has(o.id) && !S.offers.some(x => x.id === o.id)) S.offers.push(o);
+  localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
 let S = load() || seed(); if (S.ui && S.ui.period==='month') S.ui.period='30'; save();
 let editingId = null, offerEditId = null, pickColor = COLORS[0];
 /* outra aba salvou os lançamentos: recarrega aqui para não sobrescrever com dados velhos */
@@ -597,11 +608,14 @@ function range(p){
   const n = +p, start = addDays(t,-(n-1));
   return {start,end:t,prev:{start:addDays(start,-n),end:addDays(start,-1)}};
 }
+/* "sem oferta" e lançamento de oferta que não existe mais: só contam em Todas, com nome próprio, nunca dentro de outra oferta */
+const SEM = {id:'__pend', name:'Sem oferta', color:'#71717a'};
+const visOffers = () => S.offers.filter(o => !o.hide);
 const scoped = () => S.ui.offer==='all' ? S.entries : S.entries.filter(e=>e.offerId===S.ui.offer);
 /* hoje = dia em andamento: usa o maior entre o lançado e o vivo (Meta/Leona); dias fechados = só planilha */
 function scopedLive(){
   /* dia em andamento, lançamento parcial ou dia recente sem lançamento manual: usa o maior entre lançado e Meta/Leona */
-  const t = today(), base = scoped(), offs = S.ui.offer==='all' ? S.offers : S.offers.filter(o=>o.id===S.ui.offer);
+  const t = today(), base = scoped(), offs = S.ui.offer==='all' ? [...S.offers, SEM] : S.offers.filter(o=>o.id===S.ui.offer); /* ocultar tira só da barra: aqui entram todas */
   const CRx = window.CR, partial = e => e && CRx?.isPartial ? CRx.isPartial(e) : (e && e.date === t);
   const out = [], seen = new Set();
   for (const e of base){
@@ -648,7 +662,7 @@ function byDay(list){
     m[e.date].inv+=e.inv; m[e.date].fat+=e.fat; m[e.date].offers.add(e.offerId); m[e.date].entries.push(e); });
   return Object.values(m).map(d=>({...d,l:d.fat-d.inv,roi:d.inv?d.fat/d.inv:0}));
 }
-const offerById = id => S.offers.find(o=>o.id===id);
+const offerById = id => S.offers.find(o=>o.id===id) || (id === SEM.id ? SEM : undefined);
 
 /* ---------- render ---------- */
 function render(){ renderTop(); renderForm(); renderMain(); }
@@ -664,17 +678,19 @@ function posOfferInd(instant){
   ind.style.opacity = '1';
   if (instant){ ind.offsetHeight; ind.style.transition = ''; }
 }
-const offersSig = () => S.offers.map(f=>`${f.id}:${f.name}:${f.color}`).join('|');
+const offersSig = () => S.offers.map(f=>`${f.id}:${f.name}:${f.color}:${f.hide?1:0}`).join('|');
 function renderTop(){
   const o = $('#offers');
-  const sig = offersSig();
+  if (S.ui.offer !== 'all' && !S.offers.some(f => f.id === S.ui.offer && !f.hide)) S.ui.offer = 'all'; /* oferta oculta não fica aberta */
+  const sig = offersSig(), nHide = S.offers.filter(f => f.hide).length;
   if (o.dataset.sig !== sig){
     o.dataset.sig = sig;
     o.innerHTML = `<span class="off-ind" aria-hidden="true"></span>` +
       `<button class="chip" data-o="all" style="--oc:#f4f4f5">Todas</button>` +
-      S.offers.map(f=>`<button class="chip" data-o="${f.id}" style="--oc:${f.color}"><span class="dot" style="background:${f.color}"></span><span class="cname">${esc(f.name)}</span><span class="ed" data-edit="${f.id}" title="Editar oferta">✎</span></button>`).join('') +
+      visOffers().map(f=>`<button class="chip" data-o="${f.id}" style="--oc:${f.color}"><span class="dot" style="background:${f.color}"></span><span class="cname">${esc(f.name)}</span><span class="ed" data-edit="${f.id}" title="Editar oferta">✎</span></button>`).join('') +
       `<span class="off-sep" aria-hidden="true"></span>` +
-      `<button class="chip add" data-new>+ Oferta</button>`;
+      `<button class="chip add" data-new>+ Oferta</button>` +
+      `<button class="chip add org" data-org title="Organizar ofertas: mostrar e ocultar" aria-label="Organizar ofertas${nHide ? ', ' + nHide + ' ocultas' : ''}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></svg>${nHide ? `<small>${nHide}</small>` : ''}</button>`;
     o.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === S.ui.offer));
     try { window.CR?.onOfferChange?.(); } catch(_) {}
     requestAnimationFrame(() => posOfferInd(true));
@@ -687,11 +703,11 @@ function renderTop(){
 }
 /* arrastar a oferta na barra muda a ordem (mouse: puxar; celular: segurar e puxar; teclado: Alt + setas). Só a posição muda: nada é recalculado. */
 function moveOffer(id, to){
-  const from = S.offers.findIndex(f => f.id === id); if (from < 0) return false;
-  to = Math.max(0, Math.min(S.offers.length - 1, to)); if (to === from) return false;
-  S.offers.splice(to, 0, S.offers.splice(from, 1)[0]); save();
+  const V = visOffers(), from = V.findIndex(f => f.id === id); if (from < 0) return false; /* posições contam só as que estão na barra */
+  to = Math.max(0, Math.min(V.length - 1, to)); if (to === from) return false;
+  V.splice(to, 0, V.splice(from, 1)[0]); let i = 0; S.offers = S.offers.map(f => f.hide ? f : V[i++]); save();
   const o = $('#offers'), sep = o.querySelector('.off-sep');
-  S.offers.forEach(f => { const b = [...o.querySelectorAll('.chip[data-o]')].find(x => x.dataset.o === f.id); if (b) o.insertBefore(b, sep); });
+  V.forEach(f => { const b = [...o.querySelectorAll('.chip[data-o]')].find(x => x.dataset.o === f.id); if (b) o.insertBefore(b, sep); });
   o.dataset.sig = offersSig(); renderForm();
   return true;
 }
@@ -736,7 +752,7 @@ function moveOffer(id, to){
   };
   o.addEventListener('pointerdown', e => {
     const el = e.target.closest('.chip[data-o]:not([data-o="all"])');
-    if (!el || e.button || d || o.classList.contains('drag') || e.target.closest('.ed') || S.offers.length < 2) return;
+    if (!el || e.button || d || o.classList.contains('drag') || e.target.closest('.ed') || visOffers().length < 2) return;
     d = {el, pid:e.pointerId, x0:e.clientX, y0:e.clientY, x:e.clientX, touch:e.pointerType === 'touch', on:false};
     if (d.touch) d.hold = setTimeout(() => { if (d && !d.on){ d.x0 = d.x; start(); place(); } }, 320);
   });
@@ -753,7 +769,7 @@ function moveOffer(id, to){
   o.addEventListener('contextmenu', e => { if (d?.touch) e.preventDefault(); });
   addEventListener('click', e => { if (eat){ eat = false; e.stopPropagation(); e.preventDefault(); } }, true); /* soltar não conta como clique na oferta */
   o.addEventListener('keydown', e => { const b = e.target.closest('.chip[data-o]'); if (!b || !e.altKey || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
-    if (moveOffer(b.dataset.o, S.offers.findIndex(f => f.id === b.dataset.o) + (e.key === 'ArrowLeft' ? -1 : 1))){ posOfferInd(false); b.focus(); } });
+    if (moveOffer(b.dataset.o, visOffers().findIndex(f => f.id === b.dataset.o) + (e.key === 'ArrowLeft' ? -1 : 1))){ posOfferInd(false); b.focus(); } });
 })();
 function renderPeriods(){ $('#periods').innerHTML = PERIODS.map(([k,l])=>`<button class="${S.ui.period===k?'on':''}" data-p="${k}">${l}</button>`).join('') + calBtn(); }
 function calBtn(){ const n = perName(S.ui.period); return `<button type="button" class="cal-b ${n?'on':''}" data-cal aria-haspopup="dialog" aria-expanded="false" title="Escolher um dia ou um período"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>${n || 'Escolher data'}</button>`; }
@@ -762,8 +778,9 @@ window.addEventListener('resize', () => posOfferInd(true));
 
 function renderForm(){
   const sel = $('#fOffer'), cur = sel.value;
-  sel.innerHTML = S.offers.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');
-  if (S.ui.offer!=='all') sel.value = S.ui.offer; else if (cur && offerById(cur)) sel.value = cur;
+  const ed = editingId && S.entries.find(e => e.id === editingId)?.offerId; /* editando um dia de oferta oculta: ela continua na lista */
+  sel.innerHTML = S.offers.filter(o => !o.hide || o.id === ed).map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');
+  if (ed) sel.value = ed; else if (S.ui.offer!=='all') sel.value = S.ui.offer; else if (cur && offerById(cur)) sel.value = cur;
   if (!$('#fDate').value) $('#fDate').value = today();
   preview();
 }
@@ -833,12 +850,12 @@ function renderRsDays(days){
 function drawPend(){
   const box = $('#pxPend'); if (!box) return;
   let L = []; try { L = window.CR?.pendingList?.() || []; } catch(_){}
-  const sig = JSON.stringify(L.map(g => g.key)) + S.offers.map(o => o.id + o.name).join();
+  const sig = JSON.stringify(L.map(g => g.key)) + visOffers().map(o => o.id + o.name).join();
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   box.innerHTML = L.map(g => `<div class="pend">
     ${g.th ? `<img src="${esc(g.th)}" alt="" loading="lazy">` : '<span class="pend-ph"></span>'}
     <div class="pend-t"><b>Campanha nova: de qual oferta é?</b><small>${esc(g.camps.slice(0, 2).join(' · '))}${g.camps.length > 2 ? ' +' + (g.camps.length - 2) : ''} · ${esc(g.accs.join(', '))}${g.pxName ? ' · pixel “' + esc(g.pxName) + '”' : ''} — o gasto dela aparece só em Todas até você escolher.</small></div>
-    <div class="pend-b">${S.offers.map(o => `<button class="chip" data-pin="${esc(g.key)}" data-po="${o.id}"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</button>`).join('')}</div></div>`).join('');
+    <div class="pend-b">${visOffers().map(o => `<button class="chip" data-pin="${esc(g.key)}" data-po="${o.id}"><span class="dot" style="background:${o.color}"></span>${esc(o.name)}</button>`).join('')}</div></div>`).join('');
 }
 $('#pxPend').addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (!b) return; window.CR?.pinOffer?.(b.dataset.pin, b.dataset.po); $('#pxPend').dataset.sig = ''; render(); toast?.('Pronto: campanha ligada à oferta'); });
 /* desempenho: vários pedidos de redesenho no mesmo clique viram 1 só, antes do próximo quadro */
@@ -1082,10 +1099,10 @@ function renderByOffer(cur, tot){
   const box = $('#byOffer');
   if (S.ui.offer!=='all' || S.offers.length<2){ box.style.display='none'; return; }
   box.style.display='';
-  const rows = S.offers.map(o=>({o,...agg(cur.filter(e=>e.offerId===o.id))})).filter(r=>r.inv||r.fat).sort((a,b)=>b.l-a.l);
+  const rows = [...S.offers, SEM].map(o=>({o,...agg(cur.filter(e=>e.offerId===o.id))})).filter(r=>r.inv||r.fat).sort((a,b)=>b.l-a.l);
   const maxF = Math.max(...rows.map(r=>r.fat),1);
   box.innerHTML = `<h3>Por oferta</h3>` + (rows.length ? `<div class="tw"><table><tr><th>Oferta</th><th>Investido</th><th>Faturamento</th><th>Lucro</th><th>ROI</th><th class="hide-m">% do faturamento</th></tr>` +
-    rows.map(r=>`<tr><td><span class="odot" style="background:${r.o.color}"></span>${esc(r.o.name)}</td><td>${money(r.inv)}</td><td class="blue">${money(r.fat)}</td><td class="${sign(r.l)}">${money(r.l)}</td><td>${x(r.roi)}</td>
+    rows.map(r=>`<tr><td><span class="odot" style="background:${r.o.color}"></span>${esc(r.o.name)}${r.o.hide ? '<span class="off-h">oculta</span>' : ''}</td><td>${money(r.inv)}</td><td class="blue">${money(r.fat)}</td><td class="${sign(r.l)}">${money(r.l)}</td><td>${x(r.roi)}</td>
       <td class="hide-m pctc">${tot.fat?pct(r.fat/tot.fat):'—'}<div class="bar"><i style="width:${r.fat/maxF*100}%;background:${r.o.color}"></i></div></td></tr>`).join('') + `</table></div>` : `<div class="empty">Sem lançamentos no período</div>`);
 }
 
@@ -1119,7 +1136,7 @@ $('#form').onsubmit = e => {
   { const CRx = window.CR;
     if (CRx?.liveDay && !CRx.liveDay(offerId, date)){
       const other = S.offers.find(o => o.id !== offerId && (CRx.liveDay(o.id, date)?.rows || 0) > 0);
-      if (other){ $('#fOffer').value = other.id; preview?.(); return toast(`${offerById(offerId)?.name || 'Essa oferta'} não tem conta Meta ligada e esse dia já é rastreado em ${other.name}. Troquei para ${other.name}: confira e salve de novo.`); }
+      if (other && !confirm(`${offerById(offerId)?.name || 'Essa oferta'} não tem gasto nem venda automática nesse dia.\n\nSalvar esse lançamento nela mesmo assim?`)) return; /* nunca troca a oferta sozinho */
     } }
   /* dia já rastreado (Meta + Leona): o que passar do rastreado vira venda manual, que conta em vendas, ticket, CPA e conversão, sem anúncio */
   { const lv = window.CR?.liveDay?.(offerId, date);
@@ -1142,17 +1159,18 @@ function startEdit(id){
   const e = S.entries.find(x=>x.id===id); if (!e) return;
   editingId = id; $('#fDate').value=e.date; $('#fOffer').value=e.offerId;
   $('#fInv').value=e.inv.toFixed(2).replace('.',','); $('#fFat').value=e.fat.toFixed(2).replace('.',',');
-  $('#editing').style.display='block'; $('#fBtn').textContent='Atualizar'; preview();
+  renderForm(); $('#fOffer').value=e.offerId; $('#editing').style.display='block'; $('#fBtn').textContent='Atualizar'; preview();
   window.scrollTo({top:0,behavior:RM.matches?'auto':'smooth'}); $('#fFat').focus();
 }
 function stopEdit(){ editingId=null; $('#editing').style.display='none'; $('#fBtn').textContent='Salvar'; }
 $('#cancelEdit').onclick = () => { stopEdit(); $('#fInv').value=''; $('#fFat').value=''; $('#fDate').value=today(); preview(); };
 
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-edit],[data-o],[data-new],[data-p],[data-ed],[data-del],[data-close]'); if (!t) return;
+  const t = e.target.closest('[data-edit],[data-o],[data-new],[data-org],[data-p],[data-ed],[data-del],[data-close]'); if (!t) return;
   if (t.dataset.edit){ e.stopPropagation(); return openOffer(t.dataset.edit); }
   if (t.dataset.o){ S.ui.offer=t.dataset.o; save(); stopEdit(); kpiFrom0=true; return render(); }
   if (t.hasAttribute('data-new')) return openOffer();
+  if (t.hasAttribute('data-org')) return openOrg();
   if (t.dataset.p && t.closest('#periods')){ setPer(t.dataset.p); return; } /* desempenho: trocar período não refaz a oferta (antes desenhava tudo 3x) */
   if (t.dataset.ed) return startEdit(t.dataset.ed);
   if (t.dataset.del){
@@ -1171,7 +1189,7 @@ function openOffer(id){
   $('#moTitle').textContent = o ? 'Editar oferta' : 'Nova oferta';
   $('#moName').value = o ? o.name : '';
   pickColor = o ? o.color : newColor();
-  $('#moDel').style.visibility = o ? 'visible' : 'hidden';
+  $('#moDel').style.visibility = o ? 'visible' : 'hidden'; $('#moDel').textContent = o?.hide ? 'Mostrar na barra' : 'Ocultar oferta'; $('#moDel').classList.toggle('keep', !!o);
   drawSw(); drawRules(o || null); $('#mOffer').classList.add('on'); setTimeout(()=>$('#moName').focus(),50);
 }
 /* regras da oferta: produto (vendas) e pixel / trecho do nome da campanha (gasto) — várias ofertas na mesma conta */
@@ -1238,12 +1256,43 @@ $('#moSave').onclick = () => {
 };
 $('#moName').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#moSave').click(); });
 $('#moDel').onclick = () => {
-  const o = offerById(offerEditId); const n = S.entries.filter(e=>e.offerId===o.id).length;
-  if (!confirm(`Excluir "${o.name}" e ${n} lançamento(s)? Não dá pra desfazer.`)) return;
-  S.offers = S.offers.filter(x=>x!==o); S.entries = S.entries.filter(e=>e.offerId!==o.id);
-  if (S.ui.offer===o.id) S.ui.offer='all';
-  save(); $('#mOffer').classList.remove('on'); render();
+  const o = offerById(offerEditId); $('#mOffer').classList.remove('on'); setHide(o.id, !o.hide);
 };
+
+/* ---------- organizar ofertas ----------
+   Ocultar = some da barra e das listas de escolha; gasto, vendas, pixel e campanhas continuam ligados a ela e contando em Todas.
+   Excluir só existe para oferta sem NENHUM dado (criada por engano): foi excluir que misturou 5 ofertas em 18/12. */
+function setHide(id, hide){
+  const o = S.offers.find(f => f.id === id); if (!o) return;
+  if (hide) o.hide = true; else delete o.hide;
+  if (hide && S.ui.offer === id) S.ui.offer = 'all';
+  save(); render(); if ($('#mOrg').classList.contains('on')) drawOrg();
+  toast(hide ? `${o.name} saiu da barra. Continua contando em Todas.` : `${o.name} voltou para a barra`);
+}
+function openOrg(){ drawOrg(); $('#mOrg').classList.add('on'); }
+function drawOrg(){
+  const r = range(S.ui.period), o0 = S.ui.offer; let L; try { S.ui.offer = 'all'; L = inRange(scopedLive(), r); } finally { S.ui.offer = o0; }
+  const A = id => agg(L.filter(e => e.offerId === id)), CRx = window.CR;
+  const IC = h => h ? '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a13 13 0 0 1-2.7 3.5M6.5 7.6A13.4 13.4 0 0 0 2.5 12c1 2 4.500 6 9.500 6 1.500 0 2.800-.3 4-.9"/>' : '<path d="M2.500 12C3.500 10 7 6 12 6s8.500 4 9.500 6c-1 2-4.500 6-9.500 6s-8.500-4-9.500-6z"/><circle cx="12" cy="12" r="2.800"/>';
+  const row = o => { const a = A(o.id), on = CRx?.offerOn?.(o.id), used = CRx?.offerUsed ? CRx.offerUsed(o.id) : true;
+    return `<div class="og-r ${o.hide ? 'off' : ''}"><span class="odot" style="background:${o.color}"></span><button class="og-n" data-edit="${o.id}" title="Editar oferta">${esc(o.name)}</button>${on ? '<span class="og-on">no ar</span>' : ''}
+      <span class="og-v">${money(a.inv)}</span><span class="og-v">${money(a.fat)}</span><span class="og-v ${sign(a.l)}">${money(a.l)}</span>
+      <span class="og-b">${used ? '' : `<button class="og-x" data-og-del="${o.id}" title="Oferta vazia: excluir">Excluir</button>`}<button class="og-e" data-og="${o.id}" aria-pressed="${!o.hide}" title="${o.hide ? 'Mostrar na barra' : 'Ocultar da barra'}" aria-label="${o.hide ? 'Mostrar' : 'Ocultar'} ${esc(o.name)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC(o.hide)}</svg></button></span></div>`; };
+  const V = visOffers(), H = S.offers.filter(o => o.hide), T = agg(L), sem = A(SEM.id);
+  const lost = agg(L.filter(e => !offerById(e.offerId)));
+  $('#orgBox').innerHTML = `<div class="og-r og-h"><span></span><span>Na barra</span><span class="og-v">Investido</span><span class="og-v">Faturamento</span><span class="og-v">Lucro</span><span></span></div>${V.map(row).join('') || '<div class="empty">Nenhuma oferta na barra</div>'}` +
+    (H.length ? `<div class="og-r og-h og-h2"><span></span><span>Ocultas</span></div>${H.map(row).join('')}` : '') +
+    (sem.inv || sem.fat || lost.inv || lost.fat ? `<div class="og-r og-sem"><span class="odot" style="background:${SEM.color}"></span><span class="og-n">Sem oferta</span><span class="og-v">${money(sem.inv + lost.inv)}</span><span class="og-v">${money(sem.fat + lost.fat)}</span><span class="og-v">${money(sem.l + lost.l)}</span><span></span></div>` : '') +
+    `<div class="og-r og-t"><span></span><span class="og-n">Todas</span><span class="og-v">${money(T.inv)}</span><span class="og-v">${money(T.fat)}</span><span class="og-v ${sign(T.l)}">${money(T.l)}</span><span></span></div>`;
+  $('#orgPer').textContent = perName(S.ui.period) || PERIODS.find(p => p[0] === S.ui.period)?.[1] || '';
+}
+$('#orgBox').addEventListener('click', e => {
+  const h = e.target.closest('[data-og]'); if (h){ const o = S.offers.find(f => f.id === h.dataset.og); return setHide(o.id, !o.hide); }
+  const x = e.target.closest('[data-og-del]'); if (!x) return; const o = S.offers.find(f => f.id === x.dataset.ogDel);
+  if (!o || window.CR?.offerUsed?.(o.id) !== false) return toast('Essa oferta tem dados: dá só para ocultar');
+  if (!confirm(`Excluir "${o.name}"? Ela não tem gasto, venda nem campanha.`)) return;
+  delOff.add(o.id); S.offers = S.offers.filter(f => f !== o); if (S.ui.offer === o.id) S.ui.offer = 'all'; save(); render(); drawOrg();
+});
 
 /* colar da planilha */
 function parsePaste(txt){
@@ -1260,7 +1309,7 @@ function parsePaste(txt){
 }
 $('#bPaste').onclick = () => {
   if (!S.offers.length) return openOffer();
-  $('#mpOffer').innerHTML = S.offers.map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');
+  $('#mpOffer').innerHTML = visOffers().map(o=>`<option value="${o.id}">${esc(o.name)}</option>`).join('');
   if (S.ui.offer!=='all') $('#mpOffer').value = S.ui.offer;
   $('#mpText').value=''; $('#mpInfo').textContent=''; $('#mPaste').classList.add('on');
 };
@@ -1284,7 +1333,7 @@ $('#fileIn').onchange = async e => {
   try { const d = JSON.parse(await f.text()); if (!Array.isArray(d.offers)||!Array.isArray(d.entries)) throw 0;
     if (!confirm('Substituir todos os dados atuais pelo backup?')) return;
     const {criativos, ...rest} = d;
-    S = {...rest, ui:rest.ui||{offer:'all',period:'7'}}; save(); render();
+    S = {...rest, ui:rest.ui||{offer:'all',period:'7'}}; trocaTudo = true; try { save(); } finally { trocaTudo = false; } render();
     if (criativos && window.CR) CR.restore(criativos);
     toast('Backup restaurado');
   } catch(_){ toast('Arquivo inválido'); }
@@ -1518,15 +1567,15 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="criativos.js?v=1797660000"></script>
+<script src="criativos.js?v=1797670000"></script>
 <script src="cartao.js?v=1796268800"></script>
-<script src="resumo.js?v=1797660000"></script>
+<script src="resumo.js?v=1797670000"></script>
 <script src="wg.js?v=1796268800"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797660000"></script>
-<script src="notif.js?v=1797660000"></script>
+<script src="periodo.js?v=1797670000"></script>
+<script src="notif.js?v=1797670000"></script>
 <script src="hero.js?v=1796268800"></script>
-<script src="bg.js?v=1797660000"></script>
+<script src="bg.js?v=1797670000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>

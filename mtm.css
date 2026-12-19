@@ -1444,6 +1444,23 @@ html.th-graf #offers .chip .ed:hover{opacity:1;color:#fff}
 html.th-graf #offers .chip.add{padding:0 12px;color:rgba(255,255,255,.54)}
 html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)!important}
 @media (hover:none){html.th-graf #offers .chip.on .ed{opacity:.65;transform:scale(1)}}
+html.th-graf #offers .chip.org{padding:0 9px;gap:5px}html.th-graf #offers .chip.org small{font-size:11px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
+
+/* ---------- organizar ofertas ---------- */
+html.th-graf .modal.og{max-width:640px!important}
+.og-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--s4)}.og-top h3{margin:0}.og-top .ter{font-size:12.5px}
+.og-r{display:grid;grid-template-columns:8px minmax(0,1fr) auto 92px 92px 92px 84px;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:10px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.og-r:not(.og-h):not(.og-t):hover{background:rgba(255,255,255,.035)}
+.og-r .odot{margin:0}.og-r>*{grid-row:1}.og-r>:first-child{grid-column:1}.og-r>:nth-child(2){grid-column:2}.og-on{grid-column:3}
+.og-v{text-align:right;white-space:nowrap}.og-r>.og-v:nth-last-child(4){grid-column:4}.og-r>.og-v:nth-last-child(3){grid-column:5}.og-r>.og-v:nth-last-child(2){grid-column:6}.og-r>.og-b{grid-column:7}
+.og-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-weight:500;color:var(--txt)}button.og-n:hover{text-decoration:underline;text-underline-offset:3px}
+.og-h{min-height:28px;font-size:12px;color:var(--ter)}.og-h2{margin-top:var(--s3)}
+.og-r.off .og-n,.og-r.off .og-v,.og-sem .og-n{color:var(--mut)}.og-r.off .odot{opacity:.5}
+.og-on{font-size:11px;color:var(--green);background:rgba(74,222,128,.1);padding:2px 7px;border-radius:999px;white-space:nowrap}
+.og-b{display:flex;justify-content:flex-end;align-items:center;gap:6px}.og-e{width:32px;height:32px;display:grid;place-items:center;border-radius:9px;color:var(--mut)}.og-e:hover,.og-e:focus-visible{background:rgba(255,255,255,.08);color:#fff}.og-r.off .og-e{color:var(--ter)}
+.og-x{font-size:12px;color:var(--red);opacity:.8}.og-x:hover{opacity:1}
+.og-t{margin-top:var(--s2);border-top:1px solid rgba(255,255,255,.08);border-radius:0;font-weight:600}.og .mrow .ter{font-size:12.5px}
+.off-h{margin-left:8px;font-size:11px;color:var(--ter)}.del.keep{color:var(--mut)}.del.keep:hover{color:#fff}
 
 
 /* ---------- vendas manuais ---------- */
