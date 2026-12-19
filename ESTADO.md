@@ -1,3 +1,8 @@
+## 2026-12-18 — Conferência: "vincular a…" não gravava
+- **Defeito:** as listas foram movidas para `#vConf`, mas `wire()` só escutava `#vCriativos`. Na Conferência, vincular, desvincular, usar o anúncio sugerido, buscar o contato e "Ajustar tabela à planilha" não faziam nada, sem avisar.
+- **Agora:** `ouvir()` liga os mesmos cliques nas duas telas.
+- **Vendas antigas ligadas com prova:** 3 (18/11, 01/12 e 03/12), todas no ctv 41. As demais sem criativo seguem sem: contato sem anúncio e vários anúncios ativos na hora.
+
 ## 2026-12-18 — Registrar Venda escolhe a oferta
 - **Defeito:** `addManual` não guardava a oferta; sem produto nem anúncio a venda caía sempre na oferta principal (Crochês x1), mesmo registrada com outra aberta. O formulário da Conferência e o valor a mais do lançamento do dia tinham o mesmo defeito.
 - **Agora:** a venda manual guarda `s.of` (ID da oferta), que vem antes de qualquer regra em `saleOffer`. A janela começa na oferta aberta; em "Todas" ele precisa escolher. A lista de criativos é só da oferta escolhida (`offCres`), a cliente só é ligada ao criativo se o anúncio dela for da mesma oferta (`adOwner`), e o Purchase só vai para o pixel se for a oferta principal.

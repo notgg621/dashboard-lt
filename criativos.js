@@ -3203,7 +3203,9 @@ function readCfg(){
 /* ---------- eventos ---------- */
 function wire(){
   const v = $c('#vCriativos');
-  v.addEventListener('click', e => {
+  /* Conferência fica fora da tela Campanhas: sem escutar as duas, "vincular a…", "desvincular" e "Ajustar à planilha" não faziam nada */
+  const telas = [v, document.getElementById('vConf')].filter(Boolean), ouvir = (ev, fn) => telas.forEach(x => x.addEventListener(ev, fn));
+  ouvir('click', e => {
     const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-crecls],[data-cmp],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCreDir,#crCfgBtn,#crLeadSug');
     if (!t) return;
     const d = t.dataset;
@@ -3222,7 +3224,7 @@ function wire(){
     if (t.id==='crCfgBtn') return openCfg();
     if (t.id==='crLeadSug'){ t.textContent = 'buscando…'; loadLeads(VIEW.un).then(()=>{ renderUn(); toast('Contatos consultados'); }).catch(e=>{ toast(e.message); renderUn(); }); }
   });
-  v.addEventListener('change', e => {
+  ouvir('change', e => {
     const t = e.target;
     if (t.id==='crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
     if (t.dataset.clink && t.value){ const opt = t.options[t.selectedIndex]; return link(t.dataset.clink, t.value, opt.textContent); }

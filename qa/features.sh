@@ -122,5 +122,6 @@ const adLead|criativos.js|Anúncio do contato que chega depois vale
 function avisaPresos|criativos.js|Aviso de anúncio preso no celular da Rose
 function semIcWpp|criativos.js|Checkout solto da Meta não aparece em campanha de WhatsApp
 data-qso|criativos.js|Escolha da oferta na janela Registrar Venda
+ouvir('change'|criativos.js|Vincular venda a um criativo pela Conferência
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
