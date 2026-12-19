@@ -130,6 +130,7 @@ function setHide|index.html|Ocultar oferta sem perder o dinheiro dela em Todas
 const delOff|index.html|Nenhuma oferta some ao salvar
 function hojeDe|criativos.js|Hoje ao Vivo com o dinheiro da oferta da tela
 function leadsFor|criativos.js|Contato segue a oferta do anúncio dele
+const NUV|criativos.js|Base na nuvem: ligar, comparar e cópia fora do PC
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

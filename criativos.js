@@ -670,6 +670,53 @@ const COPIA = (() => {
     async voltar(k){ const v = await tx('readonly', s => s.get(k)); if (!v || !JSON.parse(v[CPK[0]] || 'null')?.offers?.length) throw new Error('cópia vazia'); await tirar(k === tToday() + ' antes' ? k + ' 2' : tToday() + ' antes'); for (const n of CPK) if (v[n] != null) localStorage.setItem(n, v[n]); }};
 })();
 setTimeout(() => { navigator.storage?.persist?.().catch(() => {}); COPIA.diaria().catch(e => console.warn('cópia automática', e?.message)); }, 8000);
+/* ---------- base na nuvem (nuvem/): lê Meta, Leona e Cakto 24 h. Por enquanto só guarda e compara; a tela continua usando as leituras de sempre ---------- */
+const NUVEM_URL = ''; // endereço do servidor; vazio = etapa ainda não ligada
+const NVK = 'painel-nuvem-v1';  // {on, copia:dia, conf:{dia:{g,gt,v,soAqui,soLa}}}
+const NUV = (() => {
+  const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const url = () => (local && localStorage.getItem('painel-nuvem-teste')) || NUVEM_URL;
+  let M = jget(NVK) || {}; const salva = () => jset(NVK, M);
+  const pede = async (path, body) => {
+    if (!url()) throw new Error('a nuvem ainda não foi ligada');
+    if (!SEC.panelKey) throw new Error('falta a Chave do painel (aba Leona)');
+    const r = await fto(url() + path, {method:body ? 'POST' : 'GET', headers:{'x-painel-key':SEC.panelKey, ...(body ? {'content-type':'application/json'} : {})}, ...(body ? {body:JSON.stringify(body)} : {})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j;
+  };
+  /* cópia fora do computador: ofertas, lançamentos, ajustes e vendas, compactados e sem chaves */
+  const gz = async s => { const b = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer(); let o = ''; const u = new Uint8Array(b); for (let i = 0; i < u.length; i += 32768) o += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(o); };
+  const un = async s => new Response(new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const copia = async force => {
+    const t = tToday(); if (!force && M.copia === t) return;
+    const v = {}; for (const n of CPK) v[n] = localStorage.getItem(n);
+    if (!JSON.parse(v[CPK[0]] || 'null')?.offers?.length) return;
+    await pede('/copia', {d:t, gz:await gz(JSON.stringify(v))}); M.copia = t; salva();
+  };
+  const ver = async d => JSON.parse(await un((await pede('/copia?d=' + d)).gz));
+  const ligar = async () => {
+    const tokens = {}; for (const a of C.accounts) if (SEC.tokens[a.id]) tokens[actId(a).replace(/\D/g, '')] = SEC.tokens[a.id];
+    const r = await pede('/ligar', {tokens, leona:SEC.leona || '', caktoId:SEC.caktoId || '', caktoSecret:SEC.caktoSecret || ''});
+    M.on = 1; salva(); copia(true).catch(() => {}); return r;
+  };
+  /* compara só dias fechados: hoje muda a cada minuto e cada lado leu numa hora */
+  const compara = async (n = 7) => {
+    const t = tToday(), a = addDays(t, -n), b = addDays(t, -1), q = `?de=${a}&ate=${b}`, [R, V] = await Promise.all([pede('/resumo' + q), pede('/vendas' + q)]);
+    const out = {g:0, gt:0, dif:[], v:0, soAqui:[], soLa:[], valor:[]}, L = Object.fromEntries(R.gasto.map(x => [x.acc + '|' + x.d, x]));
+    for (const ac of C.accounts.filter(x => SEC.tokens[x.id])){ const act = actId(ac), ds = dayList(a, b), H = await IDB.getMany(ds.map(d => act + '|' + d));
+      for (const d of ds){ const h = H[act + '|' + d], l = L[act.replace(/\D/g, '') + '|' + d]; if (!h || diaVelho(h, d)) continue; /* aqui ainda não leu o dia inteiro */
+        out.gt++; const x = h.rows.reduce((s, r) => s + r.sp, 0); if (l && Math.abs(x - l.sp) < .015) out.g++; else out.dif.push({c:ac.label, d, aqui:x, la:l ? l.sp : null}); } }
+    const la = Object.fromEntries([...V.vendas.filter(x => x.o === 'leona').map(x => normSale(x.x, 'api')), ...caktoSales(V.vendas.filter(x => x.o === 'cakto').map(x => x.x), a, b)].filter(s => s && s.d >= a && s.d <= b).map(s => [s.id, s]));
+    const aqui = Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'cakto') && s.d >= a && s.d <= b);
+    for (const s of aqui){ const o = la[s.id]; if (!o) out.soAqui.push(s.id); else if (Math.abs(o.v - s.v) > .01) out.valor.push(s.id); else out.v++; }
+    const ids = new Set(aqui.map(s => s.id)); for (const id in la) if (!ids.has(id)) out.soLa.push(id);
+    out.ok = out.gt > 0 && out.g === out.gt && !out.soAqui.length && !out.soLa.length && !out.valor.length;
+    (M.conf ||= {})[t] = {ok:out.ok ? 1 : 0}; for (const d of Object.keys(M.conf).sort().slice(0, -30)) delete M.conf[d]; salva(); return out;
+  };
+  const seguidos = () => { let n = 0; for (const d of Object.keys(M.conf || {}).sort().reverse()){ if (!M.conf[d].ok) break; n++; } return n; };
+  return {url, pede, ligar, compara, copia, ver, seguidos, get on(){ return !!(url() && M.on); }, desliga(){ M.on = 0; salva(); },
+    async diaria(){ if (!this.on) return; await copia(); if (!M.conf?.[tToday()] && DATA) await compara(); }};
+})();
+setTimeout(() => NUV.diaria().catch(e => console.warn('nuvem', e?.message)), 45000);
 const RECENT_DAYS = 2;          // últimos dias sempre rebuscados (a Meta ainda ajusta os números)
 const LIVE_TTL = 45e3;          // hoje: tempo quase real (45s) para bater com a Meta/UTMify
 const RECENT_TTL = 3*60e3;      // ontem: reconsulta a cada 3 min
@@ -3164,6 +3211,10 @@ function openCfg(keep){
       <div class="cfg-card w-log">${(() => { let L = []; try { L = JSON.parse(localStorage.getItem(WLOG) || '[]'); } catch(_){}
         return L.length ? '<div class="cfg-ch">Histórico de alterações</div>' + L.slice(0, 40).map(x => `<div class="wl-r ${x.ok ? '' : 'err'}"><span>${new Date(x.at).toLocaleString('pt-BR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'})}</span><span>${esc(x.n || x.id)}</span><b>${x.err ? esc(x.err) : x.op === 'status' ? (x.a === 'ACTIVE' ? 'Ligou' : 'Pausou') : x.op === 'rename' ? 'Nome trocado · antes: ' + esc(x.b) : `${brl(toBRL(x.b))} → ${brl(toBRL(x.a))}`}</b></div>`).join('') : '<div class="cfg-hint" style="margin:0">Nenhuma alteração feita pelo painel ainda.</div>'; })()}</div>
 
+      ${NUV.url() ? `<h4>Nuvem</h4>
+      <div class="note">Guarda gasto, vendas e contatos 24 horas, mesmo com o computador desligado, e uma cópia diária da Dashboard fora daqui. Só lê: não mexe em campanha nem em venda.</div>
+      <div class="cfg-card"><div class="w-top"><div class="w-st" id="nvSt">Verificando…</div><span style="display:flex;gap:8px;flex:none"><button class="t" type="button" id="nvComp">Comparar 7 dias</button><button class="t" type="button" id="nvLiga">Ligar</button></span></div>
+        <div class="cfg-hint" id="nvOut"></div></div>` : ''}
       <h4>Avançado</h4>
       <div class="note">Versão da Graph API, Meta CAPI (Pixel/Dataset), backup de tokens e limpeza de vínculos manuais.</div>
       <div class="cfg-card">
@@ -3178,10 +3229,19 @@ function openCfg(keep){
       </div>
     </div>
     <div class="mrow"><span></span><div class="r"><button class="btn" id="cfgSave">Salvar alterações</button></div></div>`;
-  cfgTabs(cfgHost);
+  cfgTabs(cfgHost); if (NUV.url()) nuvemTela();
   COPIA.dias().then(L => { const s = $c('#cfgCop'); if (!s) return; s.innerHTML = L.length ? L.map(k => `<option value="${esc(k)}">${esc(brShort(k.slice(0, 10)) + k.slice(10))}</option>`).join('') : '<option value="">Nenhuma ainda</option>'; $c('#cfgCopBt').disabled = !L.length; }).catch(() => {});
 }
-const CFG_IC = {'Edição na Meta':'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', 'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
+async function nuvemTela(){
+  const st = $c('#nvSt'), bt = $c('#nvLiga'); if (!st) return;
+  try {
+    const e = await NUV.pede('/estado'), agora = Date.now(); if (!$c('#nvSt')) return;
+    const ruim = e.tarefas.filter(x => x.falhas > 1), ult = Math.max(0, ...e.tarefas.map(x => x.ok || 0)), n = e.vendas.reduce((a, x) => a + x.n - x.sumiu, 0), min = Math.round((agora - ult) / 60e3);
+    st.innerHTML = !e.ligada ? '<b>○ Desligada</b>' : `<b class="${ruim.length || min > 20 ? '' : 'ok'}">● Ligada</b> · ${ult ? `lida há ${min} min` : 'primeira leitura em andamento'} · ${n.toLocaleString("pt-BR")} vendas · ${(+e.contatos || 0).toLocaleString("pt-BR")} contatos · ${e.copias.length} cópia(s)${ruim.length ? `<br>${esc(ruim[0].k)}: ${esc(ruim[0].erro)}` : ''}`;
+    bt.textContent = e.ligada ? 'Atualizar chaves' : 'Ligar';
+  } catch(x){ st.innerHTML = `<b>○ Sem resposta</b> · ${esc(x.message)}`; }
+}
+const CFG_IC = {'Nuvem':'M17.5 19a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.6 1.5A3.8 3.8 0 0 0 7 19z', 'Edição na Meta':'M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z', 'Contas Meta':'M3 7h18v12H3zM3 7l3-3h12l3 3', 'Leona':'M21 12a9 9 0 1 1-4-7.5L21 3v6h-6', 'Câmbio':'M7 7h13l-3-3M17 17H4l3 3', 'Oferta':'M20 12l-8 8-9-9V3h8z', 'Regras':'M4 6h16M4 12h10M4 18h6', 'Cores':'M12 3a9 9 0 1 0 9 9c0-1.5-1.5-1.5-3-1.5h-2a2 2 0 0 1 0-4h1c1 0 2-1 1-2A9 9 0 0 0 12 3z', 'Avançado':'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3'};
 let cfgSec = 0;
 function cfgTabs(box){
   const cfg = box.querySelector('.cfg'); if (!cfg) return;
@@ -3351,6 +3411,15 @@ function wireModals(){
     if (t.id==='cfgImport') return $c('#cfgFile').click();
     if (t.id==='cfgClrSales'){ if (!confirm('Apagar as vendas salvas neste navegador? (não mexe na Leona)')) return; SALES = {}; saveSales(); for (const k in MEM) if (k.startsWith('leona|')) delete MEM[k]; saveMem(); $c('#cfgLSt').textContent = '0 venda(s) salvas'; return; }
     if (t.id==='cfgFx'){ C.fx.auto = true; await fetchFx(true); $c('#cfgRate').value = C.fx.rate ? String(C.fx.rate).replace('.',',') : ''; $c('#cfgAuto').checked = true; toast(C.fx.rate ? `Cotação ${D2(C.fx.rate)}` : 'Cotação indisponível'); return; }
+    if (t.id==='nvLiga'){
+      if (!confirm('Enviar as chaves de leitura (Meta, Leona e Cakto) para o seu servidor na nuvem? Elas ficam cifradas lá.')) return;
+      t.disabled = true; NUV.ligar().then(r => toast(`Nuvem ligada: ${r.contas.length} conta(s)`)).catch(x => toast('Não ligou: ' + x.message)).finally(() => { t.disabled = false; nuvemTela(); }); return;
+    }
+    if (t.id==='nvComp'){
+      t.disabled = true; $c('#nvOut').textContent = 'Comparando…';
+      NUV.compara().then(r => { $c('#nvOut').innerHTML = `<b>${r.ok ? 'Tudo bate.' : 'Ainda não bate.'}</b> Gasto igual em ${r.g} de ${r.gt} dias de conta. Vendas: ${r.v} iguais, ${r.soAqui.length} só aqui, ${r.soLa.length} só na nuvem, ${r.valor.length} com valor diferente.` + r.dif.slice(0, 6).map(x => `<br>${esc(x.c)} ${brShort(x.d)}: aqui ${D2(x.aqui)}, nuvem ${x.la == null ? 'sem leitura' : D2(x.la)}`).join(''); })
+        .catch(x => { $c('#nvOut').textContent = 'Não deu para comparar: ' + x.message; }).finally(() => { t.disabled = false; }); return;
+    }
     if (t.id==='cfgCopBt'){
       const k = $c('#cfgCop').value; if (!k || !confirm(`Voltar ofertas, lançamentos, vendas e ajustes para a cópia de ${brShort(k.slice(0, 10))}? O estado de agora fica guardado como "antes".`)) return;
       t.disabled = true; COPIA.voltar(k).then(() => location.reload()).catch(x => { t.disabled = false; toast('Não deu para restaurar: ' + x.message); }); return;
@@ -3898,6 +3967,7 @@ window.CR = {
   range(){ return DATA?.fr; },
   saude(){ return CF; },
   copias(){ return COPIA.dias(); },
+  nuvem:{comparar:n => NUV.compara(n), estado:() => NUV.pede('/estado'), seguidos:() => NUV.seguidos(), ver:d => NUV.ver(d)},
   backup(){
     const b = {config:C, sales:SALES};
     if (C.backupTokens) b.secrets = SEC;

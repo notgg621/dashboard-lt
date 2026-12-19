@@ -1,0 +1,1 @@
+{"name":"dashboard-nuvem","private":true,"type":"module","scripts":{"teste":"node --test test/","local":"wrangler dev --local --port 8799 --test-scheduled"},"devDependencies":{"wrangler":"4.176.0"}}

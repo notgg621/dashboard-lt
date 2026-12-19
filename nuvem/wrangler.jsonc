@@ -1,0 +1,12 @@
+{
+  "name": "dashboard-nuvem",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": { "ORIGEM": "https://dashboard-seven-lt.vercel.app", "PAINEL": "https://dashboard-seven-lt.vercel.app" },
+  "d1_databases": [{ "binding": "DB", "database_name": "dashboard-nuvem", "database_id": "local", "migrations_dir": "migrations" }],
+  "observability": { "enabled": false }
+}

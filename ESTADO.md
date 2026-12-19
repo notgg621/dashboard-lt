@@ -1,3 +1,10 @@
+## 2026-12-19 — Base na nuvem (melhoria 1 de 7), pronta e ainda desligada
+- `nuvem/` = Cloudflare Worker + D1. Cron de 1 min, 1 tarefa por vez (`src/fila.js`). Só LÊ Meta, Leona e Cakto; não altera campanha nem venda. Leona e Cakto usam o mesmo código de `api/`; a linha de gasto é a mesma de `normRow` (teste garante).
+- **Ainda não alimenta a tela.** `NUVEM_URL` vazio em criativos.js = aba escondida. Para ligar: criar o D1 (id em `wrangler.jsonc`), segredo `COFRE`, `wrangler deploy`, pôr o endereço em `NUVEM_URL` e no `connect-src` do vercel.json. Depois o Rhuan clica em Configurações > Nuvem > Ligar.
+- Acesso só com a Chave do painel (guardado só o hash); chaves das fontes cifradas. Venda que some da fonte fica marcada, nunca apagada; fonte vazia é tratada como falha.
+- Só trocar a fonte da tela depois de 7 dias seguidos batendo (`CR.nuvem.seguidos()`).
+- Teste: `cd nuvem && npm run teste`. `.vercelignore` deixa a pasta fora do site.
+
 ## 2026-12-19 — Auditoria: toda tela com a mesma regra de dono + cópia automática
 - **Regra única:** venda = `saleMine`, gasto = `rowMine`, conta = `accIs`, contato = `leadsFor`, principal = `isMain` (pelo ID; nome parecido só em configuração antiga sem ID). Tabela, Resumo, Hoje e topo usam as mesmas. Oferta desconhecida não vira a principal.
 - **Hoje ao Vivo (`hojeDe`):** mostrava sempre o gasto e o faturamento da principal, com os contatos e vendas da oferta aberta (medido: Cardigã R$ 12, certo R$ 2). Meta do dia só vale na principal e em Todas.
