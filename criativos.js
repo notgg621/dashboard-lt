@@ -4138,6 +4138,9 @@ window.CR = {
     }).sort((x, y) => (y.at || y.d).localeCompare(x.at || x.d))
       .map(sl => ({id:sl.id, d:sl.d, h:sl.h, m:sl.m ?? 0, v:sl.v, nm:sl.nm || 'Cliente', pr:(sl.pr || '') + (sl.bp ? ` + ${sl.bp.length} bump${sl.bp.length > 1 ? 's' : ''}` : ''), cr:crName(sl) || '', manual:sl.o === 'manual', src:sl.src || ''}));
   },
+  /* vendas da oferta da tela para a lista de Clientes, e as marcações de quem ele já chamou */
+  clientesVendas(){ return salesIn('0000', '9999').map(s => ({d:s.d, at:s.at, v:s.v, ln:s.ln, nm:s.nm, pr:s.pr, cr:crName(s) || '', of:activeOffer() ? '' : offerForSale(s)?.name || ''})); },
+  rmk(L){ if (L){ C.rmk = L; saveC(); } return C.rmk || []; },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
   async peekSales(){

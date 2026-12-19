@@ -1,3 +1,9 @@
+## 2026-12-19 — Clientes: quem comprou e está parada (Vendas > Clientes)
+- `clientes.js` só lê as vendas salvas (`CR.clientesVendas`, sempre da oferta da tela). **Não envia mensagem.** Junta a pessoa por DDD + 8 finais; venda sem telefone (Cakto) fica fora e aparece contada no rodapé.
+- Filtros: dias parada, produto que ainda não levou, busca. Copiar números, baixar planilha, marcar como chamadas (`C.rmk`, até 60 rodadas, some da lista por 15 dias, × desfaz).
+- Resultado da rodada = quem comprou em até 7 dias depois; cada venda conta uma vez, na última rodada antes dela.
+- Medido: 38 das 40 clientes que voltaram compraram o Papai Noel. Produto novo é o que traz de volta. Teste: `qa/clientes.test.js`.
+
 ## 2026-12-19 — Retenção do vídeo, envio à Meta e rótulos do Resumo
 - **Retenção:** 3s era sobre impressões e 25–100% sobre views de 3s; a curva subia. Agora tudo sobre impressões (`retCurve`). A coluna da tabela e o comparador seguem sobre views de 3s, como o título diz.
 - **Meta recusava por excesso (613):** iam 8 alterações juntas. Agora 2 por vez e até 3 tentativas; limite de trocas por hora (1487632) não insiste. Teste: `qa/limite.test.js`.

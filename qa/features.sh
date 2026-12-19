@@ -133,6 +133,8 @@ function leadsFor|criativos.js|Contato segue a oferta do anúncio dele
 const NUV|criativos.js|Base na nuvem: ligar, comparar e cópia fora do PC
 const retCurve|criativos.js|Retenção do vídeo com uma base só
 const tenta|api/meta.js|Meta recusou por excesso: tenta de novo sozinho
+function monta|clientes.js|Clientes: quem comprou e está parada
+clientesVendas|criativos.js|Clientes: só as vendas da oferta da tela
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
