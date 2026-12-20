@@ -560,6 +560,9 @@ async function fetchFx(force){
 
 /* ---------- Meta Graph API (somente GET) ---------- */
 const sleep = ms => new Promise(r=>setTimeout(r, ms));
+/* limite de consultas da Meta: quem clicou em Atualizar não espera 20 s parado; fica com o último número salvo e a tela diz isso */
+const MLIM = 'limitou as consultas por alguns minutos. Mantive os últimos números; clique de novo daqui a pouco';
+const limite = () => Object.assign(new Error(MLIM), {limite:true});
 const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
 class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }
 const G = (path, params, token) => `https://graph.facebook.com/${C.apiVersion}/${path}?` + new URLSearchParams({...params, access_token:token});
@@ -597,6 +600,7 @@ async function gget(url, label){
     catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
     const u = metaUsage(r);
     if (!j.error){
+      if (JUNTO) return j;
       if (u.top >= 85){ setLoad(`Cota da Meta em ${Math.round(u.top)}% (${label}) — pausando 60s para não bloquear…`); await sleep(60000); }
       else if (u.top >= 65) await sleep(8000);
       return j;
@@ -609,7 +613,8 @@ async function gget(url, label){
     }
     if (RL.has(e.code) || e.is_transient || r.status>=500){
       const s = u.regain > 0 ? Math.min(600, u.regain*60) : Math.min(300, Math.round(20*1.6**a));
-      for (let k = s; k > 0; k -= 5){ setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await sleep(5000); }
+      if (JUNTO && a < 1 && (e.code === 1 || e.code === 2 || r.status >= 500)){ await sleep(1200); continue; } /* soluço passageiro: tenta de novo já */
+      for (let k = s; k > 0; k -= 5){ if (JUNTO) throw limite(); setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await sleep(5000); }
       continue;
     }
     const msg = e.code===190 ? 'token inválido ou expirado'
@@ -847,7 +852,9 @@ async function loadAdMeta(acc, ids, force, progCb){
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
     const campMap = {}; for (const c of camps) campMap[c.id] = c;
     const setMap = {}; for (const s of sets) setMap[s.id] = s;
+    let temNovo = false;
     for (const o of ads){
+      if (!ADS[o.id]?.ts) temNovo = true;
       const k = ckey(o.name);
       const camp = campMap[o.campaign_id] || {};
       const aset = setMap[o.adset_id] || {};
@@ -868,14 +875,16 @@ async function loadAdMeta(acc, ids, force, progCb){
     }
     const lkP = loadLinks(acc, act, token, force).then(() => { C._lkErr = ''; }, e => { C._lkErr = acc.label + ': ' + e.message; }); /* falha não bloqueia o resto */
     /* thumbnails (e a página do Facebook do anúncio) à parte — falha não bloqueia status/orçamento */
-    try {
+    C._thAt ||= {};
+    if (temNovo || Date.now() - (C._thAt[acc.id] || 0) > 30 * 60e3) try { /* foto quase nunca muda: só com anúncio novo ou a cada 30 min */
       const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url,actor_id}', limit:50}, token), acc.label);
       for (const o of ths){ const A = ADS[o.id]; if (!A) continue; A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id); }
+      C._thAt[acc.id] = now;
     } catch(_){ /* thumbnails são cosméticas — ignorar */ }
     passo();
     /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê a cada 30 min */
     C._pxAt ||= {};
-    if (force || Date.now() - (C._pxAt[acc.id] || 0) > 30 * 60e3){
+    if (temNovo || Date.now() - (C._pxAt[acc.id] || 0) > 30 * 60e3){
       try {
         const pxs = await gall(G(act+'/adspixels', {fields:'id,name,creation_time', limit:100}, token), acc.label);
         for (const p of pxs) PXN[p.id] = {n:p.name || '', t:p.creation_time || ''};
@@ -885,6 +894,7 @@ async function loadAdMeta(acc, ids, force, progCb){
     passo(); await lkP;
     C._catAt[acc.id] = now; saveC();
   } catch(e){
+    if (JUNTO) errs.push(e.limite ? ['Meta', MLIM] : ['Status da ' + acc.label, e.message]);
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
     const ageMsg = age != null ? ` (dados de ${age} min atrás)` : '';
     warns.push(`${acc.label}: não deu pra ler status/miniaturas — ${e.message}${ageMsg}`);
@@ -1423,7 +1433,7 @@ async function refresh(force){
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
       /* conta que falhou sumia do investimento e o lucro parecia maior: usa o último número salvo e avisa */
       const c = await loadAccount(a, fr, r, false, true); if (!c.rows.length) throw e;
-      errs.push([a.label, e.message + ' — usando o último gasto salvo']); return c; })));
+      errs.push(e.limite ? ['Meta', MLIM] : [a.label, e.message + ' — usando o último gasto salvo']); return c; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
@@ -1432,7 +1442,7 @@ async function refresh(force){
     await Promise.all([salesP, fxP, caktoP]);
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      await esperaTudo([['Status das campanhas', catP], ['Contatos da Leona', leadsP], ['Gasto por hora', horaP]], 12e3);
+      await esperaTudo([['Status das campanhas', catP], ['Contatos da Leona', leadsP], ['Gasto por hora', horaP]], 8e3);
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1441,6 +1451,7 @@ async function refresh(force){
     const ra = crRange(), rf = ra.start >= fr.start && ra.end <= fr.end ? ra : r; /* trocou de período no meio: fica no que ele escolheu */
     DATA = {rows:semIcWpp(rows), reach:rf.start === r.start && rf.end === r.end ? reach : reachOf(rf), r:rf, fr, at:Date.now()};
     resolveUnknown(accs).catch(()=>{});
+    errs = [...new Map(errs.map(x => [x.join('|'), x])).values()]; /* o mesmo motivo em 3 contas é um aviso só */
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
       await esperaTudo([['Vínculo das vendas', autoUn()]], 8e3); prog.liga = 1;

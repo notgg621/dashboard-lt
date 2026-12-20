@@ -1,8 +1,9 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797850000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797851000)
 - Pedido do Rhuan: depois do clique nada muda enquanto a barrinha anda; quando ela enche, muda tudo no mesmo quadro (números, tabela, gráfico por hora, contatos, vínculo das vendas, avisos). `JUNTO` liga isso: nesse tempo só clique dele desenha. Quem desenha sozinho usa `pinta()`/`pintaResumo()`, nunca `render()` direto.
-- Contatos, status das campanhas, gasto por hora e vínculo das vendas agora são esperados (antes pintavam depois). Limite de 12 s e 8 s: o que passar sai em "Atualizado em parte" pelo nome e entra quando chegar (`esperaTudo`).
+- Contatos, status das campanhas, gasto por hora e vínculo das vendas agora são esperados (antes pintavam depois). Limite de 8 s: o que passar sai em "Atualizado em parte" pelo nome e entra quando chegar (`esperaTudo`).
 - A barrinha (`prog`) soma o que já chegou de cada busca. Nada de porcentagem inventada.
 - `lerMeta`: resposta da Meta presa por mais de 3,5 s é pedida de novo (medido: uma levou 9 s e segurou tudo).
+- Limite de consultas da Meta (código 17) no meio do clique: não espera 20 s; fica com o último gasto salvo e diz "Atualizado em parte". Foto do anúncio e nome do pixel só são relidos com anúncio novo ou a cada 30 min (gastavam o limite à toa).
 - `NT.segura`: avisos feitos durante a busca saem junto com os números. `usePeek` não desenha mais; só vale se a Leona ou a Cakto falhar.
 
 ## 2026-12-20 — Atualizar e cliques instantâneos (v=1797840000)
