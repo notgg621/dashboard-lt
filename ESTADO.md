@@ -8,7 +8,7 @@
 - `prova.js` + `provaTela()`: depois de cada cálculo, refaz gasto e vendas por campanha a partir do dado cru e compara com as linhas da tela. Divergiu: faixa na tabela, item "Linha por linha" na Saúde dos dados e 1 aviso por dia. Antes só os totais eram comparados. Com filtro ligado não confere. Leitura: `CR.prova()`.
 - Venda com criativo e sem anúncio certo não cabia em linha nenhuma e não era avisada: agora aparece ao lado do disparo ("sem campanha certa").
 - Campanha com anúncio apagado na Meta se partia em duas linhas, e nomes iguais se juntavam (só gasto até 14/11): `lvKey` usa o ID guardado no gasto do dia.
-- Em aberto, decisão do Rhuan: de 21 a 29/11 o Resumo usa os lançamentos à mão (gasto R$ 347 menor que a Meta). Teste: `qa/prova.test.js`.
+- 21 a 29/11: com o ok do Rhuan (20/12), o gasto dos 9 lançamentos à mão do crochê virou o da Meta; o digitado ficou em `invDigitado` em cada lançamento. Faturamento não mudou. Dado do navegador, não é código. Teste: `qa/prova.test.js`.
 
 ## 2026-12-19 — Idade do criativo e aviso de cansaço
 - `idade.js` faz a conta; `vidas()` em criativos.js junta o histórico guardado (até 120 dias) por oferta|criativo, sem depender do período, da conta ou da oferta da tela. Idade = dias em que gastou.
