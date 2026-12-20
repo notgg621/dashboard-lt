@@ -866,6 +866,32 @@ function paraLer(accId, camps){
   for (const id in ADS){ const A = ADS[id]; if (A && A.a === accId && !A.miss && A.cid){ tem.add(A.cid); if (!A.st) falta.add(A.cid); } }
   return camps.filter(c => !PARADA.includes(c.effective_status) || tem.size && !tem.has(c.id) || falta.has(c.id)).map(c => c.id);
 }
+/* Conta travada na Meta (20/12: cartão recusado parou a C2 $new e a tela seguia mostrando tudo ligado). Só afirma o que a Meta diz; código desconhecido não vira aviso */
+function situ(x){
+  if (!x || x.s === 1) return null;
+  if (x.s === 3 || x.s === 8 || (x.s === 2 && x.r === 3)) return {k:'pag', t:'travada por pagamento', m:'A Meta não conseguiu cobrar e os anúncios pararam. Pague para voltar.', pag:true};
+  if (x.s === 9) return {k:'prazo', t:'com pagamento pendente', m:'A Meta deu um prazo. Pague antes que os anúncios parem.', pag:true};
+  if (x.s === 2) return {k:'des', t:'desativada pela Meta', m:'Os anúncios pararam. Veja o motivo no Gerenciador.'};
+  if (x.s === 7) return {k:'ana', t:'em análise na Meta', m:'A Meta está revisando a conta. Veja no Gerenciador.'};
+  if (x.s === 100 || x.s === 101) return {k:'fim', t:'encerrada na Meta', m:'Os anúncios pararam. Veja no Gerenciador.'};
+  return null;
+}
+async function lerSitu(acc, act, token){
+  const j = await gget(G(act, {fields:'account_status,disable_reason'}, token), acc.label).catch(() => null);
+  if (!j?.account_status) return; /* não leu: fica o que já sabia */
+  (C.sit ||= {})[acc.id] = {s:+j.account_status, r:+j.disable_reason || 0, at:Date.now()}; saveC();
+}
+/* avisa quando trava (repete 1 vez por dia enquanto durar) e quando libera. Conta sem campanha ligada não incomoda */
+function avisaSitu(acc){
+  const x = C.sit?.[acc.id], q = situ(x), av = (C.sitAv ||= {}), k = q ? q.k + '|' + tToday() : '';
+  if (q ? av[acc.id] === k || !Object.values(ADS).some(A => A && A.a === acc.id && isOn(A)) : !av[acc.id] || x?.s !== 1) return;
+  if (q) av[acc.id] = k; else delete av[acc.id];
+  saveC(); window.NT?.push?.(q ? {k:'warn', title:`${esc(acc.label)} ${q.t}`, body:q.m} : {k:'ok', title:`${esc(acc.label)} liberada pela Meta`, body:'A conta voltou ao normal.'});
+}
+const cobranca = a => { const id = encodeURIComponent(actId(a).replace(/^act_/, '')); return `https://business.facebook.com/billing_hub/accounts/details?asset_id=${id}&payment_account_id=${id}`; };
+const gerenciador = a => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + encodeURIComponent(actId(a).replace(/^act_/, ''));
+const faixaSitu = () => C.accounts.filter(a => accInOffer(a.id) && Object.values(ADS).some(A => A && A.a === a.id && isOn(A))).map(a => [a, situ(C.sit?.[a.id])]).filter(x => x[1])
+  .map(([a, q]) => `<div class="cr-trava"><b>${esc(a.label)} ${q.t}.</b> ${q.m} <a href="${q.pag ? cobranca(a) : gerenciador(a)}" target="_blank" rel="noopener">${q.pag ? 'Abrir a cobrança' : 'Abrir o Gerenciador'}</a></div>`).join('');
 /* Leitura leve, a cada clique: a lista de campanhas (1 pedido) e, por dentro, só as de paraLer (2 pedidos a cada 40). Reler a conta inteira toda vez era o que a Meta recusava. */
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
@@ -873,9 +899,10 @@ async function loadAdMeta(acc, ids, force, progCb){
   if (contaParada(acc.id) && Date.now() - (C._catAt[acc.id] || 0) < 10 * 60e3){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
-    if (!podePedir(act, 5)) throw limite(); /* só começa se a leitura inteira couber: pela metade gasta cota e não serve */
+    if (!podePedir(act, 6)) throw limite(); /* só começa se a leitura inteira couber: pela metade gasta cota e não serve */
     setLoad(true);
     let nCat = 0; const passo = x => { progCb?.(Math.min(1, ++nCat / 4)); setLoad(true); return x; };
+    const sitP = lerSitu(acc, act, token).catch(() => {});
     const camps = await gall(G(act+'/campaigns', {fields:CAMPOS.camp, limit:200}, token), acc.label).then(passo);
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
     const alvo = paraLer(acc.id, camps), sets = [], ads = [];
@@ -884,6 +911,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       sets.push(...x); ads.push(...y); }
     passo();
     const temNovo = guardaCat(acc, camps, sets, ads, new Set(alvo), now);
+    await sitP; avisaSitu(acc);
     await loadLinks(acc, act, token).then(() => { C._lkErr = ''; }, e => { C._lkErr = acc.label + ': ' + e.message; }); passo(); /* link e foto: falha não bloqueia o resto */
     /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê com anúncio novo ou a cada 6 h */
     C._pxAt ||= {};
@@ -1908,7 +1936,8 @@ function renderAlert(){
   } else {
     const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
     const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
-    el.innerHTML = e + w; el.className = 'cr-alert' + (e||w ? ' on' : '') + (e ? ' err' : '');
+    const tv = faixaSitu();
+    el.innerHTML = tv + e + w; el.className = 'cr-alert' + (tv||e||w ? ' on' : '') + (e ? ' err' : '');
   }
   const rz = document.getElementById('sec-resumo');
   if (rz){
