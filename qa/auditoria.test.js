@@ -55,7 +55,7 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
 }
 /* ---- campanha ligada pela Dashboard: o anúncio não pode continuar como pausado ---- */
 {
-  const on = new Function(`${['ST_OFF', 'setSt', 'adSt', 'isOn'].map(linha).join('\n')}\nreturn isOn;`)();
+  const on = new Function(`${['ST_OFF', 'setSt', 'adSt', 'accFora', 'isOn'].map(linha).join('\n')}\nreturn isOn;`)();
   const A = (st, sst, cst) => on({st, sst, cst});
   assert.equal(A('CAMPAIGN_PAUSED', 'ACTIVE', 'ACTIVE'), true, 'campanha religada');
   assert.equal(A('CAMPAIGN_PAUSED', 'CAMPAIGN_PAUSED', 'ACTIVE'), true);

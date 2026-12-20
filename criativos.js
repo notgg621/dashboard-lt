@@ -305,7 +305,8 @@ const PEND = {id:'__pend', name:'sem oferta'};
 const ST_OFF = ['PAUSED', 'DELETED', 'ARCHIVED', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED'];
 const setSt = A => A.sst === 'CAMPAIGN_PAUSED' && A.cst === 'ACTIVE' ? 'ACTIVE' : A.sst;
 const adSt = A => A.cst === 'ACTIVE' && (A.st === 'CAMPAIGN_PAUSED' || A.st === 'ADSET_PAUSED') ? (setSt(A) === 'ACTIVE' ? 'ACTIVE' : 'ADSET_PAUSED') : A.st;
-const isOn = A => !!A && (adSt(A) || A.cst) === 'ACTIVE' && !ST_OFF.includes(A.cst) && !ST_OFF.includes(setSt(A));
+const accFora = A => !!A?.a && !accById(A.a); /* anúncio guardado de conta que saiu das Configurações */
+const isOn = A => !!A && !accFora(A) && (adSt(A) || A.cst) === 'ACTIVE' && !ST_OFF.includes(A.cst) && !ST_OFF.includes(setSt(A));
 const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
 const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao','pixel']);
 const offStem = w => w.length > 5 ? w.slice(0, 5) : w;
@@ -2697,7 +2698,7 @@ function levelRows(forceLv){
       if (lv === 'camp' && A?.cid && A.c) o.name = A.c; /* nome atual da campanha vence o antigo */
     }
     for (const id in ADS){
-      const A = ADS[id]; if (!A || A.miss || !A.a || !adInOffer(id)) continue;
+      const A = ADS[id]; if (!A || A.miss || !A.a || accFora(A) || !adInOffer(id)) continue;
       if (!accOn(A.a, sel)) continue;
       const key = lvKey(lv, id, A.a, A.c, A.sn2), on = lvOn(lv, A);
       if (on === false && !tagsOf(lv, key).length) continue;
@@ -4233,7 +4234,7 @@ window.CR = {
   pendingList(){
     if (typeof S === 'undefined') return [];
     const R = autoRules(), G2 = {};
-    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A) || !accById(A.a)) continue; /* conta tirada das Configurações não avisa mais */
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A)) continue;
       const k = A.px && R.pend[A.px] ? 'px:' + A.px : (!A.px && A.pg && R.pgPend[A.pg] && !R.byName(A.c) ? 'pg:' + A.pg : null); if (!k) continue;
       const g = G2[k] ||= {key:k, pxName:A.px ? (PXN[A.px]?.n || '') : '', camps:new Set(), accs:new Set(), th:''};
       if (A.c) g.camps.add(A.c); g.accs.add(accLabel(A.a)); if (!g.th && A.th) g.th = A.th; }

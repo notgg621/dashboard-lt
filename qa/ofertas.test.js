@@ -87,7 +87,8 @@ assert.ok(/const CPK = \['painel-lt-v1', CK, VK\];/.test(s)); assert.ok(/COPIA\.
   const corpo = pega(s, /pendingList\(\)\{[\s\S]*?\n  \},/).replace(/,$/, '');
   const ADS = {1:{a:'c2', c:'nova', px:'9', st:'ACTIVE'}, 2:{a:'fora', c:'C5 | Vendas', px:'8', st:'ACTIVE'}, 3:{a:'fora', c:'C5 | pagina', pg:'7', st:'ACTIVE'}};
   const contas = [{id:'c2', label:'C2'}], accById = id => contas.find(x => x.id === id);
-  const L = new Function('S', 'ADS', 'PXN', 'autoRules', 'isOn', 'accById', 'accLabel', `return ({${corpo}}).pendingList();`)({}, ADS, {}, () => ({pend:{9:true, 8:true}, pgPend:{7:true}, byName:() => null}), () => true, accById, id => accById(id)?.label || '—');
+  const L = new Function('S', 'ADS', 'PXN', 'autoRules', 'adSt', 'setSt', 'ST_OFF', 'accById', 'accLabel', `${pega(s, /const accFora = [^\n]*/)}\n${pega(s, /const isOn = [^\n]*/)}\nreturn ({${corpo}}).pendingList();`)({}, ADS, {}, () => ({pend:{9:true, 8:true}, pgPend:{7:true}, byName:() => null}), A => A.st, () => '', [], accById, id => accById(id)?.label || '—');
   assert.deepEqual(L.map(g => g.camps[0]), ['nova']); assert.deepEqual(L[0].accs, ['C2']);
+  assert.ok(/!A\.a \|\| accFora\(A\) \|\| !adInOffer\(id\)/.test(s), 'campanha de conta tirada também não aparece na tabela');
 }
 console.log('ok: ofertas nunca se misturam');
