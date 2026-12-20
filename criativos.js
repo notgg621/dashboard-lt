@@ -2723,6 +2723,7 @@ function levelRows(forceLv){
 /* tabela termina exatamente --pg-y acima do dock (rola por dentro), em qualquer tela/zoom */
 function fitTable(){
   const tw = $c('#crTable'), lg = document.querySelector('#vCriativos .cr-legend'); if (!tw || !tw.offsetParent) return;
+  for (const [v, s] of [['--th', 'thead th'], ['--tf', 'tfoot td']]){ const h = tw.querySelector(s)?.offsetHeight; if (h) tw.style.setProperty(v, h + 'px'); } /* a linha se apaga ao chegar no cabeçalho e no Total (mtm.css) */
   if (tw.closest('.ut-box')?.classList.contains('is-cre')){ tw.style.maxHeight = ''; return; }
   const r = tw.getBoundingClientRect(), k = r.width / (tw.offsetWidth || 1) || 1, cs = getComputedStyle(document.documentElement);
   const dock = parseFloat(cs.getPropertyValue('--dock-space')) || 92, pg = parseFloat(cs.getPropertyValue('--pg-y')) || 20;

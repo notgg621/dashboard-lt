@@ -1,3 +1,7 @@
+## 2026-12-20 — Tabela sem a faixa cinza (v=1797810000)
+- Cabeçalho e linha Total das Campanhas não têm mais fundo: ficam no fundo do tema. Ao rolar, cada linha se apaga antes de passar por trás (`crFade` em mtm.css, só CSS, preso à rolagem). Não voltar a pôr cor sólida; transparente sem esse efeito mostra texto por cima de texto.
+- Divisória das colunas mais fina; aparece mais forte com o mouse no cabeçalho.
+
 ## 2026-12-20 — Conta tirada não pede oferta (v=1797802000)
 - O aviso "Campanha nova: de qual oferta é?" só olha contas cadastradas nas Configurações. A C5 tinha saído, mas 28 anúncios dela ficaram guardados no navegador e continuavam no aviso, na tabela de Campanhas e no total de orçamento (`accFora`, usado em `isOn` e na lista). O aviso segue igual para as outras contas (o Rhuan gosta dele).
 

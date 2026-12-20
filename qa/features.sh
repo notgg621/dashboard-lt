@@ -138,6 +138,7 @@ async function loadHis|criativos.js|Vida do criativo: lê todo o histórico guar
 function linkAd(|criativos.js|Venda ligada depois entra também na linha da campanha
 const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
 const olha = |versao.js|Versão nova entra só com a aba escondida, sem F5 na frente dele
+crFade|mtm.css|Tabela de campanhas: cabeçalho e Total sem faixa, linha se apaga ao chegar neles
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 async function metaLote|criativos.js|Ordem à Meta em blocos, sem calar item
 async function wConfere|criativos.js|Ordem sem resposta: lê a Meta antes de afirmar

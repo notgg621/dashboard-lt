@@ -1704,9 +1704,7 @@ html body .cr-table td.stc>.wsw{display:flex!important;align-items:center;paddin
 html body .cr-table td.stc>.wsw i{flex:none}
 /* cabeçalho da tabela: faixa única, sem sobreposição nem buraco */
 html body .cr-table thead th.nm{left:auto!important;border-right:0!important}
-html body .cr-table thead th{background:rgba(14,14,18,.46)!important;box-shadow:none!important;border-right:0!important}
-/* linha Total fixa embaixo: fundo sólido para não aparecer a linha de trás */
-html body .cr-table tfoot td{background:#131317!important;backdrop-filter:none!important}
+html body .cr-table thead th{box-shadow:none!important;border-right:0!important}
 html body #vCriativos .ut,html body #vCriativos>:last-child{margin-bottom:0!important}
 /* astronauta não fica atrás dos botões Backgrounds/Personalizar */
 html body #sec-resumo .rz-hero .astro{right:auto!important;left:calc(100% - 56px - var(--acts-w,220px) - 120px)!important}
@@ -1821,11 +1819,17 @@ html body .cr-name .ren-in{flex:1 1 auto;min-width:0;height:26px!important;margi
 .cr-table td.nm .nmt{cursor:text}
 /* Total: a célula do nome também fica presa embaixo (antes a última campanha passava por cima) */
 html body .cr-table tfoot td.nm{position:sticky!important;bottom:-1px!important;left:auto!important}
-html body .cr-table tfoot td.ck,html body .cr-table tfoot td.stc,html body .cr-table tfoot td.nm{background:#131317!important;z-index:4!important}
+html body .cr-table tfoot td.ck,html body .cr-table tfoot td.stc,html body .cr-table tfoot td.nm{z-index:4!important}
 /* celular: não existe passar o mouse, então o lápis fica visível; 16px evita o zoom do iPhone ao tocar no campo */
 @media (hover:none){.cr-table .nm-act{opacity:.7}.ren-h{display:none}html body .cr-name .ren-in{font-size:16px!important;height:32px!important}}
-/* cabeçalho fixo: fundo sólido, as linhas não aparecem por trás ao rolar */
-html body .cr-table thead th,html body .cr-table thead th.ck,html body .cr-table thead th.stc,html body .cr-table thead th.nm{background:#131317!important}
+/* cabeçalho e Total sem faixa, no fundo do tema (20/12). Nada aparece por trás porque a linha se apaga ao chegar neles:
+   --th e --tf são as alturas dos dois, medidas em fitTable. Navegador sem esse recurso continua com a faixa sólida. */
+html body .cr-table :is(thead th,tfoot td):is(*,.ck,.stc,.nm){background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body .cr-table thead th{border-bottom-color:rgba(255,255,255,.16)!important}html body .cr-table tfoot td{border-top-color:rgba(255,255,255,.16)!important}
+.cr-table .col-rsz::after{width:1px;top:9px;bottom:9px;background:rgba(255,255,255,.07)}.cr-table thead:hover .col-rsz::after{background:rgba(255,255,255,.2)}.cr-table thead .col-rsz:hover::after,.cr-table thead .col-rsz.on::after{width:2px;background:rgba(255,255,255,.65)}
+@keyframes crFade{0%{opacity:0}entry-crossing 58%{opacity:0}entry-crossing 95%{opacity:1}exit-crossing 5%{opacity:1}exit-crossing 42%{opacity:0}100%{opacity:0}}
+html body .cr-table tbody tr{view-timeline:--crLin block;view-timeline-inset:var(--th,46px) var(--tf,43px);animation:crFade linear both!important;animation-timeline:--crLin!important}
+@supports not (animation-timeline:view()){html body .cr-table tbody tr{animation:none!important}html body .cr-table :is(thead th,tfoot td):is(*,.ck,.stc,.nm){background:#131317!important}}
 
 /* aba Vendas > Clientes */
 .cli-tela{margin-bottom:14px}html body #sec-lanc #cliTela{margin:14px 0!important}body.vd-cli #sec-lanc .sec-h>:not(h2):not(h3){visibility:hidden}
