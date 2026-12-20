@@ -580,12 +580,20 @@ function metaUsage(r){
   return {top, regain};
 }
 const INFLIGHT = new Map();
+/* a Meta às vezes segura uma resposta por 9 s: depois de 3,5 s pede a mesma de novo e fica com a que chegar primeiro (só leitura) */
+function lerMeta(url){
+  return new Promise((ok, no) => {
+    let abertas = 0, fim = false, tm = 0;
+    const vai = () => { abertas++; fto(url).then(async r => ({r, j:await r.json()})).then(x => { fim = true; clearTimeout(tm); ok(x); }, e => { if (!--abertas && !fim){ clearTimeout(tm); no(e); } }); };
+    vai(); tm = setTimeout(() => { if (!fim) vai(); }, 3500);
+  });
+}
 async function gget(url, label){
   if (INFLIGHT.has(url)) return INFLIGHT.get(url);
   const p = (async () => {
   for (let a=0; a<8; a++){
     let r, j;
-    try { r = await fto(url); j = await r.json(); }
+    try { ({r, j} = await lerMeta(url)); }
     catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
     const u = metaUsage(r);
     if (!j.error){
@@ -775,7 +783,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   const parts = chunks(need);
   for (let i = 0; i < parts.length; i++){
     const c = parts[i];
-    progCb?.((i + 1) / (parts.length + 1));
+    progCb?.(i / (parts.length + 1)); /* só conta o que já chegou */
     setLoad(true);
     const p = {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(histNoVideo ? [] : F_VID)].join(',')};
     let daily;
@@ -830,10 +838,11 @@ async function loadAdMeta(acc, ids, force, progCb){
   try {
     setLoad(true);
     /* queries separadas (leves) em vez de uma gigante com subfields */
+    let nCat = 0; const passo = x => { progCb?.(++nCat / 6); setLoad(true); return x; };
     const [camps, sets, ads] = await Promise.all([
-      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:200}, token), acc.label),
-      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:200}, token), acc.label),
-      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:100}, token), acc.label),
+      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:200}, token), acc.label).then(passo),
+      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:200}, token), acc.label).then(passo),
+      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:100}, token), acc.label).then(passo),
     ]);
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
     const campMap = {}; for (const c of camps) campMap[c.id] = c;
@@ -863,6 +872,7 @@ async function loadAdMeta(acc, ids, force, progCb){
       const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url,actor_id}', limit:50}, token), acc.label);
       for (const o of ths){ const A = ADS[o.id]; if (!A) continue; A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id); }
     } catch(_){ /* thumbnails são cosméticas — ignorar */ }
+    passo();
     /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê a cada 30 min */
     C._pxAt ||= {};
     if (force || Date.now() - (C._pxAt[acc.id] || 0) > 30 * 60e3){
@@ -872,7 +882,7 @@ async function loadAdMeta(acc, ids, force, progCb){
         jset(PXK, PXN); C._pxAt[acc.id] = now;
       } catch(_){ /* sem permissão para ler pixels: segue pelos outros sinais */ }
     }
-    await lkP;
+    passo(); await lkP;
     C._catAt[acc.id] = now; saveC();
   } catch(e){
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
@@ -1299,6 +1309,11 @@ function grade(k, v){
 
 /* ---------- estado de tela ---------- */
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
+/* ---------- Atualizar: a tela inteira troca de uma vez, quando a barrinha termina ----------
+   JUNTO = ele clicou e está esperando: ninguém desenha sozinho no meio. O que chegar fica guardado e entra no desenho do fim. */
+let JUNTO = false;
+const pinta = () => { if (JUNTO) return; try { render(); window.renderMain?.(); } catch(_){} };
+const pintaResumo = () => { if (!JUNTO) try { window.renderCockpit?.(); } catch(_){} };
 let loadOn = false, SILENT = false, manualRef = false, loadProg = null, loadGen = 0;
 async function loadCached(){
   const gen = ++loadGen;
@@ -1358,42 +1373,51 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
+/* espera as buscas até o limite. A que passar do tempo não prende a tela: avisa pelo nome e entra sozinha quando chegar */
+async function esperaTudo(l, ms){
+  const falta = new Set(l.map(x => x[0]));
+  const ps = l.map(([n, p]) => Promise.resolve(p).catch(() => {}).then(() => { if (!falta.delete(n)) return; if (falta.tarde) pinta(); }));
+  await Promise.race([Promise.all(ps), sleep(ms)]);
+  if (falta.size){ falta.tarde = 1; falta.forEach(n => errs.push([n, 'demorou demais; entra sozinho quando chegar'])); }
+}
 let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vigia e ainda fora dos números */
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
   busy = true; busyAt = Date.now(); warns = []; errs = []; const t0 = performance.now();
-  if (force && !SILENT) try { window.NF?.arm?.(); } catch(_) {}
+  const junto = JUNTO && force === true;
   const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
   const nAcc = Math.max(1, accs.length);
-  const prog = { fx: 0, sales: 0, cat: Array(nAcc).fill(0), meta: Array(nAcc).fill(0), max: .08,
-    pct(){
-      const c = this.cat.reduce((a, b) => a + b, 0) / nAcc;
-      const m = this.meta.reduce((a, b) => a + b, 0) / nAcc;
-      const v = .08 + .07 * this.fx + .35 * this.sales + .15 * c + .35 * m;
-      return this.max = Math.min(.98, Math.max(this.max, v));
-    }
+  /* a barrinha é o que já chegou de cada busca, com o peso de cada uma; só chega ao fim quando a última termina */
+  const soma = l => l.reduce((a, b) => a + b, 0) / l.length;
+  const prog = { fx:0, sales:0, cakto:0, leads:0, hora:0, liga:0, cat:Array(nAcc).fill(0), meta:Array(nAcc).fill(0), max:junto && loadProg?.max || 0,
+    pct(){ const v = .04 * this.fx + .14 * this.sales + .08 * this.cakto + .14 * this.leads + .08 * this.hora + .06 * this.liga + .2 * soma(this.cat) + .26 * soma(this.meta);
+      return this.max = Math.min(.99, Math.max(this.max, v)); }
   };
+  const chegou = k => { prog[k] = 1; setLoad(true); };
   loadProg = prog;
-  // 1) mostra na hora o que já está salvo
-  try {
+  // 1) ao abrir, mostra na hora o que já está salvo (no clique a tela fica como está até o fim)
+  if (!junto || !DATA) try {
     const cache = await Promise.all(accs.map(a => loadAccount(a, fr, r, false, true)));
     const rows = [], reach = {}; cache.forEach(x => { rows.push(...x.rows); Object.assign(reach, x.reach); });
     if (rows.length || salesIn(fr.start, fr.end).length){ DATA = {rows:semIcWpp(rows), reach, r, fr, at: DATA?.at || Date.now(), stale:true}; render(); }
   } catch(_) {}
   setLoad(true); renderAlert();
   try {
-    const fxP = (async () => { await fetchFx(false); await fetchFxDaily(fr.start, fr.end); prog.fx = 1; setLoad(true); })();
+    const fxP = (async () => { await fetchFx(false); await fetchFxDaily(fr.start, fr.end); chegou('fx'); })();
     if (!C.fx.rate) await fxP;
     if (!accs.length) errs.push(['Meta', 'nenhuma conta com ID e token — abra Configurações']);
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
-    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); });
+    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); if (junto) errs.push(['Contatos da Leona', e.message]); }).then(() => chegou('leads'));
+    /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
+    const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
+    const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
-      .catch(e => { prog.sales = 1; setLoad(true); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
-    const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); });
+      .catch(e => { chegou('sales'); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
+    const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); }).then(() => chegou('cakto'));
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
@@ -1406,20 +1430,38 @@ async function refresh(force){
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:ADS[x.ad]?.c || x.camp /* nome de hoje, não o do dia guardado */, o:x.obj, miss:false}; });
     await Promise.all([salesP, fxP, caktoP]);
-    if (Object.keys(ADS).length){
-      catP.then(() => { saveAds(); try { render(); window.renderMain?.(); } catch(_){} });
+    if (junto){
+      if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
+      await esperaTudo([['Status das campanhas', catP], ['Contatos da Leona', leadsP], ['Gasto por hora', horaP]], 12e3);
     } else {
-      await catP;
+      if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
+      leadsP.then(pintaResumo);
     }
-    leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
-    DATA = {rows:semIcWpp(rows), reach, r, fr, at:Date.now()};
+    const ra = crRange(), rf = ra.start >= fr.start && ra.end <= fr.end ? ra : r; /* trocou de período no meio: fica no que ele escolheu */
+    DATA = {rows:semIcWpp(rows), reach:rf.start === r.start && rf.end === r.end ? reach : reachOf(rf), r:rf, fr, at:Date.now()};
     resolveUnknown(accs).catch(()=>{});
+    if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
+      ART = null; VIEW = lendo(compute);
+      await esperaTudo([['Vínculo das vendas', autoUn()]], 8e3); prog.liga = 1;
+      if (!SILENT){ setLoad(true, 1); await sleep(300); } /* a barrinha enche, e aí tudo entra */
+    }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  AUN = true; setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.paintNow?.(); window.NF?.play?.(); } catch(e){ console.warn('desenho', e); } /* os números entram no mesmo quadro que os avisos, nunca depois */ try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  if (JUNTO && !junto) return; /* era a atualização da abertura: a do clique vem logo atrás e mostra tudo */
+  if (junto){ const q = crRange(); if (DATA.r.start !== q.start || DATA.r.end !== q.end) return refresh(true); } /* foi para um período fora do que veio */
+  /* daqui até os avisos é um quadro só: números, barrinha e avisos mudam no mesmo instante */
+  if (!junto) AUN = true;
+  JUNTO = false;
+  try { if (force && !SILENT) window.NF?.arm?.(); } catch(_){}
+  render(); try { window.paintNow?.(); window.NF?.play?.(); } catch(e){ console.warn('desenho', e); }
+  setLoad(''); window.NT?.segura?.(false);
+  try { notifyOfferDeltas(force); } catch(_){}
+  try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){}
+  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
+  window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1623,7 +1665,7 @@ function adByMeta(s, cands){
 let AUN = false;
 async function autoUn(){
   AUN = true;
-  try { guardaAd(); await autoUn1(); } finally { AUN = false; try { window.renderMain?.(); } catch(_){} }
+  try { guardaAd(); await autoUn1(); } finally { AUN = false; if (!JUNTO) try { window.renderMain?.(); } catch(_){} }
 }
 /* guarda no vínculo o anúncio já provado, para não depender do contato continuar salvo */
 function guardaAd(){
@@ -1639,7 +1681,7 @@ async function autoUn1(){
   const porDica = s => C.links.sale[s.id]?.auto > 1; /* ligada pelo horário ou pela Meta: se o anúncio do contato aparecer depois, ele manda */
   /* venda de disparo sem o contato guardado: busca uma vez, para saber se a cliente é antiga ou acabou de chegar */
   const semC = Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && (isDisparo(s) ? s.d >= far : s.o === 'api' && s.pid && s.d >= addDays(tToday(), -13))); /* a recente que já trouxe o anúncio também: é assim que um disparo fora da lista aparece na Saúde */
-  if (semC.length){ const era = new Set(semC.filter(isDisparo)); await loadLeads(semC).catch(()=>{}); if (semC.some(s => era.has(s) !== isDisparo(s) || LEADS[s.ln]?.c)){ VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} } }
+  if (semC.length){ const era = new Set(semC.filter(isDisparo)); await loadLeads(semC).catch(()=>{}); if (semC.some(s => era.has(s) !== isDisparo(s) || LEADS[s.ln]?.c)){ VIEW = compute(); pinta(); } }
   const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from));
   if (!rec.length) return;
   for (const s of rec) if (s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)) delete LEADS[s.ln];
@@ -1662,7 +1704,7 @@ async function autoUn1(){
     if (mt){ C.links.sale[s.id] = {k:mt.k, l:mt.l, auto:3}; meta.push([s, mt.l]); changed = true; }
     else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push([s, h?.cands || []]); }
   }
-  if (changed){ saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){} }
+  if (changed){ saveC(); VIEW = compute(); pinta(); }
   jset(UNK, seen);
   if (!window.NT?.push) return;
   auto.forEach(([s, l]) => NT.push({k:'ok', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} vinculada`, body:`Sem anúncio na venda; usei o anúncio do contato na Leona: <b>${esc(l)}</b>`, plain:`Vinculada a ${l}`, sub:s.nm || ''}, {silent:true}));
@@ -3546,9 +3588,9 @@ async function autoFor(date, offerId){
 /* ---------- visão por hora (Hoje / Ontem): gasto + tráfego Meta por hora + vendas Leona por hora ---------- */
 /* por campanha (e não pela conta inteira) para separar ofertas que dividem a mesma conta */
 const hrKey = (a, date) => `hr3|${actId(a)}|${date}`;
-async function hourRows(a, date){
+async function hourRows(a, date, novo){
   const t = tToday(), key = hrKey(a, date), h = MEM[key];
-  if (h && (date < t && h.at > fimDia(date) || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true}; /* lido ainda durante o dia não vale como dia fechado */
+  if (h && !(novo && date === t) && (date < t && h.at > fimDia(date) || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true}; /* lido ainda durante o dia não vale como dia fechado */
   try {
     const list = await gall(G(actId(a) + '/insights', {level:'campaign', time_range:JSON.stringify({since:date, until:date}),
       breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:200}, SEC.tokens[a.id]), a.label);
@@ -3799,10 +3841,10 @@ function fullPhones(){
         const {oldest} = addLeads(r.leads);
         NL.fp = page;
         if (!r.has_more || !r.leads?.length || (oldest && oldest < cut)){ NL.full = 2; delete NL.fp; break; }
-        if (n % 10 === 9){ saveNL(); window.renderCockpit?.(); }
+        if (n % 10 === 9){ saveNL(); pintaResumo(); }
       }
     } catch(e){ console.warn('telefone dos contatos', e.message); }
-    finally { saveNL(); fpP = null; window.renderCockpit?.(); }
+    finally { saveNL(); fpP = null; pintaResumo(); }
   })();
 }
 let blP = null;
@@ -3819,11 +3861,11 @@ function backfillLeads(start){
         NL.dp = page;
         if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
         if (oldest){ const f = addDays(oldest, 1); if (f < NL.from) NL.from = f; }
-        if (n % 10 === 0){ saveNL(); window.renderCockpit?.(); }
+        if (n % 10 === 0){ saveNL(); pintaResumo(); }
         page++;
       }
     } catch(e){ console.warn('leads antigos', e.message); }
-    finally { saveNL(); blP = null; window.renderCockpit?.(); }
+    finally { saveNL(); blP = null; pintaResumo(); }
   })();
 }
 const DDD_UF = {11:'SP',12:'SP',13:'SP',14:'SP',15:'SP',16:'SP',17:'SP',18:'SP',19:'SP',21:'RJ',22:'RJ',24:'RJ',27:'ES',28:'ES',31:'MG',32:'MG',33:'MG',34:'MG',35:'MG',37:'MG',38:'MG',41:'PR',42:'PR',43:'PR',44:'PR',45:'PR',46:'PR',47:'SC',48:'SC',49:'SC',51:'RS',53:'RS',54:'RS',55:'RS',61:'DF',62:'GO',64:'GO',63:'TO',65:'MT',66:'MT',67:'MS',68:'AC',69:'RO',71:'BA',73:'BA',74:'BA',75:'BA',77:'BA',79:'SE',81:'PE',87:'PE',82:'AL',83:'PB',84:'RN',85:'CE',88:'CE',86:'PI',89:'PI',91:'PA',93:'PA',94:'PA',92:'AM',97:'AM',95:'RR',96:'AP',98:'MA',99:'MA'};
@@ -4100,14 +4142,14 @@ window.CR = {
   prova(){ return provaTela(); },
   guarda(){ saveC(); },
   async refreshNow(){
-    SILENT = false; manualRef = true;
-    try { window.NF?.arm?.(); if (CR.usePeek()) window.NF?.arm?.(); } catch(_) {}
-    const t = tToday();
-    for (const k in MEM) if (k.startsWith('leona|') || (k.startsWith('hr') && k.endsWith('|' + t))) delete MEM[k];
+    if (JUNTO) return;
+    SILENT = false; manualRef = JUNTO = true; window.NT?.segura?.(true);
     try {
-      if (busy && activeRefresh){ pendingRefresh = true; await activeRefresh; return; }
+      errs = []; loadProg = null; setLoad(true, 0);
+      while (busy && activeRefresh) { await activeRefresh.catch(() => {}); await sleep(0); }
+      pendingRefresh = false;
       await refresh(true);
-    } finally { manualRef = false; }
+    } finally { manualRef = JUNTO = false; window.NT?.segura?.(false); }
   },
   updText(){ return DATA ? ago(DATA.at) : ''; },
   ck(rr){
@@ -4170,7 +4212,7 @@ window.CR = {
       if (!window._stTried) window._stTried = new Set();
       if (!window._stTried.has(fk)){
         window._stTried.add(fk);
-        hourly(prev, offerId).then(() => window.renderMain?.()).catch(() => {});
+        hourly(prev, offerId).then(() => { if (!JUNTO) window.renderMain?.(); }).catch(() => {});
       }
       return {loading:true};
     }
@@ -4250,9 +4292,9 @@ window.CR = {
   ganRefaz(){ renderAnalise(); },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
-  /* venda que já apareceu no aviso entra nos números no instante do clique; a busca confirma logo depois */
-  usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length || !DATA || busy) return 0;
-    l.forEach(s => { SALES[s.id] = s; }); saveSales(); render(); window.paintNow?.(); window.NF?.play?.(); return l.length; },
+  /* venda que já apareceu no aviso e a busca não trouxe (fonte fora do ar): entra nos números do mesmo jeito. Não desenha */
+  usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;
+    l.forEach(s => { SALES[s.id] = s; }); saveSales(); return l.length; },
   async peekSales(){
     if (busy) return null;
     const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];

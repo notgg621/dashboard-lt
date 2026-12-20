@@ -377,7 +377,11 @@
     arm(n.k === 'sale' ? 14000 : 18000);
   }
   let lastPushKey = '', lastPushAt = 0;
+  /* enquanto a barrinha anda, os avisos esperam: aparecem no mesmo instante em que os números mudam */
+  let fila = null;
+  function segura(on){ if (on){ fila ||= []; return; } const l = fila || []; fila = null; l.forEach(x => push(...x)); }
   function push(n, {silent = false, quiet = false, test = false} = {}){
+    if (fila && !test){ fila.push([n, {silent, quiet}]); return; }
     const pk = `${n.k}|${n.title}|${n.body}|${n.sub || ''}|${n.offer?.name || ''}`; /* com a oferta: "Cliques +1" de duas ofertas são dois avisos */
     if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
     lastPushKey = pk; lastPushAt = Date.now();
@@ -522,7 +526,7 @@
   const seen = id => { st.seen['s:' + id] = 1; saveSoon(); };
   window.toast = m => info(m);
   const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
-  window.NT = {drop, sales, check, errors, push, demo, status, info, seen, ding};
+  window.NT = {drop, sales, check, errors, push, demo, status, info, seen, ding, segura};
   syncBell();
   watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);

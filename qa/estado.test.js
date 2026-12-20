@@ -23,7 +23,7 @@ assert.ok(!/slice\(-11\)/.test(core) && /p: ph \? '\+' \+ ph : ''/.test(core), '
 (async () => {
   const pega = re => s.match(re)[0];
   const monta = (NL, pages, calls, falha) => new Function('NL', 'leonaRetry', 'saveNL', 'sleep', 'tzParts', 'window', 'console',
-    'let busy = false, nlP = null, blP = null;\n' + pega(/const adLead = .*/) + '\n' + pega(/const NLA = .*/) + '\n' + pega(/function addLeads\(list\)\{[\s\S]*?\n\}/) + '\nlet fpP = null;\n' + pega(/function fullPhones\(\)\{[\s\S]*?\n\}/) + '\nfullPhones(); return fpP;')(
+    'let busy = false, nlP = null, blP = null; const pintaResumo = () => {};\n' + pega(/const adLead = .*/) + '\n' + pega(/const NLA = .*/) + '\n' + pega(/function addLeads\(list\)\{[\s\S]*?\n\}/) + '\nlet fpP = null;\n' + pega(/function fullPhones\(\)\{[\s\S]*?\n\}/) + '\nfullPhones(); return fpP;')(
     NL, async q => { calls.push(q.page); if (falha === q.page) throw new Error('limite'); return {leads:pages[q.page - 1] || [], has_more:q.page < pages.length}; },
     () => {}, async () => {}, d => ({date:d.toISOString().slice(0, 10), hour:d.getUTCHours(), min:0}), {}, {warn(){}});
   const L = (id, d, p) => ({id, c:d + 'T12:00:00Z', s:null, a:null, p});
