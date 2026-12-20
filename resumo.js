@@ -3,7 +3,8 @@
    Fontes: planilha/lançamentos (globais do index) + Meta/Leona via window.CR.ck(). Só leitura. */
 (() => {
   /* ---------- formatos ---------- */
-  const fN = n => n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('pt-BR');
+  const _n = new Intl.NumberFormat('pt-BR');
+  const fN = n => n == null || !isFinite(n) ? '—' : _n.format(Math.round(n));
   const fM = n => n == null || !isFinite(n) ? '—' : money(n);
   const fP = (n, d = 1) => n == null || !isFinite(n) ? '—' : (n * 100).toFixed(d).replace('.', ',') + '%';
   const fX = n => n == null || !isFinite(n) ? '—' : n.toFixed(2).replace('.', ',') + 'x';
@@ -354,7 +355,8 @@
   }
   window.RZ = {fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
-  function render(){
+  const render = () => window.CR?.lendo ? CR.lendo(render1) : render1();
+  function render1(){
     const D = buildD();
     const tag = document.getElementById('rzTag');
     if (tag) tag.innerHTML = `<i style="background:${D.offColor};box-shadow:0 0 8px ${D.offColor}"></i>${esc(D.offName)} · ${D.per}`;

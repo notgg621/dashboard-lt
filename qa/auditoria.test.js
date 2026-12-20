@@ -4,7 +4,7 @@ const assert = require('assert'), fs = require('fs'), path = require('path');
 const s = fs.readFileSync(path.join(__dirname, '..', 'criativos.js'), 'utf8').replace(/\r\n/g, '\n');
 const pega = re => { const m = s.match(re); assert.ok(m, 'não achei ' + re); return m[0]; };
 const fn = n => pega(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n\\}`));
-const linha = n => pega(new RegExp(`const ${n} = .*`));
+const linha = n => pega(new RegExp(`(?:const|let) ${n} = .*`));
 /* ---- anúncio x disparo ---- */
 const at = new Function('C', 'ADS', 'adIdOf', 'LEADS', [linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('linkAd'), linha('linkOf'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
 const ADS = {11:{k:'ctv 41', l:'ctv 41', a:'c3'}}, adIdOf = x => x.sid;

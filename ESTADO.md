@@ -1,7 +1,8 @@
-## 2026-12-20 — Atualizar e cliques instantâneos (v=1797830000)
+## 2026-12-20 — Atualizar e cliques instantâneos (v=1797840000)
 - Números e avisos entram no mesmo quadro (`paintNow`). Antes o Resumo esperava 2,1 s quando havia animação, e o número ainda contava por 1 s. Ficou só um brilho curto. Não recolocar contagem nem espera.
 - Venda já avisada pelo vigia entra no instante do clique (`usePeek`); a busca confirma em seguida.
 - Cálculo: `autoRules` com memória por trecho (`ART`), vendas por dia numa passada só, um cálculo por troca de oferta, blocos da Conferência só na tela dela, alcance pedido junto com os dias.
+- `lendo(f)`/`lembra(k, f)`: dentro de um desenho cada conta (vendas, contatos, oferta da linha, cotação) é feita uma vez. Só para leitura: nunca mudar venda ou vínculo dentro de `lendo`. Cansaço (`vidas`) não é mais refeito a cada período.
 
 ## 2026-12-20 — Cartão de Anúncios removido (v=1797820000)
 - A pedido do Rhuan saiu inteiro: `cartao.js`, botão da barra de baixo, comando do Ctrl+K, widget do Resumo, saldo na janela de orçamento e o aviso "Cartão de anúncios baixo". Não recriar.

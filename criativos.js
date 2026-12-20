@@ -67,6 +67,17 @@ let LEADS = jget(LK) || {};
 let NL = jget(NLK) || {by:{}, from:null, max:0};
 const saveNL = () => { try { const lim = addDays(tToday(), -130); for (const k in NL.by) if (NL.by[k].d < lim) delete NL.by[k]; jset(NLK, NL); } catch(_){} };
 var LVV = 0; /* versão de status/tags/orçamento: muda a chave do cache da tabela */
+/* desempenho: dentro de um desenho (só leitura) cada conta é feita uma vez. A memória nasce e morre no próprio desenho, e cai se venda, vínculo ou oferta mudar */
+let LEM = null;
+const lendo = f => { if (LEM) return f(); LEM = {m:null}; try { return f(); } finally { LEM = null; } };
+const lembra = (k, f) => {
+  if (!LEM) return f();
+  if (!LEM.m || LEM.lv !== LVV || LEM.sv !== SV || LEM.of !== S.offers) Object.assign(LEM, {lv:LVV, sv:SV, of:S.offers, m:new Map()});
+  const m = LEM.m; if (m.has(k)) return m.get(k);
+  const v = f(); m.set(k, v); return v;
+};
+const porDia = L => { const m = {}; for (const x of L) (m[x.d] ||= []).push(x); return m; };
+const _nBR = new Intl.NumberFormat('pt-BR'); /* um formatador só: criar um por número pesava */
 const saveC = () => { LVV++; jset(CK, C); };
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
@@ -161,8 +172,8 @@ const hhmm = d => d.toLocaleTimeString('pt-BR', {timeZone:TZ, hour:'2-digit', mi
 /* ---------- formatos ---------- */
 const ok = v => v!=null && isFinite(v);
 const M = v => ok(v) ? money(v) : '—';
-const M0 = v => ok(v) ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : '—';
-const I = v => ok(v) ? Math.round(v).toLocaleString('pt-BR') : '—';
+const M0 = v => ok(v) ? 'R$ ' + _nBR.format(Math.round(v)) : '—';
+const I = v => ok(v) ? _nBR.format(Math.round(v)) : '—';
 const P = (v, d=1) => ok(v) ? (v*100).toFixed(d).replace('.',',') + '%' : '—';
 const X = v => ok(v) ? v.toFixed(2).replace('.',',') + 'x' : '—';
 const D2 = v => ok(v) ? v.toFixed(2).replace('.',',') : '—';
@@ -497,7 +508,7 @@ function rateFor(d){
   if (!C.fx.auto && C.fx.rate) return +C.fx.rate;
   const D = C.fx.daily || {};
   if (D[d]) return D[d];
-  const prev = Object.keys(D).filter(x => x < d).sort().pop();
+  const prev = lembra('r|' + d, () => Object.keys(D).filter(x => x < d).sort().pop()); /* fim de semana não tem cotação: procurava a lista inteira a cada linha */
   return prev ? D[prev] : (+C.fx.rate || 0);
 }
 const ymd = s => s.replace(/-/g,'');
@@ -1134,7 +1145,7 @@ function attribAd(s){
   return null;
 }
 /* mesma regra do total (saleMine): a tabela e o topo nunca discordam */
-const salesIn = (a, b) => { const off = activeOffer(), accs = off && accSetOf(off), main = isMain(off); return Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && (!off || saleMine(s, off, accs, main))); };
+let salesIn = (a, b) => { const off = activeOffer(), accs = off && accSetOf(off), main = isMain(off); return Object.values(SALES).filter(s => s.d>=a && s.d<=b && !C.excludedProducts.includes(s.pr) && (!off || saleMine(s, off, accs, main))); };
 function sumDays(c, a, b){ const t = zero(); for (const d in c.days) if (d>=a && d<=b) addT(t, c.days[d]); return t; }
 
 /* métricas, recomendação e miniatura do criativo */
@@ -1233,7 +1244,7 @@ function compute(){
 /* ---------- vida do criativo: idade e cansaço (conta em idade.js) ----------
    Usa todo o histórico guardado, não o período da tela, e separa sempre por oferta|criativo. */
 const VIDA_DIAS = 120;
-let HIS = {key:'', rows:[], ini:{}}, hisBusy = '', VIDAS = {v:null, h:null, m:{}};
+let HIS = {key:'', rows:[], ini:{}}, hisBusy = '', VIDAS = {dep:null, m:{}};
 async function loadHis(key){
   if (hisBusy === key) return; hisBusy = key;
   try {
@@ -1250,7 +1261,8 @@ function vidas(){
   if (!VIEW || !DATA?.fr || !window.IDADE) return {};
   const t = tToday(), key = [DATA.fr.start, t, ...C.accounts.filter(a => actId(a) && SEC.tokens[a.id]).map(a => a.id)].join('|');
   if (HIS.key !== key){ loadHis(key).catch(e => console.warn('vida', e.message)); return {}; }
-  if (VIDAS.v === VIEW && VIDAS.h === HIS) return VIDAS.m;
+  const dep = [DATA.rows, HIS, autoRules(), S.offers, SV, LVV, t, NL.maxSeen]; /* não depende do período da tela: antes relia 120 dias a cada clique */
+  if (VIDAS.dep && dep.every((x, i) => x === VIDAS.dep[i])) return VIDAS.m;
   const G = {}, dono = {}, iof = iofF();
   const ofDe = x => dono[x.ad] ??= (rowOffer(x) || S.offers.find(f => accSetOf(f).has(x.acc)))?.id || '';
   for (const x of [...HIS.rows, ...DATA.rows]){
@@ -1265,7 +1277,7 @@ function vidas(){
     const d = g.days[s.d] ||= {sp:0, sv:0, sn:0}; d.sn++; d.sv += s.v;
   }
   const m = {}; for (const k in G){ const g = G[k], v = IDADE.vida(g.days, t, g.inteira); if (v) m[k] = {...v, key:k, of:g.of, k:g.k, l:g.l, on:[...g.ads].some(id => isOn(ADS[id]))}; }
-  VIDAS = {v:VIEW, h:HIS, m}; return m;
+  VIDAS = {dep, m}; return m;
 }
 const vidaDe = c => { const of = activeOffer()?.id || Object.keys(c?.ads || {}).map(id => adOffer(id)?.id).find(Boolean); return of ? vidas()[of + '|' + baseK(c.key)] || null : null; };
 const diasTx = v => `${v.n}${v.inteira ? '' : '+'} dia${v.n === 1 && v.inteira ? '' : 's'} rodando`;
@@ -1758,7 +1770,8 @@ function openUntrackedModal(){
   };
 }
 
-function render(){
+const render = () => lendo(render1);
+function render1(){
   if (!$c('#crKpis')) shell();
   $c('#crPerSeg').innerHTML = PER.map(([k,l]) => `<button data-p="${k}" class="${C.period===k?'on':''}">${esc(l)}</button>`).join('');
   $c('#crCustom').classList.toggle('on', C.period==='custom');
@@ -1912,7 +1925,7 @@ function renderX1(){
   const A = sum(r.start, r.end), hasPrev = pr.start >= (NL.from || '9999'), B = hasPrev ? sum(pr.start, pr.end) : null;
   const M = v => v == null ? '—' : 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
   const P = v => v == null ? '—' : (v * 100).toLocaleString('pt-BR', {maximumFractionDigits:1}) + '%';
-  const N = v => v == null ? '—' : v.toLocaleString('pt-BR');
+  const N = v => v == null ? '—' : _nBR.format(v);
   const X = v => v == null ? '—' : v.toFixed(2).replace('.', ',') + 'x';
   const dl = (a, b, good) => { if (!B || a == null || b == null || !b) return '<span class="ter">sem período anterior</span>'; const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
     return `<span class="pill ${Math.abs(d) < .005 ? '' : ok ? 'pos-bg' : 'neg-bg'}">${up ? '↑' : '↓'} ${Math.abs(d * 100).toLocaleString('pt-BR', {maximumFractionDigits:1})}%</span>`; };
@@ -1970,7 +1983,7 @@ function renderX1(){
   }
 }
 /* ---------- Resumo: card "Agora" (sempre hoje) + composição do dinheiro ---------- */
-const N = v => v == null ? '—' : Number(v).toLocaleString('pt-BR');
+const N = v => v == null ? '—' : _nBR.format(Number(v));
 /* gasto e faturamento de hoje da oferta da tela (ou de todas): antes era sempre o da principal, com os contatos e vendas da outra */
 function hojeDe(t){
   const off = activeOffer(); let inv = 0, fat = 0;
@@ -3832,6 +3845,14 @@ function leadsFor(a, b, off){
   const own = {}, main = panelOffer(); for (const o of S.offers) for (const c of accSetOf(o)) own[c] ||= o;
   return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : main)?.id === off.id; });
 }
+/* dentro de um desenho (lendo), estas contas são feitas uma vez só: mesma lista e mesma ordem */
+{ const ro = ruleOffer, so = saleOffer, lr = leadsReais, lf = leadsFor, si = salesIn;
+  ruleOffer = (cid, cname) => lembra('o|' + (cid || '') + '|' + (cname || ''), () => ro(cid, cname));
+  saleOffer = s => lembra(s, () => so(s));
+  leadsReais = () => lembra('lr', lr);
+  const corta = (k, f, a, b) => { const tudo = () => lembra(k, () => f('', '~')); return a === b ? [...(lembra('d' + k, () => porDia(tudo()))[a] || [])] : tudo().filter(x => x.d >= a && x.d <= b); };
+  leadsFor = (a, b, off) => LEM ? corta('l|' + (off?.id || ''), (x, y) => lf(x, y, off), a, b) : lf(a, b, off);
+  salesIn = (a, b) => LEM ? corta('v|' + (activeOffer()?.id || ''), si, a, b) : si(a, b); }
 const leadsIn = (a, b) => leadsFor(a, b, activeOffer());
 
 /* lançamento salvo antes do fim do dia = parcial (não é o fechamento) */
@@ -4133,7 +4154,9 @@ window.CR = {
     const t = zero(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) addM(t, x, x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); const Ta = met(t);
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
-  sameTimePrev(offerId){
+  lendo,
+  sameTimePrev(offerId){ return lembra('st|' + (offerId || 'all'), () => this.sameTimePrev1(offerId)); },
+  sameTimePrev1(offerId){
     const isAll = !offerId || offerId === 'all';
     const off = isAll ? null : S.offers.find(o => o.id === offerId);
     if (!isAll && !off) return null;
