@@ -1,10 +1,11 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797856000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797857000)
 - Pedido do Rhuan: depois do clique nada muda enquanto a barrinha anda; quando ela enche, muda tudo no mesmo quadro (números, tabela, gráfico por hora, contatos, vínculo das vendas, avisos). `JUNTO` liga isso: nesse tempo só clique dele desenha. Quem desenha sozinho usa `pinta()`/`pintaResumo()`, nunca `render()` direto.
 - Contatos, status, gasto por hora e vínculo das vendas agora são esperados, com limite de 6 s e 5 s (`esperaTudo`). O que passar não desenha sozinho: fica dito no aviso e entra no próximo desenho.
 - A barrinha (`prog`) soma o que já chegou de cada busca. Nada de porcentagem inventada.
 - `lerMeta`: resposta da Meta presa por mais de 3,5 s é pedida de novo (medido: uma levou 9 s e segurou tudo).
 - Um aviso só no fim. Falha de gasto, venda ou câmbio = "Atualizado em parte" com o motivo. O que não muda dinheiro (`LEVE`) vira uma linha calma ("Status das campanhas: de 3 min atrás"), nunca aviso vermelho.
 - **Proteção da conta na Meta** (`podePedir`, `pediuPausa`, teste `qa/cota.test.js`). Regra oficial do acesso limitado: 60 pontos por conta a cada 5 min, ler = 1, alterar = 3; passou, trava 5 min e insistir aumenta. A Dashboard para em 35, somando todas as abas (`painel-meta-cota-v1`). Pausa pedida: 5, 10, 20, 40 min. Gasto (insights) tem cota própria. O cabeçalho de uso da Meta NÃO chega ao navegador: por isso a conta é feita aqui.
+- Leitura leve (`loadAdMeta` + `paraLer`): 1 pedido com a lista de campanhas e, por dentro, só as ligadas, novas ou com anúncio sem status. A conta inteira e as fotos só 2 vezes por dia, por trás (`varreCat`). `guardaCat` só marca anúncio como apagado em campanha que foi lida por dentro. Teste `qa/leitura.test.js`.
 - Lote de alterações: `api/meta.js` para na hora se a Meta pedir pausa e diz o que não foi enviado. Orçamento de conjunto: 4 trocas por hora.
 - O robô de comentários (`projetos/robo-comentarios`, a cada 10 min) divide a mesma cota. Desde 20/12 lê cada conta uma vez por rodada, não uma por Página.
 - Antes de ligar a base na nuvem (`nuvem/`, roda a cada minuto): ela também precisa entrar nesta conta de 60 pontos.

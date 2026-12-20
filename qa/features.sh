@@ -143,6 +143,8 @@ const junto = JUNTO && force === true|criativos.js|Atualizar troca a tela inteir
 async function esperaTudo(|criativos.js|Busca lenta não prende a tela: avisa pelo nome
 function lerMeta(|criativos.js|Meta lenta: pede de novo depois de 3,5 s
 const contaParada = id =>|criativos.js|Conta parada não gasta consulta a cada clique
+function paraLer(|criativos.js|Leitura leve: por dentro só campanhas ligadas, novas ou sem status
+async function varreCat(|criativos.js|Conta inteira e fotos 2 vezes por dia, por trás
 function podePedir(|criativos.js|Conta protegida: para sozinha em 35 dos 60 pontos da Meta
 function pediuPausa(|criativos.js|Meta pediu pausa: 5 min sem insistir (10, 20, 40 se repetir)
 if (parou){|api/meta.js|Lote de alterações para na hora se a Meta pedir pausa

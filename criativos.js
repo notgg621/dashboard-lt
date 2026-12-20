@@ -284,20 +284,24 @@ function adLinks(cr){
     return {host, camp:q.get('utm_campaign') || '', cont:q.get('utm_content') || '', id:/\{\{ad\.id\}\}/.test(['utm_content', 'utm_term', 'sck'].map(k => q.get(k) || '').join(' '))}; });
 }
 const SOCIAL = /(^|\.)(whatsapp\.com|wa\.me|facebook\.com|fb\.com|fb\.me|instagram\.com|messenger\.com|m\.me)$/i;
-async function loadLinks(acc, act, token, force){
+/* link de destino e foto do anúncio, na mesma leitura. Anúncio novo: só as campanhas dele. A cada 30 min: só os ligados. tudo = passada completa (as fotos vencem) */
+async function loadLinks(acc, act, token, tudo){
   C._lkAt ||= {}; const last = C._lkAt[acc.id] || 0;
-  const novo = Object.values(ADS).some(A => A && A.a === acc.id && !A.miss && A.st !== 'DELETED' && !A.lkc);
-  if (!novo && Date.now() - last < 30 * 60e3) return;
-  const p = {fields:'id,creative{url_tags,link_url,object_story_spec,asset_feed_spec}', limit:50};
-  if (last && !novo) p.effective_status = JSON.stringify(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES']);
+  const novos = [...new Set(Object.values(ADS).filter(A => A && A.a === acc.id && !A.miss && A.cid && A.st && A.st !== 'DELETED' && !A.lkc).map(A => A.cid))];
+  if (!tudo && !novos.length && Date.now() - last < 30 * 60e3) return;
+  const p = {fields:'id,creative{url_tags,link_url,object_story_spec,asset_feed_spec,thumbnail_url,image_url,actor_id}', limit:50};
+  if (!tudo && novos.length) p.filtering = soDe(novos.slice(0, 40));
+  else if (!tudo) p.effective_status = JSON.stringify(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES']);
   for (const o of await gall(G(act + '/ads', p, token), acc.label)){
     const A = ADS[o.id]; if (!A) continue;
+    A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id);
     const L = adLinks(o.creative).filter(x => x.host && !SOCIAL.test(x.host));
     A.lkc = 1; A.site = L[0]?.host || ''; A.hasId = L.length > 0 && L.every(x => x.id);
     for (const x of L) if (x.cont && !x.cont.includes('{{')){ const k = lkKey(x.camp, x.cont); if (!(A.lks ||= []).includes(k)) A.lks.push(k); } /* histórico: venda antiga continua ligada se o link mudar */
   }
   C._lkAt[acc.id] = Date.now();
 }
+const soDe = ids => JSON.stringify([{field:'campaign.id', operator:'IN', value:ids}]);
 
 /* ---------- vínculo AUTOMÁTICO produto/pixel → oferta (padrão: o usuário não precisa marcar nada) ----------
    Oferta manual (o.manual, ou antiga com marcações) usa só o que foi marcado à mão. As outras são automáticas:
@@ -828,65 +832,70 @@ const FEITO = {}, feito = (id, f, v, ini) => { const k = FEITO[id + f]; return k
 const marca = (op, rs) => { for (const r of rs) if (r.ok && op !== 'rename') FEITO[r.id + (op === 'status' ? 's' : 'b')] = {v:r.after, at:Date.now()}; };
 /* conta sem campanha ligada e sem gasto hoje: o status dela é relido a cada 10 min, não a cada clique. Apareceu gasto, volta a ser lida sempre */
 const contaParada = id => !Object.values(ADS).some(A => A && A.a === id && isOn(A)) && !(DATA?.rows || []).some(x => x.acc === id && x.d === tToday() && x.sp > 0);
+/* guarda o que a Meta respondeu. lidas = campanhas lidas por dentro (null = todas): só nelas a falta de um anúncio quer dizer apagado */
+function guardaCat(acc, camps, sets, ads, lidas, now){
+  const campMap = {}; for (const c of camps) campMap[c.id] = c;
+  const setMap = {}; for (const s of sets) setMap[s.id] = s;
+  let temNovo = false;
+  for (const o of ads){
+    if (!ADS[o.id]?.ts) temNovo = true;
+    const k = ckey(o.name), camp = campMap[o.campaign_id] || {}, aset = setMap[o.adset_id] || {};
+    ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:renKeep(o.campaign_id) || camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
+      st:feito(o.id, 's', o.effective_status, now), ts:now, miss:false,
+      cid:camp.id || o.campaign_id, cst:feito(o.campaign_id, 's', camp.effective_status || ADS[o.id]?.cst, now), cb:feito(o.campaign_id, 'b', +camp.daily_budget||0, now), cbl:+camp.lifetime_budget||0,
+      sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:feito(o.adset_id, 's', aset.effective_status || ADS[o.id]?.sst, now), ab:feito(o.adset_id, 'b', +aset.daily_budget||0, now), abl:+aset.lifetime_budget||0};
+  }
+  for (const id in ADS){
+    const A = ADS[id];
+    if (!A || A.a !== acc.id || A.miss || A.ts === now) continue;
+    const cp = campMap[A.cid], dentro = !lidas || lidas.has(A.cid);
+    if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = feito(A.cid, 's', cp.effective_status, now); A.cb = feito(A.cid, 'b', +cp.daily_budget||0, now); A.cbl = +cp.lifetime_budget||0; }
+    else A.cst = 'DELETED'; /* a lista de campanhas veio inteira e esta não está nela: foi apagada, não continua "Ativo" */
+    if (cp && !dentro) continue; /* campanha parada: o anúncio fica como estava */
+    /* anúncio que a Meta não devolveu = apagado/arquivado (a Meta omite esses por padrão) → desligado, nunca "?" */
+    A.st = 'DELETED'; const as = setMap[A.sid2]; A.sst = as ? feito(A.sid2, 's', as.effective_status, now) : 'DELETED';
+    A.ts = now;
+  }
+  return temNovo;
+}
+const CAMPOS = {camp:'id,name,objective,effective_status,daily_budget,lifetime_budget', set:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', ad:'id,name,effective_status,campaign_id,adset_id'};
+const PARADA = ['PAUSED', 'ARCHIVED', 'DELETED'];
+/* quais campanhas ler por dentro: as que não estão paradas, as novas e as que têm anúncio sem status */
+function paraLer(accId, camps){
+  const tem = new Set(), falta = new Set();
+  for (const id in ADS){ const A = ADS[id]; if (A && A.a === accId && !A.miss && A.cid){ tem.add(A.cid); if (!A.st) falta.add(A.cid); } }
+  return camps.filter(c => !PARADA.includes(c.effective_status) || tem.size && !tem.has(c.id) || falta.has(c.id)).map(c => c.id);
+}
+/* Leitura leve, a cada clique: a lista de campanhas (1 pedido) e, por dentro, só as de paraLer (2 pedidos a cada 40). Reler a conta inteira toda vez era o que a Meta recusava. */
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
   if (contaParada(acc.id) && Date.now() - (C._catAt[acc.id] || 0) < 10 * 60e3){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
-    if (!podePedir(act, 12)) throw limite(); /* só começa se a leitura inteira couber: pela metade gasta cota e não serve */
+    if (!podePedir(act, 5)) throw limite(); /* só começa se a leitura inteira couber: pela metade gasta cota e não serve */
     setLoad(true);
-    /* queries separadas (leves) em vez de uma gigante com subfields */
-    let nCat = 0; const passo = x => { progCb?.(++nCat / 6); setLoad(true); return x; };
-    const [camps, sets, ads] = await Promise.all([
-      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:500}, token), acc.label).then(passo),
-      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:400}, token), acc.label).then(passo),
-      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:500}, token), acc.label).then(passo),
-    ]);
+    let nCat = 0; const passo = x => { progCb?.(Math.min(1, ++nCat / 4)); setLoad(true); return x; };
+    const camps = await gall(G(act+'/campaigns', {fields:CAMPOS.camp, limit:200}, token), acc.label).then(passo);
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
-    const campMap = {}; for (const c of camps) campMap[c.id] = c;
-    const setMap = {}; for (const s of sets) setMap[s.id] = s;
-    let temNovo = false;
-    for (const o of ads){
-      if (!ADS[o.id]?.ts) temNovo = true;
-      const k = ckey(o.name);
-      const camp = campMap[o.campaign_id] || {};
-      const aset = setMap[o.adset_id] || {};
-      ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:renKeep(o.campaign_id) || camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
-        st:feito(o.id, 's', o.effective_status, now), ts:now, miss:false,
-        cid:camp.id || o.campaign_id, cst:feito(o.campaign_id, 's', camp.effective_status || ADS[o.id]?.cst, now), cb:feito(o.campaign_id, 'b', +camp.daily_budget||0, now), cbl:+camp.lifetime_budget||0,
-        sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:feito(o.adset_id, 's', aset.effective_status || ADS[o.id]?.sst, now), ab:feito(o.adset_id, 'b', +aset.daily_budget||0, now), abl:+aset.lifetime_budget||0};
-    }
-    /* anúncio que a Meta não devolveu = apagado/arquivado (a Meta omite esses por padrão) → desligado, nunca "?" */
-    for (const id in ADS){
-      const A = ADS[id];
-      if (!A || A.a !== acc.id || A.miss || A.ts === now) continue;
-      A.st = 'DELETED';
-      const cp = campMap[A.cid]; if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = feito(A.cid, 's', cp.effective_status, now); A.cb = feito(A.cid, 'b', +cp.daily_budget||0, now); A.cbl = +cp.lifetime_budget||0; }
-      else A.cst = 'DELETED'; /* a leitura veio inteira e a campanha não está nela: foi apagada, não continua "Ativo" */
-      const as = setMap[A.sid2]; A.sst = as ? feito(A.sid2, 's', as.effective_status, now) : 'DELETED';
-      A.ts = now;
-    }
-    const lkP = loadLinks(acc, act, token, force).then(() => { C._lkErr = ''; }, e => { C._lkErr = acc.label + ': ' + e.message; }); /* falha não bloqueia o resto */
-    /* thumbnails (e a página do Facebook do anúncio) à parte — falha não bloqueia status/orçamento */
-    C._thAt ||= {};
-    if (temNovo || Date.now() - (C._thAt[acc.id] || 0) > 30 * 60e3) try { /* foto quase nunca muda: só com anúncio novo ou a cada 30 min */
-      const ths = await gall(G(act+'/ads', {fields:'id,creative{thumbnail_url,image_url,actor_id}', limit:50}, token), acc.label);
-      for (const o of ths){ const A = ADS[o.id]; if (!A) continue; A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id); }
-      C._thAt[acc.id] = now;
-    } catch(_){ /* thumbnails são cosméticas — ignorar */ }
+    const alvo = paraLer(acc.id, camps), sets = [], ads = [];
+    for (let i = 0; i < alvo.length; i += 40){ const filtering = soDe(alvo.slice(i, i + 40));
+      const [x, y] = await Promise.all([gall(G(act+'/adsets', {fields:CAMPOS.set, limit:200, filtering}, token), acc.label), gall(G(act+'/ads', {fields:CAMPOS.ad, limit:200, filtering}, token), acc.label)]);
+      sets.push(...x); ads.push(...y); }
     passo();
-    /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê a cada 30 min */
+    const temNovo = guardaCat(acc, camps, sets, ads, new Set(alvo), now);
+    await loadLinks(acc, act, token).then(() => { C._lkErr = ''; }, e => { C._lkErr = acc.label + ': ' + e.message; }); passo(); /* link e foto: falha não bloqueia o resto */
+    /* nome dos pixels (ex.: "A Bíblia Oculta") — liga pixel → oferta sem depender do nome da campanha; relê com anúncio novo ou a cada 6 h */
     C._pxAt ||= {};
-    if (temNovo || Date.now() - (C._pxAt[acc.id] || 0) > 30 * 60e3){
+    if (temNovo || Date.now() - (C._pxAt[acc.id] || 0) > 6 * 3600e3){
       try {
         const pxs = await gall(G(act+'/adspixels', {fields:'id,name,creation_time', limit:100}, token), acc.label);
         for (const p of pxs) PXN[p.id] = {n:p.name || '', t:p.creation_time || ''};
         jset(PXK, PXN); C._pxAt[acc.id] = now;
       } catch(_){ /* sem permissão para ler pixels: segue pelos outros sinais */ }
     }
-    passo(); await lkP;
     C._catAt[acc.id] = now; saveC();
+    varreCat(acc).catch(() => {});
   } catch(e){
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
     LEVE.status = Math.max(LEVE.status || 0, age ?? 999);
@@ -895,6 +904,19 @@ async function loadAdMeta(acc, ids, force, progCb){
     warns.push(`${acc.label}: não deu pra ler status/miniaturas — ${e.message}${ageMsg}`);
   }
   progCb?.(1); setLoad(true);
+}
+/* Passada completa, inclusive campanhas paradas e fotos: 2 vezes por dia, por trás, um pedido de cada vez. Não segura a tela. */
+async function varreCat(acc){
+  C._varAt ||= {}; const ult = C._varAt[acc.id] || 0; if (Date.now() - ult < 12 * 3600e3) return;
+  if (!ult && C._thAt?.[acc.id]){ C._varAt[acc.id] = Date.now() - 6 * 3600e3; return saveC(); } /* a versão anterior já tinha lido a conta inteira */
+  const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now(); if (!podePedir(act, 20)) return;
+  C._varAt[acc.id] = now - 11 * 3600e3; saveC(); /* se falhar, só tenta de novo daqui a 1 h */
+  const ler = (nome, fields, limit) => gall(G(act + '/' + nome, {fields, limit}, token), acc.label);
+  const camps = await ler('campaigns', CAMPOS.camp, 200), sets = await ler('adsets', CAMPOS.set, 100), ads = await ler('ads', CAMPOS.ad, 100);
+  if (!camps.length || !ads.length) return;
+  guardaCat(acc, camps, sets, ads, null, now); saveAds();
+  C._varAt[acc.id] = now; saveC(); if (!ult) pinta(); /* navegador novo: mostra as paradas assim que chegam */
+  if (podePedir(act, 10)) await loadLinks(acc, act, token, true).then(saveAds);
 }
 /* source_id de venda que não está em nenhum catálogo: marca como desconhecido (sem chamadas extras à Meta) */
 async function resolveUnknown(accs){
@@ -1435,7 +1457,7 @@ async function refresh(force){
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
-    rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, c:ADS[x.ad]?.c || x.camp /* nome de hoje, não o do dia guardado */, o:x.obj, miss:false}; });
+    rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, cid:ADS[x.ad]?.cid || x.cid, c:ADS[x.ad]?.c || x.camp /* nome de hoje, não o do dia guardado */, o:x.obj, miss:false}; });
     await Promise.all([salesP, fxP, caktoP]);
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
