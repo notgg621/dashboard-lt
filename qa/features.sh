@@ -137,6 +137,8 @@ function linkAd(|criativos.js|Venda ligada depois entra também na linha da camp
 const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
 const olha = |versao.js|Versão nova entra só com a aba escondida, sem F5 na frente dele
 crFade|mtm.css|Tabela de campanhas: cabeçalho e Total sem faixa, linha se apaga ao chegar neles
+window.paintNow = |index.html|Atualizar: números e avisos no mesmo quadro
+usePeek(){|criativos.js|Venda já avisada entra nos números no clique
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 async function metaLote|criativos.js|Ordem à Meta em blocos, sem calar item
 async function wConfere|criativos.js|Ordem sem resposta: lê a Meta antes de afirmar

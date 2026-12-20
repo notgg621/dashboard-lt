@@ -314,7 +314,14 @@ const NAME_W = new Set(['pelo nome', 'pelo nome do pixel', 'pelo nome das campan
 const offWords = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !OFF_STOP.has(w));
 const accOff = (a, offers) => { const n = accOffer(a); if (!n || n === SHARED) return null; return offers.find(o => a.offerId === o.id) || offers.find(o => sameOffer(o.name, n)) || null; };
 let AUTO = null, AUTOk = '', AUTOat = 0;
+let ART = null; /* desempenho: a mesma regra é pedida milhares de vezes num clique. Vale só até o fim do trecho em execução, e cai se algo mudar */
 function autoRules(extra){
+  if (!extra && ART && ART.lv === LVV && ART.sv === SV && ART.of === S.offers) return ART.out;
+  const out = autoRules1(extra);
+  if (!extra && typeof S !== 'undefined'){ ART = {lv:LVV, sv:SV, of:S.offers, out}; queueMicrotask(() => { ART = null; }); }
+  return out;
+}
+function autoRules1(extra){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, ids:{}, lost:new Set(), byName:() => null};
   const offers = extra ? [...S.offers.filter(o => o.id !== extra.id), extra] : S.offers;
   const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0, o.ids || 0]));
@@ -753,6 +760,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
     const rk = `reach|${act}|${r.start}|${r.end}`;
     return {at:Date.now(), rows, reach: MEM[rk]?.reach || {}, cached:true};
   }
+  const reachP = reachFor(acc, r, act, token, t, recentFrom); /* ao mesmo tempo que os dias: antes esperava eles terminarem */
   const parts = chunks(need);
   for (let i = 0; i < parts.length; i++){
     const c = parts[i];
@@ -775,6 +783,11 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   }
   const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
   // alcance não soma entre dias → pedido separado do período, só para até 92 dias (e guardado na sessão)
+  const reach = await reachP;
+  progCb?.(1); setLoad(true);
+  return {at:Date.now(), rows, reach};
+}
+async function reachFor(acc, r, act, token, t, recentFrom){
   let reach = {};
   if (daysBetween(r.start, r.end) <= 92){
     const rk = `reach|${act}|${r.start}|${r.end}`;
@@ -785,8 +798,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
       reach = Object.fromEntries(tot.map(t=>[t.ad_id, +t.reach||0])); MEM[rk] = {at:Date.now(), reach}; saveMem();
     } catch(e){ warns.push(`${acc.label}: alcance/frequência indisponível agora (${e.message}).`); }
   }
-  progCb?.(1); setLoad(true);
-  return {at:Date.now(), rows, reach};
+  return reach;
 }
 /* status atual + miniatura: lote de 50 ids por chamada */
 /* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
@@ -1205,9 +1217,10 @@ function compute(){
   const fs = 1, fv = 1; // o ajuste agora é feito dia a dia (fsD/fvD) acima
   // totais "reais" do período: planilha nos dias lançados, Meta/Leona nos dias sem lançamento
   let realInv = 0, realFat = 0, daysPlan = 0, daysAuto = 0;
+  const fatD = {}; (r.start >= fr.start && r.end <= fr.end ? allSales : salesIn(r.start, r.end)).forEach(s => { fatD[s.d] = (fatD[s.d] || 0) + s.v; }); /* uma passada só: antes relia todas as vendas a cada dia do período */
   for (let d = r.start; d <= r.end; d = addDays(d, 1)){
     /* cada lançamento troca só a parte automática da oferta dele */
-    let inv = spD[d] || 0, fat = salesIn(d, d).reduce((a, s) => a + s.v, 0); const E = ent.filter(e => e.date === d);
+    let inv = spD[d] || 0, fat = fatD[d] || 0; const E = ent.filter(e => e.date === d);
     for (const e of E){ const lv = liveDay(e.offerId, d) || {inv:0, fat:0}, par = d === today0 || isPartial(e), di = e.inv - lv.inv, df = e.fat - lv.fat; inv += par ? Math.max(di, 0) : di; fat += par ? Math.max(df, 0) : df; }
     realInv += inv; realFat += fat; E.length ? daysPlan++ : daysAuto++;
   }
@@ -1333,7 +1346,7 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
-let busyAt = 0, activeRefresh = null;
+let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vigia e ainda fora dos números */
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
   busy = true; busyAt = Date.now(); warns = []; errs = []; const t0 = performance.now();
@@ -1394,7 +1407,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  AUN = true; setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  AUN = true; setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.paintNow?.(); window.NF?.play?.(); } catch(e){ console.warn('desenho', e); } /* os números entram no mesmo quadro que os avisos, nunca depois */ try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1761,10 +1774,10 @@ function render(){
   C.objective = 'all';
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
-  VIEW = compute();
+  ART = null; VIEW = compute();
   /* desempenho: tabela e Análise só redesenham se a tela delas estiver aberta (onScreen redesenha ao entrar) */
   const scr = document.body.dataset.screen;
-  renderKpis(); renderConc(); if (!scr || scr === 'sec-criativos') renderTable(); if (!scr || scr === 'sec-analise') renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
+  renderKpis(); if (!scr || scr === 'sec-criativos') renderTable(); if (!scr || scr === 'sec-analise') renderAnalise(); if (!scr || scr === 'sec-conf') renderConf(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
   clearTimeout(prvT); prvT = setTimeout(provaTela, 900);
 }
@@ -1837,6 +1850,7 @@ function openOnboarding(){
   }
   ov.classList.add('on');
 }
+const renderConf = () => { renderConc(); renderMan(); renderUn(); renderHeat(); }; /* blocos da tela Conferência */
 function renderKpis(){
   const L = VIEW.list, T = L.reduce((t,c)=>addT(t, {...c.m, sp:c.m.sp, sv:c.m.sv}), zero());
   const tm = met({...T, sp:T.sp, sv:T.sv});
@@ -4041,9 +4055,10 @@ window.CR = {
     if (C.backupTokens) b.secrets = SEC;
     return b;
   },
-  onOfferChange(){ if (DATA){ VIEW = compute(); render(); } try { window.renderMain?.(); } catch(_) {} },
+  onOfferChange(){ ART = null; if (DATA) render(); try { window.renderMain?.(); } catch(_) {} },
   onScreen(id){
     if (id === 'sec-criativos' && VIEW) renderTable();
+    if (id === 'sec-conf' && VIEW) renderConf();
     if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
     if (id === 'sec-config') openCfg(true);
   },
@@ -4065,7 +4080,7 @@ window.CR = {
   guarda(){ saveC(); },
   async refreshNow(){
     SILENT = false; manualRef = true;
-    try { window.NF?.arm?.(); } catch(_) {}
+    try { window.NF?.arm?.(); if (CR.usePeek()) window.NF?.arm?.(); } catch(_) {}
     const t = tToday();
     for (const k in MEM) if (k.startsWith('leona|') || (k.startsWith('hr') && k.endsWith('|' + t))) delete MEM[k];
     try {
@@ -4212,6 +4227,9 @@ window.CR = {
   ganRefaz(){ renderAnalise(); },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
+  /* venda que já apareceu no aviso entra nos números no instante do clique; a busca confirma logo depois */
+  usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length || !DATA || busy) return 0;
+    l.forEach(s => { SALES[s.id] = s; }); saveSales(); render(); window.paintNow?.(); window.NF?.play?.(); return l.length; },
   async peekSales(){
     if (busy) return null;
     const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];
@@ -4220,9 +4238,9 @@ window.CR = {
     const cak = async () => { if (caktoOn()) got.push(...caktoSales((await cakto({op:'sales', ...q})).sales, y, t)); };
     await Promise.all([leo().catch(() => {}), cak().catch(() => {})]);
     const man = Object.values(SALES).filter(m => m.o === 'manual');
-    return got.filter(s => s.d >= y && !SALES[s.id] && !C.excludedProducts.includes(s.pr)
-      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm) && manSameOffer(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */
-      .map(saleNote);
+    const nv = got.filter(s => s.d >= y && !SALES[s.id] && !C.excludedProducts.includes(s.pr)
+      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm) && manSameOffer(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */;
+    PEEK = nv; return nv.map(saleNote);
   },
   /* campanhas ligadas que nenhum sinal liga a uma oferta: o gasto delas fica só em "Todas" até ele escolher (1 clique) */
   pendingList(){
@@ -4235,7 +4253,7 @@ window.CR = {
     return Object.values(G2).map(g => ({...g, camps:[...g.camps], accs:[...g.accs]}));
   },
   pinOffer(key, offerId){ C.pinOffer ||= {}; C.pinOffer[key] = offerId; saveC(); this.syncOffers(); },
-  syncOffers(){ for (const k in MEM) if (k.startsWith('cakto|')) delete MEM[k]; /* IDs novos: relê a Cakto */ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
+  syncOffers(){ ART = null; for (const k in MEM) if (k.startsWith('cakto|')) delete MEM[k]; /* IDs novos: relê a Cakto */ linkOffers(); try { if (!$c('#vCriativos').hidden) render(); } catch(_){} window.renderMain?.(); },
   exportCSV(){
     if (!VIEW) return toast('Sem dados para exportar');
     const rows = byParent(levelRows(), C.level || 'camp'), cols = visCols();

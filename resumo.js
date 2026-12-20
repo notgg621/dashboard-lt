@@ -355,7 +355,6 @@
   window.RZ = {fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
   function render(){
-    if (window.NF?.isPlaying?.()){ clearTimeout(window._rzDefer); window._rzDefer = setTimeout(render, 2100); return; }
     const D = buildD();
     const tag = document.getElementById('rzTag');
     if (tag) tag.innerHTML = `<i style="background:${D.offColor};box-shadow:0 0 8px ${D.offColor}"></i>${esc(D.offName)} · ${D.per}`;
@@ -365,5 +364,6 @@
   /* desempenho: vários pedidos no mesmo clique (antes 5x) viram 1 redesenho antes do próximo quadro */
   let q = 0;
   window.renderCockpit = () => { if (q) return; const run = () => { q = 0; render(); }; q = document.hidden ? setTimeout(run, 0) : requestAnimationFrame(run); };
+  window.renderCockpit.now = () => { cancelAnimationFrame(q); clearTimeout(q); q = 0; render(); };
   setTimeout(render, 0);
 })();

@@ -1,13 +1,8 @@
-/* Feedback de mudança de dados (odômetro estilo NumberFlow — APENAS ao clicar em Atualizar)
+/* Brilho curto no número que mudou (APENAS ao clicar em Atualizar; o valor entra na hora)
  * + Command Palette (Ctrl/Cmd+K) + Modo Privacidade (Ctrl/Cmd+Shift+P) */
 (() => {
   const RM = matchMedia('(prefers-reduced-motion: reduce)');
-  const COST_RE = /gasto|investido|cpa|cpv|cpc|cpl|cpm|custo/i;
-  const LD_KEY = 'painel-nf-lastdiff-v1';
-  let armed = false, playingUntil = 0, snap = new Map();
-  let lastDiff = new Map();
-  try { const raw = JSON.parse(localStorage.getItem(LD_KEY) || 'null'); if (raw && typeof raw === 'object') Object.entries(raw).forEach(([k, v]) => { if (v && typeof v.from === 'number' && typeof v.to === 'number') lastDiff.set(k, v); }); } catch(_){}
-  const saveLastDiff = () => { try { localStorage.setItem(LD_KEY, JSON.stringify(Object.fromEntries(lastDiff))); } catch(_){} };
+  let armed = false, snap = new Map();
 
   const parseNum = txt => {
     const s = String(txt || '').replace(/\s+/g, ' ').trim();
@@ -17,14 +12,6 @@
     const n = parseFloat(cleaned);
     if (!Number.isFinite(n)) return null;
     return neg && n > 0 ? -n : n;
-  };
-
-  const fmtDelta = (d, sample) => {
-    const abs = Math.abs(d), sgn = d > 0 ? '+' : '−';
-    if (/R\$/.test(sample)) return `${sgn}R$ ${abs.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}`;
-    if (/%/.test(sample)) return `${sgn}${abs.toLocaleString('pt-BR', {minimumFractionDigits:1, maximumFractionDigits:2})}%`;
-    if (/x$/i.test(sample.trim())) return `${sgn}${abs.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}x`;
-    return `${sgn}${Math.round(abs).toLocaleString('pt-BR')}`;
   };
 
   const collect = () => {
@@ -47,90 +34,12 @@
     return out;
   };
 
-  const rafMap = new WeakMap();
-
-  const findDigitNodes = el => {
-    const out = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let n;
-    while ((n = w.nextNode())) if (/\d/.test(n.nodeValue)) out.push(n);
-    return out;
-  };
-
-  const makeFormatter = origNodeTxt => {
-    const m = origNodeTxt.match(/^([^\d\-−+]*)([\-−+]?\s*(?:R\$\s*)?[\-−+]?)([\d.,]+)(.*)$/);
-    if (!m) return null;
-    const lead = m[1] || '', curPrefix = /R\$/.test(m[2]) ? 'R$ ' : '', tail = m[4] || '';
-    const decMatch = m[3].match(/,(\d+)$/);
-    const dec = decMatch ? decMatch[1].length : 0;
-    return v => {
-      const neg = v < -1e-9;
-      const abs = Math.abs(v);
-      const num = abs.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
-      return `${lead}${neg ? '−' : ''}${curPrefix}${num}${tail}`;
-    };
-  };
-
-  function flowNumber(el, fromVal, toVal, delay){
-    const prevRaf = rafMap.get(el);
-    if (prevRaf) cancelAnimationFrame(prevRaf);
+  /* o número novo aparece na hora; só um brilho curto mostra o que mudou (antes ele contava por 1 s e parecia atraso) */
+  function flash(el, up){
     if (RM.matches) return;
-
     el.classList.remove('nf-up', 'nf-dn');
-    void el.offsetWidth;
-    el.style.animationDelay = delay + 'ms';
-    el.classList.add(toVal >= fromVal ? 'nf-up' : 'nf-dn');
-    setTimeout(() => { if (el.isConnected) { el.classList.remove('nf-up', 'nf-dn'); el.style.animationDelay = ''; } }, 1150 + delay);
-
-    const nodes = findDigitNodes(el);
-    const dur = 1000;
-    const tStart = performance.now() + delay;
-    const ease = p => p >= 1 ? 1 : 1 - Math.pow(1 - p, 3);
-
-    if (nodes.length === 2 && /^,\d+$/.test(nodes[1].nodeValue.trim())){
-      const n0 = nodes[0], n1 = nodes[1], o0 = n0.nodeValue, o1 = n1.nodeValue;
-      const dec = o1.trim().length - 1;
-      const hasSign = /^[\-−+]/.test(o0.trim());
-      const setSplit = v => {
-        const neg = v < -1e-9, abs = Math.abs(v);
-        const [intP, decP] = abs.toFixed(dec).split('.');
-        const intFmt = (+intP).toLocaleString('pt-BR');
-        n0.nodeValue = (neg && hasSign ? '−' : '') + intFmt;
-        n1.nodeValue = ',' + decP;
-      };
-      setSplit(fromVal);
-      const step = now => {
-        if (!el.isConnected || !n0.isConnected || !n1.isConnected) { rafMap.delete(el); return; }
-        if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
-        const p = Math.min(1, (now - tStart) / dur);
-        const e = ease(p);
-        if (p < 1) { setSplit(fromVal + (toVal - fromVal) * e); rafMap.set(el, requestAnimationFrame(step)); }
-        else { n0.nodeValue = o0; n1.nodeValue = o1; rafMap.delete(el); }
-      };
-      rafMap.set(el, requestAnimationFrame(step));
-      return;
-    }
-
-    if (nodes.length !== 1) return;
-    const tn = nodes[0], origTxt = tn.nodeValue;
-    const fmt = makeFormatter(origTxt);
-    if (!fmt) return;
-
-    tn.nodeValue = fmt(fromVal);
-
-    const step = now => {
-      if (!el.isConnected || !tn.isConnected) { rafMap.delete(el); return; }
-      if (now < tStart) { rafMap.set(el, requestAnimationFrame(step)); return; }
-      const p = Math.min(1, (now - tStart) / dur);
-      const e = ease(p);
-      if (p < 1) {
-        tn.nodeValue = fmt(fromVal + (toVal - fromVal) * e);
-        rafMap.set(el, requestAnimationFrame(step));
-      } else {
-        tn.nodeValue = origTxt;
-        rafMap.delete(el);
-      }
-    };
-    rafMap.set(el, requestAnimationFrame(step));
+    el.classList.add(up ? 'nf-up' : 'nf-dn');
+    setTimeout(() => { if (el.isConnected) el.classList.remove('nf-up', 'nf-dn'); }, 1000);
   }
 
   function arm(){
@@ -141,37 +50,18 @@
   function play(){
     if (!armed) return;
     armed = false;
-    const now = collect();
-    let changed = 0;
-    const SKIP_LBL = /pilha|gráfico|ativo|pausado|roas|meta|hoje|período/i;
-    const PRIO = l => /venda/i.test(l) ? 1 : /lucro/i.test(l) ? 2 : /faturamento/i.test(l) ? 3 : /conversa|lead/i.test(l) ? 4 : /gasto|invest/i.test(l) ? 5 : /clique/i.test(l) ? 6 : /impress/i.test(l) ? 7 : 8;
-    const byLbl = new Map();
-    for (const [key, cur] of now){
-      const prev = snap.get(key);
-      if (!prev) continue;
-      const d = cur.val - prev.val;
-      const realChange = Math.abs(d) >= 1e-6 && prev.txt !== cur.txt;
-      if (!realChange) continue;
+    const old = snap, go = []; snap = new Map();
+    for (const [key, cur] of collect()){
+      const prev = old.get(key); if (!prev || prev.txt === cur.txt || Math.abs(cur.val - prev.val) < 1e-6) continue;
       const rect = cur.el.getBoundingClientRect();
       if (rect.width === 0 || rect.bottom < -40 || rect.top > innerHeight + 40) continue;
-      const delay = Math.min(90, changed * 16);
-      changed++;
-      playingUntil = Math.max(playingUntil, Date.now() + 1150 + delay);
-      flowNumber(cur.el, prev.val, cur.val, delay);
-      const isCost = COST_RE.test(cur.lbl);
-      const good = isCost ? d < 0 : d > 0;
-      const deltaTxt = fmtDelta(d, cur.txt);
-      const lbl = cur.lbl.replace(/\s+/g, ' ').trim();
-      if (lbl && !cur.el.classList.contains('dl') && !SKIP_LBL.test(lbl) && !byLbl.has(lbl.toLowerCase())){
-        byLbl.set(lbl.toLowerCase(), { label:lbl, from:prev.txt, to:cur.txt, delta:deltaTxt, d, good, p:PRIO(lbl) });
-      }
+      go.push([cur.el, cur.val > prev.val]);
     }
-    snap.clear();
+    go.forEach(x => flash(...x)); /* mede tudo antes, pinta depois */
   }
 
   window.NF = { arm, play };
   window.NF.isArmed = () => armed;
-  window.NF.isPlaying = () => Date.now() < playingUntil;
 
   /* ---------- Modo Privacidade (Ctrl/Cmd+Shift+P) ---------- */
   function togglePrivacy(force){
