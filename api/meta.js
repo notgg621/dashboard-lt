@@ -2,7 +2,7 @@
    Segurança:
      - O token de escrita fica SÓ na Vercel (variável META_WRITE_TOKEN). Nunca vai pro navegador.
      - Toda chamada exige a chave do painel (PAINEL_KEY) no cabeçalho x-painel-key.
-     - Só aceita campanhas/conjuntos das contas listadas em META_ACCOUNTS ou EXTRA_ACCOUNTS (ids separados por vírgula).
+     - Só aceita campanhas/conjuntos das contas listadas em META_ACCOUNTS (ids separados por vírgula).
      - Só três operações: status (ACTIVE/PAUSED), daily_budget e nome (só de campanha). Não cria, não exclui.
      - Orçamento: mínimo 1,00 na moeda da conta, máximo META_MAX_DAILY (padrão 500,00). Orçamento vitalício é recusado.
      - "dry": true simula: valida tudo e devolve o antes/depois sem alterar nada.
@@ -12,8 +12,6 @@
    POST /api/meta {op:'rename', items:[{id, name}], dry} */
 const crypto = require('crypto');
 const safeEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-/* contas liberadas além de META_ACCOUNTS: C5 (BM NOVA, oferta Porteira), com chave própria vinda da Dashboard — ok do Rhuan em 16/12 */
-const EXTRA_ACCOUNTS = '1483836910605715';
 const V = process.env.META_API_VERSION || 'v21.0';
 const G = 'https://graph.facebook.com/' + V + '/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -50,7 +48,7 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (!rateOk(req, 30)){ res.setHeader('Retry-After', '60'); return res.status(429).json({ error:'Limite de requisições atingido. Aguarde 1 minuto.' }); }
   const token = process.env.META_WRITE_TOKEN, key = process.env.PAINEL_KEY;
-  const allowed = (String(process.env.META_ACCOUNTS || '') + ',' + EXTRA_ACCOUNTS).split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
+  const allowed = String(process.env.META_ACCOUNTS || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
   const MAX = Math.round(+(process.env.META_MAX_DAILY || 500) * 100);
   try {
     if (!key) return res.status(503).json({ configured:false, error:'Falta PAINEL_KEY na Vercel.' });
@@ -136,7 +134,7 @@ module.exports = async (req, res) => {
         try { o = await graph(id, token, {q:{fields:F + ',daily_budget,lifetime_budget'}}); }
         catch (e){
           if (!denied(e)) throw e;
-          /* anúncio não tem orçamento: tenta sem; conta de outra BM (C5): tenta com a chave própria dela */
+          /* anúncio não tem orçamento: tenta sem; conta de outra BM: tenta com a chave própria dela */
           for (const tk of [...new Set([token, ...Object.values(envToks), ...Object.values(reqToks)])]){
             if (!tk || typeof tk !== 'string') continue;
             for (const f of tk === token ? [F] : [F + ',daily_budget,lifetime_budget', F]){

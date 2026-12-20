@@ -1,3 +1,8 @@
+## 2026-12-20 — Porteira e C5 removidas
+- A pedido do Rhuan ("como se nunca tivesse existido"): saíram a oferta Porteira, a conta C5, a venda manual de R$ 20 dela, o histórico, os anúncios e a liberação em api/meta.js. Não recriar. Os números das outras ofertas ficaram iguais em hoje, 3, 7, 30 e 60 dias.
+- Cópia de antes no navegador: `painel-copias`, chave "2026-12-20 antes de tirar a Porteira" (sem a chave da conta).
+- Uma conta de outra BM continua podendo usar chave própria; basta entrar em META_ACCOUNTS.
+
 ## 2026-12-20 — Versão nova entra com a aba escondida (v=1797800000)
 - Recarregar no clique de Atualizar piscava a tela inteira. O clique agora só busca números; `versao.js` olha a versão 5 s depois que a aba é escondida e a cada 1 min enquanto estiver, e recarrega ali. Volta na mesma tela, oferta, período e altura.
 - Não troca com janela aberta, busca escrita, campanha marcada, lançamento digitado, Ajustes aberto ou ordem indo para a Meta: tenta de novo na próxima.
@@ -148,7 +153,6 @@
 - **Filtro de conta:** na Análise o botão "C2" ficava marcado e somava todas as contas (`creFiltered`); e, marcado em uma oferta, deixava vazia a lista da oferta de outra conta (`accSel`). Filtro de status e produto também valem na Análise.
 - **Status "Ativo":** ligar a campanha não atualizava o anúncio, e o criativo sumia do filtro Ativo e dos avisos até a próxima leitura. Usar sempre `isOn`/`adSt`, nunca `ADS[id].st` direto.
 - **Regra do "Cortar" (Rhuan aprovou em 15/12):** olha sempre 14 dias. Corta com 3x a venda média da oferta gasto sem vender nada desde a última venda, ou com 5+ vendas de base e ROI de 3 dias abaixo de 0,7. De 1 a 4 vendas fica "Observar". ROI de 7 dias a partir de 1,2 protege. Ajustável em Ajustes > Regras.
-- **C5 (act 1483836910605715, BM NOVA, oferta Porteira):** acesso separado, sem ligação com a BM 3. Chave própria colada na conta C5 em Configurações; edição liberada em `EXTRA_ACCOUNTS` (api/meta.js), que usa a chave própria quando a principal não enxerga a conta.
 - **Nome da campanha:** lápis ou dois cliques na linha (`renStart`), `op:'rename'` em api/meta.js, só campanha. Se o nome novo mudasse a oferta, ela fica presa pelo ID (`C.pinOffer['ca:'+id]`).
 - **Notificações:** todas com 70px (título + 2 linhas), na tela e no sino; texto maior abre ao clicar. Corrigido: avisos amarelos ficavam escondidos por `.warn{display:none}` do index.html.
 - **Fechar todas (16/12):** botão `#ntAll` ao lado do sino, só com 2 ou mais avisos na tela. Fecha os da tela, não apaga o histórico do sino, e deixa o "Atualizando" até terminar.
