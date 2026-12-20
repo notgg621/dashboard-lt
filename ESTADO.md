@@ -4,6 +4,13 @@
 - Medido no crochê (out a dez), sem o ctv 41: ROI 1,53 nos dias 1 a 3, 1,33 nos dias 4 a 7, 1,04 na 2ª semana, 0,86 na 3ª. Depois do 1º aviso, 7 dias seguintes deram 0,75 (10 criativos); depois da etiqueta Fadiga, 1,01. Queda de CTR, gancho e CPM quase não separou.
 - Navegador sem o começo do criativo guardado mostra "N+ dias" e não avisa. Aviso no sino: 1 por criativo a cada 7 dias. Leitura pronta: `CR.vidas()`. Teste: `qa/idade.test.js`.
 
+## 2026-12-20 — Aviso de Escalar contradizia a tabela (v=1797770000)
+- Causa: venda ligada depois (contato da Leona, horário, Meta ou à mão) guardava só o nome do criativo, sem o anúncio. Contava no criativo e sumia da linha da campanha, do conjunto e do anúncio. O ctv 160 tinha 2 vendas no aviso e 0 hoje na tabela. Eram 40 vendas (R$ 966) assim.
+- `linkAd`/`linkOf`: o vínculo agora acha o anúncio só com prova (guardado no vínculo, na venda ou no contato, do mesmo criativo; ou o criativo tem um anúncio só). Dois ou mais possíveis: fica sem campanha, não chuta. `guardaAd` grava o que foi provado.
+- `noAr`: Escalar, Cortar e Fadiga nos avisos e no Resumo só saem se a campanha LIGADA tiver a mesma etiqueta na tabela, com os números dela. Conta da Meta que falhou fica de fora.
+- `firme`: nenhum aviso de decisão com dado velho, atualização no meio, venda ainda sendo ligada ou Leona/Cakto/câmbio fora do ar. Com muitos contatos esperando o anúncio, não manda cortar.
+- Regra de Escalar (ROI 1,5 e 2 vendas em 3 dias) não mudou. Teste: `qa/campanha.test.js`.
+
 ## 2026-12-19 — Placar por gancho (Análise > Ganchos)
 - `ganchos.js`: agrupa os criativos da oferta aberta pelo gancho. Mesma conta da tabela (`creFiltered`), incluindo pausados; período, conta e produto valem, busca e status não.
 - O gancho vem da marcação dele (`C.gan`, por ID do anúncio e por oferta|criativo) ou da lista `INICIAL` (por ID da oferta). Criativo novo cai em "Sem Gancho Marcado": abrir a linha e escolher. Lote novo do crochê: pode entrar em `INICIAL`.

@@ -1097,16 +1097,26 @@ const DISP0 = '2026-12-12'; /* 1º disparo: antes disso o mesmo produto foi vend
 const dispNovo = s => { const c = LEADS[s.ln]?.c; return !!c && !!s.at && new Date(s.at) - new Date(c) < 3 * 864e5; };
 const isDisparo = s => !!s.pid && s.d >= DISP0 && (C.disparo || DISPARO).includes(String(s.pid)) && !dispNovo(s);
 function attrib(s){
-  if (isDisparo(s)){ const lk = C.links.sale[s.id]; return lk && !lk.auto ? {k:lk.k, l:lk.l, acc:null, ad:null, manual:true} : null; }
+  if (isDisparo(s)){ const lk = C.links.sale[s.id]; return lk && !lk.auto ? linkOf(s, lk) : null; }
   return attribAd(s);
 }
 const crName = s => attrib(s)?.l || (isDisparo(s) ? 'Disparo' : null);
 /* em "Todas": dois "ctv 1" de ofertas diferentes são criativos diferentes */
 const OFK = '::of:';
 const baseK = k => String(k ?? '').split(OFK)[0];
+/* Venda ligada depois (contato, horário, Meta ou à mão): qual anúncio DAQUELE criativo. Sem isso a venda contava no criativo e sumia
+   da linha da campanha, e o aviso dizia "Escalar" com a tabela em zero (ctv 160, 20/12). Só com prova: anúncio guardado no vínculo,
+   na venda ou no contato, do mesmo criativo; ou o criativo tem um anúncio só. Dois ou mais possíveis = fica sem campanha. */
+function linkAd(s, lk){
+  const L = LEADS[s.ln] || {}, serve = id => id && ADS[id]?.k === lk.k && !ADS[id].miss;
+  const id = [lk.ad, s.sid, L.u, L.a, L.s].map(x => String(x || '').trim()).find(serve); if (id) return id;
+  let um = null; for (const x in ADS) if (serve(x)){ if (um) return null; um = x; }
+  return um;
+}
+const linkOf = (s, lk) => { const ad = linkAd(s, lk); return {k:lk.k, l:lk.l, acc:ad ? ADS[ad].a || null : null, ad, manual:true}; };
 function attribAd(s){
   const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]);
-  if (lk) return {k:lk.k, l:lk.l, acc:null, ad:null, manual:true};
+  if (lk) return linkOf(s, lk);
   const aid = adIdOf(s), a = ADS[aid];
   if (a && !a.miss && a.k) return {k:a.k, l:a.l, acc:a.a, ad:aid};
   return null;
@@ -1439,7 +1449,7 @@ async function refresh(force){
   })();
   activeRefresh = run;
   try { await run; } finally { busy = false; activeRefresh = null; }
-  setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
+  AUN = true; setLoad(''); render(); setTimeout(() => { autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0); try { window.renderMain?.(); } catch(_){} try { if (force !== 'silent') window.CARD?.refresh?.(); } catch(_){} requestAnimationFrame(() => { try { window.NF?.play?.(); } catch(_){} }); try { notifyOfferDeltas(force); } catch(_){} try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){} window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
@@ -1592,7 +1602,7 @@ async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar tr
   }
   const ids = [...hit];
   const cands = [...new Map(ids.map(id => [ADS[id].k, ADS[id].l])).values()]; /* o mesmo criativo em 2 campanhas conta 1 vez */
-  return {one: cands.length === 1 && !gap ? ids[0] : null, cands};
+  return {one: cands.length === 1 && !gap ? ids[0] : null, ad: ids.length === 1 && !gap ? ids[0] : null, cands};
 }
 /* Anúncio de site NO AR que não dá para rastrear: link sem {{ad.id}} e sem endereço só dele. Avisa uma vez por anúncio. */
 const NTK = 'painel-semrastreio-v1';
@@ -1637,7 +1647,18 @@ function adByMeta(s, cands){
   if (cands.length) ks = ks.filter(k => cands.includes(lab[k]));
   return ks.length === 1 ? {k:ks[0], l:lab[ks[0]]} : null;
 }
+/* aviso de decisão só com a conta fechada: AUN = ainda ligando vendas aos anúncios */
+let AUN = false;
 async function autoUn(){
+  AUN = true;
+  try { guardaAd(); await autoUn1(); } finally { AUN = false; try { window.renderMain?.(); } catch(_){} }
+}
+/* guarda no vínculo o anúncio já provado, para não depender do contato continuar salvo */
+function guardaAd(){
+  let n = 0; for (const id in C.links.sale){ const lk = C.links.sale[id], s = SALES[id]; if (!s || !lk?.k || lk.ad) continue; const ad = linkAd(s, lk); if (ad){ lk.ad = ad; n++; } }
+  if (n) saveC(); return n;
+}
+async function autoUn1(){
   if (!VIEW) return;
   const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
   /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
@@ -1656,11 +1677,11 @@ async function autoUn(){
   for (const s of rec){
     const L = LEADS[s.ln];
     const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
-    if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
+    if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, ad:id, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
     if (s.d < from || porDica(s)) continue;
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const h = await adByHour(L).catch(() => null);
-    if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }
+    if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, ad:h.ad, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }
     const mt = adByMeta(s, h?.cands || []);
     if (mt){ C.links.sale[s.id] = {k:mt.k, l:mt.l, auto:3}; meta.push([s, mt.l]); changed = true; }
     else if (!seen[s.id]){ seen[s.id] = Date.now(); warn.push([s, h?.cands || []]); }
@@ -1727,7 +1748,7 @@ function openUntrackedModal(){
       const L = LEADS[s.ln];
       const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
       if (id){
-        C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, auto: 1 };
+        C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, ad: id, auto: 1 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
         extra[s.id] = { state: 'ok', msg: `Vinculada a ${ADS[id].l} (encontrado no contato da Leona)` };
         renderUn(); return;
@@ -1736,7 +1757,7 @@ function openUntrackedModal(){
       renderUn();
       const h = await adByHour(L, true).catch(() => null);
       if (h?.one){
-        C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, auto: 2 };
+        C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, ad: h.ad, auto: 2 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
         extra[s.id] = { state: 'ok', msg: `Vinculada a ${ADS[h.one].l} (único anúncio ativo na janela de horário)` };
         renderUn(); return;
@@ -2002,10 +2023,7 @@ function renderMix(){
   let ok = 0, bad = 0, none = 0, sv = 0;
   VIEW.list.forEach(c => { const sp = c.t.sp; sv += c.t.sv; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
   const tot = ok + bad + none || 1, seg = (v, cl) => v > 0 ? `<i class="${cl}" style="width:${v / tot * 100}%"></i>` : '';
-  const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])));
-  const esc3 = act.filter(c => c.cls?.[0] === 'escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
-  const cut = act.filter(c => c.cls?.[0] === 'cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
-  const fad = act.filter(c => c.cls?.[0] === 'fadiga')[0];
+  const esc3 = noAr('escalar')[0], cut = noAr('cortar')[0], fad = noAr('fadiga')[0];
   const rec = [esc3 ? `<span class="rc pos">↑ Escalar <b>${esc(esc3.label)}</b>: ROI 3d ${X(esc3.w3.roi || 0)} com ${esc3.w3.sn} vendas</span>` : '',
     fad ? `<span class="rc warn">↘ ${esc(fad.fatInfo?.type || 'Perdendo força')}: <b>${esc(fad.label)}</b> (${esc(fad.cls[1])})${fad.fatInfo?.action ? ` · ${esc(fad.fatInfo.action)}` : ''}</span>` : '',
     cut ? `<span class="rc neg">✕ Cortar <b>${esc(cut.label)}</b>: ${esc(cut.cls[1])}</span>` : ''].filter(Boolean).join('');
@@ -2634,7 +2652,8 @@ function renderAnalise(){
   }
 }
 /* recomendação (escalar/observar/fadiga/cortar/aquecendo) para campanha, conjunto ou anúncio: mesma regra dos criativos */
-function decide(o){
+const decide = o => decideC(o)?.cls || null;
+function decideC(o){
   const AD = VIEW?.AD; if (!AD || !DATA) return null;
   const days = {};
   for (const id of new Set(o.ids)) for (const [d, t] of Object.entries(AD[id] || {})) addT(days[d] ||= zero(), t);
@@ -2642,8 +2661,24 @@ function decide(o){
   if (!has) return null;
   const c = {days, m:o.m, ids:o.ids};
   c.l3 = met(sumDays(c, addDays(end, -2), end)); c.p3 = met(sumDays(c, addDays(end, -5), addDays(end, -3)));
-  try { return classify(c); } catch(_){ return null; }
+  try { c.cls = classify(c); return c.cls ? c : null; } catch(_){ return null; }
 }
+/* Escalar, Cortar e Fadiga fora da tabela (avisos e Resumo): só saem se a CAMPANHA LIGADA tiver a mesma etiqueta na tabela,
+   com os números dela. Conta da Meta que falhou agora fica de fora (gasto velho com venda nova dá ROI falso). */
+function noAr(k){
+  const ruim = new Set(errs.map(e => e[0])), out = [];
+  for (const c of VIEW.list){
+    if (c.cls?.[0] !== k) continue;
+    const ch = new Set(); for (const id in c.ads){ const A = ADS[id]; if (isOn(A) && !ruim.has(accLabel(A.a))) ch.add(lvKey('camp', id, A.a, A.c, A.sn2)); }
+    const ds = [...ch].map(key => decideC({ids:Object.keys(ADS).filter(id => { const A = ADS[id]; return A && !A.miss && A.a && adInOffer(id) && lvKey('camp', id, A.a, A.c, A.sn2) === key; })})).filter(d => d?.cls[0] === k);
+    if (!ds.length) continue;
+    const d = ds.sort((a, b) => k === 'escalar' ? (b.w3.roi || 0) - (a.w3.roi || 0) : b.w3.sp - a.w3.sp)[0];
+    out.push({...c, w3:d.w3, cls:d.cls, fatInfo:d.fatInfo, nc:ds.length});
+  }
+  return out.sort((a, b) => k === 'escalar' ? (b.w3.roi || 0) - (a.w3.roi || 0) : b.w3.sp - a.w3.sp);
+}
+/* dá para avisar agora? dado de agora, sem atualização nem ligação de venda em andamento, e a fonte das vendas respondeu */
+const firme = () => !!DATA && !DATA.stale && !busy && !AUN && Date.now() - DATA.at < 20 * 60e3 && !errs.some(e => ['Leona', 'Cakto', 'Câmbio', 'Erro'].includes(e[0]));
 /* Análise: a conta e o produto marcados valem também para o criativo (antes o botão "C2" ficava marcado e somava todas as contas) */
 function creFiltered(){
   const sel = accSel(), {fs, fv} = VIEW;
@@ -2817,7 +2852,7 @@ function subRows(c, cols){
     const st = isOn(ADS[a.ad]) ? 'ACTIVE' : '';
     h += `<tr class="sub"><td class="ck"></td><td class="stc"><span class="pill ${st==='ACTIVE'?'on':'off'}">${st==='ACTIVE'?'Ativo':'Pausado'}</span></td><td class="nm" title="${esc(a.camp)}">${esc(a.n)}<small class="ter" style="display:block">${esc(a.camp||'')}</small></td>${cellsFor(met(a.t,fs,fv), cols, {accs:accLabel(a.acc), bud:budgetOf([a.ad])}, true)}</tr>`;
   });
-  const man = c.sales.filter(s=>attrib(s)?.manual);
+  const man = c.sales.filter(s => { const at = attrib(s); return at?.manual && !at.ad; }); /* com anúncio conhecido a venda já está na linha dele */
   if (man.length) h += `<tr class="sub"><td class="ck"></td><td class="stc"></td><td class="nm">vínculo manual</td><td colspan="${cols.length}" style="text-align:left">${man.length} venda(s) · ${M(man.reduce((s,x)=>s+x.v,0))}</td></tr>`;
   return h;
 }
@@ -4069,10 +4104,7 @@ window.CR = {
     const t = tToday(), {inv, fat} = hojeDe(t);
     const Lh = leadsIn(t, t).length, Sh = salesIn(t, t).length, md = metaDia();
     let ok = 0, bad = 0, none = 0; VIEW.list.forEach(c => { const sp = c.t.sp; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
-    const act = VIEW.list.filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])));
-    const pick = k => act.filter(c => c.cls?.[0] === k);
-    const esc3 = pick('escalar').sort((a, b) => (b.w3?.roi || 0) - (a.w3?.roi || 0))[0];
-    const cut = pick('cortar').sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0))[0];
+    const cuts = noAr('cortar'), esc3 = noAr('escalar')[0], cut = cuts[0];
     const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => isOn(ADS[id])))
       .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
       .sort((a, b) => b.lu - a.lu);
@@ -4086,13 +4118,13 @@ window.CR = {
     const ctm = {}; leadsIn(r.start, r.end).forEach(l => { const c = String(l.p || '').startsWith('+') ? countryOf(l.p) : ufOf(l.p) ? 'BR' : null; if (c) (ctm[c] ||= {L:0, S:0, v:0}).L++; });
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
-    const att = act.filter(c => ['cortar', 'fadiga'].includes(c.cls?.[0])).sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
+    const att = [...cuts, ...noAr('fadiga')].sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
       .map(c => ({key:c.key, offer:creOffer(c), label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
     const cansa = cansados().map(v => ({key:v.key, k:v.k, label:v.l, offer:offTag(S.offers.find(o => o.id === v.of)), de:v.cansa.de, para:v.cansa.para, n:v.n}));
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
-    return {r, hours:hrs, uf, countries, att, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3?.roi || 0, sn:esc3.w3?.sn || 0, camps:new Set(Object.values(esc3.ads || {}).map(a => a.camp).filter(Boolean)).size} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
+    return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, att, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3.roi || 0, sn:esc3.w3.sn || 0, sv:esc3.w3.sv || 0, sp:esc3.w3.sp || 0, camps:esc3.nc} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;

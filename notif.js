@@ -415,7 +415,7 @@
   const spHour = () => +(new Intl.DateTimeFormat('en-US', {timeZone:'America/Sao_Paulo', hour:'2-digit', hourCycle:'h23'}).format(new Date())) % 24;
   const once = (key, n) => { const k = spDate() + ':' + key; if (st.seen[k]) return; st.seen[k] = 1; push(n); };
   function check(D){
-    if (!D?.ck) return;
+    if (!D?.ck || D.ck.firme === false) return; /* dado velho, atualização no meio ou fonte fora do ar: não avisa; quando fechar a conta, confere de novo */
     const H = spHour();
     /* cada oferta com a conta dela: gasto, venda e custo por venda nunca se misturam */
     (window.CR?.dayByOffer?.() || []).forEach(h => {
@@ -429,8 +429,10 @@
     const can = D.ck.cansa || [], x2 = v => v.toFixed(2).replace('.', ',') + 'x';
     can.forEach(c => { const k = 'cansa:' + c.key; if (Date.now() - (st.seen[k] || 0) < 7 * 864e5) return; delete st.seen[k]; st.seen[k] = Date.now();
       push({k:'warn', offer:c.offer, title:`${c.label} está cansando`, body:`ROI ${x2(c.de)} na 1ª semana, <b>${x2(c.para)}</b> nos últimos 7 dias`, plain:`ROI ${x2(c.de)} na 1ª semana, ${x2(c.para)} nos últimos 7 dias`, sub:`${c.n} dias rodando: hora de um vídeo novo`}); });
-    (D.ck.att || []).filter(c => c.cls !== 'fadiga' || !can.some(x => x.label === c.label && x.offer?.name === c.offer?.name)).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
-    if (D.ck.esc3 && D.ck.esc3.sn > 0 && D.ck.esc3.roi >= 1) once('esc:' + D.ck.esc3.key + ':v2', {k:'up', offer:D.ck.esc3.offer, title:`Escalar ${D.ck.esc3.label}`, body:`ROI 3d <b>${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x</b> · ${D.ck.esc3.sn} venda${D.ck.esc3.sn > 1 ? 's' : ''}`, plain:`ROI 3d ${D.ck.esc3.roi.toFixed(2).replace('.', ',')}x · ${D.ck.esc3.sn} vendas`, sub:D.ck.esc3.camps > 1 ? `em ${D.ck.esc3.camps} campanhas` : ''});
+    /* com muitos contatos esperando o anúncio, "sem venda" pode ser só atraso: não manda cortar */
+    (D.ck.presos ? [] : D.ck.att || []).filter(c => c.cls !== 'fadiga' || !can.some(x => x.label === c.label && x.offer?.name === c.offer?.name)).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
+    const e3 = D.ck.esc3;
+    if (e3 && e3.sn > 0 && e3.roi >= 1) once('esc:' + e3.key + ':v2', {k:'up', offer:e3.offer, title:`Escalar ${e3.label}`, body:`<b>${brl(e3.sv)}</b> vendidos com ${brl(e3.sp)} gastos`, plain:`${brl(e3.sv)} vendidos com ${brl(e3.sp)} gastos`, sub:`Últimos 3 dias · ${e3.sn} venda${e3.sn > 1 ? 's' : ''} · ROI ${x2(e3.roi)}${e3.camps > 1 ? ` · ${e3.camps} campanhas` : ''}`});
   }
   /* clicou em Atualizar e uma fonte falhou: avisa sempre. Sem clique: uma vez por dia por fonte */
   function errors(errs, manual){

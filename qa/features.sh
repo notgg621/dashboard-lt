@@ -35,7 +35,7 @@ renderMan|criativos.js|Vendas manuais (Conferência)
 window.NF = { arm, play }|numflow.js|Animação dos números que mudaram ao Atualizar
 async function wApply|criativos.js|Liga/pausa e orçamento de 1 item direto no clique, sem confirmação (a pedido)
 LVV++|criativos.js|Tabela atualiza na hora após editar status/orçamento/tags
-function decide(o)|criativos.js|Recomendação discreta (escalar/observar/cortar...) ao lado de cada campanha/conjunto/anúncio
+const decide = |criativos.js|Recomendação discreta (escalar/observar/cortar...) ao lado de cada campanha/conjunto/anúncio
 MAN_DEL = new Set|criativos.js|Venda manual não some quando outra aba salva vendas
 function quickSale|criativos.js|Botão + no dock e tecla V: registrar venda manual rápida (só faturamento)
 function reconcile()|criativos.js|Venda manual some sozinha quando a venda real (mesmo valor, até 12 h, mesmo nome) chega
@@ -139,6 +139,8 @@ function ganchoDe|ganchos.js|Placar por gancho: marcação por ID do anúncio
 const ganLista|criativos.js|Placar por gancho: mesma lista da tabela, com os pausados
 function vida(|idade.js|Idade do criativo e aviso de cansaço
 async function loadHis|criativos.js|Vida do criativo: lê todo o histórico guardado, não o período da tela
+function linkAd(|criativos.js|Venda ligada depois entra também na linha da campanha
+function noAr(|criativos.js|Aviso de Escalar e Cortar igual à etiqueta da tabela
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
