@@ -6,6 +6,7 @@
   const KEY = 'painel-notif-v1', MAX = 30; /* o sino guarda só os 30 últimos (pedido de 15/12); na tela aparecem todos */
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_){}
   st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false, vol:0.85}, st || {});
+  st.list = st.list.filter(n => !/^(Escalar |Cortar .*\?$|.* perdendo força$)/.test(n.title || '')); /* avisos automáticos que saíram em 20/12 */
   if (st.list.length > MAX) st.list.length = MAX;
   let optsOpen = false;
   const save = () => {
@@ -429,10 +430,6 @@
     const can = D.ck.cansa || [], x2 = v => v.toFixed(2).replace('.', ',') + 'x';
     can.forEach(c => { const k = 'cansa:' + c.key; if (Date.now() - (st.seen[k] || 0) < 7 * 864e5) return; delete st.seen[k]; st.seen[k] = Date.now();
       push({k:'warn', offer:c.offer, title:`${c.label} está cansando`, body:`ROI ${x2(c.de)} na 1ª semana, <b>${x2(c.para)}</b> nos últimos 7 dias`, plain:`ROI ${x2(c.de)} na 1ª semana, ${x2(c.para)} nos últimos 7 dias`, sub:`${c.n} dias rodando: hora de um vídeo novo`}); });
-    /* com muitos contatos esperando o anúncio, "sem venda" pode ser só atraso: não manda cortar */
-    (D.ck.presos ? [] : D.ck.att || []).filter(c => c.cls !== 'fadiga' || !can.some(x => x.label === c.label && x.offer?.name === c.offer?.name)).forEach(c => once('att:' + c.key + ':' + c.cls, {k:'warn', offer:c.offer, title:c.cls === 'cortar' ? `Cortar ${c.label}?` : `${c.label} perdendo força`, body:esc(c.why), sub:`${brl(c.sp3)} em 3 dias · ${c.sn3} vendas`}));
-    const e3 = D.ck.esc3;
-    if (e3 && e3.sn > 0 && e3.roi >= 1) once('esc:' + e3.key + ':v2', {k:'up', offer:e3.offer, title:`Escalar ${e3.label}`, body:`<b>${brl(e3.sv)}</b> vendidos com ${brl(e3.sp)} gastos`, plain:`${brl(e3.sv)} vendidos com ${brl(e3.sp)} gastos`, sub:`Últimos 3 dias · ${e3.sn} venda${e3.sn > 1 ? 's' : ''} · ROI ${x2(e3.roi)}${e3.camps > 1 ? ` · ${e3.camps} campanhas` : ''}`});
   }
   /* clicou em Atualizar e uma fonte falhou: avisa sempre. Sem clique: uma vez por dia por fonte */
   function errors(errs, manual){
@@ -460,7 +457,6 @@
       {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 15,00</b>', sub:'Joana · ctv 62', count:2},
       {k:'up', title:'Hoje virou lucro', body:'Faturamento <b>R$ 210,00</b> passou o gasto de R$ 196,40'},
       {k:'goal', title:'Meta do dia batida!', body:'Lucro de hoje: <b>R$ 318,20</b>', sub:'Meta R$ 316,00'},
-      {k:'warn', title:'Cortar ctv 54?', body:'3 dias sem venda', sub:'R$ 15,46 em 3 dias · 0 vendas'},
       {k:'sale', title:'Venda aprovada!', body:'Valor: <b>R$ 40,00</b>', sub:'Cláudia · ctv 71'},
     ];
     demoTimers = L.map((n, i) => setTimeout(() => push({...n}, {test:true}), i * 1600));

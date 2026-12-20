@@ -35,7 +35,6 @@ renderMan|criativos.js|Vendas manuais (Conferência)
 window.NF = { arm, play }|numflow.js|Animação dos números que mudaram ao Atualizar
 async function wApply|criativos.js|Liga/pausa e orçamento de 1 item direto no clique, sem confirmação (a pedido)
 LVV++|criativos.js|Tabela atualiza na hora após editar status/orçamento/tags
-const decide = |criativos.js|Recomendação discreta (escalar/observar/cortar...) ao lado de cada campanha/conjunto/anúncio
 MAN_DEL = new Set|criativos.js|Venda manual não some quando outra aba salva vendas
 function quickSale|criativos.js|Botão + no dock e tecla V: registrar venda manual rápida (só faturamento)
 function reconcile()|criativos.js|Venda manual some sozinha quando a venda real (mesmo valor, até 12 h, mesmo nome) chega
@@ -88,7 +87,6 @@ mo-own|index.html|Cor da oferta à escolha (seletor livre)
 o.act === true)))|criativos.js|Campanha nova ativa aparece antes de gastar
 const utmAd|criativos.js|Venda de página: ID do anúncio no link, com 13 a 20 dígitos (C2 $new)
 function adByMeta|criativos.js|Venda sem anúncio: compra que a Meta dá a um único criativo da oferta
-if (w.pu > w.sn)|criativos.js|Cortar nunca aparece em criativo com compra na Meta
 function joinBumps|criativos.js|Compra com order bump = 1 venda da oferta, com o total
 id="moIds"|index.html|Oferta ligada por ID: produto/bump da Cakto, pixel ou campanha
 function fullPhones|criativos.js|Estados: telefone inteiro do contato (cortado, outros estados caíam no RS)
@@ -102,9 +100,7 @@ async peekSales|criativos.js|Aviso automático lê as vendas sem gravar
 function creFiltered|criativos.js|Filtro de conta vale na Análise
 const accSel|criativos.js|Conta de outra oferta marcada não esvazia a lista
 const adSt|criativos.js|Anúncio de campanha religada aparece como Ativo
-cortarVendas:5, cortarTicket:3|criativos.js|Cortar só com 5 vendas de base ou 3x a venda média sem vender
 const reachOf|criativos.js|Frequência usa o alcance do período escolhido
-const RC14K|criativos.js|Fadiga com janela fixa de 14 dias, igual em qualquer período
 Notificações do mesmo tamanho|mtm.css|Todas as notificações com a mesma altura
 const openTx|notif.js|Clicar no aviso comprido mostra o texto inteiro
 class="nt t-${n.k}|notif.js|Avisos amarelos visíveis na tela e no sino
@@ -140,7 +136,6 @@ const ganLista|criativos.js|Placar por gancho: mesma lista da tabela, com os pau
 function vida(|idade.js|Idade do criativo e aviso de cansaço
 async function loadHis|criativos.js|Vida do criativo: lê todo o histórico guardado, não o período da tela
 function linkAd(|criativos.js|Venda ligada depois entra também na linha da campanha
-function noAr(|criativos.js|Aviso de Escalar e Cortar igual à etiqueta da tabela
 const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
 VERSAO?.confere|index.html|Atualizar troca a versão da página sozinho
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)

@@ -17,6 +17,5 @@ const ck = require('fs').readFileSync(require('path').join(__dirname, '..', 'api
 const AD_RE = eval(ck.match(/const AD_RE = (.*);\r?\n/)[1]);
 assert.equal(('ctv 8|52596220958556'.match(AD_RE) || [])[1], '52596220958556');
 assert.ok(/pu:Math\.max\(av\(x\.actions,'omni_purchase'\)/.test(s), 'compras da Meta por anúncio');
-assert.ok(/if \(w\.pu > w\.sn\) return \['observar'/.test(s), '"Cortar" nunca com compra da Meta');
 assert.ok(/far = addDays\(tToday\(\), -30\)/.test(s) && /if \(porDica\(s\)\)\{[^\n]*\n    if \(s\.d < from\) continue;/.test(s), 'anúncio atrasado do contato: procura por 30 dias');
 console.log('ok: criativo do contato e ID do anúncio no link');

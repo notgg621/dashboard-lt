@@ -1,3 +1,8 @@
+## 2026-12-20 — Etiquetas automáticas removidas (v=1797797000)
+- A pedido do Rhuan saíram Escalar, Cortar, Fadiga, Observar e Aquecendo de toda a tela: tabela, legenda, Análise, Resumo ("Pedindo Atenção" e sugestão de Escalar), avisos do sino e Ajustes. Erravam com campanha religada e com venda só provável. Não recriar sem ele pedir.
+- Continuam: tags postas à mão, aviso "Cansando", "Gasto sem venda hoje", "Ligada, mas ..." em vermelho e os números dos últimos 3 dias.
+- Quadro salvo do Resumo que tinha "Pedindo Atenção" abre sem ele (`wg.js` ignora widget que não existe mais).
+
 ## 2026-12-20 — Revisão independente: 12 defeitos, 10 corrigidos (v=1797796000)
 - Um revisor que não escreveu o código achou 12 defeitos que os testes não pegavam, e depois mais 9 nas correções e no que já existia. O que continua aberto está em `ERROS-CONHECIDOS.md`: **ler antes de dizer que um número está certo**.
 - Ordem à Meta: vai em blocos (antes, acima de 50 itens o resto sumia calado); sem resposta, `wConfere` pergunta à Meta item por item e diz aplicou, não aplicou ou não sei. Atualizar no meio não desfaz mais liga, desliga e orçamento (`FEITO`).

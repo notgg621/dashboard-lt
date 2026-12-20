@@ -53,7 +53,7 @@
   }
   const items = () => grid ? grid.getGridItems().map(el => { const n = el.gridstackNode, it = el._it; return {...it, x:n.x, y:n.y, w:n.w, h:n.h, auto:undefined}; }) : [];
 
-  function build(list){
+  function build(list){ list = (list || []).filter(it => RZ().CAT[it.t]); /* widget que saiu do catálogo não volta do quadro salvo */
     grid.removeAll(true);
     grid.batchUpdate();
     const seen = new Set(); list = list.filter(it => { const k = sig(it); if (seen.has(k)) return false; seen.add(k); return true; });

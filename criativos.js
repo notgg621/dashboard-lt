@@ -37,7 +37,7 @@ const DEF = () => ({
   checkout: {type: 'leona', url: ''},
   offer: {panelName: 'Oferta 1', source: 'leona', campInclude: '', campExclude: ''},
   excludedProducts: [],
-  rules: {cortarGasto:15, cortarVendas:5, cortarTicket:3, cortarRoi:0.7, escalarRoi:1.5, escalarVendas:2, fadigaRoiBom:1.5, fadigaCtrQueda:30, fadigaFreq:2.5, fadigaRoi3d:1},
+  rules: {fadigaFreq:2.5},
   limits: {hook:[30,20], hold:[10,5], ctr:[1.5,0.8], c2s:[15,8], roi:[1.5,1], cpc:[3,6], cpv:[20,30]},
   links: {sale:{}, source:{}},
   backupTokens: false,
@@ -54,7 +54,6 @@ function merge(d, v){
   return o;
 }
 let C = merge(DEF(), jget(CK) || {});
-C.rules.cortarRoi ??= 0.7;
 if (C._mig4 !== 1){ C.cols = null; C.level = 'camp'; C._mig4 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
@@ -125,7 +124,7 @@ function saveSales(){
 }
 /* outra aba mudou vínculos, ofertas ou contas: recarrega aqui, senão esta aba gravaria por cima a cópia antiga dela.
    O que é só da tela (período, filtros, ordem) continua o desta aba. */
-const DA_ABA = ['period', 'custom', 'account', 'objective', 'status', 'sort', 'level', 'cols', 'preset', 'product', 'q', 'creSort', 'creCls', 'tagF'];
+const DA_ABA = ['period', 'custom', 'account', 'objective', 'status', 'sort', 'level', 'cols', 'preset', 'product', 'q', 'creSort', 'tagF'];
 addEventListener('storage', ev => {
   if (ev.key !== CK || !ev.newValue) return;
   try { const n = merge(DEF(), JSON.parse(ev.newValue)); for (const k of DA_ABA) if (k in C) n[k] = C[k]; else delete n[k]; C = n; LVV++; if (VIEW){ VIEW = compute(); render(); window.renderMain?.(); } } catch(_) {}
@@ -465,17 +464,16 @@ function crRange(){
   }
   const n = +p || 7; return {start:addDays(t,-(n-1)), end:t};
 }
-/* busca ao menos 6 dias para a regra de fadiga (3d × 3d anteriores) */
 /* intervalo buscado na Meta: sempre vai até HOJE (o Resumo e o Lucro por Dia dependem disso, mesmo com a aba Campanhas em "Ontem")
    e cobre o período do Resumo; o filtro da tabela continua sendo r */
-const CUT_DIAS = 14; /* janela das etiquetas (Cortar, Fadiga...): igual em qualquer período da tela */
+const MIN_DIAS = 14;
 const fetchRange = r => {
   const hoje = tToday(), end = r.end > hoje ? r.end : hoje;
   const per = String((typeof S !== 'undefined' && S.ui && S.ui.period) || ''), n = /^\d+$/.test(per) ? +per : per === 'yesterday' ? 2 : 1;
   let start = addDays(end, -Math.max(5, Math.min(n, 120) - 1));
   if (r.start < start) start = r.start;
   if (window.perPick?.(per)){ const p0 = prevStart(r); if (p0 < start) start = p0; } /* calendário: lê também o período anterior, para a comparação */
-  const min = addDays(end, 1 - CUT_DIAS); /* sempre lê os dias que as etiquetas precisam */
+  const min = addDays(end, 1 - MIN_DIAS); /* sempre lê ao menos 14 dias */
   return {start:start < min ? start : min, end};
 };
 /* oferta principal: pelo ID. Nome parecido só vale em configuração antiga, sem ID guardado */
@@ -738,18 +736,6 @@ function chunks(days){
   return out;
 }
 let histNoVideo = false;
-/* alcance dos últimos 14 dias por anúncio (a frequência da Fadiga não pode depender do período da tela); fica guardado no navegador */
-const RC14K = 'painel-alcance-14', RC14 = {};
-let RC14S = jget(RC14K) || {};
-const rc14Load = () => { for (const k in RC14) delete RC14[k]; for (const a in RC14S) Object.assign(RC14, RC14S[a].reach); };
-rc14Load();
-async function loadReach14(acc){
-  const act = actId(acc), t = tToday(), h = RC14S[act];
-  if (h && h.d === t && Date.now() - h.at < 30 * 60e3) return;
-  const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:addDays(t, 1 - CUT_DIAS), until:t}), limit:200, fields:'ad_id,reach'}, SEC.tokens[acc.id]), acc.label);
-  RC14S[act] = {d:t, at:Date.now(), reach:Object.fromEntries(tot.map(x => [x.ad_id, +x.reach || 0]))};
-  jset(RC14K, RC14S); rc14Load();
-}
 async function loadAccount(acc, fr, r, force, offline, progCb){
   const token = SEC.tokens[acc.id], act = actId(acc);
   const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
@@ -1144,7 +1130,7 @@ function finishC(c, fs, fv){
   c.m = met(c.t, fs, fv);
   c.l3 = met(sumDays(c, addDays(r.end,-2), r.end), fs, fv);
   c.p3 = met(sumDays(c, addDays(r.end,-5), addDays(r.end,-3)), fs, fv);
-  c.cls = classify(c);
+  c.w3 = tres(c);
   c.thumb = Object.keys(c.ads).map(id=>ADS[id]?.th).find(Boolean) || '';
 }
 function compute(){
@@ -1154,7 +1140,7 @@ function compute(){
   const cr = {};
   const byOf = {}, rowOf = {}; let split = () => null;
   const getC = (k, l, of) => { const o = split(k, of), key = o ? k + OFK + o.id : k; return cr[key] ||= {key, label:o ? `${l} · ${o.name}` : l, ads:{}, days:{}, t:zero(), sales:[], accs:new Set()}; };
-  const AD = {}; /* dias por anúncio: base da recomendação por campanha/conjunto/anúncio */
+  const AD = {}; /* dias por anúncio: base da conta por campanha/conjunto/anúncio */
   const rows = DATA.rows.filter(x => rowInOffer(x) && passCamp(x.camp));
   if (!activeOffer()){
     rows.forEach(x => { if (!passObj(x.obj)) return; const o = rowOf[x.ad] ||= rowOffer(x) || S.offers.find(f => accSetOf(f).has(x.acc)) || PEND; (byOf[ckey(x.n).k] ||= new Set()).add(o.id); });
@@ -1226,7 +1212,6 @@ function compute(){
   }
   // lista final
   let list = Object.values(cr).filter(c => c.t.im>0 || c.t.sp>0 || c.t.sn>0);
-  TK = tickets(rowOf);
   list.forEach(c => finishC(c, fs, fv));
   return {AD, list, un, man, disp, noAd, prov, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
 }
@@ -1272,67 +1257,11 @@ const vidaDe = c => { const of = activeOffer()?.id || Object.keys(c?.ads || {}).
 const diasTx = v => `${v.n}${v.inteira ? '' : '+'} dia${v.n === 1 && v.inteira ? '' : 's'} rodando`;
 const cansados = of => Object.values(vidas()).filter(v => v.on && v.cansa && (!of || v.of === of)).sort((a, b) => b.r7.sp - a.r7.sp);
 
-/* ---------- classificação ---------- */
-const CLS = {cortar:['🔴','Cortar',0], fadiga:['🟠','Fadiga',1], escalar:['🟢','Escalar',2], observar:['🟡','Observar',3], aquecendo:['🔵','Aquecendo',4]};
-function fatigueInfo(c){
-  const {a, b, freq} = c.fix || {};
-  if (!a || !b) return null;
-  const hookDrop = b.hook && ok(a.hook) ? (b.hook - a.hook) / b.hook : 0;
-  const ctrDrop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr) / b.ctr : 0;
-  const c2sDrop = b.c2s && ok(a.c2s) ? (b.c2s - a.c2s) / b.c2s : 0;
-  if (hookDrop >= .20 || (ctrDrop >= .22 && ok(freq) && freq >= 1.8)){
-    return { type:'Fadiga de Hook', action:'Trocar os 3s iniciais (hook)', sar:c.w3?.sp || 0 };
-  }
-  if (c2sDrop >= .25 || (a.sp > 0 && (a.roi || 0) < 1)){
-    return { type:'Fadiga de Oferta/CTA', action:'Testar novo CTA ou rotacionar conjunto', sar:c.w3?.sp || 0 };
-  }
-  return null;
-}
-/* valor médio da venda por oferta (30 dias, sem disparo): base do "Cortar". Oferta sem venda ainda usa a média geral */
-let TK = null;
-function tickets(row){
-  const t = tToday(), md = L => L.length ? L.reduce((a, s) => a + s.v, 0) / L.length : 0, ok1 = s => s.v > 0 && !isDisparo(s);
-  const L = salesIn(addDays(t, -29), t).filter(ok1), by = {}, g = {};
-  if (!activeOffer()) L.forEach(s => { const o = offerForSale(s); if (o) (g[o.id] ||= []).push(s); });
-  for (const k in g) by[k] = md(g[k]);
-  return {all:md(L) || md(Object.values(SALES).filter(ok1)), by, row};
-}
-function ticketOf(c){ const id = (c.ids || Object.keys(c.ads || {})).map(i => TK?.row?.[i]?.id).find(Boolean); return TK?.by?.[id] || TK?.all || 0; }
-function classify(c){
-  /* decisão SEMPRE pela janela dos últimos 3 dias (independe do filtro de período):
-     evita "cortar" um criativo só porque o dia acabou de começar */
-  const R = C.rules, t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
-  const w = met(sumDays(c, addDays(end, -2), end)), ini = addDays(end, 1 - CUT_DIAS), wb = met(sumDays(c, ini, end));
-  c.w3 = w;
-  /* Fadiga com janela fixa: 3 dias x 3 anteriores x os 11 antes dos últimos 3; frequência de 14 dias. Antes mudava com o período da tela (ctv 41, 15/12) */
-  const ant = met(sumDays(c, ini, addDays(end, -3))), rc = (c.ids ? [...new Set(c.ids)] : Object.keys(c.ads || {})).reduce((x, id) => x + (RC14[id] || 0), 0);
-  c.fix = {a:w, b:met(sumDays(c, addDays(end, -5), addDays(end, -3))), freq:rc ? wb.im / rc : null};
-  c.fatInfo = fatigueInfo(c);
-  const cut = R.cortarGasto;
-  /* "Cortar" (regra do Rhuan, 15/12), olhando 14 dias:
-     1. gastou 3x o valor médio da venda da oferta desde a última venda, sem vender nada; ou
-     2. já tem 5 vendas de base e o ROI de 3 dias está abaixo do limite.
-     Com 1 a 4 vendas só observa. Semana com ROI bom protege. */
-  const w7 = met(sumDays(c, addDays(end, -6), end));
-  const ult = Object.keys(c.days).filter(d => d >= ini && d <= end && c.days[d].sn > 0).sort().pop();
-  const seco = met(sumDays(c, ult ? addDays(ult, 1) : ini, end)), tk = ticketOf(c), minV = R.cortarVendas ?? 5, vezes = R.cortarTicket ?? 3;
-  const roiCut = R.cortarRoi ?? 0.7, protegido = ok(w7.roi) && w7.roi >= 1.2;
-  /* compra que a Meta dá ao anúncio e a Dashboard ainda não ligou: nunca "Cortar" (11/12: quase desligou o único vídeo que vendeu) */
-  if (w.pu > w.sn) return ['observar', `A Meta conta ${w.pu} compra(s) em 3 dias e a Dashboard ${w.sn}: ligar a venda`];
-  if (w.sp > 0 && w.sn === 0 && tk > 0 && seco.sp >= Math.max(cut, tk * vezes) && !protegido && !(seco.pu > 0)) return ['cortar', `${M0(seco.sp)} gastos sem vender (${D2(seco.sp / tk)}x a venda média de ${M0(tk)})`];
-  if (w.sn > 0 && ok(w.roi) && w.roi < roiCut && !protegido){
-    if (wb.sn >= minV && w.sp >= tk * 2) return ['cortar', `ROI 3d ${X(w.roi)} · ${wb.sn} vendas em 14 dias`];
-    if (wb.sn < minV) return ['observar', `ROI 3d ${X(w.roi)} · só ${wb.sn} venda(s), decide com ${minV}`];
-  }
-  if (w.sp >= cut && w.sn === 0) return ['observar', `3 dias sem venda · 7d ${w7.sn} venda(s) · ROI 7d ${X(w7.roi || 0)}`];
-  if (ok(ant.roi) && ant.roi >= R.fadigaRoiBom){
-    const {a, b, freq} = c.fix, drop = b.ctr && ok(a.ctr) ? (b.ctr - a.ctr)/b.ctr : 0;
-    if (drop >= R.fadigaCtrQueda/100 && ok(freq) && freq >= R.fadigaFreq) return ['fadiga', `CTR −${P(drop,0)} · freq ${D2(freq)}`];
-    if (a.sp > 0 && (a.roi||0) < R.fadigaRoi3d) return ['fadiga', `ROI 3d ${X(a.roi||0)}`];
-  }
-  if (ok(w.roi) && w.roi >= R.escalarRoi && w.sn >= R.escalarVendas) return ['escalar', `ROI 3d ${X(w.roi)} · ${w.sn} vendas${w.sg ? `, ${w.sg} só prováve${w.sg > 1 ? 'is' : 'l'} (sem prova do anúncio)` : ''}`];
-  if (w.sp < cut && w.sn === 0) return ['aquecendo', `${M0(w.sp)} gastos em 3 dias`];
-  return ['observar', ok(w.roi) ? `ROI 3d ${X(w.roi)}` : `${w.sn} venda(s) em 3 dias`];
+/* Etiquetas automáticas (Escalar, Cortar, Fadiga, Observar, Aquecendo) saíram em 20/12 a pedido do Rhuan: erravam com campanha religada
+   e com venda só provável. Quem decide é ele, pelos números. Ficam só os 3 dias, que aparecem como número. */
+function tres(c){
+  const t = tToday(), end = c.days[t] || (DATA && DATA.fr && DATA.fr.end >= t) ? t : DATA.r.end;
+  return met(sumDays(c, addDays(end, -2), end));
 }
 function grade(k, v){
   const L = C.limits[k]; if (!L || !ok(v)) return '';
@@ -1441,7 +1370,6 @@ async function refresh(force){
     const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); });
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
-    const rc14P = Promise.allSettled(accs.map(loadReach14)); /* falhou: usa o último alcance guardado */
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
       /* conta que falhou sumia do investimento e o lucro parecia maior: usa o último número salvo e avisa */
       const c = await loadAccount(a, fr, r, false, true); if (!c.rows.length) throw e;
@@ -1459,7 +1387,6 @@ async function refresh(force){
     }
     leadsP.then(() => { try { window.renderCockpit?.(); } catch(_){} }); /* leads não seguram a atualização */
     saveAds();
-    await rc14P;
     DATA = {rows:semIcWpp(rows), reach, r, fr, at:Date.now()};
     resolveUnknown(accs).catch(()=>{});
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
@@ -1548,7 +1475,7 @@ function shell(){
       </div>
       <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
-      <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span><span class="cx-sp"></span><span><i class="sdot escalar"></i>escalar</span><span><i class="sdot observar"></i>observar</span><span><i class="sdot fadiga"></i>fadiga</span><span><i class="sdot cortar"></i>cortar</span><span><i class="sdot aquecendo"></i>aquecendo</span></div>
+      <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span></div>
     </div>
   </div>
   <details class="card cx-more" id="crConcW"><summary><span>Conferência com a planilha</span><span class="ter" id="crConcSum"></span></summary>
@@ -2056,7 +1983,7 @@ function renderNow(){
   const box = (k, v, cls) => `<div class="nb"><small>${k}</small><b class="${cls || ''}">${v}</b></div>`;
   const pills = (VIEW?.list || []).filter(c => Object.keys(c.ads).some(id => isOn(ADS[id])))
     .sort((a, b) => ((b.w3?.roi) || 0) - ((a.w3?.roi) || 0)).slice(0, 14)
-    .map(c => `<button class="cp ${c.cls?.[0] || ''}" data-rsgo="${esc(c.key)}" data-fp="${esc(`<b>${c.label}</b> · ${CLS[c.cls?.[0]]?.[1] || ''}<br>3 dias: gasto ${M(c.w3?.sp || 0)} · ${c.w3?.sn || 0} venda(s)${c.w3?.sn ? ' · ROI ' + X(c.w3.roi || 0) : ''}`)}"><i></i>${esc(c.label)}${c.w3?.sn ? `<span>${X(c.w3.roi || 0)}</span>` : ''}</button>`).join('');
+    .map(c => `<button class="cp" data-rsgo="${esc(c.key)}" data-fp="${esc(`<b>${c.label}</b><br>3 dias: gasto ${M(c.w3?.sp || 0)} · ${c.w3?.sn || 0} venda(s)${c.w3?.sn ? ' · ROI ' + X(c.w3.roi || 0) : ''}`)}"><i></i>${esc(c.label)}${c.w3?.sn ? `<span>${X(c.w3.roi || 0)}</span>` : ''}</button>`).join('');
   el.innerHTML = `<div class="now-h"><h3>Agora</h3><span class="ter">hoje até ${String(hh).padStart(2, '0')}h · ao vivo (Meta + Leona + lançado)</span></div>
     <div class="now-g"><div class="nbs">
       ${box('Lucro hoje', M(lu), lu >= 0 ? 'pos' : 'neg')}${box('Gasto', M(inv))}${box('Faturamento', M(fat))}
@@ -2073,14 +2000,9 @@ function renderMix(){
   let ok = 0, bad = 0, none = 0, sv = 0;
   VIEW.list.forEach(c => { const sp = c.t.sp; sv += c.t.sv; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
   const tot = ok + bad + none || 1, seg = (v, cl) => v > 0 ? `<i class="${cl}" style="width:${v / tot * 100}%"></i>` : '';
-  const esc3 = noAr('escalar')[0], cut = noAr('cortar')[0], fad = noAr('fadiga')[0];
-  const rec = [esc3 ? `<span class="rc pos">↑ Escalar <b>${esc(esc3.label)}</b>: ROI 3d ${X(esc3.w3.roi || 0)} com ${esc3.w3.sn} vendas</span>` : '',
-    fad ? `<span class="rc warn">↘ ${esc(fad.fatInfo?.type || 'Perdendo força')}: <b>${esc(fad.label)}</b> (${esc(fad.cls[1])})${fad.fatInfo?.action ? ` · ${esc(fad.fatInfo.action)}` : ''}</span>` : '',
-    cut ? `<span class="rc neg">✕ Cortar <b>${esc(cut.label)}</b>: ${esc(cut.cls[1])}</span>` : ''].filter(Boolean).join('');
   el.innerHTML = `<div class="mx-h"><h3>Para onde foi o dinheiro</h3><span class="ter">gasto do período por resultado do criativo · lucro rastreado <b class="${sv - tot >= 0 ? 'pos' : 'neg'}">${M(sv - (ok + bad + none))}</b></span></div>
     <div class="mx-bar">${seg(ok, 'g')}${seg(bad, 'y')}${seg(none, 'r')}</div>
-    <div class="mx-l"><span><i class="g"></i>em criativos no lucro <b>${M(ok)}</b> · ${P(ok / tot)}</span><span><i class="y"></i>vendendo no prejuízo <b>${M(bad)}</b> · ${P(bad / tot)}</span><span><i class="r"></i>sem nenhuma venda <b>${M(none)}</b> · ${P(none / tot)}</span></div>
-    ${rec ? `<div class="mx-r">${rec}</div>` : ''}`;
+    <div class="mx-l"><span><i class="g"></i>em criativos no lucro <b>${M(ok)}</b> · ${P(ok / tot)}</span><span><i class="y"></i>vendendo no prejuízo <b>${M(bad)}</b> · ${P(bad / tot)}</span><span><i class="r"></i>sem nenhuma venda <b>${M(none)}</b> · ${P(none / tot)}</span></div>`;
 }
 /* ---------- Resumo: blocos que dependem de Meta + Leona ---------- */
 function renderResumo(){
@@ -2116,14 +2038,11 @@ function renderResumo(){
     <div class="hl"><div><small>Faturamento rastreado pela Leona</small><b class="${tone(cov)}">${ok(cov) ? P(Math.min(cov, 9.99), 0) : '—'}</b><span class="ter">${M(VIEW.allSv)} de ${M(pf)} lançados</span></div>
     <div><small>Gasto da Meta × lançado</small><b class="${sp && Math.abs(sp-1) <= .05 ? 'pos' : 'g-ok'}">${ok(sp) ? P(sp, 0) : '—'}</b><span class="ter">${M(VIEW.allSp)} na Meta · ${M(ps)} lançados</span></div>
     <div><small>Vendas sem criativo</small><b class="${VIEW.un.length ? 'neg' : 'pos'}">${VIEW.un.length}</b><span class="ter">${VIEW.un.length ? M(VIEW.un.reduce((s,x)=>s+x.v,0)) + ' a conferir' : 'tudo ligado a um anúncio'}${VIEW.disp.length ? ` · fora ${VIEW.disp.length} de disparo (${M(VIEW.disp.reduce((s,x)=>s+x.v,0))})` : ''}</span></div></div>`;
-  // melhores criativos e pedidos de corte
+  // melhores criativos
   const top = [...VIEW.list].filter(x => x.m.sn > 0).sort((a,b) => b.m.lu - a.m.lu).slice(0, 5);
-  const row = (x, right) => `<button class="rk" data-rsgo="${esc(x.key)}"><span class="thumb" style="${x.thumb?`background-image:url('${esc(x.thumb)}')`:''}"></span><span class="rk-n"><b>${esc(x.label)}</b><small><span class="pill ${x.cls[0]}">${CLS[x.cls[0]][1]}</span> ${esc(x.cls[1])}</small></span>${right}</button>`;
+  const row = (x, right) => `<button class="rk" data-rsgo="${esc(x.key)}"><span class="thumb" style="${x.thumb?`background-image:url('${esc(x.thumb)}')`:''}"></span><span class="rk-n"><b>${esc(x.label)}</b><small>3 dias: gasto ${M(x.w3.sp)} · ${x.w3.sn} venda(s)</small></span>${right}</button>`;
   box('rsTop').innerHTML = `<h3>Criativos que mais lucraram</h3><p class="rs-note">lucro rastreado no período</p>` +
     (top.length ? top.map(x => row(x, `<span class="rk-v"><b class="${sgn(x.m.lu)}">${M(x.m.lu)}</b><small>ROI ${X(x.m.roi)} · ${x.m.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhuma venda rastreada no período.</div>');
-  const cut = [...VIEW.list].filter(x => ['cortar','fadiga'].includes(x.cls[0]) && Object.keys(x.ads).some(id => isOn(ADS[id]))).sort((a,b) => b.m.sp - a.m.sp).slice(0, 5);
-  box('rsCut').innerHTML = `<h3>Pedindo atenção</h3><p class="rs-note">sinais dos últimos 3 dias, não só do período escolhido</p>` +
-    (cut.length ? cut.map(x => row(x, `<span class="rk-v"><b>${M(x.w3.sp)}</b><small>gasto em 3 dias · ${x.w3.sn} vendas</small></span>`)).join('') : '<div class="empty">Nenhum criativo ativo pedindo corte agora.</div>');
 }
 
 /* ---------- tabela estilo gerenciador: nível, colunas escolhíveis, total ---------- */
@@ -2602,7 +2521,7 @@ const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad'
 const CMP = new Set();
 const CRE_SORTS = [['lu','Lucro'],['roi','ROI'],['sp','Gasto'],['sn','Vendas'],['cpv','CPA'],['hook','Hook'],['hold','Hold'],['ctr','CTR']];
 function diagCreative(c){
-  const m = c.m, L = C.limits, cl = c.cls?.[0] || 'observar';
+  const m = c.m, L = C.limits;
   const a = c.l3 || {}, b = c.p3 || {};
   const ctrD = b.ctr && ok(a.ctr) ? (a.ctr - b.ctr) / b.ctr : null;
   let trend = null;
@@ -2615,17 +2534,14 @@ function diagCreative(c){
   }
   const vd = vidaDe(c), can = vd?.on && vd.cansa;
   if (can) trend = {lbl:can.ja ? 'Cansou' : 'Cansando', cls:'warn'};
-  let bottleneck = c.cls?.[1] || 'Em observação no período';
+  let bottleneck = ok(c.w3?.roi) && c.w3.sn ? `ROI dos últimos 3 dias ${X(c.w3.roi)}` : `${c.w3?.sn || 0} venda(s) nos últimos 3 dias`;
   if (!m.im && !m.sp) bottleneck = 'Sem veiculação suficiente no período';
-  else if (cl === 'escalar' && !can) bottleneck = `Hook ${P(m.hook,0)}, conversão ${P(m.c2s,0)} — pronto para escalar`;
-  else if (cl === 'fadiga' && !can) bottleneck = 'Sinal de fadiga nos últimos 3 dias — preparar variação';
-  else if (cl === 'cortar') bottleneck = 'Gasto acima do limite sem retorno em 3 dias — pausar';
   else if (can) bottleneck = `Na 1ª semana o ROI foi ${X(can.de)}, nos últimos 7 dias ${X(can.para)}: hora de um vídeo novo`;
   else if (ok(m.hook) && m.hook * 100 < L.hook[1]) bottleneck = 'Gancho fraco nos primeiros 3s — testar nova abertura';
   else if (ok(m.hold) && m.hold * 100 < L.hold[1]) bottleneck = 'Retenção cai antes do meio — melhorar ritmo do vídeo';
   else if (ok(m.ctr) && m.ctr * 100 < L.ctr[1]) bottleneck = 'Retém atenção, mas clique baixo — fortalecer CTA';
   else if (ok(m.c2s) && m.c2s * 100 < L.c2s[1]) bottleneck = 'Gera conversas, mas baixa conversão — revisar funil X1';
-  else if (ok(m.roi) && m.roi >= 1) bottleneck = 'Operando no lucro — acompanhar volume para escalar';
+  else if (ok(m.roi) && m.roi >= 1) bottleneck = 'Operando no lucro';
   return {trend, bottleneck, vd};
 }
 function creSummaryBar(L){
@@ -2644,20 +2560,14 @@ function creSummaryBar(L){
   </div>`;
 }
 function creGallery(L, allCre){
-  const counts = {all: allCre.length};
-  Object.keys(CLS).forEach(k => counts[k] = 0);
-  allCre.forEach(r => { const k = r.cls?.[0]; if (k) counts[k] = (counts[k] || 0) + 1; });
-  const curCls = C.creCls || 'all', curSort = C.creSort || {k:'lu', dir:-1};
-  const pills = [['all','Todos'], ['escalar','Escalar'], ['fadiga','Fadiga'], ['observar','Observar'], ['aquecendo','Aquecendo'], ['cortar','Cortar']]
-    .map(([k, l]) => `<button type="button" data-crecls="${k}" class="cg-pill ${k} ${curCls===k?'on':''}"><i></i>${l} <em>${counts[k]||0}</em></button>`).join('');
-  const toolbar = `<div class="cg-bar"><div class="cg-pills">${pills}</div><div class="cg-sort"><span>Ordenar</span><select id="crCreSort">${CRE_SORTS.map(([k, l]) => `<option value="${k}" ${curSort.k===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="crCreDir" title="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button></div></div>`;
+  const curSort = C.creSort || {k:'lu', dir:-1};
+  const toolbar = `<div class="cg-bar"><div class="cg-pills"></div><div class="cg-sort"><span>Ordenar</span><select id="crCreSort">${CRE_SORTS.map(([k, l]) => `<option value="${k}" ${curSort.k===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="crCreDir" title="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button></div></div>`;
   const sum = creSummaryBar(L);
   if (!L.length) return toolbar + sum + `<div class="empty">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div>`;
   const f = (k, v) => { const c = COLS.find(x => x.k === k); return c?.f ? c.f(v) : (ok(v) ? v : NA); };
   const cards = L.map(r => {
     const m = r.m, c = r.c, ads = Object.values(c.ads);
-    const dg = diagCreative(c), cl = r.cls?.[0] || 'observar';
-    const cls = r.cls ? `<span class="pill ${cl}">${CLS[cl][1]}</span>` : '';
+    const dg = diagCreative(c);
     const actB = `<span class="cg-st ${r.active===true?'on':r.active===null?'unk':'off'}"><i></i>${r.active===true?'Ativo':r.active===null?'?':'Pausado'}</span>`;
     const st = (k, l, extra = '') => `<div class="cg-m"><span>${l}</span><b class="${extra}">${f(k, m[k])}</b></div>`;
     const retSteps = retCurve(m, ['3s', '25%', '50%', '75%', '100%']);
@@ -2696,8 +2606,8 @@ function renderAnalise(){
   const accs = `<button class="chip ${accSel()==='all'?'on':''}" data-a="all">Todas as contas</button>` +
     C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${accChipOn(a.id)?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
   const allCre = levelRows('cre');
-  const curCls = C.creCls || 'all', curSort = C.creSort || {k:'lu', dir:-1};
-  let L = curCls !== 'all' ? allCre.filter(r => r.cls?.[0] === curCls) : [...allCre];
+  const curSort = C.creSort || {k:'lu', dir:-1};
+  let L = [...allCre];
   const k = curSort.k, dir = curSort.dir;
   const val = r => k==='name' ? r.name.toLowerCase() : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
   L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
@@ -2706,7 +2616,6 @@ function renderAnalise(){
   const bestLu = [...allCre].sort((a,b)=>b.m.lu - a.m.lu)[0];
   const bestRoi = [...allCre].filter(r=>r.m.sn >= 1 && ok(r.m.roi)).sort((a,b)=>b.m.roi - a.m.roi)[0];
   const bestHook = [...allCre].filter(r=>r.m.im >= 200 && ok(r.m.hook)).sort((a,b)=>b.m.hook - a.m.hook)[0];
-  const att = [...allCre].filter(r=>r.active && ['fadiga','cortar'].includes(r.cls?.[0])).sort((a,b)=>(b.c.w3?.sp||0)-(a.c.w3?.sp||0))[0];
   const spCard = (lbl, r, valTxt, subTxt, cls='') => r
     ? `<button type="button" class="an-sp ${cls}" data-cdet="${esc(r.key)}"><small>${lbl}</small><b>${esc(r.name)}</b><span class="an-spv">${valTxt}</span><em>${subTxt}</em></button>`
     : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>Sem dados suficientes</em></div>`;
@@ -2714,10 +2623,9 @@ function renderAnalise(){
     ${spCard(bestLu && bestLu.m.lu < 0 ? 'Menor Prejuízo' : 'Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${bestLu.m.sn} vendas · ROI ${X(bestLu.m.roi)}` : '')}
     ${spCard('Melhor ROI', bestRoi, `<span class="pos">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${bestRoi.m.sn} vendas · ${M(bestRoi.m.lu)}` : '')}
     ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
-    ${att ? spCard('Pedindo Atenção', att, M(att.c.w3?.sp || att.m.sp), `${CLS[att.cls[0]][1]} · ${att.c.w3?.sn||0} vendas (3d)`, 'warn') : ''}
   </div>`;
 
-  const cans = cansados(activeOffer()?.id), canHTML = cans.length ? `<div class="an-can"><b title="Já vendeu bem, rodou 7 dias ou mais e o ROI dos últimos 7 dias caiu abaixo de ${X(IDADE.R.teto)}. Não muda Escalar nem Cortar.">Cansando</b>${cans.map(v => { const c = VIEW.list.find(c => vidaDe(c) === v); return `<button type="button" ${c ? `data-cdet="${esc(c.key)}"` : 'disabled'}>${esc(v.l)}${activeOffer() ? '' : ` · ${esc(S.offers.find(o => o.id === v.of)?.name || '')}`}<small>ROI ${X(v.cansa.de)} na 1ª semana, ${X(v.cansa.para)} agora · ${diasTx(v)}</small></button>`; }).join('')}</div>` : '';
+  const cans = cansados(activeOffer()?.id), canHTML = cans.length ? `<div class="an-can"><b title="Já vendeu bem, rodou 7 dias ou mais e o ROI dos últimos 7 dias caiu abaixo de ${X(IDADE.R.teto)}.">Cansando</b>${cans.map(v => { const c = VIEW.list.find(c => vidaDe(c) === v); return `<button type="button" ${c ? `data-cdet="${esc(c.key)}"` : 'disabled'}>${esc(v.l)}${activeOffer() ? '' : ` · ${esc(S.offers.find(o => o.id === v.of)?.name || '')}`}<small>ROI ${X(v.cansa.de)} na 1ª semana, ${X(v.cansa.para)} agora · ${diasTx(v)}</small></button>`; }).join('')}</div>` : '';
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const qVal = esc(C.q || '');
   const filterRow = `<div class="ut-tool an-tool">
@@ -2741,32 +2649,6 @@ function renderAnalise(){
     if (bar && top && top.nextElementSibling !== bar) top.after(bar);
     renderCmpBar();
   }
-}
-/* recomendação (escalar/observar/fadiga/cortar/aquecendo) para campanha, conjunto ou anúncio: mesma regra dos criativos */
-const decide = o => decideC(o)?.cls || null;
-function decideC(o){
-  const AD = VIEW?.AD; if (!AD || !DATA) return null;
-  const days = {};
-  for (const id of new Set(o.ids)) for (const [d, t] of Object.entries(AD[id] || {})) addT(days[d] ||= zero(), t);
-  const end = tToday(), has = Object.keys(days).some(d => d >= addDays(end, -2) && (days[d].sp > 0 || days[d].sn > 0)); /* sem gasto nos últimos 3 dias: nada a decidir */
-  if (!has) return null;
-  const c = {days, m:o.m, ids:o.ids};
-  c.l3 = met(sumDays(c, addDays(end, -2), end)); c.p3 = met(sumDays(c, addDays(end, -5), addDays(end, -3)));
-  try { c.cls = classify(c); return c.cls ? c : null; } catch(_){ return null; }
-}
-/* Escalar, Cortar e Fadiga fora da tabela (avisos e Resumo): só saem se a CAMPANHA LIGADA tiver a mesma etiqueta na tabela,
-   com os números dela. Conta da Meta que falhou agora fica de fora (gasto velho com venda nova dá ROI falso). */
-function noAr(k){
-  const ruim = new Set(errs.map(e => e[0])), out = [];
-  for (const c of VIEW.list){
-    if (c.cls?.[0] !== k) continue;
-    const ch = new Set(); for (const id in c.ads){ const A = ADS[id]; if (isOn(A) && !ruim.has(accLabel(A.a))) ch.add(lvKey('camp', id, A.a, A.c, A.sn2)); }
-    const ds = [...ch].map(key => decideC({ids:Object.keys(ADS).filter(id => { const A = ADS[id]; return A && !A.miss && A.a && adInOffer(id) && lvKey('camp', id, A.a, A.c, A.sn2) === key; })})).filter(d => d?.cls[0] === k);
-    if (!ds.length) continue;
-    const d = ds.sort((a, b) => k === 'escalar' ? (b.w3.roi || 0) - (a.w3.roi || 0) : b.w3.sp - a.w3.sp)[0];
-    out.push({...c, w3:d.w3, cls:d.cls, fatInfo:d.fatInfo, nc:ds.length});
-  }
-  return out.sort((a, b) => k === 'escalar' ? (b.w3.roi || 0) - (a.w3.roi || 0) : b.w3.sp - a.w3.sp);
 }
 /* dá para avisar agora? dado de agora, sem atualização nem ligação de venda em andamento, e a fonte das vendas respondeu */
 const firme = () => !!DATA && !DATA.stale && !busy && !AUN && Date.now() - DATA.at < 20 * 60e3 && !errs.some(e => ['Leona', 'Cakto', 'Câmbio', 'Erro'].includes(e[0]));
@@ -2794,7 +2676,7 @@ function levelRows(forceLv){
   const mKey = [DATA?.at, DATA?.r?.start, DATA?.r?.end, Array.isArray(C.account) ? C.account.join(',') : C.account, C.status, C.product, C.q, C.tagF, C.adjust, lv, S.entries.length, LVV, Object.keys(SALES).length, VIEW?.list?.length, forceLv || ''].join('|');
   if (_lvCache.key === mKey && _lvCache.v === VIEW && _lvCache.out) return _lvCache.out.slice();
   let out;
-  if (lv === 'cre') out = creFiltered().map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m, cls:c.cls,
+  if (lv === 'cre') out = creFiltered().map(c => ({key:c.key, kind:'cre', name:c.label, thumb:c.thumb, m:c.m,
     active:Object.keys(c.ads).some(id=>isOn(ADS[id])), accs:[...c.accs].map(accLabel).sort().join(', '), bud:budgetOf(Object.keys(c.ads)), c})).filter(o => C.status === 'active' ? o.active : C.status === 'paused' ? !o.active : true);
   else {
     const g = {}, sel = accSel();
@@ -2825,7 +2707,7 @@ function levelRows(forceLv){
     /* campanha ativa sem gasto ainda (acabou de subir) também aparece: antes sumia até gastar o 1º centavo (300 almoços, 14/12) */
     LVH = {n:0, sp:0}; if (C.product) for (const o of Object.values(g)) if (!o.t.sn && o.t.sp > 0){ LVH.n++; LVH.sp += o.t.sp; }
     out = Object.values(g).filter(o => (C.product ? o.t.sn > 0 : (o.t.sp>0 || o.t.sn>0 || o.idle || o.act === true))).map(o => ({...o, m:met(o.t, fs, fv), active:o.act, accs:[...o.accs].join(', '), bud:lv === 'set' ? setBud(o.ids) : budgetOf(o.ids)}));
-    out.forEach(o => { o.dec = decide(o); o.alerta = lv !== 'ad' && o.active === true ? semRodar(o.ids) : ''; });
+    out.forEach(o => { o.alerta = lv !== 'ad' && o.active === true ? semRodar(o.ids) : ''; });
     if (!C.tagF){
       if (C.status==='active') out = out.filter(o => o.active === true);
       if (C.status==='paused') out = out.filter(o => o.active === false);
@@ -2861,7 +2743,7 @@ function renderTable(){
   if (!C.sort || (!COLS.some(c=>c.k===C.sort.k) && !['name','st'].includes(C.sort.k))) C.sort = {k:'lu', dir:-1};
   const {k, dir} = C.sort;
   let L = byParent(levelRows(), lv);
-  const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.cls ? CLS[r.cls[0]][2] : (r.active?0:1)) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
+  const val = r => k==='name' ? r.name.toLowerCase() : k==='st' ? (r.active?0:1) : k==='bud' ? (r.bud?.v ?? -Infinity) : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
   L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
   const nm = {camp:'campanha', set:'conjunto', ad:'anúncio'}[lv], NMU = {camp:'CAMPANHA', set:'CONJUNTO', ad:'ANÚNCIO'}[lv];
   $c('#crCount').textContent = `${L.length} ${nm}${L.length===1?'':'s'}`;
@@ -2890,13 +2772,12 @@ function renderTable(){
     cols.map(c => `<th data-csort="${c.k}" class="${c.k===k?'on':''}" ${cw(c.k)}>${c.t}${info(c)}${arrow(c.k)}${rsz(c.k)}</th>`).join('');
   const body = L.map(r => {
     const ex = r.kind==='cre' && expanded.has(r.key);
-    const w3 = r.w3 || r.c?.w3, fpS = r.cls ? `<b>${CLS[r.cls[0]][1]}</b> · ${esc(r.cls[1])}` + (w3 ? `<br>últimos 3 dias: gasto ${M(w3.sp)} · ${w3.sn} venda(s)` + (w3.sn ? ` · ROI ${X(w3.roi||0)}` : '') : '') : '';
     const stLabel = r.active === true ? 'Ativo' : r.active === null ? '?' : 'Pausado';
     const stCls = r.active === true ? 'on' : r.active === null ? 'unk' : '';
-    const st = r.cls ? `<span class="pill ${r.cls[0]}" data-fp="${esc(fpS)}">${CLS[r.cls[0]][1]}</span>` : ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${stCls}" data-wst="${esc(r.key)}" title="${r.active===null?'Status desconhecido — atualize':stLabel+' · clique para '+(r.active?'pausar':'ativar')}" aria-label="${stLabel}"><i></i></button>` : `<span class="pill ${r.active===true?'on':r.active===null?'unk':'off'}">${stLabel}</span>`;
+    const st = ['camp', 'set', 'ad'].includes(lv) ? `<button class="wsw ${stCls}" data-wst="${esc(r.key)}" title="${r.active===null?'Status desconhecido — atualize':stLabel+' · clique para '+(r.active?'pausar':'ativar')}" aria-label="${stLabel}"><i></i></button>` : `<span class="pill ${r.active===true?'on':r.active===null?'unk':'off'}">${stLabel}</span>`;
     let h = `<tr class="cr-row ${SEL.has(r.key)?'sel':''}" ${r.kind==='cre' ? `data-cdet="${esc(r.key)}"` : ''}>
       <td class="ck"><input type="checkbox" data-sel="${esc(r.key)}" ${SEL.has(r.key)?'checked':''} aria-label="Selecionar"></td><td class="stc">${st}</td>
-      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}${r.alerta ? `<small class="nms alr">Ligada, mas ${esc(r.alerta)}</small>` : ''}</span>${r.kind !== 'cre' ? `<span class="nm-pre">${r.dec ? `<span class="dc dc-${r.dec[0]}" data-fp="${esc(`<div class=\"tp-t\">${CLS[r.dec[0]][1]}</div><div class=\"tp-n\">${esc(r.dec[1])} · últimos 3 dias</div>`)}"><i></i>${CLS[r.dec[0]][1]}</span>` : ''}${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nm-act">${canRen(r) ? `<button class="nm-b" data-ren="${esc(r.key)}" title="Trocar o nome" aria-label="Trocar o nome da campanha"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/></svg></button>` : ''}<button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
+      <td class="nm"><div class="cr-name">${r.kind==='cre' ? `<button class="exp ${ex?'on':''}" data-cexp="${esc(r.key)}" aria-label="Abrir por conta e anúncio">▶</button>` : ''}${r.kind==='ad' && r.thumb ? `<span class="thumb" style="background-image:url('${esc(r.thumb)}')"></span>` : ''}<span class="nmw"><span class="nmt" title="${esc(r.name)}">${esc(r.name)}</span>${r.sub ? `<small class="nms">${esc(r.sub)}</small>` : ''}${r.alerta ? `<small class="nms alr">Ligada, mas ${esc(r.alerta)}</small>` : ''}</span>${r.kind !== 'cre' ? `<span class="nm-pre">${tagsOf(lv, r.key).map(tagMini).join('')}</span>` : ''}<span class="nm-act">${canRen(r) ? `<button class="nm-b" data-ren="${esc(r.key)}" title="Trocar o nome" aria-label="Trocar o nome da campanha"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/></svg></button>` : ''}<button class="nm-b" data-tgadd="${esc(r.key)}" title="Marcar com tag"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></button>${amLink(lv, r) ? `<a class="nm-b" href="${amLink(lv, r)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>` : ''}</span></div></td>${cellsFor(r.m, cols, r)}</tr>`;
     if (ex) h += subRows(r.c, cols);
     return h;
   }).join('');
@@ -3123,7 +3004,7 @@ function openCompare(){
   }).join('');
   $c('#crCmpBox').innerHTML = `
     <div class="m-head"><h3>Comparativo de Criativos (${list.length})</h3><button class="m-x" data-close aria-label="Fechar">×</button></div>
-    <div class="tw"><table class="cmp-t"><thead><tr><th>Métrica</th>${list.map(c => `<th><div class="cmp-hd"><span class="thumb" style="${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span><div><b>${esc(c.label)}</b><span class="pill ${c.cls[0]}">${CLS[c.cls[0]][1]}</span></div></div></th>`).join('')}</tr></thead><tbody>${trs}</tbody></table></div>`;
+    <div class="tw"><table class="cmp-t"><thead><tr><th>Métrica</th>${list.map(c => `<th><div class="cmp-hd"><span class="thumb" style="${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span><div><b>${esc(c.label)}</b></div></div></th>`).join('')}</tr></thead><tbody>${trs}</tbody></table></div>`;
   $c('#crCmp').classList.add('on');
 }
 
@@ -3138,7 +3019,7 @@ function openDetail(key, keep){
     const m = met(c.days[d] || zero(), fs, fv), wd = WDN[parseISO(d).getDay()];
     pts.push({x:brShort(d), tt:`${br(d)} · ${wd}`, ctx:d<ctxFrom, v:{sp:m.sp, sv:m.sv, roi:m.sp?m.roi:null, hook:m.hook, hold:m.hold, ctr:m.ctr, cpm:m.cpm}, m});
   }
-  const m = c.m, [cl, why] = c.cls, dg = diagCreative(c), a3 = c.l3 || {}, p3 = c.p3 || {};
+  const m = c.m, dg = diagCreative(c), a3 = c.l3 || {}, p3 = c.p3 || {};
   const g = groupByAcc(c);
   const accRows = Object.entries(g).map(([a,t]) => { const x = met(t,fs,fv); return `<tr><td>${esc(accLabel(a))}</td><td>${M(x.sp)}</td><td>${I(x.cv)}</td><td>${I(x.sn)}</td><td class="blue">${M(x.sv)}</td><td class="${sgn(x.lu)}">${M(x.lu)}</td><td class="${grade('roi',x.roi)}">${X(x.roi)}</td></tr>`; }).join('');
   const adRows = Object.values(c.ads).sort((a,b)=>b.t.sp-a.t.sp).map(a => { const x = met(a.t,fs,fv), st = isOn(ADS[a.ad]) ? 'ACTIVE' : (ADS[a.ad]?.st || '');
@@ -3179,7 +3060,7 @@ function openDetail(key, keep){
   const st = c.sales.length ? leadStats(c.sales) : null;
   const html = `
     <div class="m-head"><div class="cr-name"><span class="thumb" style="width:54px;height:54px;${c.thumb?`background-image:url('${esc(c.thumb)}')`:''}"></span>
-      <span><h3>${esc(c.label)}</h3><span class="tag ${cl}"><i></i>${CLS[cl][1]}</span> <span class="ter" style="font-size:13.5px">${esc(why)} · ${br(r.start)} a ${br(r.end)} · ${[...c.accs].map(accLabel).join(', ')}</span></span></div>
+      <span><h3>${esc(c.label)}</h3><span class="ter" style="font-size:13.5px">${br(r.start)} a ${br(r.end)} · ${[...c.accs].map(accLabel).join(', ')}</span></span></div>
       <button class="m-x" data-close aria-label="Fechar">×</button></div>
     <div class="det-diag"><b>Diagnóstico:</b> ${esc(dg.bottleneck)}${dg.trend ? `<span class="cg-tr ${dg.trend.cls}">${dg.trend.lbl}</span>` : ''}</div>
     <div class="det-pillars">
@@ -3271,7 +3152,7 @@ function openCfg(keep){
   }).join('');
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const n = Object.keys(SALES).length, ds = Object.values(SALES).map(s=>s.d).sort();
-  const R = C.rules, Lm = C.limits;
+  const Lm = C.limits;
   const inp = (id, label, v, ph='') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" inputmode="decimal" value="${v ?? ''}" placeholder="${ph}"></div>`;
   const pairRow = (k, label, unit, lower) => `<div class="lm-row">
     <div class="lm-n"><b>${label}</b><small>${lower ? 'menor é melhor' : 'maior é melhor'}</small></div>
@@ -3349,26 +3230,6 @@ function openCfg(keep){
           ${inp('cfgTax', 'Imposto sobre receita (%)', String(C.offer.taxPct ?? 0).replace('.',','), '6,0')}
         </div>
         <div class="cfg-hint">Break-even ROAS estimado: <b>${(1 / Math.max(0.1, 1 - ((+C.offer.gwFee||0) + (+C.offer.taxPct||0))/100)).toFixed(2).replace('.',',')}x</b>. Use <b>Campanha NÃO contém</b> se rodar outra oferta na mesma conta.</div>
-      </div>
-
-      <h4>Regras de classificação</h4>
-      <div class="note">Critérios automáticos para classificar cada criativo. Prioridade: <b>Cortar → Fadiga → Escalar → Aquecendo → Observar</b>.</div>
-      <div class="cfg-card">
-        <div class="cfg-ch"><i class="sdot cortar"></i>Cortar</div>
-        <div class="grid">${inp('ru-cortarTicket','Sem vender: gasto de quantas vendas médias', String(R.cortarTicket ?? 3).replace('.',','))}${inp('ru-cortarVendas','Vendendo mal: vendas mínimas (14 dias)', R.cortarVendas ?? 5)}${inp('ru-cortarRoi','e ROI 3d abaixo de', String(R.cortarRoi ?? 0.7).replace('.',','))}${inp('ru-cortarGasto','Gasto mínimo (R$)', R.cortarGasto)}</div>
-      </div>
-      <div class="cfg-card">
-        <div class="cfg-ch"><i class="sdot escalar"></i>Escalar</div>
-        <div class="grid">${inp('ru-escalarRoi','ROI mínimo', String(R.escalarRoi).replace('.',','))}${inp('ru-escalarVendas','Vendas mínimas', R.escalarVendas)}</div>
-      </div>
-      <div class="cfg-card">
-        <div class="cfg-ch"><i class="sdot fadiga"></i>Fadiga</div>
-        <div class="grid">
-          ${inp('ru-fadigaRoiBom','ROI anterior ≥', String(R.fadigaRoiBom).replace('.',','))}
-          ${inp('ru-fadigaCtrQueda','Queda do CTR 3d ≥ (%)', R.fadigaCtrQueda)}
-          ${inp('ru-fadigaFreq','e frequência ≥', String(R.fadigaFreq).replace('.',','))}
-          ${inp('ru-fadigaRoi3d','ou ROI 3d <', String(R.fadigaRoi3d).replace('.',','))}
-        </div>
       </div>
 
       <h4>Cores dos números (verde / amarelo / vermelho)</h4>
@@ -3472,7 +3333,6 @@ function readCfg(){
   linkOffers();
   C.offer.campInclude = $c('#cfgCInc').value; C.offer.campExclude = $c('#cfgCExc').value;
   C.excludedProducts = [...document.querySelectorAll('[data-prod]')].filter(x=>!x.checked).map(x=>x.dataset.prod);
-  for (const k in C.rules){ const v = num($c('#ru-'+k).value); if (!isNaN(v)) C.rules[k] = v; }
   for (const k in C.limits) [0,1].forEach(i => { const v = num($c(`#lm-${k}-${i}`).value); if (!isNaN(v)) C.limits[k][i] = v; });
   C.apiVersion = /^v\d+\.\d+$/.test($c('#cfgVer').value.trim()) ? $c('#cfgVer').value.trim() : C.apiVersion;
   C.pixelId = $c('#cfgPix').value.replace(/\D/g, '');
@@ -3486,7 +3346,7 @@ function wire(){
   /* Conferência fica fora da tela Campanhas: sem escutar as duas, "vincular a…", "desvincular" e "Ajustar à planilha" não faziam nada */
   const telas = [v, document.getElementById('vConf')].filter(Boolean), ouvir = (ev, fn) => telas.forEach(x => x.addEventListener(ev, fn));
   ouvir('click', e => {
-    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-crecls],[data-cmp],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCreDir,#crCfgBtn,#crLeadSug');
+    const t = e.target.closest('[data-cper],[data-cacc],[data-cobj],[data-csta],[data-csort],[data-cmp],[data-cexp],[data-cdet],[data-cunlink],[data-csug],#crCreDir,#crCfgBtn,#crLeadSug');
     if (!t) return;
     const d = t.dataset;
     if (d.cper){ C.period = d.cper; saveC(); if (d.cper==='custom' && !(C.custom.start && C.custom.end)){ render(); return; } return quickPeriod(); }
@@ -3494,7 +3354,6 @@ function wire(){
     if (d.cobj){ C.objective = d.cobj; saveC(); return render(); }
     if (d.csta){ C.status = d.csta; saveC(); return render(); }
     if (d.csort){ if (_justResized) return; C.sort = C.sort.k===d.csort ? {k:d.csort, dir:-C.sort.dir} : {k:d.csort, dir:['name','cls'].includes(d.csort)?1:-1}; saveC(); return renderTable(); }
-    if (d.crecls){ C.creCls = d.crecls; saveC(); return renderTable(); }
     if (t.id === 'crCreDir'){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderTable(); }
     if (d.cmp){ e.stopPropagation(); if (CMP.has(d.cmp)) CMP.delete(d.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(d.cmp); return renderTable(); }
     if (d.cexp){ e.stopPropagation(); expanded.has(d.cexp) ? expanded.delete(d.cexp) : expanded.add(d.cexp); return renderTable(); }
@@ -3518,7 +3377,6 @@ function wire(){
       const a = e.target.closest('[data-a]'); if (a){ toggleAcc(a.dataset.a); saveC(); return renderAnalise(); }
       const av = e.target.closest('[data-anv]'); if (av){ anV = av.dataset.anv; return renderAnalise(); }
       if (window.GAN?.clique(e, renderAnalise)) return;
-      const cl = e.target.closest('[data-crecls]'); if (cl){ C.creCls = cl.dataset.crecls; saveC(); return renderAnalise(); }
       if (e.target.closest('#crCreDir')){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderAnalise(); }
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
       const dt = e.target.closest('[data-cdet]'); if (dt){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
@@ -4225,9 +4083,8 @@ window.CR = {
     const t = tToday(), {inv, fat} = hojeDe(t);
     const Lh = leadsIn(t, t).length, Sh = salesIn(t, t).length, md = metaDia();
     let ok = 0, bad = 0, none = 0; VIEW.list.forEach(c => { const sp = c.t.sp; if (!c.t.sn) none += sp; else if (c.t.sv >= sp) ok += sp; else bad += sp; });
-    const cuts = noAr('cortar'), esc3 = noAr('escalar')[0], cut = cuts[0];
     const top = [...VIEW.list].filter(c => c.t.sn > 0 || Object.keys(c.ads).some(id => isOn(ADS[id])))
-      .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, cls:c.cls?.[0] || '', why:c.cls?.[1] || '', w3:c.w3 || null}))
+      .map(c => ({key:c.key, label:c.label, lu:c.t.sv - c.t.sp, roi:c.t.sp ? c.t.sv / c.t.sp : 0, sn:c.t.sn, sp:c.t.sp, w3:c.w3 || null}))
       .sort((a, b) => b.lu - a.lu);
     const r = rr || DATA.r, SL = salesIn(r.start, r.end), hrs = Array.from({length:24}, () => ({n:0, v:0}));
     SL.forEach(x => { hrs[x.h].n++; hrs[x.h].v += x.v; });
@@ -4239,13 +4096,11 @@ window.CR = {
     const ctm = {}; leadsIn(r.start, r.end).forEach(l => { const c = String(l.p || '').startsWith('+') ? countryOf(l.p) : ufOf(l.p) ? 'BR' : null; if (c) (ctm[c] ||= {L:0, S:0, v:0}).L++; });
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; if (isDisparo(x)) o.D = (o.D || 0) + 1; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
-    const att = [...cuts, ...noAr('fadiga')].sort((a, b) => (b.w3?.sp || 0) - (a.w3?.sp || 0)).slice(0, 4)
-      .map(c => ({key:c.key, offer:creOffer(c), label:c.label, cls:c.cls[0], why:c.cls[1] || '', sp3:c.w3?.sp || 0, sn3:c.w3?.sn || 0}));
     const cansa = cansados().map(v => ({key:v.key, k:v.k, label:v.l, offer:offTag(S.offers.find(o => o.id === v.of)), de:v.cansa.de, para:v.cansa.para, n:v.n}));
     const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
-    return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, att, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, esc3:esc3 ? {key:esc3.key, offer:creOffer(esc3), label:esc3.label, roi:esc3.w3.roi || 0, sn:esc3.w3.sn || 0, sv:esc3.w3.sv || 0, sp:esc3.w3.sp || 0, camps:esc3.nc} : null, cut:cut ? {key:cut.key, label:cut.label, why:cut.cls?.[1] || ''} : null, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
+    return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none}, top, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
   x1For(a, b){
     if (!DATA) return null;

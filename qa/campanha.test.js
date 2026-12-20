@@ -15,14 +15,6 @@ assert.equal(liga({id:'a'}, {k:'ctv 41', l:'ctv 41'}).ad, null, 'dois possíveis
 assert.equal(liga({id:'a', ln:'66'}, {k:'ctv 160', l:'ctv 160'}).ad, '100', 'contato de outro criativo não leva a venda para ele');
 assert.equal(liga({id:'a'}, {k:'ctv 9', l:'ctv 9'}).ad, null, 'anúncio que não existe mais não vale');
 C.links.sale = {a:{k:'ctv 41', l:'ctv 41', auto:1}, b:{k:'ctv 41', l:'ctv 41'}}; assert.equal(T.guardaAd(), 1); assert.equal(C.links.sale.a.ad, '202'); assert.equal(C.links.sale.b.ad, undefined);
-/* ---- aviso = etiqueta da campanha ligada ---- */
-const no = (cre, camp, {on = true, errs = []} = {}) => new Function('D', `const {VIEW, ADS, errs, isOn, accLabel, adInOffer, lvKey, decideC} = D;\n${fn('noAr')}\nreturn noAr('escalar');`)({
-  VIEW:{list:[{key:'ctv 1', label:'ctv 1', cls:[cre], ads:{1:{}}}]}, ADS:{1:{a:'x', cid:'77', on}}, errs, isOn:A => A.on, accLabel:() => 'C2', adInOffer:() => true, lvKey:() => '77',
-  decideC:() => ({cls:[camp, 'why'], w3:{roi:2, sp:20, sn:2, sv:40}})});
-assert.equal(no('escalar', 'escalar').length, 1); assert.equal(no('escalar', 'escalar')[0].w3.sv, 40);
-assert.equal(no('escalar', 'observar').length, 0, 'tabela diz Observar: não avisa Escalar');
-assert.equal(no('escalar', 'escalar', {on:false}).length, 0, 'campanha desligada: não avisa');
-assert.equal(no('escalar', 'escalar', {errs:[['C2', 'falhou']]}).length, 0, 'conta que falhou: não avisa');
 /* ---- só avisa com a conta fechada ---- */
 const fi = d => new Function('DATA', 'busy', 'AUN', 'errs', pega(/const firme = .*/) + '\nreturn firme();')(d.DATA ?? {at:Date.now()}, !!d.busy, !!d.AUN, d.errs || []);
 assert.equal(fi({}), true);
@@ -30,10 +22,11 @@ for (const d of [{busy:1}, {AUN:1}, {DATA:{at:Date.now(), stale:true}}, {DATA:{a
 /* ---- texto e travas em notif.js ---- */
 const chk = n.match(/\n  function check\(D\)\{[\s\S]*?\n  \}/)[0];
 const avisa = ck => { const out = []; new Function('window', 'spHour', 'once', 'st', 'push', 'brl', 'esc', chk + '\nreturn check;')({CR:{dayByOffer:() => []}}, () => 12, (k, x) => out.push(x), {seen:{}}, x => out.push(x), v => 'R$ ' + v.toFixed(2).replace('.', ','), x => x)({ck}); return out; };
-const esc3 = {key:'ctv 160', label:'ctv 160', roi:2.335, sn:2, sv:50, sp:21.41, camps:1}, att = [{key:'ctv 2', label:'ctv 2', cls:'cortar', why:'x', sp3:60, sn3:0}];
-assert.equal(avisa({firme:true, esc3, att:[]})[0].plain, 'R$ 50,00 vendidos com R$ 21,41 gastos');
-assert.match(avisa({firme:true, esc3, att:[]})[0].sub, /Últimos 3 dias · 2 vendas · ROI 2,3[34]x/);
-assert.equal(avisa({firme:false, esc3, att}).length, 0, 'conta aberta: nenhum aviso');
-assert.equal(avisa({firme:true, presos:true, att}).length, 0, 'contatos esperando o anúncio: não manda cortar');
-assert.equal(avisa({firme:true, presos:false, att}).length, 1);
+/* etiquetas automáticas saíram em 20/12: nem com dado antigo na mão o aviso volta */
+const velho = {firme:true, presos:false, esc3:{key:'a', label:'ctv 1', roi:2, sn:2, sv:50, sp:20, camps:1}, att:[{key:'b', label:'ctv 2', cls:'cortar', why:'x', sp3:60, sn3:0}]};
+assert.equal(avisa(velho).length, 0, 'não manda escalar nem cortar');
+assert.equal(avisa({firme:false, cansa:[{key:'c', label:'ctv 3', de:2, para:1, n:9}]}).length, 0, 'conta aberta: nenhum aviso');
+assert.equal(avisa({firme:true, cansa:[{key:'c', label:'ctv 3', de:2, para:1, n:9}]}).length, 1, 'Cansando continua');
+const r = le('resumo.js');
+for (const [nome, txt] of [['criativos.js', s], ['notif.js', n], ['resumo.js', r]]) for (const x of ['noAr(', 'classify(', 'decide(', 'CLS[', '.cls?.[0]', 'ck.esc3', 'ck.att', "'Pedindo Atenção'", 'ru-cortar', 'rc14P', 'fatInfo']) assert.ok(!txt.includes(x), nome + ' ainda tem ' + x);
 console.log('campanha: tudo certo');

@@ -246,19 +246,11 @@
       <div class="mxl"><span><i class="g"></i>No Lucro <b>${fM(mx.ok)}</b></span><span><i class="y"></i>No Prejuízo <b>${fM(mx.bad)}</b></span><span><i class="r"></i>Sem Venda <b>${fM(mx.none)}</b></span></div>`;
   };
 
-  const ST = {escalar:'Escalar', observar:'Observar', cortar:'Cortar', fadiga:'Fadiga', aquecendo:'Aquecendo'};
   W.criativos = (el, D, sz) => {
     if (!D.ck){ el.innerHTML = head('Criativos', 'Carregando…'); return; }
     const n = Math.max(4, Math.floor((el.clientHeight - 90) / 36)), top = D.ck.top.slice(0, n), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
-    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-fp="${tip(c.label, [['coin', 'Gasto', fM(c.sp)], ['cart', 'Vendas', fN(c.sn)], ['bolt', 'ROI', fX(c.roi), c.roi >= 1 ? 'pos' : 'neg'], ['coin', 'Lucro', fM(c.lu), c.lu >= 0 ? 'pos' : 'neg']], c.why ? `${ST[c.cls] || ''}: ${esc(c.why)}` : '')}">
-      <span class="cr-n"><i class="st ${c.cls}"></i>${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><b class="${sg(c.lu)}">${fM(c.lu)}</b></button>`).join('') : '<p class="w-empty">Sem Criativos no Período</p>'}</div>
-      ${D.ck.esc3 ? `<button class="cr-sug" data-rsgo="${esc(D.ck.esc3.key)}">${ic('up', 13)}Escalar <b>${esc(D.ck.esc3.label)}</b> · ROI 3d ${fX(D.ck.esc3.roi)}</button>` : ''}`;
-  };
-
-  W.atencao = (el, D) => {
-    if (!D.ck){ el.innerHTML = head('Pedindo Atenção', 'Carregando…'); return; }
-    el.innerHTML = head('Pedindo Atenção', 'Últimos 3 Dias') + (D.ck.att.length ? `<div class="att">${D.ck.att.map(c => `<button class="att-r" data-rsgo="${esc(c.key)}"><span><i class="st ${c.cls}"></i>${esc(c.label)}<em>${ST[c.cls] || ''}</em></span><small>${esc(c.why)}</small><b>${fM(c.sp3)} · ${c.sn3} Vendas em 3d</b></button>`).join('')}</div>`
-      : `<p class="ok">${ic('check', 14)}Nenhum Criativo Ativo Pedindo Corte Agora.</p>`);
+    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-fp="${tip(c.label, [['coin', 'Gasto', fM(c.sp)], ['cart', 'Vendas', fN(c.sn)], ['bolt', 'ROI', fX(c.roi), c.roi >= 1 ? 'pos' : 'neg'], ['coin', 'Lucro', fM(c.lu), c.lu >= 0 ? 'pos' : 'neg']])}">
+      <span class="cr-n">${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><b class="${sg(c.lu)}">${fM(c.lu)}</b></button>`).join('') : '<p class="w-empty">Sem Criativos no Período</p>'}</div>`;
   };
 
   W.vendas = (el, D) => {
@@ -333,7 +325,6 @@
     dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
     hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
     criativos:{n:'Ranking de Criativos', ic:'list', g:'Criativos', sizes:[[3, 5], [3, 6], [6, 5], [6, 6]], render:W.criativos},
-    atencao:{n:'Pedindo Atenção', ic:'warn', g:'Criativos', sizes:[[3, 3], [3, 4], [6, 3]], render:W.atencao},
     vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 4], [3, 6], [6, 4]], render:W.vendas},
     placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4], [9, 4], [12, 4]], render:W.placar},
     stack:{n:'Pilha', ic:'layers', sizes:[[3, 2], [3, 3], [3, 4], [6, 2], [6, 4]], render:W.stack},
@@ -358,7 +349,7 @@
     {t:'group', x:3, y:2, w:6, h:2, st:'plain', o:{p:'x1'}},
     {t:'chart', x:3, y:4, w:6, h:5, st:'plain'},
     {t:'placar', x:3, y:9, w:6, h:4, st:'plain'},
-    {t:'atencao', x:9, y:0, w:3, h:3}, {t:'criativos', x:9, y:3, w:3, h:6}, {t:'group', x:9, y:9, w:3, h:4, o:{p:'trafego'}}, {t:'horas', x:9, y:13, w:3, h:5},
+    {t:'criativos', x:9, y:0, w:3, h:6}, {t:'group', x:9, y:6, w:3, h:4, o:{p:'trafego'}}, {t:'horas', x:9, y:10, w:3, h:5},
   ];
   const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
 
