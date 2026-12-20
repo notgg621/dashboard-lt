@@ -4233,7 +4233,7 @@ window.CR = {
   pendingList(){
     if (typeof S === 'undefined') return [];
     const R = autoRules(), G2 = {};
-    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A)) continue;
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A) || !accById(A.a)) continue; /* conta tirada das Configurações não avisa mais */
       const k = A.px && R.pend[A.px] ? 'px:' + A.px : (!A.px && A.pg && R.pgPend[A.pg] && !R.byName(A.c) ? 'pg:' + A.pg : null); if (!k) continue;
       const g = G2[k] ||= {key:k, pxName:A.px ? (PXN[A.px]?.n || '') : '', camps:new Set(), accs:new Set(), th:''};
       if (A.c) g.camps.add(A.c); g.accs.add(accLabel(A.a)); if (!g.th && A.th) g.th = A.th; }

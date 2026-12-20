@@ -1,3 +1,6 @@
+## 2026-12-20 — Conta tirada não pede oferta (v=1797801000)
+- O aviso "Campanha nova: de qual oferta é?" só olha contas cadastradas nas Configurações. A C5 tinha saído, mas 28 anúncios dela ficaram guardados no navegador e o aviso continuava. O aviso segue igual para as outras contas (o Rhuan gosta dele).
+
 ## 2026-12-20 — Porteira e C5 removidas
 - A pedido do Rhuan ("como se nunca tivesse existido"): saíram a oferta Porteira, a conta C5, a venda manual de R$ 20 dela, o histórico, os anúncios e a liberação em api/meta.js. Não recriar. Os números das outras ofertas ficaram iguais em hoje, 3, 7, 30 e 60 dias.
 - Cópia de antes no navegador: `painel-copias`, chave "2026-12-20 antes de tirar a Porteira" (sem a chave da conta).
