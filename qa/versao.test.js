@@ -10,4 +10,5 @@ assert.equal(marca(a), marca(Object.fromEntries(Object.entries(a).reverse())));
 assert(!/VERSAO/.test(html), 'o clique em Atualizar nunca recarrega a página');
 const src = fs.readFileSync(path.join(__dirname, '..', 'versao.js'), 'utf8'); assert.equal(src.split('location.reload').length, 2);
 assert(/if \(!document\.hidden \|\| ocupado\(\)\) return false;\s+sessionStorage/.test(src), 'só recarrega com a aba escondida');
+assert(/guarda\(\)\{ saveC\(\); \}/.test(fs.readFileSync(path.join(__dirname, '..', 'criativos.js'), 'utf8')), 'guarda a tela desta aba antes de trocar');
 console.log('ok: versão nova');

@@ -1,4 +1,4 @@
-## 2026-12-20 — Versão nova entra com a aba escondida (v=1797799000)
+## 2026-12-20 — Versão nova entra com a aba escondida (v=1797800000)
 - Recarregar no clique de Atualizar piscava a tela inteira. O clique agora só busca números; `versao.js` olha a versão 5 s depois que a aba é escondida e a cada 1 min enquanto estiver, e recarrega ali. Volta na mesma tela, oferta, período e altura.
 - Não troca com janela aberta, busca escrita, campanha marcada, lançamento digitado, Ajustes aberto ou ordem indo para a Meta: tenta de novo na próxima.
 

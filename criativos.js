@@ -4067,6 +4067,7 @@ window.CR = {
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
   prova(){ return provaTela(); },
+  guarda(){ saveC(); },
   async refreshNow(){
     SILENT = false; manualRef = true;
     try { window.NF?.arm?.(); } catch(_) {}

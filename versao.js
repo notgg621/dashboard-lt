@@ -31,6 +31,9 @@
       const m = marca(la); const [m0, em] = (sessionStorage.getItem(K) || '').split('@'); if (m0 === m && Date.now() - em < 10 * 60e3) return false; /* já recarregou por esta versão: nunca entra em volta sem fim */
       if (!document.hidden || ocupado()) return false;
       sessionStorage.setItem(K, m + '@' + Date.now()); sessionStorage.setItem(POS, String(Math.round(scrollY)));
+      /* com duas abas, a memória guarda a tela e o período da última usada: grava os DESTA, para voltar igual */
+      const tela = document.body.dataset.screen; if (/^sec-/.test(tela || '')) history.replaceState(null, '', '#' + tela);
+      try { save(); g.CR?.guarda?.(); } catch(_){}
       location.reload(); return true;
     } catch(_){ return false; }
   };
