@@ -160,3 +160,4 @@ const provavel|criativos.js|Venda só provável aparece marcada
 function herdaLink|criativos.js|Criativo da venda à mão passa para a verdadeira
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
+id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

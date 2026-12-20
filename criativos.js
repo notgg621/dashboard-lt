@@ -1587,7 +1587,6 @@ function shell(){
     <div class="ut-box">
       <div class="ut-tool">
         <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
-        <span class="ut-badge" id="crUnBadge"></span><span class="ter" id="crDisp" style="font-size:12px;white-space:nowrap"></span><span class="neg" id="crProva" style="font-size:12px"></span>
         <div class="tgf" id="crTagF"></div>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
@@ -1595,6 +1594,7 @@ function shell(){
         <label class="ut-f in"><span>Produto</span><select id="crProdSel"></select></label>
         <button class="ut-ib" id="crCsvBtn" type="button" title="Exportar tabela em CSV"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg></button>
       </div>
+      <div class="cr-notas" id="crNotas"><span class="cn-l">Fora das linhas</span><button type="button" class="cn cn-w" id="crUnBadge"></button><span class="cn-g" id="crDisp"></span><span class="cn cn-e" id="crProva"></span></div>
       <div class="cr-bulk" id="crBulk"></div>
       <div class="mgr-tw" id="crTable"></div>
       <div class="cr-legend"><span id="crCount" class="ter"></span><span id="crAdjNote" class="ter"></span></div>
@@ -1921,7 +1921,8 @@ function provaTela(){
   return PRV;
 }
 const provaTxt = e => [e.t, e.nm, e.n ? `${Math.abs(e.n)} venda${Math.abs(e.n) > 1 ? 's' : ''} a ${e.n < 0 ? 'menos' : 'mais'}` : '', e.d ? `${M(Math.abs(e.d))} a ${e.d < 0 ? 'menos' : 'mais'}` : ''].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase());
-function avisoProva(){ const el = document.getElementById('crProva'); if (el) el.textContent = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? `⚠ A tabela não fecha: ${provaTxt(PRV.er[0])}` : ''; }
+function avisoProva(){ const el = document.getElementById('crProva'); if (!el) return; const t = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? provaTxt(PRV.er[0]) : '';
+  el.innerHTML = t ? `${CN_IC.alerta}<b>A tabela não fecha</b><i>${esc(t)}</i>` : ''; el.classList.toggle('on', !!t); }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
 function renderAlert(){
   if (JUNTO) return; /* o aviso de cima também só muda no fim */
@@ -2647,6 +2648,13 @@ const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad'
 
 /* ---------- análise individual do criativo ---------- */
 const CMP = new Set();
+const CN_IC = Object.fromEntries(Object.entries({
+  alerta:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+  disparo:'<path d="M4 12l16-7-6 16-3-6.5z"/>',
+  campanha:'<path d="M9 15l6-6M10.5 6.5l1.2-1.2a4.2 4.2 0 0 1 6 6l-1.2 1.2M13.5 17.5l-1.2 1.2a4.2 4.2 0 0 1-6-6l1.2-1.2"/>',
+  provavel:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.6M12 16.8v.01"/>',
+  filtro:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>'
+}).map(([k, p]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`]));
 const CRE_SORTS = [['lu','Lucro'],['roi','ROI'],['sp','Gasto'],['sn','Vendas'],['cpv','CPA'],['hook','Hook'],['hold','Hold'],['ctr','CTR']];
 function diagCreative(c){
   const m = c.m, L = C.limits;
@@ -2884,8 +2892,20 @@ function renderTable(){
     $c('#crTagF').innerHTML = Object.keys(used).length ? `<span class="tgf-l">Tags</span>` + Object.entries(used).map(([t, n]) => `<button data-tgf="${esc(t)}" class="tg t-${tagCls(t)} ${C.tagF===t?'on':''}">${esc(t)} <i>${n}</i></button>`).join('') + (C.tagF ? `<button class="tgf-x" data-tgf="">Limpar</button>` : '') : ''; }
   $c('#crPreset').innerHTML = ''; $c('#crPreset').hidden = true;
   levelTabs();
-  const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
-  const dn = VIEW.disp.length, na = VIEW.noAd.length, np = VIEW.prov.length, so = l => M(l.reduce((a,x)=>a+x.v,0)); $c('#crDisp').textContent = [dn && `+ ${dn} venda${dn>1?'s':''} de disparo (${so(VIEW.disp)}), sem crédito para anúncio`, na && `+ ${na} venda${na>1?'s':''} sem campanha certa (${so(VIEW.noAd)}): ${[...new Set(VIEW.noAd.map(s => attrib(s)?.l))].filter(Boolean).join(', ')}`, np && `${np} venda${np>1?'s':''} só prováve${np>1?'is':'l'} (${so(VIEW.prov)}), sem prova do anúncio: ${[...new Set(VIEW.prov.map(s => attrib(s)?.l))].filter(Boolean).join(', ')}`, C.product && LVH.n && `filtro de produto escondeu ${LVH.n} com gasto e sem venda dele (${M(LVH.sp)})`, C.product && 'com este filtro, a etiqueta continua contando todos os produtos'].filter(Boolean).join(' · ');
+  /* vendas que contam no total e não cabem em nenhuma linha: chips discretos embaixo da barra, o detalhe aparece ao passar o mouse */
+  const so = l => M(l.reduce((a, x) => a + x.v, 0)), qual = l => [...new Set(l.map(s => attrib(s)?.l))].filter(Boolean).join(', '), pl = (n, a, b) => n > 1 ? b : a;
+  const chip = (ic, n, txt, v, fp, cls = '') => `<span class="cn on ${cls}" data-fp="${esc(fp)}">${CN_IC[ic]}<b>${n}</b>${txt}${v ? `<i>${v}</i>` : ''}</span>`;
+  const un = VIEW.un.length, bd = $c('#crUnBadge');
+  bd.innerHTML = un ? `${CN_IC.alerta}<b>${un}</b>${pl(un, 'sem criativo', 'sem criativo')}<i>${so(VIEW.un)}</i><span class="cn-a">Conferir</span>` : ''; bd.classList.toggle('on', !!un);
+  bd.dataset.fp = un ? `<b>${un} ${pl(un, 'venda', 'vendas')} sem criativo</b><br>Contam no faturamento, mas não sabemos de qual anúncio vieram.<br>Clique para ligar cada uma ao criativo certo.` : '';
+  const dn = VIEW.disp.length, na = VIEW.noAd.length, np = VIEW.prov.length;
+  $c('#crDisp').innerHTML = [
+    dn && chip('disparo', dn, pl(dn, 'de disparo', 'de disparo'), so(VIEW.disp), `<b>${dn} ${pl(dn, 'venda', 'vendas')} de disparo · ${so(VIEW.disp)}</b><br>Vieram de mensagem para a base, não de anúncio.<br>Entram no faturamento e não dão crédito a nenhuma campanha.`),
+    na && chip('campanha', na, pl(na, 'sem campanha certa', 'sem campanha certa'), so(VIEW.noAd), `<b>${na} ${pl(na, 'venda', 'vendas')} sem campanha certa · ${so(VIEW.noAd)}</b><br>Sabemos o criativo (${esc(qual(VIEW.noAd))}), mas ele roda em mais de uma campanha.<br>Conta no total e fica fora das linhas para não chutar.`),
+    np && chip('provavel', np, pl(np, 'provável', 'prováveis'), so(VIEW.prov), `<b>${np} ${pl(np, 'venda', 'vendas')} só ${pl(np, 'provável', 'prováveis')} · ${so(VIEW.prov)}</b><br>Ligada a ${esc(qual(VIEW.prov))} pelo horário, sem prova do anúncio.<br>Já está na linha dele; pode mudar se a prova chegar.`),
+    C.product && LVH.n && chip('filtro', LVH.n, ' escondidas pelo filtro', M(LVH.sp), `<b>Filtro de produto</b><br>Escondeu ${LVH.n} com gasto e sem venda deste produto (${M(LVH.sp)}).<br>A etiqueta continua contando todos os produtos.`)
+  ].filter(Boolean).join('');
+
   avisoProva();
   $c('#vCriativos .ut-box')?.classList.remove('is-cre');
   if (!L.length){
