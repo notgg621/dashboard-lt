@@ -2286,7 +2286,7 @@ function wBudgetAsk(keys, anchor){
       <input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="20,00" style="width:100%;background:none;border:0;outline:0;color:#fff;font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums">
     </div>
     <div class="wc-sug" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">${presets.map(p => `<button type="button" data-wcp="${p}" style="flex:1 1 auto;min-width:52px;padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;transition:.15s">R$ ${p}</button>`).join('')}</div>
-    <div class="wc-meta" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--sec);padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.025);margin-bottom:18px"><span id="wcU"></span><span id="wcCard"></span></div>
+    <div class="wc-meta" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--sec);padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.025);margin-bottom:18px"><span id="wcU"></span></div>
     <div class="wc-a" style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn ghost" data-wc="x" style="flex:1;padding:10px 14px;border-radius:12px">Cancelar</button>
       <button class="btn" data-wc="go" style="flex:1.4;padding:10px 14px;border-radius:12px;font-weight:600">${t.length === 1 ? 'Aplicar' : 'Revisar'}</button>
@@ -2294,13 +2294,6 @@ function wBudgetAsk(keys, anchor){
   </div>`;
   m.classList.add('on');
   const inp = m.querySelector('#wcV');
-  const cs = window.CARD?.state?.();
-  const cEl = m.querySelector('#wcCard');
-  if (cEl && cs?.configurado && cs.livre != null){
-    const dur = cs.duracao != null ? ` (~${cs.duracao.toFixed(1).replace('.', ',')}d)` : '';
-    cEl.className = cs.baixo ? 'neg' : '';
-    cEl.textContent = `Cartão: US$ ${cs.livre.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}${dur}`;
-  }
   const upd = () => {
     const v = num(inp.value);
     m.querySelector('#wcU').textContent = v > 0 ? `≈ US$ ${(toUSDc(v) / 100).toFixed(2)}/dia na Meta` : '';

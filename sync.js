@@ -1,5 +1,5 @@
 /* Sincronização local-first entre abas abertas (BroadcastChannel + storage fallback).
-   Evita que uma aba aberta há mais tempo sobrescreva vendas manuais, cartão ou configurações. */
+   Evita que uma aba aberta há mais tempo sobrescreva vendas manuais ou configurações. */
 (() => {
   const TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
   const CH_NAME = 'painel-sync-v1';

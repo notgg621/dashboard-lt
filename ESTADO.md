@@ -1,3 +1,6 @@
+## 2026-12-20 — Cartão de Anúncios removido (v=1797820000)
+- A pedido do Rhuan saiu inteiro: `cartao.js`, botão da barra de baixo, comando do Ctrl+K, widget do Resumo, saldo na janela de orçamento e o aviso "Cartão de anúncios baixo". Não recriar.
+
 ## 2026-12-20 — Tabela sem a faixa cinza (v=1797810000)
 - Cabeçalho e linha Total das Campanhas não têm mais fundo: ficam no fundo do tema. Ao rolar, cada linha se apaga antes de passar por trás (`crFade` em mtm.css, só CSS, preso à rolagem). Não voltar a pôr cor sólida; transparente sem esse efeito mostra texto por cima de texto.
 - Divisória das colunas mais fina; aparece mais forte com o mouse no cabeçalho.
