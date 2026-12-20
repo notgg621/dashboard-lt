@@ -79,7 +79,7 @@ MAX = 30;|notif.js|Sino guarda os últimos 30 avisos
 dayByOffer(){|criativos.js|Avisos do dia com a conta de cada oferta (gasto e venda da mesma oferta)
 offer:s.offer|notif.js|Venda aprovada mostra a oferta
 key !== KEY|notif.js|Sino igual em duas abas abertas
-OFFER_SNAP && !tell|criativos.js|Avisos de gasto e cliques não perdem diferença
+function hojeDaOferta|criativos.js|Avisos saem dos mesmos números da tela, todos juntos
 function moveOffer|index.html|Arrastar oferta na barra muda a ordem
 mo-own|index.html|Cor da oferta à escolha (seletor livre)
 o.act === true)))|criativos.js|Campanha nova ativa aparece antes de gastar

@@ -464,7 +464,8 @@ const creOffer = c => { for (const id in c?.ads || {}){ const o = adOffer(id); i
 const accsForOffer = off => { const own = accSetOf(off); return C.accounts.filter(a => own.has(a.id) || accOffer(a) === SHARED || (DATA?.rows || []).some(x => x.acc === a.id && rowMine(x, off, own))); };
 const accSetOf = off => new Set(C.accounts.filter(a => accIs(a, off)).map(a => a.id)); /* duas ofertas de mesmo nome não dividem a conta */
 /* oferta ativa no topo */
-const rowInOffer = x => { const off = activeOffer(); if (!off) return true; const r = rowOffer(x); if (r) return r.id === off.id; return !isShared(x.acc) && accInOffer(x.acc); };
+const rowDe = (x, off) => { const r = rowOffer(x); return r ? r.id === off.id : !isShared(x.acc) && accIs(accById(x.acc), off); };
+const rowInOffer = x => { const off = activeOffer(); return !off || rowDe(x, off); };
 const adInOffer = id => { const A = ADS[id]; if (!A || !A.a) return false; const off = activeOffer(); if (!off) return true; const r = adOffer(id); if (r) return r.id === off.id; return !isShared(A.a) && accInOffer(A.a); };
 const accLabel = id => accById(id)?.label || '—';
 const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWith('act_') ? s : 'act_' + s.replace(/\D/g,'')) : ''; };
@@ -1441,7 +1442,7 @@ let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vig
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
   busy = true; busyAt = Date.now(); warns = []; errs = []; LEVE = {}; const t0 = performance.now();
-  const junto = JUNTO && force === true;
+  const junto = JUNTO && force === true; let leadsOk = null;
   const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
@@ -1468,7 +1469,7 @@ async function refresh(force){
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
-    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads'));
+    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
     /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
     const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
     const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
@@ -1516,55 +1517,50 @@ async function refresh(force){
   try { if (force && !SILENT) window.NF?.arm?.(); } catch(_){}
   render(); try { window.paintNow?.(); window.NF?.play?.(); } catch(e){ console.warn('desenho', e); }
   setLoad(''); window.NT?.segura?.(false);
-  try { notifyOfferDeltas(force); } catch(_){}
-  try { window.NT?.sales(CR.salesRecent()); window.NT?.errors(errs, manualRef); } catch(_){}
+  /* tudo que subiu na tela é avisado junto: no clique, já; ao abrir, quando os contatos (que chegam por último) entram. Com outra busca andando, é ela que avisa */
+  if (junto) avisaTudo(); else Promise.resolve(leadsOk).then(() => { if (!busy) avisaTudo(); });
   setTimeout(() => { if (!junto) autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
   window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
 }
 let pendingRefresh = false;
-/* atualização somente manual (ao clicar em Atualizar) para o usuário acompanhar exatamente o que mudou */
-const OSNAP_K = 'painel-offer-snap-v1';
+/* avisos do que mudou: saem dos MESMOS números da tela (lead é o contato da Leona, não a conversa da Meta, que chega atrasada).
+   A base é desta aba: outra aba aberta não pode gastar o aviso desta. Fica salva só para a próxima abertura */
+const OSNAP_K = 'painel-offer-snap-v2';
 let OFFER_SNAP = (() => { try { return JSON.parse(localStorage.getItem(OSNAP_K) || 'null'); } catch(_){ return null; } })();
-function notifyOfferDeltas(force){
+function avisaTudo(){
+  try { notifyOfferDeltas(); } catch(e){ console.warn('avisos', e); }
+  try { window.NT?.sales(CR.salesRecent()); } catch(e){ console.warn('aviso de venda', e); }
+  try { window.NT?.errors(errs, manualRef); } catch(_){}
+}
+function hojeDaOferta(off, t){
+  const iof = iofF(), accs = accSetOf(off), main = isMain(off), o = {sp:0, cl:0, ic:0, cv:leadsFor(t, t, off).length, sn:0, sa:0, sv:0};
+  for (const x of DATA.rows){ if (x.d !== t || !rowDe(x, off)) continue;
+    o.sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; o.cl += x.cl || 0; o.ic += x.ic || 0; }
+  for (const s of Object.values(SALES)) if (s.d === t && !C.excludedProducts.includes(s.pr) && saleMine(s, off, accs, main)){ o.sn++; o.sv += s.v || 0; if (s.o !== 'manual') o.sa++; }
+  return o;
+}
+function notifyOfferDeltas(){
   if (!DATA?.rows || typeof S === 'undefined' || !Array.isArray(S.offers)) return;
-  try { OFFER_SNAP = JSON.parse(localStorage.getItem(OSNAP_K) || 'null') || OFFER_SNAP; } catch(_){} /* outra aba pode ter avisado primeiro */
-  const t = tToday(), iof = iofF();
-  const cur = {};
-  for (const off of S.offers){
-    const accIds = accSetOf(off);
-    let sp = 0, cl = 0, cv = 0, ic = 0, sn = 0;
-    for (const x of DATA.rows){
-      if (x.d !== t || !rowMine(x, off, accIds)) continue;
-      sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
-      cl += x.cl || 0; cv += x.ld || x.cv || 0; /* ld já repete a conversa do WhatsApp: somar os dois contava em dobro */ ic += x.ic || 0;
-    }
-    const isPanel = isMain(off);
-    for (const s of Object.values(SALES)){
-      if (s.d !== t || C.excludedProducts.includes(s.pr)) continue;
-      if (saleMine(s, off, accIds, isPanel)) sn++;
-    }
-    cur[off.id] = { sp, cl, cv, ic, sn };
-  }
-  const same = OFFER_SNAP?.day === t, tell = force && !SILENT && OFFER_SNAP && window.NT?.push;
-  /* abrir a página ou busca em segundo plano não avisa: guarda a base antiga, e a diferença aparece inteira no próximo Atualizar */
-  if (OFFER_SNAP && !tell) return;
-  /* alguma fonte falhou: número menor é falta de dado, não vira base (senão a volta dele seria avisada como gasto novo) */
+  const t = tToday(), cur = lendo(() => Object.fromEntries(S.offers.map(o => [o.id, hojeDaOferta(o, t)]))), same = OFFER_SNAP?.day === t;
+  /* alguma fonte falhou: número menor é falta de dado, não vira base (senão a volta dele seria avisada como novidade) */
   if (same && errs.length) for (const id in cur){ const p = OFFER_SNAP.byOffer?.[id]; if (p) for (const k in cur[id]) cur[id][k] = Math.max(cur[id][k], p[k] || 0); }
-  if (tell){
+  if (OFFER_SNAP && window.NT?.push){
+    const novas = {}; /* venda que sai agora com o aviso próprio ("Venda aprovada!") */
+    (window.NT.novas?.(CR.salesRecent()) || []).forEach(n => { const s = SALES[n.id], o = s && s.d === t && offerForSale(s); if (o) novas[o.id] = (novas[o.id] || 0) + 1; });
+    const rs = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
     for (const off of S.offers){
-      const p = (same && OFFER_SNAP.byOffer?.[off.id]) || {sp:0, cl:0, cv:0, ic:0, sn:0}, c = cur[off.id]; /* dia novo ou oferta nova: conta desde zero */
-      const offer = { name: off.name, color: off.color || '#a1a1aa' };
-      const push = (k, title) => window.NT.push({ k, title, body: '', plain: title, offer }, { quiet: true });
-      /* venda não entra aqui: cada uma já tem o próprio aviso "Venda aprovada!", com valor e cliente */
-      const dCv = Math.round(c.cv - p.cv); if (dCv >= 1) push('lead', `Leads +${dCv}`);
-      const dIc = Math.round(c.ic - p.ic); if (dIc >= 1) push('ic', `Checkouts +${dIc}`);
-      const dCl = Math.round(c.cl - p.cl); if (dCl >= 1) push('click', `Cliques +${dCl}`);
-      const dSp = c.sp - p.sp; if (dSp >= 0.01) push('spend', `Investido +R$ ${dSp.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2})}`);
+      const p = (same && OFFER_SNAP.byOffer?.[off.id]) || {}, c = cur[off.id], d = k => c[k] - (p[k] || 0); /* dia novo ou oferta nova: conta desde zero */
+      const push = (k, title, body = '') => window.NT.push({k, title, body, plain:body.replace(/<[^>]+>/g, '') || title, offer:offTag(off)}, {quiet:true});
+      /* o último fica em cima: venda, lead, clique, checkout, gasto */
+      if (d('sp') >= 0.01) push('spend', `Investido +${rs(d('sp'))}`);
+      for (const [k, ic, nome] of [['ic', 'ic', 'Checkouts'], ['cl', 'click', 'Cliques'], ['cv', 'lead', 'Leads']]) if (Math.round(d(k)) >= 1) push(ic, `${nome} +${Math.round(d(k))}`);
+      /* venda já avisada sozinha, minutos antes, que entrou na tela só agora. A que ele registrou à mão não conta */
+      const dv = Math.min(d('sn'), d('sa')); if (dv > (novas[off.id] || 0)) push('sale', `Vendas +${dv}`, d('sv') >= 0.01 ? `Faturamento <b>+${rs(d('sv'))}</b>` : '');
     }
   }
-  OFFER_SNAP = { day: t, byOffer: cur };
+  OFFER_SNAP = {day:t, byOffer:cur};
   try { localStorage.setItem(OSNAP_K, JSON.stringify(OFFER_SNAP)); } catch(_){}
 }
 

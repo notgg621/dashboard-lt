@@ -397,6 +397,8 @@
   setInterval(() => { stack.querySelectorAll('.nt').forEach(el => { if (el.dataset.ts) el.querySelector('.nt-r1 > span').textContent = ago(+el.dataset.ts); }); }, 30e3);
 
   /* ---------- vendas ---------- */
+  /* as que sales() vai avisar agora */
+  const novas = list => { if (!st.boot || !Array.isArray(list)) return []; let v = st.seen; try { v = {...v, ...JSON.parse(localStorage.getItem(KEY) || '{}').seen}; } catch(_){} return list.filter(s => !v['s:' + s.id] && !s.man); };
   function sales(list){
     if (!Array.isArray(list)) return;
     try { Object.assign(st.seen, JSON.parse(localStorage.getItem(KEY) || '{}').seen); } catch(_){} /* outra aba pode ter avisado agora */
@@ -526,7 +528,7 @@
   const seen = id => { st.seen['s:' + id] = 1; saveSoon(); };
   window.toast = m => info(m);
   const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
-  window.NT = {drop, sales, check, errors, push, demo, status, info, seen, ding, segura};
+  window.NT = {drop, novas, sales, check, errors, push, demo, status, info, seen, ding, segura};
   syncBell();
   watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
