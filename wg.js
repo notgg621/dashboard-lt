@@ -78,6 +78,12 @@
   function renderAll(D){
     if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
     grid.getGridItems().forEach(el => renderOne(el, lastD));
+    if (lastD.ck) mostra();
+  }
+  /* F5 sem tremer: a grade nasce escondida e aparece uma vez só, já no tamanho certo e com os números (até 3 s, se os dados demorarem) */
+  function mostra(){
+    if (!host.classList.contains('gs-abrindo') || mostra.ia) return; mostra.ia = 1;
+    requestAnimationFrame(() => requestAnimationFrame(() => { host.classList.remove('gs-abrindo'); setTimeout(() => grid?.setAnimation?.(true), 400); }));
   }
 
   /* ---------- tamanho com encaixe (estilo iPhone) ---------- */
@@ -217,7 +223,7 @@
 
   /* ---------- iniciar ---------- */
   function init(){
-    grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:true, staticGrid:true,
+    grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:false, staticGrid:true, /* animação só depois de aparecer (para arrastar), senão os cartões "esticam" no F5 */
       draggable:{handle:'.wg-drag'}, resizable:{handles:'se,e,s'}, alwaysShowResizeHandle:true,
       columnOpts:{breakpointForWindow:true, breakpoints:[{w:820, c:1}]}}, host);
     grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
@@ -227,6 +233,7 @@
     const saved = load();
     lastD = lastD || RZ()?.buildD?.();
     build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
+    setTimeout(mostra, 3000);
     const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
     window.WG.renderAll = D => {
       if (grid && builtOffer !== curOffer()){
@@ -242,7 +249,9 @@
   window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true)};
 
   if (window.GridStack) init();
-  else {
+  else if (document.querySelector('script[src*="gridstack-all"]') && document.readyState === 'loading') addEventListener('DOMContentLoaded', () => window.GridStack ? init() : carrega()); /* a grade já vem na página: espera, sem baixar de novo */
+  else carrega();
+  function carrega(){
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = CDN + 'gridstack.min.css'; document.head.appendChild(css);
     const s = document.createElement('script'); s.src = CDN + 'gridstack-all.js'; s.onload = init; s.onerror = () => { host.innerHTML = '<p class="w-empty">Não consegui carregar a grade. Atualize a página.</p>'; }; document.head.appendChild(s);
   }

@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797862000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797863000)
+- F5 sem tremer (20/12): os cartões nasciam com 109 px e esticavam por animação até o tamanho certo, e a grade era baixada duas vezes. Agora `#gs.gs-abrindo` esconde a grade até a 1ª pintura com dados (máx. 3 s) e ela aparece uma vez só; animação da grade só depois (para arrastar).
 - "Venda aprovada!" mostra sempre valor (verde), criativo (etiqueta) e cliente. `CR.criativoDaVenda`: vínculo/anúncio da venda; senão relê o contato na Leona (até 8 s); pelo horário sai "(provável)"; sem nada, "Criativo não identificado".
 - Pedido do Rhuan: venda só avisa quando cai ("Venda aprovada!"). O Atualizar não repete mais com "Vendas +N"; lead, clique, checkout e gasto continuam.
 - Campanhas: o texto corrido (disparo, sem campanha certa, provável, filtro, sem criativo, tabela não fecha) virou chips de vidro em `#crNotas`, embaixo da barra, com o detalhe ao passar o mouse. O selo laranja "não trackeada" saiu ("Conferir" abre a mesma janela).

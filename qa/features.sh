@@ -162,3 +162,4 @@ LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
 criativoDaVenda|criativos.js|Aviso de venda sempre com o criativo
+gs-abrindo|wg.js|F5 sem tremer: grade aparece pronta
