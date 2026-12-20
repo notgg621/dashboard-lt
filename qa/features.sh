@@ -137,7 +137,7 @@ function vida(|idade.js|Idade do criativo e aviso de cansaço
 async function loadHis|criativos.js|Vida do criativo: lê todo o histórico guardado, não o período da tela
 function linkAd(|criativos.js|Venda ligada depois entra também na linha da campanha
 const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
-VERSAO?.confere|index.html|Atualizar troca a versão da página sozinho
+const olha = |versao.js|Versão nova entra só com a aba escondida, sem F5 na frente dele
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 async function metaLote|criativos.js|Ordem à Meta em blocos, sem calar item
 async function wConfere|criativos.js|Ordem sem resposta: lê a Meta antes de afirmar

@@ -3078,7 +3078,7 @@ function openDetail(key, keep){
       ${vdHTML}
       <div class="d-box full"><h4>Gasto × faturamento por dia <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-spend);margin-right:6px"></i>Gasto &nbsp; <i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c-rev);margin-right:6px"></i>Faturamento</span></h4><div class="cr-chart" id="dBars"></div></div>
       <div class="d-box full"><h4>ROI por dia <span>linha tracejada = 1,0x (empate)</span></h4><div class="cr-chart sm" id="dRoi"></div></div>
-      <div class="d-box full"><h4>Fadiga — evolução diária <span>hook · hold · CTR · CPM</span></h4><div class="mini4">
+      <div class="d-box full"><h4>Evolução diária <span>hook · hold · CTR · CPM</span></h4><div class="mini4">
         ${[['hook','Hook rate',P],['hold','Hold rate',P],['ctr','CTR link',v=>P(v,2)],['cpm','CPM',M]].map(([k,t,f]) => `<div><div class="t"><span>${t}</span><b>${f(m[k])}</b></div><div class="cr-chart sm" id="dm-${k}"></div></div>`).join('')}</div></div>
       <div class="d-box"><h4>Por conta</h4><div class="tw"><table><tr><th>Conta</th><th>Gasto</th><th>Conv.</th><th>Vendas</th><th>Fat.</th><th>Lucro</th><th>ROI</th></tr>${accRows || '<tr><td colspan="7" class="ter">—</td></tr>'}</table></div></div>
       <div class="d-box"><h4>Valores das vendas <span>${c.sales.length} venda(s) · ticket ${M(m.tk)}</span></h4>

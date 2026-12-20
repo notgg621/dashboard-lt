@@ -7,5 +7,7 @@ assert.equal(mudou(a, {...a, 'criativos.js':'9'}), true, 'arquivo com número no
 assert.equal(mudou({...a, 'extra.js':'1'}, a), false, 'script a mais na página não conta');
 assert.equal(mudou(a, {}), false, 'fora do ar não recarrega'); assert.equal(mudou(a, lista('<html>erro</html>')), false, 'página de erro não recarrega');
 assert.equal(marca(a), marca(Object.fromEntries(Object.entries(a).reverse())));
-assert(/await window\.VERSAO\?\.confere/.test(html), 'ligado no botão Atualizar');
+assert(!/VERSAO/.test(html), 'o clique em Atualizar nunca recarrega a página');
+const src = fs.readFileSync(path.join(__dirname, '..', 'versao.js'), 'utf8'); assert.equal(src.split('location.reload').length, 2);
+assert(/if \(!document\.hidden \|\| ocupado\(\)\) return false;\s+sessionStorage/.test(src), 'só recarrega com a aba escondida');
 console.log('ok: versão nova');

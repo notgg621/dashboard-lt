@@ -1,4 +1,8 @@
-## 2026-12-20 — Etiquetas automáticas removidas (v=1797798000)
+## 2026-12-20 — Versão nova entra com a aba escondida (v=1797799000)
+- Recarregar no clique de Atualizar piscava a tela inteira. O clique agora só busca números; `versao.js` olha a versão 5 s depois que a aba é escondida e a cada 1 min enquanto estiver, e recarrega ali. Volta na mesma tela, oferta, período e altura.
+- Não troca com janela aberta, busca escrita, campanha marcada, lançamento digitado, Ajustes aberto ou ordem indo para a Meta: tenta de novo na próxima.
+
+## 2026-12-20 — Etiquetas automáticas removidas (v=1797799000)
 - A pedido do Rhuan saíram Escalar, Cortar, Fadiga, Observar e Aquecendo de toda a tela: tabela, legenda, Análise, Resumo ("Pedindo Atenção" e sugestão de Escalar), avisos do sino e Ajustes. Erravam com campanha religada e com venda só provável. Não recriar sem ele pedir.
 - Continuam: tags postas à mão, aviso "Cansando", "Gasto sem venda hoje", "Ligada, mas ..." em vermelho e os números dos últimos 3 dias.
 - Quadro salvo do Resumo que tinha "Pedindo Atenção" abre sem ele (`wg.js` ignora widget que não existe mais).
