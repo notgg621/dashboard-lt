@@ -156,7 +156,8 @@ module.exports = async (req, res) => {
         const postWithFallback = async post => {
           try { return await tenta(id, wTok, post); }
           catch (e){
-            if ((e.code === 10 || e.code === 200 || e.code === 294) && fbTok && fbTok !== wTok){
+            /* 2490592 = conta travada na Meta: outra chave não resolve e trocava o motivo por um erro em inglês */
+            if (e.sub !== 2490592 && (e.code === 10 || e.code === 200 || e.code === 294) && fbTok && fbTok !== wTok){
               return await tenta(id, fbTok, post);
             }
             throw e;
@@ -189,7 +190,9 @@ module.exports = async (req, res) => {
         row.ok = true; row.dry = !!b.dry;
       } catch (e){
         if (PAUSA.includes(e.code) || (e.code === 613 && e.sub !== 1487632)) parou = true;
-        row.error = PAUSA.includes(e.code) ? 'A Meta pediu uma pausa nesta conta. Espere 5 minutos e tente de novo.' : (e.code === 10 || e.code === 200 || e.code === 294)
+        row.error = PAUSA.includes(e.code) ? 'A Meta pediu uma pausa nesta conta. Espere 5 minutos e tente de novo.'
+          : e.sub === 2490592 ? 'Conta de anúncios travada na Meta, quase sempre por pagamento recusado. Veja em Cobrança e pagamentos'
+          : (e.code === 10 || e.code === 200 || e.code === 294)
           ? `Sem permissão na conta ${row.name ? '' : id + ' '}(BM diferente do META_WRITE_TOKEN? Gere token com ads_management nesta BM).`
           /* a Meta diz "reconecte o WhatsApp", mas quem não enxerga a Página é o token de edição (sem pages_* / Página não atribuída) */
           : e.sub === 2446880 ? 'O acesso da Dashboard não enxerga a Página deste anúncio. Seu WhatsApp está certo. Pause pelo Gerenciador.'

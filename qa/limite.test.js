@@ -14,5 +14,7 @@ const call = async (items, f = 0, s) => { falhas = f; sub = s; posts = 0; pico =
   r = await call([{id:'1', cents:2000}], 9, 1487632); assert(!r[0].ok && /por hora/.test(r[0].error)); assert.equal(posts, 1, 'limite por hora não insiste');
   r = await call(Array.from({length:12}, (_, i) => ({id:String(i + 1), cents:2000}))); assert(r.length === 12 && r.every(x => x.ok)); assert.equal(posts, 12); assert(pico <= 2, 'pico ' + pico);
   cod = 17; r = await call(Array.from({length:12}, (_, i) => ({id:String(i + 1), cents:2000})), 99); assert(r.every(x => !x.ok)); assert(posts <= 2, 'pediu pausa: para o lote, mandou ' + posts); assert(/Não enviei/.test(r[11].error));
+  /* conta travada (pagamento recusado, 20/12): diz o motivo e não tenta com a chave de leitura */
+  cod = 200; falhas = 9; sub = 2490592; posts = 0; await h({method:'POST', headers:{'x-painel-key':'k'}, body:{op:'budget', items:[{id:'1', cents:2000}], tokens:{111:'leitura'}}}, {setHeader(){}, status(){ return this; }, json(j){ r = j.results; }, end(){}}); assert(/travada/.test(r[0].error), r[0].error); assert.equal(posts, 1);
   console.log('ok: limite da Meta');
 })().catch(e => { console.error(e); process.exit(1); });

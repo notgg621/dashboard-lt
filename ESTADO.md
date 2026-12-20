@@ -6,6 +6,7 @@
 - Um aviso só no fim. Falha de gasto, venda ou câmbio = "Atualizado em parte" com o motivo. O que não muda dinheiro (`LEVE`) vira uma linha calma ("Status das campanhas: de 3 min atrás"), nunca aviso vermelho.
 - **Proteção da conta na Meta** (`podePedir`, `pediuPausa`, teste `qa/cota.test.js`). Regra oficial do acesso limitado: 60 pontos por conta a cada 5 min, ler = 1, alterar = 3; passou, trava 5 min e insistir aumenta. A Dashboard para em 35, somando todas as abas (`painel-meta-cota-v1`). Pausa pedida: 5, 10, 20, 40 min. Gasto (insights) tem cota própria. O cabeçalho de uso da Meta NÃO chega ao navegador: por isso a conta é feita aqui.
 - Leitura leve (`loadAdMeta` + `paraLer`): 1 pedido com a lista de campanhas e, por dentro, só as ligadas, novas ou com anúncio sem status. A conta inteira e as fotos só 2 vezes por dia, por trás (`varreCat`). `guardaCat` só marca anúncio como apagado em campanha que foi lida por dentro. Teste `qa/leitura.test.js`.
+- Conta travada na Meta (200/2490592, pagamento recusado): a edição falha e a mensagem diz isso. Em 20/12 às 16h38 parecia defeito da Dashboard e era cartão recusado na C2 $new.
 - Lote de alterações: `api/meta.js` para na hora se a Meta pedir pausa e diz o que não foi enviado. Orçamento de conjunto: 4 trocas por hora.
 - O robô de comentários (`projetos/robo-comentarios`, a cada 10 min) divide a mesma cota. Desde 20/12 lê cada conta uma vez por rodada, não uma por Página.
 - Antes de ligar a base na nuvem (`nuvem/`, roda a cada minuto): ela também precisa entrar nesta conta de 60 pontos.
