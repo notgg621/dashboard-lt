@@ -1875,6 +1875,7 @@ const provaTxt = e => [e.t, e.nm, e.n ? `${Math.abs(e.n)} venda${Math.abs(e.n) >
 function avisoProva(){ const el = document.getElementById('crProva'); if (el) el.textContent = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? `⚠ A tabela não fecha: ${provaTxt(PRV.er[0])}` : ''; }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
 function renderAlert(){
+  if (JUNTO) return; /* o aviso de cima também só muda no fim */
   const el = $c('#crAlert'); if (!el) return;
   if (isUnconfigured()){
     el.innerHTML = `<div class="onb-bar"><span><b>Painel pronto para configurar:</b> conecte suas contas do Meta Ads e sua fonte de vendas (Leona, Hotmart, Cakto ou outro checkout) para ver seus resultados.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Configurar contas</button><button class="t" type="button" data-onb="guide">Primeiros passos & Prompt Claude</button></div></div>`;
