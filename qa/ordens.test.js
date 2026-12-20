@@ -5,7 +5,7 @@ const pega = re => { const m = s.match(re); assert.ok(m, 'não achei ' + re); re
 const fn = x => pega(new RegExp(`(?:async )?function ${x}\\([\\s\\S]*?\\n\\}`)), linha = x => pega(new RegExp(`const ${x} = .*`));
 (async () => {
 /* ---- ordem à Meta: blocos, e nada some calado ---- */
-const ped = []; const metaLote = f => new Function('metaW', fn('metaLote') + '\nreturn metaLote;')(f);
+const ped = []; const metaLote = f => new Function('metaW', 'const anotaEdit = () => {};\n' + fn('metaLote') + '\nreturn metaLote;')(f);
 const itens = [...Array(57)].map((_, i) => ({id:String(i + 1)}));
 let j = await metaLote(async (m, b) => { ped.push(b.items.length); return {results:b.items.slice(0, 50).map(x => ({id:x.id, ok:true, after:'PAUSED'}))}; })({op:'status', items:itens});
 assert.equal(j.results.length, 57); assert.ok(ped.every(n => n <= 50)); assert.ok(j.results.every(x => x.ok), 'mais de 50 campanhas: todas recebem a ordem');
@@ -35,8 +35,8 @@ assert.match(sr(['PAUSED']), /nenhum anúncio/); assert.match(sr(['DISAPPROVED',
 const sr2 = A => new Function('ADS', [linha('ST_OFF'), linha('setSt'), linha('adSt'), linha('accFora'), linha('isOn'), fn('semRodar')].join('\n') + "\nreturn semRodar(['1']);")({1:A});
 assert.match(sr2({cst:'PAUSED', sst:'ACTIVE', st:'ACTIVE'}), /pausa/, 'ligou o anúncio com a campanha parada'); assert.match(sr2({cst:'ACTIVE', sst:'PAUSED', st:'ACTIVE'}), /pausa/); assert.equal(sr2({cst:'ACTIVE', sst:'ACTIVE', st:'ACTIVE'}), '');
 /* ---- horário: nunca adivinha quando o contato tem anúncio de fora; 00h olha 23h de ontem ---- */
-const hora = async (L, dias) => { const ADS = {1:{k:'a', l:'a'}, 2:{k:'b', l:'b'}}, pd = []; const f = new Function('C', 'SEC', 'actId', 'HRM', 'hrParts', 'hourAds', 'ADS', 'tToday', 'addDays', 'gget', 'G', linha('leadAds') + '\n' + fn('adByHour') + '\nreturn adByHour;')(
-  {accounts:[{id:'c2'}]}, {tokens:{c2:'x'}}, () => 'act_1', {'tz|act_1':'x'}, c => ({d:c.slice(0, 10), h:+c.slice(11, 13)}), async (a, d) => { pd.push(d); return dias[d] || []; }, ADS, () => '2026-12-20', (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)); return {v:await f(L), pd}; };
+const hora = async (L, dias) => { const ADS = {1:{k:'a', l:'a'}, 2:{k:'b', l:'b'}}, pd = []; const f = new Function('C', 'SEC', 'actId', 'HRM', 'hrParts', 'hourAds', 'ADS', 'tToday', 'addDays', 'fusoDe', linha('leadAds') + '\n' + fn('adByHour') + '\nreturn adByHour;')(
+  {accounts:[{id:'c2'}]}, {tokens:{c2:'x'}}, () => 'act_1', {'tz|act_1':'x'}, c => ({d:c.slice(0, 10), h:+c.slice(11, 13)}), async (a, d) => { pd.push(d); return dias[d] || []; }, ADS, () => '2026-12-20', (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), async () => 'x'); return {v:await f(L), pd}; };
 const dd = {'2026-12-20':[{ad:'1', h:0, n:2}, {ad:'2', h:14, n:1}], '2026-12-19':[{ad:'2', h:23, n:1}, {ad:'1', h:10, n:9}]};
 assert.equal((await hora({c:'2026-12-20T00:10', a:'99999999'}, dd)).v, null, 'anúncio de outra conta: não inventa');
 let h = await hora({c:'2026-12-20T00:10'}, dd); assert.equal(h.v.one, null, 'o anúncio das 23h de ontem também é candidato'); assert.deepEqual(h.v.cands, ['a', 'b']);

@@ -33,7 +33,7 @@ for (const [p, re] of [['api/_leona-core.js', /!Array\.isArray\(r\.sales\)/], ['
     const r = await new Function('db', 'pedidos', 'conserta', 'addDays', `const CF_DIAS = 45, TZ = 'America/Sao_Paulo', SEC = {tokens:{c2:'x'}}, HRM = {}, DATA = {r:{}}, actId = () => 'act_1', tToday = () => '2026-12-15', G = () => '', brShort = d => d.slice(8) + '/' + d.slice(5, 7);
       const dayList = (a, b) => { const o = []; for (let d = a; d <= b; d = addDays(d, 1)) o.push(d); return o; };
       const IDB = {getMany:async ks => Object.fromEntries(ks.filter(k => db[k]).map(k => [k, db[k]])), putMany:async o => { Object.assign(db, o); }};
-      const gall = async () => [{date_start:'2026-12-10', spend:'5.00'}, {date_start:'2026-12-11', spend:'9.50'}, {date_start:'2026-12-12', spend:'3'}], gget = async () => ({timezone_name:'America/Sao_Paulo'});
+      const gall = async () => [{date_start:'2026-12-10', spend:'5.00'}, {date_start:'2026-12-11', spend:'9.50'}, {date_start:'2026-12-12', spend:'3'}], fusoDe = async () => 'America/Sao_Paulo';
       const loadAccount = async (a, fr) => { pedidos.push([fr.start, fr.end, db['act_1|2026-12-11'].at]); if (conserta) db['act_1|2026-12-11'] = {at:99, rows:[{sp:9.5}]}; };
       ${linha('somaDia')}\n${linha('diaDif')}\n${fn('confMeta')}\nreturn confMeta({id:'c2', label:'C2'});`)(db, pedidos, conserta, addDays);
     return {r, pedidos}; };

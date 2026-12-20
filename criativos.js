@@ -560,73 +560,59 @@ async function fetchFx(force){
 
 /* ---------- Meta Graph API (somente GET) ---------- */
 const sleep = ms => new Promise(r=>setTimeout(r, ms));
-/* limite de consultas da Meta. Regra única: a conta que ela mandou parar descansa 5 min sem receber pedido de status, e vale o último lido.
-   Insistir só aumentava a espera. O gasto é outro limite e continua vindo. */
+/* ---------- proteção da conta de anúncio ----------
+   Regra da Meta, por conta: 60 pontos a cada 5 min (ler vale 1, alterar vale 3). Passou, trava 5 min, e insistir aumenta a trava.
+   Três regras, valendo para todas as abas: 1) a Dashboard para sozinha em 35 (o resto fica para o robô de comentários e para alterar campanha);
+   2) a Meta pediu pausa: ninguém pede de novo até passar 5 min (10, 20, 40 se repetir na mesma hora); 3) enquanto isso vale o último número lido.
+   Gasto (insights) tem cota própria, bem maior: não conta nos 35, mas respeita a pausa. */
 const limite = () => Object.assign(new Error('a Meta limitou as consultas por alguns minutos'), {limite:true});
-const DESCANSO = 5 * 60e3, contaDe = u => (String(u).match(/act_\d+/) || [''])[0], ehGasto = u => /\/insights/.test(u);
-const descansa = u => !ehGasto(u) && Date.now() - (MEM['lim|' + contaDe(u)] || 0) < DESCANSO;
-const pausa = async ms => { for (; ms > 0 && !JUNTO; ms -= 500) await sleep(500); }; /* ele clicou: ninguém fica dormindo */
-const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
+const COTK = 'painel-meta-cota-v1', TETO = 35, JANELA = 5 * 60e3;
+const contaDe = u => (String(u).match(/act_\d+/) || [''])[0], ehGasto = u => /\/insights/.test(u);
+const cota = () => { const c = jget(COTK) || {}; return {c:c.c || {}, p:c.p || {}}; };
+const usados = (act, c = cota()) => (c.c[act] || []).filter(t => Date.now() - t < JANELA);
+function anota(act, n = 1){ if (!act) return; const c = cota(); c.c[act] = [...usados(act, c), ...Array(n).fill(Date.now())]; jset(COTK, c); }
+/* pode pedir? n = quantas leituras vêm por aí */
+function podePedir(u, n = 1){
+  const act = contaDe(u), c = cota(), g = ehGasto(u);
+  if (['*', act + (g ? '|g' : '')].some(k => c.p[k]?.ate > Date.now())) return false;
+  return g || !act || usados(act, c).length + n <= TETO;
+}
+function pediuPausa(u, code){
+  const c = cota(), k = [4, 341, 368].includes(code) ? '*' : contaDe(u) + (ehGasto(u) ? '|g' : ''), a = c.p[k], n = a && Date.now() - a.em < 3600e3 ? Math.min(3, a.n + 1) : 0;
+  c.p[k] = {em:Date.now(), n, ate:Date.now() + JANELA * 2 ** n}; jset(COTK, c);
+}
+const PAUSA = new Set([4,17,32,341,368,613,80000,80003,80004,80014]);
 class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }
 const G = (path, params, token) => `https://graph.facebook.com/${C.apiVersion}/${path}?` + new URLSearchParams({...params, access_token:token});
-/* lê o uso da cota que a Meta devolve no cabeçalho e desacelera antes de tomar bloqueio */
-function metaUsage(r){
-  let top = 0, regain = 0;
-  for (const h of ['x-business-use-case-usage','x-ad-account-usage','x-app-usage']){
-    const v = r.headers.get(h); if (!v) continue;
-    try {
-      const j = JSON.parse(v);
-      const walk = o => { if (Array.isArray(o)) return o.forEach(walk); if (o && typeof o==='object') for (const k in o){
-        const x = o[k];
-        if (typeof x==='number'){ if (/regain/.test(k)) regain = Math.max(regain, x); else if (/call_count|cputime|total_time|acc_id_util_pct|call_volume|cpu_time/.test(k)) top = Math.max(top, x); }
-        else walk(x); } };
-      walk(j);
-    } catch(_) {}
-  }
-  return {top, regain};
-}
 const INFLIGHT = new Map();
-/* a Meta às vezes segura uma resposta por 9 s: depois de 3,5 s pede a mesma de novo e fica com a que chegar primeiro (só leitura) */
+/* a Meta às vezes segura uma resposta por 9 s: o gasto é pedido mais uma vez após 3,5 s e fica a que chegar primeiro. Status não repete: gastaria a cota */
 function lerMeta(url){
   return new Promise((ok, no) => {
     let abertas = 0, fim = false, tm = 0;
-    const vai = () => { abertas++; fto(url).then(async r => ({r, j:await r.json()})).then(x => { fim = true; clearTimeout(tm); ok(x); }, e => { if (!--abertas && !fim){ clearTimeout(tm); no(e); } }); };
-    vai(); tm = setTimeout(() => { if (!fim) vai(); }, 3500);
+    const vai = () => { abertas++; if (!ehGasto(url)) anota(contaDe(url)); fto(url).then(async r => ({r, j:await r.json()})).then(x => { fim = true; clearTimeout(tm); ok(x); }, e => { if (!--abertas && !fim){ clearTimeout(tm); no(e); } }); };
+    vai(); if (ehGasto(url)) tm = setTimeout(() => { if (!fim) vai(); }, 3500);
   });
 }
 async function gget(url, label){
   if (INFLIGHT.has(url)) return INFLIGHT.get(url);
-  if (descansa(url)) throw limite();
   const p = (async () => {
-  for (let a=0; a<8; a++){
+  for (let a = 0; a < 3; a++){
+    if (!podePedir(url)) throw limite();
     let r, j;
     try { ({r, j} = await lerMeta(url)); }
-    catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
-    const u = metaUsage(r);
-    if (!j.error){
-      if (u.top >= 85){ setLoad(`Cota da Meta em ${Math.round(u.top)}% (${label}) — pausando 60s para não bloquear…`); await pausa(60000); }
-      else if (u.top >= 65) await pausa(8000);
-      return j;
-    }
+    catch(e){ if (a < 2){ await sleep(1500 * 2 ** a); continue; } throw new Error('sem conexão com a Meta'); }
+    if (!j.error) return j;
     const e = j.error;
-    try { (window.__metaErrs ||= []).push({url:url.replace(/access_token=[^&]+/,'access_token=***').slice(0,160), code:e.code, sub:e.error_subcode, msg:e.message, user:e.error_user_msg, bu:r.headers.get('x-business-use-case-usage'), ac:r.headers.get('x-ad-account-usage'), app:r.headers.get('x-app-usage'), at:new Date().toISOString()}); } catch(_) {}
+    try { (window.__metaErrs ||= []).push({url:url.replace(/access_token=[^&]+/,'access_token=***').slice(0,160), code:e.code, sub:e.error_subcode, msg:e.message, user:e.error_user_msg}); } catch(_){}
     /* erro "reduce the amount of data": não retentar (gall reduz o limit) */
-    if ((e.code === 1 || r.status >= 500) && /reduce.*amount.*data/i.test(e.message)){
-      throw new ReduceDataError(e.message);
-    }
-    if (RL.has(e.code) || e.is_transient || r.status>=500){
-      if (!ehGasto(url) && e.code > 2 && RL.has(e.code)){ MEM['lim|' + contaDe(url)] = Date.now(); saveMem(); throw limite(); }
-      const s = u.regain > 0 ? Math.min(600, u.regain*60) : Math.min(300, Math.round(20*1.6**a));
-      if (JUNTO && a < 1 && (e.code === 1 || e.code === 2 || r.status >= 500)){ await sleep(1200); continue; } /* soluço passageiro: tenta de novo já */
-      for (let k = s; k > 0; k -= 5){ if (JUNTO) throw limite(); setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await pausa(5000); }
-      continue;
-    }
+    if ((e.code === 1 || r.status >= 500) && /reduce.*amount.*data/i.test(e.message)) throw new ReduceDataError(e.message);
+    if (PAUSA.has(e.code)){ pediuPausa(url, e.code); throw limite(); } /* pediu pausa: nunca insistir */
+    if (e.code === 1 || e.code === 2 || e.is_transient || r.status >= 500){ if (a < 2){ await sleep(1200 * (a + 1)); continue; } throw new Error('a Meta está instável agora'); }
     const msg = e.code===190 ? 'token inválido ou expirado'
       : (e.code===10 || e.code===200 || e.code===294) ? 'sem permissão — o token precisa de ads_read e da conta atribuída ao usuário do sistema'
       : e.code===803 || e.code===100 && /does not exist|nonexist/i.test(e.message) ? 'ID da conta não encontrado' : e.message;
     const err = new Error(msg); err.code = e.code; err.raw = e.message; throw err;
   }
-  throw new Error('a Meta continua limitando — tente "Atualizar" daqui a alguns minutos');
   })();
   INFLIGHT.set(url, p);
   try { return await p; } finally { INFLIGHT.delete(url); }
@@ -831,7 +817,7 @@ async function reachFor(acc, r, act, token, t, recentFrom){
 /* status atual + miniatura: lote de 50 ids por chamada */
 /* catálogo de anúncios da conta (nome, status, campanha, miniatura): 1 listagem paginada por conta,
    no máximo a cada 6h — substitui o antigo ?ids= (descontinuado na v26) e as consultas 1 a 1 */
-const CAT_TTL = 50e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
+const CAT_TTL = 60e3; /* status ligado/pausado tem que bater com o Gerenciador: relê a cada sync (~1 min) */
 /* nome recém-trocado: leitura que já estava a caminho não traz o antigo de volta */
 const REN_AT = {}, renKeep = cid => { const r = REN_AT[cid]; return r && Date.now() - r.at < 120e3 ? r.n : ''; };
 /* liga/desliga e orçamento recém-trocados: leitura começada antes da ordem (ou até 15 s depois) não traz o estado antigo de volta */
@@ -848,13 +834,14 @@ async function loadAdMeta(acc, ids, force, progCb){
   if (contaParada(acc.id) && Date.now() - (C._catAt[acc.id] || 0) < 10 * 60e3){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
+    if (!podePedir(act, 12)) throw limite(); /* só começa se a leitura inteira couber: pela metade gasta cota e não serve */
     setLoad(true);
     /* queries separadas (leves) em vez de uma gigante com subfields */
     let nCat = 0; const passo = x => { progCb?.(++nCat / 6); setLoad(true); return x; };
     const [camps, sets, ads] = await Promise.all([
-      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:200}, token), acc.label).then(passo),
-      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:200}, token), acc.label).then(passo),
-      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:100}, token), acc.label).then(passo),
+      gall(G(act+'/campaigns', {fields:'id,name,objective,effective_status,daily_budget,lifetime_budget', limit:500}, token), acc.label).then(passo),
+      gall(G(act+'/adsets', {fields:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', limit:400}, token), acc.label).then(passo),
+      gall(G(act+'/ads', {fields:'id,name,effective_status,campaign_id,adset_id', limit:500}, token), acc.label).then(passo),
     ]);
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
     const campMap = {}; for (const c of camps) campMap[c.id] = c;
@@ -1612,6 +1599,12 @@ const UNK = 'painel-unwarn-v1';
    Janela: a hora da chegada e a anterior. Só devolve "one" se UM único anúncio teve clique/conversa nela;
    com 2+ devolve só os candidatos (nunca chuta). */
 const HRM = {};
+/* o fuso da conta não muda: lido uma vez só e guardado */
+async function fusoDe(acc){
+  const act = actId(acc), k = 'tz|' + act; C.tz ||= {};
+  if (!C.tz[act]){ const z = (await gget(G(act, {fields:'timezone_name'}, SEC.tokens[acc.id]), acc.label).catch(() => ({}))).timezone_name; if (z){ C.tz[act] = z; saveC(); } }
+  return HRM[k] = C.tz[act] || '';
+}
 const hrParts = (iso, tz) => { const o = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:tz, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', hourCycle:'h23'}).formatToParts(new Date(iso)).map(p => [p.type, p.value])); return {d:`${o.year}-${o.month}-${o.day}`, h:+o.hour}; };
 async function hourAds(acc, day){
   const act = actId(acc), token = SEC.tokens[acc.id], k = act + '|' + day;
@@ -1626,8 +1619,8 @@ async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar tr
   const hit = new Set(); let gap = false; /* gap = conta que não respondeu ou anúncio desconhecido na hora: não dá para dizer "único" */
   for (const acc of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
     const act = actId(acc);
-    if (!HRM['tz|' + act]) HRM['tz|' + act] = (await gget(G(act, {fields:'timezone_name'}, SEC.tokens[acc.id]), acc.label).catch(() => ({}))).timezone_name || 'America/Sao_Paulo';
-    const {d, h} = hrParts(L.c, HRM['tz|' + act]);
+    await fusoDe(acc);
+    const {d, h} = hrParts(L.c, HRM['tz|' + act] || 'America/Sao_Paulo');
     if (!old && d < addDays(tToday(), -3)) return null; // contato antigo (voltou depois): sozinho, o horário não diz nada
     const falha = () => { gap = true; return []; }, rows = (await hourAds(acc, d).catch(falha)).filter(r => r.h === h || r.h === h - 1);
     if (h === 0) rows.push(...(await hourAds(acc, addDays(d, -1)).catch(falha)).filter(r => r.h === 23)); /* chegou depois da meia-noite: a hora anterior é a última de ontem */
@@ -2215,8 +2208,11 @@ async function metaW(method, body){
   if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.cfg = j.configured === false; throw e; } return j;
 }
 /* a Vercel aceita 50 itens por pedido e calava o resto: manda em blocos. Bloco sem resposta volta como falha, item por item */
+/* alterar gasta mais cota (3 pontos + 1 de leitura): a leitura cede a vez */
+const anotaEdit = (it, dry) => { for (const x of it){ const A = ADS[idsDe(String(x.id))[0]], a = C.accounts.find(q => q.id === A?.a); if (a) anota(actId(a), dry ? 1 : 4); } };
 async function metaLote(b){
   const out = []; for (let i = 0; i < b.items.length; i += 20){ const it = b.items.slice(i, i + 20);
+    anotaEdit(it, b.dry);
     try { const r = (await metaW('POST', {...b, items:it})).results || []; it.forEach(x => out.push(r.find(y => String(y.id) === String(x.id)) || {id:String(x.id), ok:false, error:'a Meta não respondeu por este item'})); }
     catch(e){ it.forEach(x => out.push({id:String(x.id), ok:false, error:e.message})); } }
   return {op:b.op, dry:!!b.dry, results:out, at:new Date().toISOString()};
@@ -3672,8 +3668,7 @@ async function confMeta(acc){
   out.push({k:'meta:' + acc.id, st:bad.length ? 'err' : n0 ? 'fix' : 'ok', t:'Gasto da ' + acc.label,
     s:bad.length ? `${bad.length} dia${bad.length > 1 ? 's' : ''} com ${dif >= 0 ? 'menos' : 'mais'} gasto aqui do que na Meta (${cur} ${Math.abs(dif).toFixed(2).replace('.', ',')}): ${bad.slice(0, 5).map(brShort).join(', ')}`
       : n0 ? `${n0} dia${n0 > 1 ? 's estavam diferentes' : ' estava diferente'} da Meta e já foi corrigido` : `${ok1} dias conferidos, iguais à Meta`});
-  HRM['tz|' + act] ||= (await gget(G(act, {fields:'timezone_name'}, tk), acc.label).catch(() => ({}))).timezone_name || '';
-  const z = HRM['tz|' + act]; if (z && z !== TZ && z !== 'America/Bahia' && z !== 'America/Fortaleza') out.push({k:'tz:' + acc.id, st:'warn', t:'Horário da ' + acc.label, s:`a conta usa o fuso ${z}: o dia dela vira em outra hora que a das vendas`});
+  const z = await fusoDe(acc); if (z && z !== TZ && z !== 'America/Bahia' && z !== 'America/Fortaleza') out.push({k:'tz:' + acc.id, st:'warn', t:'Horário da ' + acc.label, s:`a conta usa o fuso ${z}: o dia dela vira em outra hora que a das vendas`});
   return {out, fix:n0 - bad.length};
 }
 /* por que esta venda está sem anúncio */
@@ -3754,14 +3749,16 @@ function conferir(force){
   if (cfP) return cfP;
   if (!DATA || Date.now() - (CF?.at || 0) < (force ? 3 * 60e3 : 6 * 3600e3)) return Promise.resolve(CF);
   return cfP = (async () => {
-    const it = [...new Map(errs.map(([s, m]) => [s, {k:'src:' + s, st:'err', t:s, s:m}])).values()]; let fix = 0;
+    const it = [...new Map(errs.map(([s, m]) => [s, {k:'src:' + s, st:'err', t:s, s:m}])).values()], m = {}; let fix = 0;
     for (const a of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
-      try { const r = await confMeta(a); it.push(...r.out); fix += r.fix; } catch(e){ it.push({k:'meta:' + a.id, st:'err', t:'Gasto da ' + a.label, s:'não deu para conferir agora: ' + e.message}); }
+      const bom = (CF?.it || []).filter(x => x.k === 'meta:' + a.id || x.k === 'tz:' + a.id);
+      if (bom[0]?.st === 'ok' && Date.now() - (CF.m?.[a.id] || 0) < 30 * 60e3){ it.push(...bom); m[a.id] = CF.m[a.id]; continue; } /* 45 dias fechados que já bateram: não relê a cada clique */
+      try { const r = await confMeta(a); it.push(...r.out); fix += r.fix; m[a.id] = Date.now(); } catch(e){ it.push({k:'meta:' + a.id, st:'err', t:'Gasto da ' + a.label, s:'não deu para conferir agora: ' + e.message}); }
     }
     if (fix) await loadCached(); /* dia corrigido já aparece na tela */
     it.push(...confLocal().map(x => ({...x, loc:1})));
     const antes = new Set((CF?.it || []).filter(x => x.st === 'err').map(x => x.k)), novos = it.filter(x => x.st === 'err' && !x.k.startsWith('src:') && !antes.has(x.k));
-    CF = {at:Date.now(), it}; jset(CFK, CF); renderSaude();
+    CF = {at:Date.now(), it, m}; jset(CFK, CF); renderSaude();
     if (novos.length) window.NT?.push?.({k:'warn', title:'Um dado não bate com a fonte', body:novos.map(x => `<b>${esc(x.t)}</b>: ${esc(x.s)}`).join(' · '), plain:novos[0].t});
     else if (fix) window.NT?.push?.({k:'ok', title:`${fix} dia${fix > 1 ? 's' : ''} de gasto corrigido${fix > 1 ? 's' : ''}`, body:'Estava diferente da Meta; baixei de novo.', plain:'Gasto corrigido'}, {quiet:true});
     return CF;

@@ -123,9 +123,12 @@ module.exports = async (req, res) => {
       }
     }
     const reqToks = (b.tokens && typeof b.tokens === 'object') ? b.tokens : {};
+    /* a Meta pediu pausa: para o lote na hora. Mandar o resto só aumentaria a trava da conta */
+    let parou = false; const PAUSA = [4, 17, 32, 341, 368, 80000, 80003, 80004, 80014];
     const runOne = async it => {
       const id = String(it.id || '').replace(/\D/g, '');
       const row = { id, ok:false };
+      if (parou){ row.error = 'Não enviei: a Meta pediu uma pausa. Espere 5 minutos e tente de novo.'; return row; }
       try {
         if (!id) throw new Error('ID inválido.');
         /* campanha, conjunto ou anúncio: só campos comuns aos três (o nó genérico não tem "account") */
@@ -185,7 +188,8 @@ module.exports = async (req, res) => {
         }
         row.ok = true; row.dry = !!b.dry;
       } catch (e){
-        row.error = (e.code === 10 || e.code === 200 || e.code === 294)
+        if (PAUSA.includes(e.code) || (e.code === 613 && e.sub !== 1487632)) parou = true;
+        row.error = PAUSA.includes(e.code) ? 'A Meta pediu uma pausa nesta conta. Espere 5 minutos e tente de novo.' : (e.code === 10 || e.code === 200 || e.code === 294)
           ? `Sem permissão na conta ${row.name ? '' : id + ' '}(BM diferente do META_WRITE_TOKEN? Gere token com ads_management nesta BM).`
           /* a Meta diz "reconecte o WhatsApp", mas quem não enxerga a Página é o token de edição (sem pages_* / Página não atribuída) */
           : e.sub === 2446880 ? 'O acesso da Dashboard não enxerga a Página deste anúncio. Seu WhatsApp está certo. Pause pelo Gerenciador.'

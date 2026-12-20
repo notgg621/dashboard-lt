@@ -48,7 +48,7 @@ DESIGN SYSTEM|mtm.css|Tokens de espaçamento únicos (ver DESIGN.md)
 let mv = null;|wg.js|Mover métricas dentro do grupo arrastando no modo Personalizar
 const tagMini = t => `<span class="tg t-|criativos.js|Tags escritas e coloridas antes do nome (Testando azul, Religar amarelo)
 ut-box.bulk>.ut-tool{visibility:hidden}|mtm.css|Barra de seleção cobre a linha de ferramentas (sem sobreposição)
-const CAT_TTL = 50e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
+const CAT_TTL = 60e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)
 let openDay = tToday()|criativos.js|Busca dados ao abrir e ao voltar pra aba num dia novo (Hoje não fica zerado)
 async function adByHour|criativos.js|Venda sem anúncio: vincula pelo horário (único anúncio com clique/conversa na hora em que o contato chegou)
 class ReduceDataError|criativos.js|Erro reduce-data: gall reduz limit automaticamente sem esperar retry longo
@@ -143,7 +143,9 @@ const junto = JUNTO && force === true|criativos.js|Atualizar troca a tela inteir
 async function esperaTudo(|criativos.js|Busca lenta não prende a tela: avisa pelo nome
 function lerMeta(|criativos.js|Meta lenta: pede de novo depois de 3,5 s
 const contaParada = id =>|criativos.js|Conta parada não gasta consulta a cada clique
-const descansa = u =>|criativos.js|Meta pediu pausa: 5 min sem insistir, vale o último status lido
+function podePedir(|criativos.js|Conta protegida: para sozinha em 35 dos 60 pontos da Meta
+function pediuPausa(|criativos.js|Meta pediu pausa: 5 min sem insistir (10, 20, 40 se repetir)
+if (parou){|api/meta.js|Lote de alterações para na hora se a Meta pedir pausa
 function segura(|notif.js|Avisos esperam a barrinha terminar
 const lembra = |criativos.js|Cliques rápidos: cada conta uma vez por desenho
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
