@@ -142,7 +142,8 @@ usePeek(){|criativos.js|Venda já avisada entra nos números mesmo se a busca fa
 const junto = JUNTO && force === true|criativos.js|Atualizar troca a tela inteira de uma vez, no fim da barrinha
 async function esperaTudo(|criativos.js|Busca lenta não prende a tela: avisa pelo nome
 function lerMeta(|criativos.js|Meta lenta: pede de novo depois de 3,5 s
-const limite = () =>|criativos.js|Limite da Meta não prende o Atualizar
+const contaParada = id =>|criativos.js|Conta parada não gasta consulta a cada clique
+const descansa = u =>|criativos.js|Meta pediu pausa: 5 min sem insistir, vale o último status lido
 function segura(|notif.js|Avisos esperam a barrinha terminar
 const lembra = |criativos.js|Cliques rápidos: cada conta uma vez por desenho
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)

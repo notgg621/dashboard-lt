@@ -560,9 +560,12 @@ async function fetchFx(force){
 
 /* ---------- Meta Graph API (somente GET) ---------- */
 const sleep = ms => new Promise(r=>setTimeout(r, ms));
-/* limite de consultas da Meta: quem clicou em Atualizar não espera 20 s parado; fica com o último número salvo e a tela diz isso */
-const MLIM = 'a Meta limitou as consultas por alguns minutos. Ficou o último que veio; clique de novo daqui a pouco';
-const limite = () => Object.assign(new Error(MLIM), {limite:true});
+/* limite de consultas da Meta. Regra única: a conta que ela mandou parar descansa 5 min sem receber pedido de status, e vale o último lido.
+   Insistir só aumentava a espera. O gasto é outro limite e continua vindo. */
+const limite = () => Object.assign(new Error('a Meta limitou as consultas por alguns minutos'), {limite:true});
+const DESCANSO = 5 * 60e3, contaDe = u => (String(u).match(/act_\d+/) || [''])[0], ehGasto = u => /\/insights/.test(u);
+const descansa = u => !ehGasto(u) && Date.now() - (MEM['lim|' + contaDe(u)] || 0) < DESCANSO;
+const pausa = async ms => { for (; ms > 0 && !JUNTO; ms -= 500) await sleep(500); }; /* ele clicou: ninguém fica dormindo */
 const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
 class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }
 const G = (path, params, token) => `https://graph.facebook.com/${C.apiVersion}/${path}?` + new URLSearchParams({...params, access_token:token});
@@ -593,6 +596,7 @@ function lerMeta(url){
 }
 async function gget(url, label){
   if (INFLIGHT.has(url)) return INFLIGHT.get(url);
+  if (descansa(url)) throw limite();
   const p = (async () => {
   for (let a=0; a<8; a++){
     let r, j;
@@ -600,9 +604,8 @@ async function gget(url, label){
     catch(e){ if (a<4){ await sleep(1500*2**a); continue; } throw new Error('sem conexão com a Meta'); }
     const u = metaUsage(r);
     if (!j.error){
-      if (JUNTO) return j;
-      if (u.top >= 85){ setLoad(`Cota da Meta em ${Math.round(u.top)}% (${label}) — pausando 60s para não bloquear…`); await sleep(60000); }
-      else if (u.top >= 65) await sleep(8000);
+      if (u.top >= 85){ setLoad(`Cota da Meta em ${Math.round(u.top)}% (${label}) — pausando 60s para não bloquear…`); await pausa(60000); }
+      else if (u.top >= 65) await pausa(8000);
       return j;
     }
     const e = j.error;
@@ -612,9 +615,10 @@ async function gget(url, label){
       throw new ReduceDataError(e.message);
     }
     if (RL.has(e.code) || e.is_transient || r.status>=500){
+      if (!ehGasto(url) && e.code > 2 && RL.has(e.code)){ MEM['lim|' + contaDe(url)] = Date.now(); saveMem(); throw limite(); }
       const s = u.regain > 0 ? Math.min(600, u.regain*60) : Math.min(300, Math.round(20*1.6**a));
       if (JUNTO && a < 1 && (e.code === 1 || e.code === 2 || r.status >= 500)){ await sleep(1200); continue; } /* soluço passageiro: tenta de novo já */
-      for (let k = s; k > 0; k -= 5){ if (JUNTO) throw limite(); setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await sleep(5000); }
+      for (let k = s; k > 0; k -= 5){ if (JUNTO) throw limite(); setLoad(`Meta limitou as requisições (${label}) — tentando de novo em ${k}s… (o que já baixou fica salvo)`); await pausa(5000); }
       continue;
     }
     const msg = e.code===190 ? 'token inválido ou expirado'
@@ -836,9 +840,12 @@ const REVER = ['DISAPPROVED', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED', 'WI
 const stNovo = (st, v) => v === 'ACTIVE' && REVER.includes(st) ? st : v;
 const FEITO = {}, feito = (id, f, v, ini) => { const k = FEITO[id + f]; return k && ini < k.at + 15e3 && !REVER.includes(v) ? k.v : v; };
 const marca = (op, rs) => { for (const r of rs) if (r.ok && op !== 'rename') FEITO[r.id + (op === 'status' ? 's' : 'b')] = {v:r.after, at:Date.now()}; };
+/* conta sem campanha ligada e sem gasto hoje: o status dela é relido a cada 10 min, não a cada clique. Apareceu gasto, volta a ser lida sempre */
+const contaParada = id => !Object.values(ADS).some(A => A && A.a === id && isOn(A)) && !(DATA?.rows || []).some(x => x.acc === id && x.d === tToday() && x.sp > 0);
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
+  if (contaParada(acc.id) && Date.now() - (C._catAt[acc.id] || 0) < 10 * 60e3){ progCb?.(1); return; }
   const token = SEC.tokens[acc.id], act = actId(acc), now = Date.now();
   try {
     setLoad(true);
@@ -894,8 +901,9 @@ async function loadAdMeta(acc, ids, force, progCb){
     passo(); await lkP;
     C._catAt[acc.id] = now; saveC();
   } catch(e){
-    if (JUNTO) errs.push(e.limite ? ['Status das campanhas', MLIM] : ['Status da ' + acc.label, e.message]);
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
+    LEVE.status = Math.max(LEVE.status || 0, age ?? 999);
+    if (e.limite && age != null && age < 15){ progCb?.(1); setLoad(true); return; } /* leitura recente: não é problema, só fica dito no aviso do fim */
     const ageMsg = age != null ? ` (dados de ${age} min atrás)` : '';
     warns.push(`${acc.label}: não deu pra ler status/miniaturas — ${e.message}${ageMsg}`);
   }
@@ -1321,7 +1329,7 @@ function grade(k, v){
 let DATA = null, VIEW = null, busy = false, warns = [], errs = [], expanded = new Set(), detailKey = null;
 /* ---------- Atualizar: a tela inteira troca de uma vez, quando a barrinha termina ----------
    JUNTO = ele clicou e está esperando: ninguém desenha sozinho no meio. O que chegar fica guardado e entra no desenho do fim. */
-let JUNTO = false;
+let JUNTO = false, LEVE = {}; /* LEVE: o que ficou para trás sem mexer em gasto nem venda. Vai numa linha do aviso do fim, sem alarme */
 const pinta = () => { if (JUNTO) return; try { render(); window.renderMain?.(); } catch(_){} };
 const pintaResumo = () => { if (!JUNTO) try { window.renderCockpit?.(); } catch(_){} };
 let loadOn = false, SILENT = false, manualRef = false, loadProg = null, loadGen = 0;
@@ -1377,23 +1385,25 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } else if (loadOn){
     loadOn = false; loadProg = null;
     const hard = errs.length > 0 && !DATA?.rows?.length && !Object.keys(SALES).length;
-    const sub = errs.length ? 'Não veio: ' + [...new Set(errs.map(([s]) => s))].join(', ') : 'Meta e Leona em dia';
+    const falta = [...new Set(LEVE.falta || [])];
+    const sub = errs.length ? (errs.length === 1 ? errs[0].join(': ') : 'Não veio: ' + [...new Set(errs.map(([s]) => s))].join(', '))
+      : falta.length ? 'Ainda não veio: ' + falta.join(', ')
+      : LEVE.status != null ? 'Status das campanhas: ' + (LEVE.status < 1 ? 'lido agora há pouco' : LEVE.status > 900 ? 'ainda não lido' : `de ${LEVE.status} min atrás`) : 'Meta e Leona em dia';
     window.NT.status('sync', hard ? 'Falha ao atualizar' : errs.length ? 'Atualizado em parte' : 'Dados atualizados', sub, {err:hard, progress:1, ...(errs.length && !hard ? {kind:'warn', hold:8000} : {})});
     if (manualRef && !hard) try { window.NT.ding?.(); } catch(_) {}
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
-/* espera as buscas até o limite. A que passar do tempo não prende a tela: avisa pelo nome e entra sozinha quando chegar */
+/* espera as buscas até o limite. A que passar do tempo não prende a tela: fica dita no aviso e aparece no próximo desenho */
 async function esperaTudo(l, ms){
   const falta = new Set(l.map(x => x[0]));
-  const ps = l.map(([n, p]) => Promise.resolve(p).catch(() => {}).then(() => { if (!falta.delete(n)) return; if (falta.tarde) pinta(); }));
-  await Promise.race([Promise.all(ps), sleep(ms)]);
-  if (falta.size){ falta.tarde = 1; falta.forEach(n => errs.push([n, 'demorou demais; entra sozinho quando chegar'])); }
+  await Promise.race([Promise.all(l.map(([n, p]) => Promise.resolve(p).catch(() => {}).then(() => falta.delete(n)))), sleep(ms)]);
+  if (falta.size) LEVE.falta = [...(LEVE.falta || []), ...falta];
 }
 let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vigia e ainda fora dos números */
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
-  busy = true; busyAt = Date.now(); warns = []; errs = []; const t0 = performance.now();
+  busy = true; busyAt = Date.now(); warns = []; errs = []; LEVE = {}; const t0 = performance.now();
   const junto = JUNTO && force === true;
   const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
@@ -1421,7 +1431,7 @@ async function refresh(force){
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
-    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); if (junto) errs.push(['Contatos da Leona', e.message]); }).then(() => chegou('leads'));
+    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads'));
     /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
     const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
     const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
@@ -1433,7 +1443,7 @@ async function refresh(force){
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
       /* conta que falhou sumia do investimento e o lucro parecia maior: usa o último número salvo e avisa */
       const c = await loadAccount(a, fr, r, false, true); if (!c.rows.length) throw e;
-      errs.push(e.limite ? ['Meta', MLIM] : [a.label, e.message + ' — usando o último gasto salvo']); return c; })));
+      errs.push(e.limite ? ['Gasto da Meta', e.message + '; ficou o último que veio'] : [a.label, e.message + ' — usando o último gasto salvo']); return c; })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
@@ -1442,7 +1452,7 @@ async function refresh(force){
     await Promise.all([salesP, fxP, caktoP]);
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      await esperaTudo([['Status das campanhas', catP], ['Contatos da Leona', leadsP], ['Gasto por hora', horaP]], 8e3);
+      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 6e3);
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1454,7 +1464,7 @@ async function refresh(force){
     errs = [...new Map(errs.map(x => [x.join('|'), x])).values()]; /* o mesmo motivo em 3 contas é um aviso só */
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
-      await esperaTudo([['Vínculo das vendas', autoUn()]], 8e3); prog.liga = 1;
+      await esperaTudo([['vínculo das vendas', autoUn()]], 5e3); prog.liga = 1;
       if (!SILENT){ setLoad(true, 1); await sleep(300); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }

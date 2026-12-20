@@ -1,9 +1,11 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797853000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797854000)
 - Pedido do Rhuan: depois do clique nada muda enquanto a barrinha anda; quando ela enche, muda tudo no mesmo quadro (números, tabela, gráfico por hora, contatos, vínculo das vendas, avisos). `JUNTO` liga isso: nesse tempo só clique dele desenha. Quem desenha sozinho usa `pinta()`/`pintaResumo()`, nunca `render()` direto.
-- Contatos, status das campanhas, gasto por hora e vínculo das vendas agora são esperados (antes pintavam depois). Limite de 8 s: o que passar sai em "Atualizado em parte" pelo nome e entra quando chegar (`esperaTudo`).
+- Contatos, status, gasto por hora e vínculo das vendas agora são esperados, com limite de 6 s e 5 s (`esperaTudo`). O que passar não desenha sozinho: fica dito no aviso e entra no próximo desenho.
 - A barrinha (`prog`) soma o que já chegou de cada busca. Nada de porcentagem inventada.
 - `lerMeta`: resposta da Meta presa por mais de 3,5 s é pedida de novo (medido: uma levou 9 s e segurou tudo).
-- Limite de consultas da Meta (código 17) no meio do clique: não espera 20 s; fica com o último gasto salvo e diz "Atualizado em parte". Foto do anúncio e nome do pixel só são relidos com anúncio novo ou a cada 30 min (gastavam o limite à toa).
+- Um aviso só no fim. Falha de gasto, venda ou câmbio = "Atualizado em parte" com o motivo. O que não muda dinheiro (`LEVE`) vira uma linha calma ("Status das campanhas: de 3 min atrás"), nunca aviso vermelho.
+- Meta pediu pausa (código 17, por conta): `descansa` para de pedir status daquela conta por 5 min. Foto do anúncio e nome do pixel só com anúncio novo ou a cada 30 min.
+- Consultas por clique: status só de conta com campanha ligada ou gasto hoje (`contaParada`: as outras a cada 10 min). Não somar pedido novo à Meta no clique sem tirar outro.
 - `NT.segura`: avisos feitos durante a busca saem junto com os números. `usePeek` não desenha mais; só vale se a Leona ou a Cakto falhar.
 
 ## 2026-12-20 — Atualizar e cliques instantâneos (v=1797840000)

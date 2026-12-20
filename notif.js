@@ -439,7 +439,7 @@
   function errors(errs, manual){
     (errs || []).forEach(([src, m]) => {
       const msg = String(m || ''), n = {k:'err', title:/token|expir|OAuth|permiss/i.test(msg) ? `${src}: precisa de atenção` : `${src} não atualizou`, body:esc(msg.slice(0, 140))};
-      if (manual) push(n, {quiet:true}); else once('err:' + src, n);
+      if (manual) push(n, /atenção/.test(n.title) ? {quiet:true} : {silent:true}); /* o aviso do fim já diz na tela; banner à parte só para o que ele precisa resolver */ else once('err:' + src, n);
     });
   }
 
