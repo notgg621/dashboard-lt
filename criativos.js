@@ -1136,6 +1136,7 @@ function finishC(c, fs, fv){
 }
 function compute(){
   const {r, fr} = DATA; const iof = iofF();
+  CIDR = {}; for (const x of DATA.rows) if (x.cid) CIDR[x.ad] = x.cid;
   const toBrl = x => x.cur==='BRL' ? x.sp : x.sp * rateFor(x.d) * iof;
   const cr = {};
   const byOf = {}, rowOf = {}; let split = () => null;
@@ -1177,13 +1178,14 @@ function compute(){
   }
   for (const c of Object.values(cr)) for (const a of Object.values(c.ads)){ const rc = DATA.reach[a.ad] || 0; a.t.rc = rc; c.t.rc += rc; }
   // vendas
-  const allSales = salesIn(fr.start, fr.end); const un = [], man = [], disp = [];
+  const allSales = salesIn(fr.start, fr.end); const un = [], man = [], disp = [], noAd = []; /* noAd: criativo conhecido, anúncio não. Conta no total e não cabe em nenhuma linha: a tela diz */
   let allSv = 0;
   for (const s of allSales){
     const inP = s.d>=r.start && s.d<=r.end; if (inP) allSv += s.v;
     const at = attrib(s);
     if (!at){ if (inP) (isDisparo(s) ? disp : un).push(s); continue; }
     if (at.manual && inP) man.push(s);
+    if (!at.ad && inP) noAd.push(s);
     if (at.ad && ADS[at.ad] && (!passObj(ADS[at.ad].o) || ADS[at.ad].c && !passCamp(ADS[at.ad].c))) continue;
     const sv = s.v * kV(s.d);
     const c = getC(at.k, at.l, byOf[at.k]?.size > 1 ? rowOf[at.ad] || offerForSale(s) : null), dd = c.days[s.d] ||= zero(); dd.sn++; dd.sv += sv;
@@ -1211,7 +1213,7 @@ function compute(){
   let list = Object.values(cr).filter(c => c.t.im>0 || c.t.sp>0 || c.t.sn>0);
   TK = tickets(rowOf);
   list.forEach(c => finishC(c, fs, fv));
-  return {AD, list, un, man, disp, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
+  return {AD, list, un, man, disp, noAd, allSp, allSv, pInv, pFat, ent:ent.length, fs, fv, realInv, realFat, daysPlan, daysAuto, adjDays:Object.keys(fvD).length + Object.keys(fsD).length};
 }
 
 /* ---------- vida do criativo: idade e cansaço (conta em idade.js) ----------
@@ -1521,7 +1523,7 @@ function shell(){
     <div class="ut-box">
       <div class="ut-tool">
         <div class="seg cr-pre" id="crPreset"></div><div class="cols-w"><button class="ut-ib" id="crColsBtn" title="Personalizar colunas"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16M15 4v16"/></svg></button><div class="cols-box" id="crColsBox"></div></div>
-        <span class="ut-badge" id="crUnBadge"></span><span class="ter" id="crDisp" style="font-size:12px;white-space:nowrap"></span>
+        <span class="ut-badge" id="crUnBadge"></span><span class="ter" id="crDisp" style="font-size:12px;white-space:nowrap"></span><span class="neg" id="crProva" style="font-size:12px"></span>
         <div class="tgf" id="crTagF"></div>
         <div class="cx-sp"></div>
         <label class="ut-f in"><span id="crQLbl">Buscar</span><input id="crQ" placeholder="Filtrar por nome" autocomplete="off"></label>
@@ -1815,7 +1817,30 @@ function render(){
   const scr = document.body.dataset.screen;
   renderKpis(); renderConc(); if (!scr || scr === 'sec-criativos') renderTable(); if (!scr || scr === 'sec-analise') renderAnalise(); renderMan(); renderUn(); renderHeat(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
+  clearTimeout(prvT); prvT = setTimeout(provaTela, 900);
 }
+/* ---------- prova da tabela: refaz a conta a partir do dado cru e compara com as linhas ----------
+   Roda sozinha depois de cada cálculo, no período e na oferta que estão na tela. Filtro ligado não é conferido (a tabela é parcial de propósito). */
+let PRV = null, prvT = 0;
+function provaTela(){
+  if (!DATA || !window.PROVA || accSel() !== 'all' || C.status !== 'all' || C.product || C.q || C.adjust) return PRV;
+  try {
+    VIEW = compute();
+    const {r} = DATA, iof = iofF(), gastos = DATA.rows.filter(x => x.d >= r.start && x.d <= r.end && rowInOffer(x)).map(x => ({cid:x.cid, sp:x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof}));
+    const vendas = salesIn(r.start, r.end).map(s => {
+      const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]); if (isDisparo(s) && !(lk && !lk.auto)) return {v:s.v};
+      const ad = [lk?.ad, s.sid, ...leadAds(LEADS[s.ln])].map(x => String(x || '').trim()).find(x => ADS[x] && !ADS[x].miss && (!lk || ADS[x].k === lk.k));
+      return {v:s.v, cid:ad ? ADS[ad].cid || CIDR[ad] || '' : ''}; });
+    const linhas = {}; for (const o of levelRows('camp')) linhas[o.key] = {nm:o.name, sp:o.m.sp, sn:o.m.sn, sv:o.m.sv};
+    const F = [...VIEW.un, ...VIEW.disp, ...VIEW.noAd], er = window.PROVA({gastos, vendas, linhas, fora:{n:F.length, v:F.reduce((a, s) => a + s.v, 0)}});
+    PRV = {at:Date.now(), de:r.start, ate:r.end, camps:Object.keys(linhas).length, n:vendas.length, er};
+  } catch(e){ PRV = {at:Date.now(), er:[{t:'conferência parou', nm:e.message}]}; }
+  avisoProva(); renderSaude();
+  if (PRV.er.length && jget('painel-prova-aviso') !== tToday()){ jset('painel-prova-aviso', tToday()); window.NT?.push?.({k:'warn', title:'A tabela de campanhas não fecha', body:esc(provaTxt(PRV.er[0])) + '. Não decida por ela até corrigir.', plain:provaTxt(PRV.er[0])}); }
+  return PRV;
+}
+const provaTxt = e => [e.t, e.nm, e.n ? `${Math.abs(e.n)} venda${Math.abs(e.n) > 1 ? 's' : ''} a ${e.n < 0 ? 'menos' : 'mais'}` : '', e.d ? `${M(Math.abs(e.d))} a ${e.d < 0 ? 'menos' : 'mais'}` : ''].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase());
+function avisoProva(){ const el = document.getElementById('crProva'); if (el) el.textContent = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? `⚠ A tabela não fecha: ${provaTxt(PRV.er[0])}` : ''; }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
 function renderAlert(){
   const el = $c('#crAlert'); if (!el) return;
@@ -2501,8 +2526,11 @@ function tagReminder(){
 }
 setTimeout(tagReminder, 6000);
 /* níveis: camp | set | ad */
+/* anúncio apagado na Meta perde o ID da campanha no catálogo, mas o gasto do dia guarda: sem isto a campanha se partia em duas linhas e
+   campanhas diferentes com o mesmo nome viravam uma só (20/12). Liga por ID, nome é o último recurso. */
+let CIDR = {};
 const lvKey = (lv, adId, acc, camp, set) => { const A = ADS[adId] || {};
-  return lv === 'ad' ? adId : lv === 'set' ? (A.sid2 || (acc||'') + '|' + (camp||'') + '|' + (set||'')) : (A.cid || (acc||'') + '|' + (camp || '(sem campanha)')); };
+  return lv === 'ad' ? adId : lv === 'set' ? (A.sid2 || (acc||'') + '|' + (camp||'') + '|' + (set||'')) : (A.cid || CIDR[adId] || (acc||'') + '|' + (camp || '(sem campanha)')); };
 const lvName = (lv, A, n, camp, set) => lv === 'ad' ? n : lv === 'set' ? (A?.sn2 || set || '(sem conjunto)') : (camp || '(sem campanha)');
 const lvOn = (lv, A) => { if (!A) return false; const s = lv === 'ad' ? adSt(A) : lv === 'set' ? (setSt(A) || A.st) : (A.cst || A.st); return s ? s === 'ACTIVE' : null; /* null = desconhecido */ };
 const lvSub = (lv, A, camp) => lv === 'set' ? (camp || A?.c || '') : lv === 'ad' ? [A?.c, A?.sn2].filter(Boolean).join(' · ') : '';
@@ -2720,6 +2748,7 @@ function levelRows(forceLv){
       if (a.acc) o.accs.add(accLabel(a.acc)); o.ids.push(a.ad);
       { const lv_ = lvOn(lv, A); if (lv_ === true) o.act = true; else if (lv_ === null && o.act !== true) o.act = null; }
       if (!o.thumb) o.thumb = A?.th || '';
+      if (lv === 'camp' && A?.cid && A.c) o.name = A.c; /* nome atual da campanha vence o antigo */
     }
     for (const id in ADS){
       const A = ADS[id]; if (!A || A.miss || !A.a || !adInOffer(id)) continue;
@@ -2780,7 +2809,8 @@ function renderTable(){
   $c('#crPreset').innerHTML = ''; $c('#crPreset').hidden = true;
   levelTabs();
   const un = VIEW.un.length; const bd = $c('#crUnBadge'); bd.textContent = un ? `⚠ ${un} venda${un>1?'s':''} não trackeada${un>1?'s':''}` : ''; bd.classList.toggle('on', !!un);
-  const dn = VIEW.disp.length; $c('#crDisp').textContent = dn ? `+ ${dn} venda${dn>1?'s':''} de disparo (${M(VIEW.disp.reduce((a,x)=>a+x.v,0))}), sem crédito para anúncio` : '';
+  const dn = VIEW.disp.length, na = VIEW.noAd.length, so = l => M(l.reduce((a,x)=>a+x.v,0)); $c('#crDisp').textContent = [dn && `+ ${dn} venda${dn>1?'s':''} de disparo (${so(VIEW.disp)}), sem crédito para anúncio`, na && `+ ${na} venda${na>1?'s':''} sem campanha certa (${so(VIEW.noAd)}): ${[...new Set(VIEW.noAd.map(s => attrib(s)?.l))].filter(Boolean).join(', ')}`].filter(Boolean).join(' · ');
+  avisoProva();
   $c('#vCriativos .ut-box')?.classList.remove('is-cre');
   if (!L.length){
     LASTL = []; SEL.clear(); bulkBar();
@@ -3722,9 +3752,10 @@ function conferir(force){
 function renderSaude(){
   const el = document.getElementById('crSaude'); if (!el) return;
   if (!CF){ el.innerHTML = '<div class="sd-h"><b>Saúde dos dados</b><span class="ter">Clique em Atualizar para conferir com as fontes</span></div>'; return; }
-  const n = CF.it.filter(x => x.st === 'err').length, w = CF.it.filter(x => x.st === 'warn').length;
+  const IT = PRV ? [{k:'prova', st:PRV.er.length ? 'err' : 'ok', t:'Linha por linha', s:PRV.er.length ? provaTxt(PRV.er[0]) : `${PRV.camps} campanhas e ${PRV.n} vendas de ${brShort(PRV.de)} a ${brShort(PRV.ate)} refeitas do zero, iguais à tabela`, l:PRV.er.slice(1, 12).map(provaTxt)}, ...CF.it] : CF.it;
+  const n = IT.filter(x => x.st === 'err').length, w = IT.filter(x => x.st === 'warn').length;
   el.innerHTML = `<div class="sd-h"><b>Saúde dos dados</b><span class="ter">${n ? `${n} ${n > 1 ? 'erros' : 'erro'}` : w ? `${w} ${w > 1 ? 'pontos' : 'ponto'} de atenção` : 'Tudo bate com as fontes'} · conferido ${brShort(tzParts(new Date(CF.at)).date)} às ${hhmm(new Date(CF.at))}</span></div>`
-    + CF.it.map(x => { const r = `<i class="sd-d sd-${x.st}"></i><b>${esc(x.t)}</b><span>${esc(x.s)}</span>`; return x.l?.length ? `<details class="sd-x"><summary class="sd-r">${r}</summary><ul>${x.l.map(y => `<li>${esc(y)}</li>`).join('')}</ul></details>` : `<div class="sd-r">${r}</div>`; }).join('');
+    + IT.map(x => { const r = `<i class="sd-d sd-${x.st}"></i><b>${esc(x.t)}</b><span>${esc(x.s)}</span>`; return x.l?.length ? `<details class="sd-x"><summary class="sd-r">${r}</summary><ul>${x.l.map(y => `<li>${esc(y)}</li>`).join('')}</ul></details>` : `<div class="sd-r">${r}</div>`; }).join('');
 }
 
 /* ---------- leads novos (contatos da Leona) ---------- */
@@ -4088,6 +4119,7 @@ window.CR = {
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
+  prova(){ return provaTela(); },
   async refreshNow(){
     SILENT = false; manualRef = true;
     try { window.NF?.arm?.(); } catch(_) {}

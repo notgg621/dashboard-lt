@@ -1,3 +1,10 @@
+## 2026-12-20 — Conferência linha por linha das campanhas (v=1797775000)
+- Auditoria feita de fora, pelo chat Gestor: 639 vendas da Leona iguais uma a uma; gasto igual ao Gerenciador (C2 $new e C3, 21/11 a 19/12); tabela recalculada do zero em hoje, ontem, 3, 7, 14, 30, 60 e 90 dias.
+- `prova.js` + `provaTela()`: depois de cada cálculo, refaz gasto e vendas por campanha a partir do dado cru e compara com as linhas da tela. Divergiu: faixa na tabela, item "Linha por linha" na Saúde dos dados e 1 aviso por dia. Antes só os totais eram comparados. Com filtro ligado não confere. Leitura: `CR.prova()`.
+- Venda com criativo e sem anúncio certo não cabia em linha nenhuma e não era avisada: agora aparece ao lado do disparo ("sem campanha certa").
+- Campanha com anúncio apagado na Meta se partia em duas linhas, e nomes iguais se juntavam (só gasto até 14/11): `lvKey` usa o ID guardado no gasto do dia.
+- Em aberto, decisão do Rhuan: de 21 a 29/11 o Resumo usa os lançamentos à mão (gasto R$ 347 menor que a Meta). Teste: `qa/prova.test.js`.
+
 ## 2026-12-19 — Idade do criativo e aviso de cansaço
 - `idade.js` faz a conta; `vidas()` em criativos.js junta o histórico guardado (até 120 dias) por oferta|criativo, sem depender do período, da conta ou da oferta da tela. Idade = dias em que gastou.
 - Cansando = 7+ dias gastando, 5+ vendas, ROI total 1,1+, R$ 40+ nos últimos 7 dias, ROI de 7 dias abaixo de 1,3 e 15% menor que na 1ª semana. Hoje não entra. Só avisa: não muda Escalar, Fadiga nem Cortar.
