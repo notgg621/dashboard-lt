@@ -34,9 +34,9 @@ assert.deepEqual(a.atualiza(), [], 'nada novo, nada avisado');
 m.rows[0].cv++; m.rows[0].ld++; assert.deepEqual(a.atualiza(), []);
 /* venda que já avisou sozinha e só agora entrou na tela */
 venda(m, 'v2'); assert.equal(a.sozinho('v2'), 1); lead(m);
-assert.deepEqual(a.atualiza(), ['Leads +1', 'Vendas +1']); assert.ok(/20,00/.test(a.textos()[1]));
+assert.deepEqual(a.atualiza(), ['Leads +1'], 'venda já avisada não aparece de novo');
 /* uma já avisada e uma nova */
-venda(m, 'v3'); a.sozinho('v3'); venda(m, 'v4'); assert.deepEqual(a.atualiza(), ['Vendas +2', 'Venda aprovada!']);
+venda(m, 'v3'); a.sozinho('v3'); venda(m, 'v4'); assert.deepEqual(a.atualiza(), ['Venda aprovada!'], 'só a que ainda não tinha avisado');
 /* registrada à mão: ele já viu. Quando a verdadeira entra no lugar dela, o número não sobe */
 venda(m, 'm1', 'manual'); assert.deepEqual(a.atualiza(), []);
 delete m.sales.m1; venda(m, 'v5'); a.sozinho('v5'); assert.deepEqual(a.atualiza(), []);
@@ -57,7 +57,7 @@ m.dia = '2026-12-21'; lead(m); assert.deepEqual(a.atualiza(), ['Leads +1']);
     for (let k = r(3); k--;) lead(m); m.rows[0].cl += r(4); m.rows[0].sp += r(300) / 100; if (r(2)) m.rows[0].cv++;
     for (let k = r(3); k--;){ venda(m, 'r' + ++id); if (r(2)) a.sozinho('r' + id); }
     const t0 = a.tela().x, av = a.atualiza(), t1 = a.tela().x, n = k => +(av.find(x => x.startsWith(k + ' +')) || '+0').split('+')[1], ap = av.filter(x => x === 'Venda aprovada!').length;
-    assert.equal(n('Leads'), t1.cv - t0.cv); assert.equal(n('Cliques'), t1.cl - t0.cl); assert.equal(n('Vendas') || ap, t1.sn - t0.sn); assert.equal(av.some(x => x.startsWith('Investido')), t1.sp - t0.sp >= .01);
+    assert.equal(n('Leads'), t1.cv - t0.cv); assert.equal(n('Cliques'), t1.cl - t0.cl); assert.ok(!av.some(x => x.startsWith('Vendas +'))); assert.ok(ap <= t1.sn - t0.sn); assert.equal(av.some(x => x.startsWith('Investido')), t1.sp - t0.sp >= .01);
   } assert.ok(a.tela().x.cv > ini.cv); }
 /* clique: tudo no mesmo instante; abertura: espera os contatos */
 assert.ok(/if \(junto\) avisaTudo\(\); else Promise\.resolve\(leadsOk\)\.then\(\(\) => \{ if \(!busy\) avisaTudo\(\); \}\);/.test(s));

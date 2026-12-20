@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797860000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797861000)
+- Pedido do Rhuan: venda só avisa quando cai ("Venda aprovada!"). O Atualizar não repete mais com "Vendas +N"; lead, clique, checkout e gasto continuam.
 - Campanhas: o texto corrido (disparo, sem campanha certa, provável, filtro, sem criativo, tabela não fecha) virou chips de vidro em `#crNotas`, embaixo da barra, com o detalhe ao passar o mouse. O selo laranja "não trackeada" saiu ("Conferir" abre a mesma janela).
 - **Avisos do Atualizar iguais à tela (20/12):** lead, clique, checkout, gasto e venda saem de `hojeDaOferta` (mesma conta da tela; lead = contato da Leona, não conversa da Meta) e aparecem juntos (`avisaTudo`). Base por aba (`painel-offer-snap-v2`). Ao abrir também avisa. Venda já avisada sozinha que só agora entrou na tela sai como "Vendas +N". Teste: `qa/avisos.test.js`.
 - Pedido do Rhuan: depois do clique nada muda enquanto a barrinha anda; quando ela enche, muda tudo no mesmo quadro (números, tabela, gráfico por hora, contatos, vínculo das vendas, avisos). `JUNTO` liga isso: nesse tempo só clique dele desenha. Quem desenha sozinho usa `pinta()`/`pintaResumo()`, nunca `render()` direto.

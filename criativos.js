@@ -1547,17 +1547,13 @@ function notifyOfferDeltas(){
   /* alguma fonte falhou: número menor é falta de dado, não vira base (senão a volta dele seria avisada como novidade) */
   if (same && errs.length) for (const id in cur){ const p = OFFER_SNAP.byOffer?.[id]; if (p) for (const k in cur[id]) cur[id][k] = Math.max(cur[id][k], p[k] || 0); }
   if (OFFER_SNAP && window.NT?.push){
-    const novas = {}; /* venda que sai agora com o aviso próprio ("Venda aprovada!") */
-    (window.NT.novas?.(CR.salesRecent()) || []).forEach(n => { const s = SALES[n.id], o = s && s.d === t && offerForSale(s); if (o) novas[o.id] = (novas[o.id] || 0) + 1; });
     const rs = v => 'R$ ' + v.toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
     for (const off of S.offers){
       const p = (same && OFFER_SNAP.byOffer?.[off.id]) || {}, c = cur[off.id], d = k => c[k] - (p[k] || 0); /* dia novo ou oferta nova: conta desde zero */
       const push = (k, title, body = '') => window.NT.push({k, title, body, plain:body.replace(/<[^>]+>/g, '') || title, offer:offTag(off)}, {quiet:true});
-      /* o último fica em cima: venda, lead, clique, checkout, gasto */
+      /* o último fica em cima: lead, clique, checkout, gasto. Venda não entra aqui: cada uma avisa uma vez só, quando cai ("Venda aprovada!") */
       if (d('sp') >= 0.01) push('spend', `Investido +${rs(d('sp'))}`);
       for (const [k, ic, nome] of [['ic', 'ic', 'Checkouts'], ['cl', 'click', 'Cliques'], ['cv', 'lead', 'Leads']]) if (Math.round(d(k)) >= 1) push(ic, `${nome} +${Math.round(d(k))}`);
-      /* venda já avisada sozinha, minutos antes, que entrou na tela só agora. A que ele registrou à mão não conta */
-      const dv = Math.min(d('sn'), d('sa')); if (dv > (novas[off.id] || 0)) push('sale', `Vendas +${dv}`, d('sv') >= 0.01 ? `Faturamento <b>+${rs(d('sv'))}</b>` : '');
     }
   }
   OFFER_SNAP = {day:t, byOffer:cur};
