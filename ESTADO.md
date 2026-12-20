@@ -1,4 +1,4 @@
-## 2026-12-20 — Etiquetas automáticas removidas (v=1797797000)
+## 2026-12-20 — Etiquetas automáticas removidas (v=1797798000)
 - A pedido do Rhuan saíram Escalar, Cortar, Fadiga, Observar e Aquecendo de toda a tela: tabela, legenda, Análise, Resumo ("Pedindo Atenção" e sugestão de Escalar), avisos do sino e Ajustes. Erravam com campanha religada e com venda só provável. Não recriar sem ele pedir.
 - Continuam: tags postas à mão, aviso "Cansando", "Gasto sem venda hoje", "Ligada, mas ..." em vermelho e os números dos últimos 3 dias.
 - Quadro salvo do Resumo que tinha "Pedindo Atenção" abre sem ele (`wg.js` ignora widget que não existe mais).

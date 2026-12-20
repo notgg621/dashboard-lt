@@ -2576,10 +2576,10 @@ function creGallery(L, allCre){
       ? `<div class="cg-ret"><div class="cg-reth"><span title="De cada 100 vezes que o anúncio apareceu, quantas chegaram em cada ponto do vídeo">Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val]) => `<div class="cg-rs" title="${lb}: ${P(val)}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
       : `<div class="cg-ret empty"><span>Imagem estática ou sem dados de vídeo</span></div>`;
     const isCmp = CMP.has(r.key);
-    return `<article class="cg-c is-${cl} ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
+    return `<article class="cg-c ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
       <div class="cg-t ${r.thumb?'has-th':''}">
         ${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="cg-noth">Sem prévia</span>'}
-        <div class="cg-top">${cls}${actB}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
+        <div class="cg-top">${actB}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
         <div class="cg-qa"><button type="button" class="cg-qab ${isCmp?'on':''}" data-cmp="${esc(r.key)}" title="Comparar criativo">${isCmp?'✓ Comparar':'+ Comparar'}</button><button type="button" class="cg-qab" data-tgadd="${esc(r.key)}" title="Marcar tag">#</button></div>
       </div>
       <div class="cg-b">
