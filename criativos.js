@@ -3689,7 +3689,7 @@ function confLocal(){
   const N = V.filter(s => !isDisparo(s)), un = N.filter(s => !attrib(s)).sort((a, b) => b.d.localeCompare(a.d) || b.h - a.h), pu = N.length ? un.length / N.length : 0;
   out.push({k:'un', st:pu > .1 ? 'warn' : 'ok', t:'Vendas sem anúncio', s:`${un.length} de ${N.length} em 30 dias (${P(pu, 0)})`, l:un.slice(0, 15).map(s => `${brShort(s.d)} · ${M(s.v)} · ${semAnuncioPq(s)}`)});
   /* contatos que a Leona entrega sem anúncio */
-  const tx = (a, b) => { const l = Object.values(NL.by).filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !adLead(x)).length / l.length : 0}; };
+  const LR = leadsReais(), tx = (a, b) => { const l = LR.filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !adLead(x)).length / l.length : 0}; };
   const ini = addDays(t, -36), pr = presos();
   const a7 = tx(addDays(t, -6), t), a30 = tx(ini > NLA ? ini : NLA, addDays(t, -7));
   if (a7.n >= 20) out.push({k:'nl', st:presoMuito(pr) ? 'warn' : 'ok', t:'Contatos sem anúncio', s:`${P(a7.p, 0)} dos ${a7.n} contatos dos últimos 7 dias (antes: ${P(a30.p, 0)}). ` + (presoMuito(pr) ? `${pr.n} das últimas 24 h ainda esperam: abra o WhatsApp no celular da Rose por 1 minuto` : 'Nas últimas 24 h está normal')});
@@ -3804,9 +3804,17 @@ async function fetchNewLeads(start){
   avisaPresos();
   if (NL.from > start) backfillLeads(start); else fullPhones();
 }
+/* contato que NÓS subimos na Leona para um disparo (lista importada): entra todo no mesmo minuto e sem anúncio. Não é lead de anúncio.
+   Medido: 50 num minuto em 19/12 contra no máximo 7 por minuto de contato normal (09/11). Quem clicar num anúncio depois volta a contar. */
+const LOTE = 15;
+function leadsReais(){
+  const L = Object.values(NL.by), n = {}, k = l => l.m == null ? null : l.d + ' ' + l.h + ':' + l.m;
+  for (const l of L) if (!adLead(l) && k(l)) n[k(l)] = (n[k(l)] || 0) + 1;
+  return L.filter(l => adLead(l) || !(n[k(l)] >= LOTE));
+}
 /* anúncio preso no celular: a 1ª mensagem só abre quando o WhatsApp do celular responde, e aí todos chegam juntos (medido em 17/12: lotes de 3 a 12 no mesmo instante; nenhum depois de 25 h) */
 function presos(now = Date.now()){
-  const t = tzParts(new Date(now)), y = tzParts(new Date(now - 864e5)), q = Object.values(NL.by).filter(l => l.d === t.date || (l.d === y.date && l.h >= t.hour));
+  const t = tzParts(new Date(now)), y = tzParts(new Date(now - 864e5)), q = leadsReais().filter(l => l.d === t.date || (l.d === y.date && l.h >= t.hour));
   return {n:q.filter(l => !adLead(l)).length, de:q.length};
 }
 const presoMuito = p => p.n >= 4 && p.n / p.de > .12;
@@ -3873,7 +3881,7 @@ const ufOf = ph => {
 };
 /* contato → oferta do anúncio dele, ou da conta do anúncio; sem anúncio conhecido é da principal (o WhatsApp é o dela) */
 function leadsFor(a, b, off){
-  const L = Object.values(NL.by).filter(l => l.d >= a && l.d <= b); if (!off) return L;
+  const L = leadsReais().filter(l => l.d >= a && l.d <= b); if (!off) return L;
   const own = {}, main = panelOffer(); for (const o of S.offers) for (const c of accSetOf(o)) own[c] ||= o;
   return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : main)?.id === off.id; });
 }

@@ -1,3 +1,7 @@
+## 2026-12-20 — Contato de disparo não é lead (v=1797785000)
+- A lista de 50 clientes da Cakto subida em 19/12 às 20h12 entrava como lead do crochê: inflava os contatos de 19/12, baixava o custo por lead e disparava o aviso falso "contatos esperando o anúncio".
+- `leadsReais()`: 15 ou mais contatos sem anúncio no mesmo minuto = lista importada, fora de leads, do aviso e da Saúde dos dados. Teste em `qa/saude.test.js`.
+
 ## 2026-12-20 — Atualizar troca a versão da página sozinho (v=1797780000)
 - A aba aberta seguia com o código antigo: Atualizar só buscava números. Agora `versao.js` lê o index publicado no clique (até 2,5 s) e, se algum arquivo mudou de `?v=`, recarrega e atualiza os dados em seguida.
 - Não recarrega com janela aberta, valor digitado em Lançamentos ou ordem indo para a Meta (`__envios` em `metaW`): avisa e tenta no próximo clique. Nunca recarrega duas vezes pela mesma versão em 1 minuto. Site fora do ar: segue a atualização normal.
