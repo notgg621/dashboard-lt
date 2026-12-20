@@ -4373,6 +4373,16 @@ window.CR = {
   ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
   ganRefaz(){ renderAnalise(); },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
+  /* criativo para o aviso de venda: sempre diz um. Provado (vínculo, anúncio da venda ou do contato) sai limpo; pelo horário sai "provável" */
+  async criativoDaVenda(id){
+    const s = SALES[id] || PEEK.find(x => x.id === id); if (!s) return 'Criativo não identificado';
+    if (isDisparo(s)) return 'Disparo';
+    const a = attrib(s); if (a?.l) return provavel(s) ? a.l + ' (provável)' : a.l;
+    if (s.ln){ const r = await creativeOf(s.ln).catch(() => null);
+      if (r?.l) return r.how === 'horario' ? r.l + ' (provável)' : r.l;
+      if (r?.cands?.length) return r.cands.slice(0, 2).join(' ou ') + ' (provável)'; }
+    return 'Criativo não identificado';
+  },
   /* vendas de ontem e hoje só para o aviso automático: não grava e não redesenha nada; o painel só muda ao clicar em Atualizar */
   /* venda que já apareceu no aviso e a busca não trouxe (fonte fora do ar): entra nos números do mesmo jeito. Não desenha */
   usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;

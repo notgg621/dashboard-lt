@@ -80,7 +80,7 @@
     /* oferta em linha própria embaixo do título (antes ficava dentro do título e era cortada com "...") */
     const dot = n.offer?.name ? `<i style="--c:${esc(n.offer.color || '#a1a1aa')}"></i>` : '';
     /* todos os avisos têm a mesma altura: título + 2 linhas. Texto comprido divide a linha com a oferta; o que ainda sobrar abre ao clicar */
-    const txt = String(n.body || '').replace(/<[^>]+>/g, '') + (n.sub ? ' · ' + n.sub : ''), long = !!dot && txt.length > 38;
+    const txt = String(n.body || '').replace(/<[^>]+>/g, '') + (n.sub ? ' · ' + n.sub : ''), long = !!dot && n.k !== 'sale' && txt.length > 38;
     const offLine = dot && !long ? `<div class="nt-of">${dot}<span>${esc(n.offer.name)}</span></div>` : '';
     return `<div class="nt t-${n.k} ${n.read ? '' : 'un'} ${hasDet ? 'has-det' : ''} ${hasBody || offLine ? '' : 'nt-min'}" data-nid="${n.id}"${txt.length > 70 ? ` title="${esc(txt)}"` : ''}>
     <div class="nt-ic k-${n.k}">${ICON[n.k] || ICON.warn}${banner && n.count > 1 ? `<i>${n.count}</i>` : ''}</div>
@@ -410,11 +410,16 @@
     if (!news.length){ save(); return; }
     save();
     news.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-    news.forEach((s, i) => {
-      const ts = Math.min(Date.now(), Date.parse(s.at) || Date.now()); /* hora certa da venda, com minutos */
-      /* todas aparecem; o som toca uma vez só, na última */
-      push({k:'sale', title:'Venda aprovada!', body:`Valor: <b>${brl(s.v)}</b>`, plain:`Valor: ${brl(s.v)}`, sub:[s.nm, s.cr].filter(Boolean).join(' · '), offer:s.offer, ts}, {quiet:i < news.length - 1});
+    const nome = v => String(v || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+    const mostra = crs => news.forEach((s, i) => {
+      const ts = Math.min(Date.now(), Date.parse(s.at) || Date.now()), cr = crs[i] || s.cr || 'Criativo não identificado'; /* hora certa da venda, com minutos */
+      /* valor, criativo e cliente; todas aparecem; o som toca uma vez só, na última */
+      push({k:'sale', title:'Venda aprovada!', body:`<b class="nt-v">${brl(s.v)}</b><span class="nt-cr">${esc(cr)}</span>`, plain:`${brl(s.v)} · ${cr}${s.nm ? ' · ' + nome(s.nm) : ''}`, sub:nome(s.nm), offer:s.offer, ts}, {quiet:i < news.length - 1});
     });
+    /* o criativo vem antes do aviso (até 8 s: o anúncio do contato pode estar na Leona) */
+    const busca = news.map(s => window.CR?.criativoDaVenda?.(s.id));
+    if (!busca.some(p => p && p.then)) return mostra(news.map(s => s.cr));
+    Promise.all(busca.map(p => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(''), 8e3))]).catch(() => ''))).then(mostra);
   }
 
   /* ---------- avisos importantes (uma vez por dia por assunto) ---------- */

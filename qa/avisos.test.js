@@ -8,7 +8,7 @@ const vendas = [/  const novas = list[\s\S]*?\n  \};|  const novas = .*/, /  fun
 function aba(mundo, guarda){
   const ls = {getItem:k => guarda[k] ?? null, setItem:(k, v) => { guarda[k] = v; }};
   return new Function('mundo', 'localStorage', `
-    const KEY = 'nt', st = {boot:true, seen:{...(JSON.parse(localStorage.getItem(KEY) || '{}').seen || {})}}, save = () => localStorage.setItem(KEY, JSON.stringify({seen:st.seen})), brl = v => 'R$ ' + v;
+    const KEY = 'nt', st = {boot:true, seen:{...(JSON.parse(localStorage.getItem(KEY) || '{}').seen || {})}}, save = () => localStorage.setItem(KEY, JSON.stringify({seen:st.seen})), brl = v => 'R$ ' + v, esc = x => x;
     let saiu = []; const push = n => saiu.push(n);
     ${vendas}
     const window = {NT:{push, novas, sales, errors(){}}}, OSNAP_K = 'snap', S = {offers:[{id:'x', name:'X1', color:'#fff'}, {id:'p', name:'Página'}]};
@@ -62,3 +62,14 @@ m.dia = '2026-12-21'; lead(m); assert.deepEqual(a.atualiza(), ['Leads +1']);
 /* clique: tudo no mesmo instante; abertura: espera os contatos */
 assert.ok(/if \(junto\) avisaTudo\(\); else Promise\.resolve\(leadsOk\)\.then\(\(\) => \{ if \(!busy\) avisaTudo\(\); \}\);/.test(s));
 console.log('avisos ok');
+/* aviso de venda: valor, criativo e cliente, sempre com criativo */
+(async () => {
+  const mk = cr => new Function('window', `const KEY = 'k', st = {boot:true, seen:{}}, save = () => {}, brl = v => 'R$ ' + v, esc = x => x, localStorage = {getItem:() => null};
+    const saiu = []; const push = n => saiu.push(n);\n${vendas}\nreturn {sales, saiu};`)({CR:cr && {criativoDaVenda:cr}});
+  const v = [{id:'a', v:'25,00', nm:'NAIR SOUZA', at:'2026-12-20T15:00:00Z', man:false, offer:{name:'X1'}}];
+  let t = mk(async () => 'ctv 156'); t.sales(v); await new Promise(r => setTimeout(r, 20));
+  assert.equal(t.saiu.length, 1); assert.ok(/R\$ 25,00/.test(t.saiu[0].body) && /nt-cr">ctv 156/.test(t.saiu[0].body)); assert.equal(t.saiu[0].sub, 'Nair Souza');
+  t = mk(null); t.sales([{...v[0], cr:''}]); assert.ok(/Criativo não identificado/.test(t.saiu[0].body), 'nunca sem criativo');
+  t = mk(() => Promise.reject(new Error('x'))); t.sales(v); await new Promise(r => setTimeout(r, 20)); assert.ok(/Criativo não identificado/.test(t.saiu[0].body));
+  console.log('aviso de venda ok');
+})().catch(e => { console.error(e); process.exit(1); });
