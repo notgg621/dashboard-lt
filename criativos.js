@@ -561,7 +561,7 @@ async function fetchFx(force){
 /* ---------- Meta Graph API (somente GET) ---------- */
 const sleep = ms => new Promise(r=>setTimeout(r, ms));
 /* limite de consultas da Meta: quem clicou em Atualizar não espera 20 s parado; fica com o último número salvo e a tela diz isso */
-const MLIM = 'limitou as consultas por alguns minutos. Mantive os últimos números; clique de novo daqui a pouco';
+const MLIM = 'a Meta limitou as consultas por alguns minutos. Ficou o último que veio; clique de novo daqui a pouco';
 const limite = () => Object.assign(new Error(MLIM), {limite:true});
 const RL = new Set([1,2,4,17,32,341,613,80000,80003,80004,80014]);
 class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }
@@ -894,7 +894,7 @@ async function loadAdMeta(acc, ids, force, progCb){
     passo(); await lkP;
     C._catAt[acc.id] = now; saveC();
   } catch(e){
-    if (JUNTO) errs.push(e.limite ? ['Meta', MLIM] : ['Status da ' + acc.label, e.message]);
+    if (JUNTO) errs.push(e.limite ? ['Status das campanhas', MLIM] : ['Status da ' + acc.label, e.message]);
     const age = C._catAt[acc.id] ? Math.round((Date.now() - C._catAt[acc.id]) / 60e3) : null;
     const ageMsg = age != null ? ` (dados de ${age} min atrás)` : '';
     warns.push(`${acc.label}: não deu pra ler status/miniaturas — ${e.message}${ageMsg}`);

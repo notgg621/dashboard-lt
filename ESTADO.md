@@ -1,4 +1,4 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797852000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797853000)
 - Pedido do Rhuan: depois do clique nada muda enquanto a barrinha anda; quando ela enche, muda tudo no mesmo quadro (números, tabela, gráfico por hora, contatos, vínculo das vendas, avisos). `JUNTO` liga isso: nesse tempo só clique dele desenha. Quem desenha sozinho usa `pinta()`/`pintaResumo()`, nunca `render()` direto.
 - Contatos, status das campanhas, gasto por hora e vínculo das vendas agora são esperados (antes pintavam depois). Limite de 8 s: o que passar sai em "Atualizado em parte" pelo nome e entra quando chegar (`esperaTudo`).
 - A barrinha (`prog`) soma o que já chegou de cada busca. Nada de porcentagem inventada.
