@@ -1860,7 +1860,7 @@ function provaTela(){
     PRV = {at:Date.now(), aj:!!FL.adjust, de:r.start, ate:r.end, camps:Object.keys(linhas).length, n:vendas.length, er};
   } catch(e){ PRV = {at:Date.now(), er:[{t:'conferência parou', nm:e.message}]}; }
   finally { if (filtro){ Object.assign(C, FL); VIEW = compute(); } }
-  avisoProva(); renderSaude();
+  avisoProva(); try { saudeLocal(); } catch(e){ console.warn('saudeLocal', e); } renderSaude();
   if (PRV.er.length && jget('painel-prova-aviso') !== tToday()){ jset('painel-prova-aviso', tToday()); window.NT?.push?.({k:'warn', title:'A tabela de campanhas não fecha', body:esc(provaTxt(PRV.er[0])) + '. Não decida por ela até corrigir.', plain:provaTxt(PRV.er[0])}); }
   return PRV;
 }
@@ -3710,7 +3710,7 @@ async function hourly(date, offerId){
 /* ---------- Saúde dos dados: a Dashboard confere sozinha com as fontes ----------
    Roda no fim de cada Atualizar. Meta: pede o total de cada conta por dia (45 dias) e compara com a soma dos anúncios guardados;
    dia diferente é baixado de novo na hora. Vendas, contatos, ofertas e dólar: mostra o que falta e o motivo. Nada some calado. */
-const CFK = 'painel-conferencia-v1', CF_DIAS = 45;
+const CFK = 'painel-conferencia-v2', CF_DIAS = 45;
 let CF = jget(CFK), cfP = null;
 const somaDia = h => (h?.rows || []).reduce((a, x) => a + x.sp, 0);
 const diaDif = (have, real, act, days) => days.filter(d => { const h = have[act + '|' + d]; return h && Math.abs(somaDia(h) - (real[d] || 0)) > Math.max(.05, (real[d] || 0) * .002); });
@@ -3815,7 +3815,7 @@ function conferir(force){
       try { const r = await confMeta(a); it.push(...r.out); fix += r.fix; } catch(e){ it.push({k:'meta:' + a.id, st:'err', t:'Gasto da ' + a.label, s:'não deu para conferir agora: ' + e.message}); }
     }
     if (fix) await loadCached(); /* dia corrigido já aparece na tela */
-    it.push(...confLocal());
+    it.push(...confLocal().map(x => ({...x, loc:1})));
     const antes = new Set((CF?.it || []).filter(x => x.st === 'err').map(x => x.k)), novos = it.filter(x => x.st === 'err' && !x.k.startsWith('src:') && !antes.has(x.k));
     CF = {at:Date.now(), it}; jset(CFK, CF); renderSaude();
     if (novos.length) window.NT?.push?.({k:'warn', title:'Um dado não bate com a fonte', body:novos.map(x => `<b>${esc(x.t)}</b>: ${esc(x.s)}`).join(' · '), plain:novos[0].t});
@@ -3823,12 +3823,19 @@ function conferir(force){
     return CF;
   })().finally(() => { cfP = null; });
 }
+/* a parte que não depende de baixar nada da Meta é refeita a cada cálculo da tela: ficava até 6 horas com o resultado velho (20/12) */
+function saudeLocal(){
+  if (!CF || cfP || !DATA) return;
+  const loc = confLocal().map(x => ({...x, loc:1})), antes = new Set(CF.it.filter(x => x.st === 'err').map(x => x.k)), novos = loc.filter(x => x.st === 'err' && !antes.has(x.k));
+  CF.it = [...CF.it.filter(x => !x.loc), ...loc]; jset(CFK, CF);
+  if (novos.length) window.NT?.push?.({k:'warn', title:'Um dado precisa de conferência', body:novos.map(x => `<b>${esc(x.t)}</b>: ${esc(x.s)}`).join(' · '), plain:novos[0].t});
+}
 function renderSaude(){
   const el = document.getElementById('crSaude'); if (!el) return;
   if (!CF){ el.innerHTML = '<div class="sd-h"><b>Saúde dos dados</b><span class="ter">Clique em Atualizar para conferir com as fontes</span></div>'; return; }
   const IT = PRV ? [{k:'prova', st:PRV.er.length ? 'err' : PRV.aj ? 'warn' : 'ok', t:'Linha por linha', s:PRV.er.length ? provaTxt(PRV.er[0]) : PRV.aj ? 'A tabela está ajustada à planilha, então o faturamento por campanha é uma divisão, não a venda real. Desligue o ajuste para conferir' : `${PRV.camps} campanhas e ${PRV.n} vendas de ${brShort(PRV.de)} a ${brShort(PRV.ate)} refeitas do zero, iguais à tabela`, l:PRV.er.slice(1, 12).map(provaTxt)}, ...CF.it] : CF.it;
   const n = IT.filter(x => x.st === 'err').length, w = IT.filter(x => x.st === 'warn').length;
-  el.innerHTML = `<div class="sd-h"><b>Saúde dos dados</b><span class="ter">${n ? `${n} ${n > 1 ? 'erros' : 'erro'}` : w ? `${w} ${w > 1 ? 'pontos' : 'ponto'} de atenção` : 'nenhum erro nestes itens'} · conferido ${brShort(tzParts(new Date(CF.at)).date)} às ${hhmm(new Date(CF.at))}</span></div>`
+  el.innerHTML = `<div class="sd-h"><b>Saúde dos dados</b><span class="ter">${n ? `${n} ${n > 1 ? 'erros' : 'erro'}` : w ? `${w} ${w > 1 ? 'pontos' : 'ponto'} de atenção` : 'nenhum erro nestes itens'} · gasto conferido na Meta ${brShort(tzParts(new Date(CF.at)).date)} às ${hhmm(new Date(CF.at))}</span></div>`
     + IT.map(x => { const r = `<i class="sd-d sd-${x.st}"></i><b>${esc(x.t)}</b><span>${esc(x.s)}</span>`; return x.l?.length ? `<details class="sd-x"><summary class="sd-r">${r}</summary><ul>${x.l.map(y => `<li>${esc(y)}</li>`).join('')}</ul></details>` : `<div class="sd-r">${r}</div>`; }).join('');
 }
 

@@ -1,4 +1,4 @@
-## 2026-12-20 — Revisão independente: 12 defeitos, 10 corrigidos (v=1797795000)
+## 2026-12-20 — Revisão independente: 12 defeitos, 10 corrigidos (v=1797796000)
 - Um revisor que não escreveu o código achou 12 defeitos que os testes não pegavam, e depois mais 9 nas correções e no que já existia. O que continua aberto está em `ERROS-CONHECIDOS.md`: **ler antes de dizer que um número está certo**.
 - Ordem à Meta: vai em blocos (antes, acima de 50 itens o resto sumia calado); sem resposta, `wConfere` pergunta à Meta item por item e diz aplicou, não aplicou ou não sei. Atualizar no meio não desfaz mais liga, desliga e orçamento (`FEITO`).
 - Campanha ligada sem anúncio rodando (pausado, reprovado, em análise, apagado) avisa em vermelho na linha. Campanha apagada na Meta deixa de aparecer ativa.
@@ -7,6 +7,7 @@
 - Venda à mão: telefone decide se é a mesma cliente; o criativo marcado passa para a venda verdadeira. Nome e valor iguais com telefone diferente: aviso de possível repetida.
 - Linha por linha confere também o valor e roda com filtro ligado. Com o ajuste à planilha, diz que não dá para conferir. "Tudo bate com as fontes" saiu da tela.
 - Filtro de produto diz quanto gasto escondeu. Virada do dia com a tela aberta atualiza sozinha. Contato da Leona: sem telefone igual, não pega o de outra pessoa.
+- Saúde dos dados: a parte local é refeita a cada cálculo da tela (antes, só a cada 6 horas); a comparação com a Meta segue a cada 6 horas ou no Atualizar.
 - Testes: `qa/ordens.test.js` e casos novos em `qa/auditoria.test.js`.
 
 ## 2026-12-20 — Contato de disparo não é lead (v=1797785000)

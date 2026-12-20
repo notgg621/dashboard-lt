@@ -68,5 +68,8 @@ assert.ok(!/A\?\.S \?\? T\.sn/.test(r), 'funil do anúncio sem disparo');
 /* ---- ajuste à planilha, filtro de produto e virada do dia ---- */
 for (const t of ["else if (isDisparo(s)) dpD", "(e.fat - (dpD[d] || 0)) / svD[d]", 'filtro de produto escondeu', 'setInterval(virou, 60e3)', 'só prováve', "t:'Disparo contando como anúncio'", "t:'Possível venda repetida'", "else A.cst = 'DELETED';", "forceLv || ''].join('|')", "C.adjust || C.tagF;", 'ajustada à planilha, então', '!deFora(s.sid) && !deFora(leadAds(L)[0])', 'a Meta respondeu sem nenhuma campanha', 'sobre(a.nm, m.nm)']) assert.ok(s.includes(t), 'sumiu: ' + t);
 assert.ok(!/\|\| \(r\.customers \|\| \[\]\)\[0\]/.test(le('api/_leona-core.js')), 'contato de outra pessoa nunca serve');
+/* ---- Saúde dos dados refeita a cada cálculo ---- */
+{ const av = [], CF = {at:1, it:[{k:'meta', st:'ok'}, {k:'velho', st:'ok', loc:1}]}; new Function('CF', 'DATA', 'confLocal', 'jset', 'window', 'esc', `const cfP = null, CFK = '';\n${fn('saudeLocal')}\nsaudeLocal(); saudeLocal();`)(CF, {}, () => [{k:'disp', st:'err', t:'x', s:'y'}], () => {}, {NT:{push:n => av.push(n)}}, x => x);
+  assert.deepEqual(CF.it.map(x => x.k), ['meta', 'disp'], 'troca só a parte local'); assert.equal(av.length, 1, 'avisa uma vez só'); assert.equal(CF.at, 1, 'a hora continua sendo a da leitura da Meta'); }
 console.log('ordens: todos os casos passaram');
 })().catch(e => { console.error(e); process.exit(1); });
