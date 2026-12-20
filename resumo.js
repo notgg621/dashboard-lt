@@ -92,7 +92,7 @@
     roi:{l:'ROI', ic:'bolt', g:'Resultado', f:'x', v:D => D.a.inv ? D.a.roi : null, p:D => D.pa?.roi, s:SER('roi'), tone:D => D.a.roi >= 1 ? 'pos' : 'neg', cls:D => D.a.inv ? (D.a.roi >= 1 ? '' : 'neg') : '',
       tip:D => [['bolt', 'Agora', fX(D.a.roi), D.a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fM(D.a.fat - D.a.inv), D.a.fat >= D.a.inv ? 'pos' : 'neg']]},
     margem:{l:'Margem', ic:'pct', g:'Resultado', f:'p', v:D => D.a.fat ? D.a.mg : null, p:D => D.pa?.mg, cls:D => sg(D.a.mg), tip:D => [['coin', 'Lucro', fM(D.a.l)], ['cart', 'Faturamento', fM(D.a.fat)]], note:'Lucro ÷ Faturamento.'},
-    roas:{l:'ROAS Rastreado', ic:'trend', g:'Resultado', f:'x', v:D => D.A?.roas, p:D => D.B?.roas, tip:D => [['cart', 'Faturamento Rastreado', fM(D.A?.fat)], ['coin', 'Gasto Meta', fM(D.A?.sp)]], note:'Só vendas ligadas a anúncio (Leona).'},
+    roas:{l:'ROAS Rastreado', ic:'trend', g:'Resultado', f:'x', v:D => D.A?.roas, p:D => D.B?.roas, tip:D => [['cart', 'Faturamento Sem Disparo', fM(D.A?.fatA)], ['coin', 'Gasto Meta', fM(D.A?.sp)]], note:'Venda de disparo não entra: não custou anúncio.'},
     hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['coin', 'Gasto', fM(D.ck.hoje.inv)], ['cart', 'Faturamento', fM(D.ck.hoje.fat)], ['tag', 'Vendas', fN(D.ck.hoje.vendas)]] : []},
     proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), tip:() => [], note:'Lucro médio por dia do mês × dias do mês.'},
     dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
@@ -105,10 +105,10 @@
     conv:{l:'Conversão', ic:'pct', g:'X1 WhatsApp', f:'p', v:D => D.A?.conv, p:D => D.B?.conv, cls:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return be != null && D.A?.conv != null ? (D.A.conv >= be ? 'pos' : 'neg') : ''; },
       tip:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return [['pct', 'Leads → Vendas', fP(D.A?.conv)], ['target', 'Mínima pro Empate', fP(be)]]; }},
     convMin:{l:'Conversão Mínima', ic:'target', g:'X1 WhatsApp', f:'p', v:D => D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null, tip:D => [['coin', 'Custo por Lead', fM(D.A?.cpl)], ['ticket', 'Ticket', fM(D.A?.tk)]], note:'Abaixo disso a operação dá prejuízo.'},
-    vendas:{l:'Vendas', ic:'cart', g:'X1 WhatsApp', f:'n', v:D => D.A?.S, p:D => D.B?.S, tip:D => [['cart', 'No Período', fN(D.A?.S)], ['coin', 'Faturamento Rastreado', fM(D.A?.fat)]]},
-    cpa:{l:'CPA', ic:'tag', g:'X1 WhatsApp', f:'m', v:D => D.A?.cac, p:D => D.B?.cac, good:'down', tip:D => [['tag', 'Custo por Venda', fM(D.A?.cac)], ['ticket', 'Ticket', fM(D.A?.tk)], ['coin', 'Sobra por Venda', fM(D.A?.tk && D.A?.cac ? D.A.tk - D.A.cac : null), D.A?.tk >= D.A?.cac ? 'pos' : 'neg']]},
+    vendas:{l:'Vendas', ic:'cart', g:'X1 WhatsApp', f:'n', v:D => D.A?.S, p:D => D.B?.S, tip:D => [['cart', 'No Período', fN(D.A?.S)], D.A && D.A.S > D.A.Sa && ['chat', 'De Disparo', fN(D.A.S - D.A.Sa)], ['coin', 'Faturamento Rastreado', fM(D.A?.fat)]]},
+    cpa:{l:'CPA', ic:'tag', g:'X1 WhatsApp', f:'m', v:D => D.A?.cac, p:D => D.B?.cac, good:'down', tip:D => [['tag', 'Custo por Venda', fM(D.A?.cac)], ['ticket', 'Ticket', fM(D.A?.tk)], ['coin', 'Sobra por Venda', fM(D.A?.tk && D.A?.cac ? D.A.tk - D.A.cac : null), D.A?.tk >= D.A?.cac ? 'pos' : 'neg'], D.A && D.A.S > D.A.Sa && ['chat', 'Fora da Conta (Disparo)', fN(D.A.S - D.A.Sa)]]},
     ticket:{l:'Ticket Médio', ic:'ticket', g:'X1 WhatsApp', f:'m', v:D => D.A?.tk, p:D => D.B?.tk, tip:D => [['ticket', 'Por Venda', fM(D.A?.tk)]]},
-    leadsVenda:{l:'Leads por Venda', ic:'user', g:'X1 WhatsApp', f:'x', v:D => D.A?.S ? D.A.L / D.A.S : null, txt:D => D.A?.S ? (D.A.L / D.A.S).toFixed(1).replace('.', ',') : '—', good:'down', tip:D => [['target', 'Máximo Tolerável', D.A?.tk && D.A?.cpl ? (D.A.tk / D.A.cpl).toFixed(1).replace('.', ',') : '—']], note:'Ticket ÷ Custo por Lead.'},
+    leadsVenda:{l:'Leads por Venda', ic:'user', g:'X1 WhatsApp', f:'x', v:D => D.A?.Sa ? D.A.L / D.A.Sa : null, txt:D => D.A?.Sa ? (D.A.L / D.A.Sa).toFixed(1).replace('.', ',') : '—', good:'down', tip:D => [['target', 'Máximo Tolerável', D.A?.tk && D.A?.cpl ? (D.A.tk / D.A.cpl).toFixed(1).replace('.', ',') : '—']], note:'Ticket ÷ Custo por Lead.'},
     gasto:{l:'Gasto Meta', ic:'coin', g:'Tráfego Meta', f:'m', v:D => D.T?.sp, p:D => D.Tb?.sp, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['click', 'Cliques', fN(D.T?.cl)]]},
     cpm:{l:'CPM', ic:'eye', g:'Tráfego Meta', f:'m', v:D => D.T?.cpm, p:D => D.Tb?.cpm, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['coin', 'Gasto', fM(D.T?.sp)]]},
     cpc:{l:'CPC', ic:'click', g:'Tráfego Meta', f:'m', v:D => D.cpcL, p:D => D.Tb && D.Tb.cl ? D.Tb.sp / D.Tb.cl : null, good:'down', tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['coin', 'Gasto', fM(D.T?.sp)]]},
@@ -176,14 +176,14 @@
     const T = D.T, A = D.A;
     if (!T) return renderFunnel(el, D, 'Funil X1', []);
     renderFunnel(el, D, 'Funil X1',
-      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.S ?? T.sn, 'cart']],
+      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.Sa ?? T.sn, 'cart']],
       `<span>Custo por Conversa <b>${fM(T.cpc)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
   };
   W.funilDirect = (el, D) => {
     const T = D.T, A = D.A;
     if (!T) return renderFunnel(el, D, 'Funil Direct', []);
     renderFunnel(el, D, 'Funil Direct',
-      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Vis. de Página', T.lpv || 0, 'eye'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.S ?? T.sn, 'cart']],
+      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Vis. de Página', T.lpv || 0, 'eye'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.Sa ?? T.sn, 'cart']],
       `<span>Custo / IC <b>${fM(T.cpic)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
   };
 
@@ -207,13 +207,13 @@
 
   W.estados = (el, D) => {
     const rows = (D.ck?.uf || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
-    el.innerHTML = head('Estados', 'Pelo DDD do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? r.S / r.L : null;
+    el.innerHTML = head('Estados', 'Pelo DDD do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
       return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 
   W.paises = (el, D) => {
     const rows = (D.ck?.countries || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
-    el.innerHTML = head('Países', 'Pelo DDI do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? r.S / r.L : null;
+    el.innerHTML = head('Países', 'Pelo DDI do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
       return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 

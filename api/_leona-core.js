@@ -96,7 +96,7 @@ async function handle(q, token) {
     const n = String(q.number || '').replace(/\D/g, '');
     if (n.length < 8 || n.length > 20) throw httpErr(400, 'número inválido');
     const r = await callTool(token, 'list_customers', { search: n, limit: 3, compact: false });
-    const c = (r.customers || []).find(x => String(x.phone_number || '').replace(/\D/g, '').endsWith(n.slice(-8))) || (r.customers || [])[0];
+    const c = (r.customers || []).find(x => String(x.phone_number || '').replace(/\D/g, '').endsWith(n.slice(-8))); /* nenhum com este telefone: não pega o contato de outra pessoa (20/12) */
     if (!c) return { found: false };
     const cf = c.custom_fields || {};
     // devolve só o necessário (nada de comprovantes/documentos)

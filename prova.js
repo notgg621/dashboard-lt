@@ -15,7 +15,7 @@
     if (nT !== lN + fora.n || Math.abs(c(vT) - c(lV) - c(fora.v)) > tol) out.push({t:'vendas', n:lN + fora.n - nT, d:(c(lV) + c(fora.v) - c(vT)) / 100});
     for (const k in G) if (c(G[k]) > 1 && Math.abs(c(G[k]) - c(linhas[k]?.sp)) > 2) out.push({t:'gasto da campanha', k, nm:linhas[k]?.nm, d:(c(linhas[k]?.sp) - c(G[k])) / 100});
     let sobra = 0;
-    for (const k in V){ const l = linhas[k] || {sn:0, sv:0}; if (l.sn < V[k].n) out.push({t:'vendas da campanha', k, nm:l.nm, n:l.sn - V[k].n}); }
+    for (const k in V){ const l = linhas[k] || {sn:0, sv:0}; if (l.sn < V[k].n) out.push({t:'vendas da campanha', k, nm:l.nm, n:l.sn - V[k].n}); else if (l.sn === V[k].n && Math.abs(c(l.sv) - c(V[k].v)) > 2) out.push({t:'valor das vendas da campanha', k, nm:l.nm, d:(c(l.sv) - c(V[k].v)) / 100}); }
     for (const k of ks) sobra += Math.max(0, linhas[k].sn - (V[k]?.n || 0));
     const livre = Math.max(0, semN - fora.n); /* venda sem prova que a tela pôs numa campanha (criativo de um anúncio só) */
     if (sobra > livre) out.push({t:'venda em campanha sem prova', n:sobra - livre});

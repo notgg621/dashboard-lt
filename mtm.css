@@ -1859,3 +1859,4 @@ html body .gn .tw th:first-child,html body .gn .tw td:first-child{text-align:lef
 .an-can{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin:0 0 18px}.an-can>b{font-size:12.5px;font-weight:600;color:#fcd34d;margin-right:4px}
 .an-can button{display:flex;align-items:baseline;gap:8px;padding:8px 14px;border-radius:99px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#f4f4f5;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .18s}
 .an-can button:hover:not(:disabled){background:rgba(255,255,255,.07)}.an-can button:disabled{cursor:default}.an-can small{font-size:12px;font-weight:400;color:var(--mut)}
+.cr-name .nms.alr{color:#f87171}

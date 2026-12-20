@@ -1,3 +1,14 @@
+## 2026-12-20 — Revisão independente: 12 defeitos, 10 corrigidos (v=1797795000)
+- Um revisor que não escreveu o código achou 12 defeitos que os testes não pegavam, e depois mais 9 nas correções e no que já existia. O que continua aberto está em `ERROS-CONHECIDOS.md`: **ler antes de dizer que um número está certo**.
+- Ordem à Meta: vai em blocos (antes, acima de 50 itens o resto sumia calado); sem resposta, `wConfere` pergunta à Meta item por item e diz aplicou, não aplicou ou não sei. Atualizar no meio não desfaz mais liga, desliga e orçamento (`FEITO`).
+- Campanha ligada sem anúncio rodando (pausado, reprovado, em análise, apagado) avisa em vermelho na linha. Campanha apagada na Meta deixa de aparecer ativa.
+- Venda ligada pelo horário ou pela Meta é só provável: aparece marcada na etiqueta, embaixo da tabela e na Saúde. Contato com anúncio de fora das contas nunca recebe palpite, e o palpite antigo sai.
+- Resumo: venda de disparo continua em Vendas e Faturamento e sai de conversão, CPA, ticket e ROAS. Disparo de produto fora da lista aparece como erro na Saúde.
+- Venda à mão: telefone decide se é a mesma cliente; o criativo marcado passa para a venda verdadeira. Nome e valor iguais com telefone diferente: aviso de possível repetida.
+- Linha por linha confere também o valor e roda com filtro ligado. Com o ajuste à planilha, diz que não dá para conferir. "Tudo bate com as fontes" saiu da tela.
+- Filtro de produto diz quanto gasto escondeu. Virada do dia com a tela aberta atualiza sozinha. Contato da Leona: sem telefone igual, não pega o de outra pessoa.
+- Testes: `qa/ordens.test.js` e casos novos em `qa/auditoria.test.js`.
+
 ## 2026-12-20 — Contato de disparo não é lead (v=1797785000)
 - A lista de 50 clientes da Cakto subida em 19/12 às 20h12 entrava como lead do crochê: inflava os contatos de 19/12, baixava o custo por lead e disparava o aviso falso "contatos esperando o anúncio".
 - `leadsReais()`: 15 ou mais contatos sem anúncio no mesmo minuto = lista importada, fora de leads, do aviso e da Saúde dos dados. Teste em `qa/saude.test.js`.

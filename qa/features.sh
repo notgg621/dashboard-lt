@@ -144,5 +144,11 @@ function noAr(|criativos.js|Aviso de Escalar e Cortar igual à etiqueta da tabel
 const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
 VERSAO?.confere|index.html|Atualizar troca a versão da página sozinho
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
+async function metaLote|criativos.js|Ordem à Meta em blocos, sem calar item
+async function wConfere|criativos.js|Ordem sem resposta: lê a Meta antes de afirmar
+const FEITO|criativos.js|Atualizar em andamento não desfaz liga, desliga e orçamento
+function semRodar|criativos.js|Campanha ligada sem anúncio rodando avisa na linha
+const provavel|criativos.js|Venda só provável aparece marcada
+function herdaLink|criativos.js|Criativo da venda à mão passa para a verdadeira
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
