@@ -1,3 +1,8 @@
+## 2026-12-20 — Atualizar troca a versão da página sozinho (v=1797780000)
+- A aba aberta seguia com o código antigo: Atualizar só buscava números. Agora `versao.js` lê o index publicado no clique (até 2,5 s) e, se algum arquivo mudou de `?v=`, recarrega e atualiza os dados em seguida.
+- Não recarrega com janela aberta, valor digitado em Lançamentos ou ordem indo para a Meta (`__envios` em `metaW`): avisa e tenta no próximo clique. Nunca recarrega duas vezes pela mesma versão em 1 minuto. Site fora do ar: segue a atualização normal.
+- Vale enquanto toda publicação subir o `?v=`. Não mexe em número nenhum. Teste: `qa/versao.test.js`.
+
 ## 2026-12-20 — Conferência linha por linha das campanhas (v=1797775000)
 - Auditoria feita de fora, pelo chat Gestor: 639 vendas da Leona iguais uma a uma; gasto igual ao Gerenciador (C2 $new e C3, 21/11 a 19/12); tabela recalculada do zero em hoje, ontem, 3, 7, 14, 30, 60 e 90 dias.
 - `prova.js` + `provaTela()`: depois de cada cálculo, refaz gasto e vendas por campanha a partir do dado cru e compara com as linhas da tela. Divergiu: faixa na tabela, item "Linha por linha" na Saúde dos dados e 1 aviso por dia. Antes só os totais eram comparados. Com filtro ligado não confere. Leitura: `CR.prova()`.

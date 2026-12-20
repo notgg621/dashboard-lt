@@ -141,6 +141,8 @@ function vida(|idade.js|Idade do criativo e aviso de cansaço
 async function loadHis|criativos.js|Vida do criativo: lê todo o histórico guardado, não o período da tela
 function linkAd(|criativos.js|Venda ligada depois entra também na linha da campanha
 function noAr(|criativos.js|Aviso de Escalar e Cortar igual à etiqueta da tabela
+const ocupado|versao.js|Recarga automática: não interrompe janela, texto nem ordem à Meta
+VERSAO?.confere|index.html|Atualizar troca a versão da página sozinho
 const COPIA|criativos.js|Cópia automática diária (14 dias, sem chaves)
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

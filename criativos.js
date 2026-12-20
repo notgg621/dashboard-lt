@@ -2174,8 +2174,9 @@ const WR = {ok:false, info:null, err:''};
 const WLOG = 'painel-meta-log';
 async function metaW(method, body){
   const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
-  const r = await fetch('/api/meta' + (method === 'GET' ? '?op=ping' : ''), {method, headers:h, body: body ? JSON.stringify(body) : undefined});
-  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.cfg = j.configured === false; throw e; } return j;
+  const ord = method === 'POST' ? 1 : 0; window.__envios = (window.__envios || 0) + ord; /* ordem indo para a Meta: a recarga automática espera */
+  let r, j; try { r = await fetch('/api/meta' + (method === 'GET' ? '?op=ping' : ''), {method, headers:h, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); } finally { window.__envios -= ord; }
+  if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.cfg = j.configured === false; throw e; } return j;
 }
 async function wPing(){
   if (!SEC.panelKey){ WR.ok = false; WR.err = 'Sem chave do painel.'; return WR; }
