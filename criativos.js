@@ -2436,7 +2436,7 @@ function wStatus(keys, value){
 function wBudgetAsk(keys, anchor){
   const t = wTargets(keys).filter(x => x.cb); if (!t.length) return toast('Sem orçamento diário nesse nível (pode estar na campanha ou no conjunto).');
   const cur = t.length === 1 ? toBRL(t[0].cb) : null;
-  const presets = [8, 20, 40, 60, 100, 200, 300, 500];
+  const presets = [8, 20, 40, 60, 80, 100, 200, 300, 500];
   let m = document.getElementById('wConf'); if (!m){ m = document.createElement('div'); m.id = 'wConf'; m.className = 'ov'; document.body.appendChild(m); }
   m.innerHTML = `<div class="card modal wc" role="dialog" aria-modal="true" style="max-width:420px;padding:22px;border-radius:20px;background:rgba(16,17,20,.96);border:1px solid rgba(255,255,255,.09);box-shadow:0 24px 60px rgba(0,0,0,.65)">
     <div class="wc-hd" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px">
@@ -2450,7 +2450,7 @@ function wBudgetAsk(keys, anchor){
       <span style="font-size:16px;font-weight:500;color:var(--sec)">R$</span>
       <input id="wcV" inputmode="decimal" value="${cur ? String(cur.toFixed(2)).replace('.', ',') : ''}" placeholder="20,00" style="width:100%;background:none;border:0;outline:0;color:#fff;font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums">
     </div>
-    <div class="wc-sug" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px">${presets.map(p => `<button type="button" data-wcp="${p}" style="padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;transition:.15s">R$ ${p}</button>`).join('')}</div>
+    <div class="wc-sug" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:16px">${presets.map(p => `<button type="button" data-wcp="${p}" style="padding:7px 10px;border-radius:10px;font-size:12px;font-weight:500;cursor:pointer;transition:.15s">R$ ${p}</button>`).join('')}</div>
     <div class="wc-meta" style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--sec);padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.025);margin-bottom:18px"><span id="wcU"></span></div>
     <div class="wc-a" style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn ghost" data-wc="x" style="flex:1;padding:10px 14px;border-radius:12px">Cancelar</button>
