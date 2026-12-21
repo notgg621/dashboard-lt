@@ -1002,10 +1002,7 @@ async function fetchSales(fr, force, progCb){
   const t = tToday(), recentFrom = addDays(t, -1), forceFrom = rStartOrRecent(fr, recentFrom);
   const key = `leona|${fr.start}|${fr.end}`;
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)){ progCb?.(1); return; }
-  /* dia fechado não era relido: venda registrada depois com data antiga (29/11 e 06/12) ou cancelada nunca entrava.
-     Ao clicar em Atualizar, a cada 6 h relê os últimos 45 dias. */
-  const sweep = force === true && Date.now() - (+localStorage.getItem(SWK) || 0) > 6 * 3600e3, swFrom = addDays(t, -45);
-  const miss = sweep ? dayList(fr.start < swFrom ? fr.start : swFrom, fr.end > t ? fr.end : t) : dayList(fr.start, fr.end).filter(d => d >= forceFrom || !SDONE[d]);
+  const miss = dayList(fr.start, fr.end).filter(d => d >= forceFrom || !SDONE[d]);
   if (!miss.length){ progCb?.(1); return; }
   const rs = miss[0], re = miss[miss.length-1];
   const q = {start:addDays(rs,-1), end:addDays(re,1)}; // margem de fuso; filtramos local
@@ -1019,12 +1016,37 @@ async function fetchSales(fr, force, progCb){
   }
   const novas = all.map(x => normSale(x, 'api')).filter(s => s && s.d >= rs && s.d <= re);
   semSumico(novas, 'api', rs, re);
-  if (sweep) logVarredura('api', novas, rs, re, recentFrom);
   for (const id in SALES){ const s = SALES[id]; if (s.d>=rs && s.d<=re && s.o==='api') delete SALES[id]; }
   novas.forEach(s => { SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
   for (const d of dayList(rs, re)) if (d < recentFrom) SDONE[d] = 1; jset(SDK, SDONE);
-  if (sweep) try { localStorage.setItem(SWK, String(Date.now())); } catch(_){}
+}
+/* dia fechado não era relido: venda registrada depois com data antiga (29/11 e 06/12) ou cancelada nunca entrava.
+   A cada 6 h relê os dias fechados dos últimos 45, DEPOIS de o clique terminar: na frente dele, segurava a tela.
+   Só troca dia fechado: hoje e ontem são do Atualizar, que é mais novo. */
+let VRR = false;
+async function varreVendas(){
+  if (VRR) return; VRR = true;
+  const t = tToday(), a = addDays(t, -45), b = addDays(t, -2), vence = k => Date.now() - (+localStorage.getItem(k) || 0) > 6 * 3600e3;
+  const foto = o => Object.values(SALES).filter(s => s.o === o && s.d >= a && s.d <= b).map(s => s.id + '|' + s.v + '|' + s.d).sort().join();
+  const troca = (o, novas, k) => {
+    semSumico(novas, o, a, b); logVarredura(o, novas, a, b, addDays(t, -1)); const antes = foto(o);
+    for (const id in SALES){ const s = SALES[id]; if (s.o === o && s.d >= a && s.d <= b) delete SALES[id]; }
+    novas.forEach(s => { SALES[s.id] = s; }); saveSales();
+    try { localStorage.setItem(k, String(Date.now())); } catch(_){}
+    return foto(o) !== antes;
+  };
+  let mudou = false;
+  try {
+    if (SEC.leona && vence(SWK)){
+      const all = [];
+      for (let page = 1; page <= 200; page++){ const j = await leona({op:'sales', start:addDays(a, -1), end:addDays(b, 1), page}); all.push(...j.sales); if (!j.has_more) break; }
+      mudou = troca('api', all.map(x => normSale(x, 'api')).filter(s => s && s.d >= a && s.d <= b), SWK);
+      for (const d of dayList(a, b)) SDONE[d] = 1; jset(SDK, SDONE);
+    }
+    if (caktoOn() && vence(SWC)) mudou = troca('cakto', caktoSales((await cakto({op:'sales', start:addDays(a, -1), end:addDays(b, 1)})).sales, a, b), SWC) || mudou;
+  } finally { VRR = false; }
+  if (mudou) pinta();
 }
 /* ---------- Cakto (LATAM / LP) via /api/cakto, somente leitura ---------- */
 const caktoOn = () => !!(SEC.caktoId && SEC.caktoSecret);
@@ -1063,22 +1085,17 @@ function caktoSales(list, a, b){
 }
 async function fetchCakto(fr, force){
   if (!caktoOn()) return;
-  const t = tToday(), key = `cakto|${fr.start}|${fr.end}`, lim = addDays(t, -45);
-  /* a cada 6 h relê 45 dias, como na Leona: pega reembolso e venda que entrou atrasada */
-  const sweep = force === true && Date.now() - (+localStorage.getItem(SWC) || 0) > 6 * 3600e3;
-  if (sweep && fr.start > lim) fr = {start:lim, end:fr.end};
+  const t = tToday(), key = `cakto|${fr.start}|${fr.end}`; /* reembolso e venda atrasada de dia antigo: varreVendas */
   if (!force && MEM[key] && Date.now() - MEM[key].at < (fr.end >= t ? LIVE_TTL : RECENT_TTL)) return;
   const j = await cakto({op:'sales', start:addDays(fr.start,-1), end:addDays(fr.end,1)});
   const novas = caktoSales(j.sales, fr.start, fr.end);
   semSumico(novas, 'cakto', fr.start, fr.end);
-  if (sweep) logVarredura('cakto', novas, fr.start, fr.end, addDays(t, -1));
   for (const id in SALES){ const s = SALES[id]; if (s.o==='cakto' && s.d>=fr.start && s.d<=fr.end) delete SALES[id]; }
   novas.forEach(s => { SALES[s.id] = s; });
-  if (sweep) try { localStorage.setItem(SWC, String(Date.now())); } catch(_){}
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
 }
-async function loadLeads(sales){
-  const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && !LEADS[n]))];
+async function loadLeads(sales, reler){ /* reler: telefones lidos de novo; o que já se sabia só sai quando a resposta chega */
+  const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && (!LEADS[n] || reler?.has(n))))];
   const todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual').map(s => s.nm))];
   let i = 0, j = 0, done = 0, fail = null, dirtySales = false;
   const total = Math.max(1, todo.length + todoNames.length);
@@ -1479,6 +1496,7 @@ async function refresh(force){
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { chegou('sales'); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
     const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); }).then(() => chegou('cakto'));
+    const adiP = junto ? Promise.all([salesP, caktoP]).then(adiantaVinculo).catch(() => {}) : null;
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
@@ -1505,8 +1523,8 @@ async function refresh(force){
     errs = [...new Map(errs.map(x => [x.join('|'), x])).values()]; /* o mesmo motivo em 3 contas é um aviso só */
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
-      await esperaTudo([['vínculo das vendas', autoUn()]], 5e3); prog.liga = 1;
-      if (!SILENT){ setLoad(true, 1); await sleep(300); } /* a barrinha enche, e aí tudo entra */
+      await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 5e3); prog.liga = 1;
+      if (!SILENT){ setLoad(true, 1); await sleep(200); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();
@@ -1522,7 +1540,7 @@ async function refresh(force){
   setLoad(''); window.NT?.segura?.(false);
   /* tudo que subiu na tela é avisado junto: no clique, já; ao abrir, quando os contatos (que chegam por último) entram. Com outra busca andando, é ela que avisa */
   if (junto) avisaTudo(); else Promise.resolve(leadsOk).then(() => { if (!busy) avisaTudo(); });
-  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
+  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force === true) varreVendas().catch(e => console.warn('releitura de 45 dias', e.message)); if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
   window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
@@ -1662,17 +1680,20 @@ async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar tr
   if (!L || L.none || !L.c) return null;
   if (leadAds(L).length) return null; /* a Leona deu um anúncio que não está nas contas ligadas: não é dos nossos, não adivinha outro (20/12) */
   const hit = new Set(); let gap = false; /* gap = conta que não respondeu ou anúncio desconhecido na hora: não dá para dizer "único" */
-  for (const acc of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
+  let velho = false;
+  const porConta = await Promise.all(C.accounts.filter(a => actId(a) && SEC.tokens[a.id]).map(async acc => {
     const act = actId(acc);
     await fusoDe(acc);
     const {d, h} = hrParts(L.c, HRM['tz|' + act] || 'America/Sao_Paulo');
-    if (!old && d < addDays(tToday(), -3)) return null; // contato antigo (voltou depois): sozinho, o horário não diz nada
+    if (!old && d < addDays(tToday(), -3)){ velho = true; return []; } // contato antigo (voltou depois): sozinho, o horário não diz nada
     const falha = () => { gap = true; return []; }, rows = (await hourAds(acc, d).catch(falha)).filter(r => r.h === h || r.h === h - 1);
     if (h === 0) rows.push(...(await hourAds(acc, addDays(d, -1)).catch(falha)).filter(r => r.h === 23)); /* chegou depois da meia-noite: a hora anterior é a última de ontem */
-    for (const r of rows){ if (!(r.n > 0)) continue;
-      const A = ADS[r.ad]; if (!A?.k || A.miss){ gap = true; continue; }
-      if (!A.site) hit.add(r.ad); } /* anúncio que leva para site não abre conversa */
-  }
+    return rows;
+  }));
+  if (velho) return null;
+  for (const r of porConta.flat()){ if (!(r.n > 0)) continue;
+    const A = ADS[r.ad]; if (!A?.k || A.miss){ gap = true; continue; }
+    if (!A.site) hit.add(r.ad); } /* anúncio que leva para site não abre conversa */
   const ids = [...hit];
   const cands = [...new Map(ids.map(id => [ADS[id].k, ADS[id].l])).values()]; /* o mesmo criativo em 2 campanhas conta 1 vez */
   return {one: cands.length === 1 && !gap ? ids[0] : null, ad: ids.length === 1 && !gap ? ids[0] : null, cands};
@@ -1731,20 +1752,30 @@ function guardaAd(){
   let n = 0; for (const id in C.links.sale){ const lk = C.links.sale[id], s = SALES[id]; if (!s || !lk?.k || lk.ad) continue; const ad = linkAd(s, lk); if (ad){ lk.ad = ad; n++; } }
   if (n) saveC(); return n;
 }
+/* venda ligada pelo horário ou pela Meta: se o anúncio do contato aparecer depois, ele manda */
+const porDica = s => C.links.sale[s.id]?.auto > 1;
+/* venda de disparo sem o contato guardado: busca uma vez, para saber se a cliente é antiga ou acabou de chegar */
+const semContato = () => { const far = addDays(tToday(), -30); return Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && (isDisparo(s) ? s.d >= far : s.o === 'api' && s.pid && s.d >= addDays(tToday(), -13))); }; /* a recente que já trouxe o anúncio também: é assim que um disparo fora da lista aparece na Saúde */
+const porLigar = () => { const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
+  return [...new Set([...(VIEW?.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from)); };
+const releContatos = rec => loadLeads(rec, new Set(rec.filter(s => s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)).map(s => s.ln))).catch(() => {});
+/* no clique: lê os contatos e o gasto por hora que autoUn1 vai usar enquanto a Meta ainda responde. Só lê, quem decide é autoUn1 */
+async function adiantaVinculo(){
+  const rec = porLigar(), from = addDays(tToday(), -2); if (!rec.length && !semContato().length) return;
+  await loadLeads(semContato()).catch(() => {}); await releContatos(rec);
+  await Promise.all(rec.filter(s => s.d >= from && !porDica(s) && !leadAds(LEADS[s.ln]).length && !/^\d{6,}$/.test(String(s.sid || ''))).map(s => adByHour(LEADS[s.ln]).catch(() => null)));
+}
 async function autoUn1(){
   if (!VIEW) return;
-  const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
+  const from = addDays(tToday(), -2);
   /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
      Horário e compras da Meta seguem só nos últimos 3 dias. */
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const porDica = s => C.links.sale[s.id]?.auto > 1; /* ligada pelo horário ou pela Meta: se o anúncio do contato aparecer depois, ele manda */
-  /* venda de disparo sem o contato guardado: busca uma vez, para saber se a cliente é antiga ou acabou de chegar */
-  const semC = Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && (isDisparo(s) ? s.d >= far : s.o === 'api' && s.pid && s.d >= addDays(tToday(), -13))); /* a recente que já trouxe o anúncio também: é assim que um disparo fora da lista aparece na Saúde */
+  const semC = semContato();
   if (semC.length){ const era = new Set(semC.filter(isDisparo)); await loadLeads(semC).catch(()=>{}); if (semC.some(s => era.has(s) !== isDisparo(s) || LEADS[s.ln]?.c)){ VIEW = compute(); pinta(); } }
-  const rec = [...new Set([...(VIEW.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from));
+  const rec = porLigar();
   if (!rec.length) return;
-  for (const s of rec) if (s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)) delete LEADS[s.ln];
-  await loadLeads(rec).catch(()=>{});
+  await releContatos(rec);
   let seen = jget(UNK) || {}, changed = false;
   const auto = [], warn = [], hour = [], meta = [];
   for (const s of rec){
@@ -3877,8 +3908,11 @@ async function fetchNewLeads(start){
   let done; nlP = new Promise(r => done = r);
   try {
     const de = addDays(tToday(), -2), falta = Object.values(NL.by).filter(l => l.d >= de && !adLead(l)).map(l => l.d).sort()[0]; /* relê até o mais antigo que ainda espera o anúncio */
+    /* quantas páginas vão ser precisas dá para saber antes: vão juntas. Uma esperando a outra era o que segurava o Atualizar (3 páginas, 3,4 s) */
+    const lote = !NL.max || !falta ? 1 : Math.min(5, Math.floor(Object.values(NL.by).filter(l => l.d >= falta).length / 100) + 1);
+    const pre = Array.from({length:lote}, (_, i) => { const p = leonaRetry({op:'leads', page:i + 1}, 1); p.catch(() => {}); return p; });
     for (let page = 1; page <= 60; page++){
-      const r = await leonaRetry({op:'leads', page}, 1);
+      const r = await (pre[page - 1] || leonaRetry({op:'leads', page}, 1));
       const {oldest, allKnown} = addLeads(r.leads);
       if (!NL.from && oldest) NL.from = oldest;
       if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }

@@ -164,3 +164,5 @@ id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
 criativoDaVenda|criativos.js|Aviso de venda sempre com o criativo
 gs-abrindo|wg.js|F5 sem tremer: grade aparece pronta
 const importado|criativos.js|Contato importado por nós conta como disparo
+async function varreVendas|criativos.js|Releitura de 45 dias depois do clique, nunca na frente dele
+async function adiantaVinculo|criativos.js|Contatos das vendas lidos em paralelo no Atualizar

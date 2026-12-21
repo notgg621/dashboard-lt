@@ -76,21 +76,28 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   assert.equal(A('DELETED', 'ACTIVE', 'ACTIVE'), false);
   assert.equal(on(undefined), false);
 }
-/* ---- venda com data antiga: relê 45 dias ao clicar, no máximo a cada 6 h ---- */
+/* ---- venda com data antiga: relê 45 dias depois do clique, no máximo a cada 6 h, e nunca na frente dele ---- */
 (async () => {
   const dias = (a, b) => { const o = []; for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; };
-  const roda = async (force, ls) => { const q = []; const SALES = {velha:{id:'velha', d:'2026-11-29', o:'api'}};
+  const roda = async (force, ls, varre) => { const q = []; const SALES = {velha:{id:'velha', d:'2026-11-29', o:'api'}};
     const SDONE = Object.fromEntries(dias('2026-10-01', '2026-12-13').map(d => [d, 1]));
     await new Function('SALES', 'SDONE', 'q', 'localStorage', 'dayList', `const MEM = {}, SDK = '', LIVE_TTL = 1, RECENT_TTL = 1, tToday = () => '2026-12-15', setLoad = () => {}, saveSales = () => {}, saveMem = () => {}, jset = () => {};
       const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SWK = 'v', normSale = x => ({...x, o:'api'});
       const leona = async p => { q.push(p); return {sales:[{id:'velha', d:'2026-11-29'}, {id:'tardia', d:'2026-11-29'}], has_more:false}; };
       const logVarredura = () => {};
-      ${linha('rStartOrRecent')}\n${fn('semSumico')}\n${fn('fetchSales')}\nreturn fetchSales({start:'2026-12-09', end:'2026-12-15'}, ${JSON.stringify(force)});`)(SALES, SDONE, q, ls, dias);
+      ${linha('rStartOrRecent')}\n${fn('semSumico')}\n${fn('fetchSales')}\nconst SEC = {leona:'x'}, SWC = 'c', caktoOn = () => false, pinta = () => q.push('pinta'); let VRR = false;\n${fn('varreVendas')}\nreturn ${varre ? 'varreVendas()' : `fetchSales({start:'2026-12-09', end:'2026-12-15'}, ${JSON.stringify(force)})`};`)(SALES, SDONE, q, ls, dias);
     return {SALES, q}; };
   const ls = {m:{}, getItem(k){ return this.m[k] ?? null; }, setItem(k, v){ this.m[k] = v; }};
   let r = await roda('p', ls); assert.equal(r.q[0].start, '2026-12-13'); assert.ok(!r.SALES.tardia, 'sem clicar não relê');
-  r = await roda(true, ls); assert.equal(r.q[0].start, '2026-10-30'); assert.ok(r.SALES.tardia && r.SALES.velha, 'venda com data antiga entra');
-  r = await roda(true, ls); assert.equal(r.q[0].start, '2026-12-13', 'de novo só depois de 6 h');
+  r = await roda(true, ls); assert.equal(r.q[0].start, '2026-12-13', 'o clique lê só os dias abertos'); assert.ok(!r.SALES.tardia);
+  r = await roda(true, ls, true); assert.equal(r.q[0].start, '2026-10-30'); assert.ok(r.SALES.tardia && r.SALES.velha, 'venda com data antiga entra'); assert.equal(r.q.at(-1), 'pinta', 'mudou: redesenha');
+  assert.ok(r.q[0].end <= '2026-12-14', 'não toca em hoje nem ontem');
+  r = await roda(true, ls, true); assert.equal(r.q.length, 0, 'de novo só depois de 6 h');
+  /* ---- contatos: as páginas que vão ser precisas saem juntas ---- */
+  { let aberto = 0, pico = 0; const ped = [], mk = p => Array.from({length:100}, (_, i) => ({id:1000 - (p - 1) * 100 - i, d: p < 3 ? '2026-12-15' : '2026-12-12'}));
+    const by = {}; for (let p = 1; p <= 3; p++) for (const l of mk(p)) by[l.id] = {d:l.d}; by[950].sem = 1; by[805].sem = 1;
+    await new Function('NL', 'leonaRetry', `let nlP = null; const addDays = () => '2026-12-13', tToday = () => '', adLead = l => l.sem ? null : '1', addLeads = l => ({oldest:l.at(-1).d, allKnown:true}), saveNL = () => {}, avisaPresos = () => {}, fullPhones = () => {}, backfillLeads = () => {};\n${fn('fetchNewLeads')}\nreturn fetchNewLeads('2026-12-01');`)({by, max:1000, from:'2000-01-01'}, async p => { ped.push(p.page); pico = Math.max(pico, ++aberto); await new Promise(r => setTimeout(r, 5)); aberto--; return {leads:mk(p.page), has_more:true}; });
+    assert.deepEqual([ped, pico], [[1, 2, 3], 3], 'três páginas ao mesmo tempo'); }
   /* ---- aviso automático: acha a venda nova sem gravar nada ---- */
   const peek = pega(/  async peekSales\(\)\{[\s\S]*?\n  \},/);
   assert.ok(!/SALES\[[^\]]+\]\s*=|saveSales|saveMem|SDONE|MEM\[|render|refresh\(|notifyOfferDeltas/.test(peek), 'o aviso não grava nem redesenha');
@@ -110,7 +117,7 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   let agora = 1e12; const rk = new Function('Date', `${linha('REL')}\n${linha('relOk')}\nreturn relOk;`)({now:() => agora});
   assert.equal(rk('1'), true); assert.equal(rk('1'), false, 'no máximo 1 vez a cada 5 min'); agora += 6 * 60e3; assert.equal(rk('1'), true, 'procura de novo');
   const un = fn('autoUn1').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(/porDica\(s\)\)\)\]\)\]/.test(un) && /if \(porDica\(s\)\)\{[^\n]*continue; \}\s*if \(s\.d < from\) continue;/.test(un), 'vínculo pelo horário é corrigido pelo anúncio do contato');
+  assert.ok(/porDica\(s\)\)\)\]\)\]/.test(linha('porLigar') + s.match(/const porLigar[\s\S]*?\n[^\n]*\n/)[0]) && /if \(porDica\(s\)\)\{[^\n]*continue; \}\s*if \(s\.d < from\) continue;/.test(un), 'vínculo pelo horário é corrigido pelo anúncio do contato');
   console.log('ok: disparo, ofertas separadas, venda com data antiga e aviso automático');
 })().catch(e => { console.error(e); process.exit(1); });
 /* ---- checkout solto da Meta em campanha de WhatsApp (17/12) ---- */
