@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797866000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797867000)
+- Aviso de venda não se perde no F5 (21/12): a venda era marcada como avisada antes de o criativo chegar (até 8 s). Agora `solta()` desmarca no `pagehide` e o aviso sai na próxima abertura.
 - Janela de orçamento: botão de R$ 80 (21/12); 9 valores em grade 3x3.
 - **Atualizar mais rápido (21/12):** medido 3,9 s, e 3,4 s eram as páginas de contatos da Leona uma esperando a outra. Agora saem juntas (`lote` em `fetchNewLeads`). A releitura de 45 dias (a cada 6 h) saiu da frente do clique: `varreVendas()` roda depois e só troca dias fechados. Contatos das vendas sem criativo e gasto por hora são lidos em paralelo com a Meta (`adiantaVinculo`; quem decide continua sendo `autoUn1`). Contas em paralelo em `adByHour`.
 - Disparo × contato importado (21/12): a exceção "cliente de até 3 dias veio do anúncio" pegava também a lista que nós subimos. Agora `importado(s)` (sem anúncio na venda e no contato, criado num minuto com LOTE=15+ contatos sem anúncio) conta como Disparo. Lista com menos de 15 por minuto não é reconhecida: a venda fica sem criativo.

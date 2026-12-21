@@ -26,6 +26,9 @@
       syncBell(); if (panel.classList.contains('on')) renderPanel();
     } catch(_){}
   });
+  /* vendas já marcadas, com o aviso ainda esperando o criativo: se a página fechar ou levar F5 nessa hora, desmarca, e o aviso sai na próxima abertura */
+  const pend = new Set(), solta = () => { if (!pend.size) return; pend.forEach(id => delete st.seen['s:' + id]); pend.clear(); save(); };
+  addEventListener('pagehide', solta);
   addEventListener('pagehide', () => { if (saveT){ clearTimeout(saveT); saveT = 0; save(); } });
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const brl = v => (+v || 0).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
@@ -419,7 +422,8 @@
     /* o criativo vem antes do aviso (até 8 s: o anúncio do contato pode estar na Leona) */
     const busca = news.map(s => window.CR?.criativoDaVenda?.(s.id));
     if (!busca.some(p => p && p.then)) return mostra(news.map(s => s.cr));
-    Promise.all(busca.map(p => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(''), 8e3))]).catch(() => ''))).then(mostra);
+    news.forEach(s => pend.add(s.id));
+    Promise.all(busca.map(p => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(''), 8e3))]).catch(() => ''))).then(crs => { const vale = news.some(s => pend.has(s.id)); news.forEach(s => pend.delete(s.id)); if (vale) mostra(crs); });
   }
 
   /* ---------- avisos importantes (uma vez por dia por assunto) ---------- */

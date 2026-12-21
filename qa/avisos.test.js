@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const s = ler('criativos.js'), nt = ler('notif.js'), pega = (t, re) => { const m = t.match(re); assert.ok(m, 'não achei ' + re); return m[0]; };
 const codigo = [/const rowDe = .*/, /const offTag = .*/, /function hojeDaOferta\([\s\S]*?\n\}/, /function notifyOfferDeltas\([\s\S]*?\n\}/, /function avisaTudo\([\s\S]*?\n\}/].map(r => pega(s, r)).join('\n');
-const vendas = [/  const novas = list[\s\S]*?\n  \};|  const novas = .*/, /  function sales\(list\)\{[\s\S]*?\n  \}/].map(r => pega(nt, r)).join('\n');
+const vendas = [/  const pend = new Set.*/, /  const novas = list[\s\S]*?\n  \};|  const novas = .*/, /  function sales\(list\)\{[\s\S]*?\n  \}/].map(r => pega(nt, r)).join('\n');
 /* uma aba: guarda (localStorage) é dividida entre as abas, o resto é de cada uma */
 function aba(mundo, guarda){
   const ls = {getItem:k => guarda[k] ?? null, setItem:(k, v) => { guarda[k] = v; }};
@@ -65,11 +65,13 @@ console.log('avisos ok');
 /* aviso de venda: valor, criativo e cliente, sempre com criativo */
 (async () => {
   const mk = cr => new Function('window', `const KEY = 'k', st = {boot:true, seen:{}}, save = () => {}, brl = v => 'R$ ' + v, esc = x => x, localStorage = {getItem:() => null};
-    const saiu = []; const push = n => saiu.push(n);\n${vendas}\nreturn {sales, saiu};`)({CR:cr && {criativoDaVenda:cr}});
+    const saiu = []; const push = n => saiu.push(n);\n${vendas}\nreturn {sales, saiu, solta, visto:id => !!st.seen['s:' + id]};`)({CR:cr && {criativoDaVenda:cr}});
   const v = [{id:'a', v:'25,00', nm:'NAIR SOUZA', at:'2026-12-20T15:00:00Z', man:false, offer:{name:'X1'}}];
   let t = mk(async () => 'ctv 156'); t.sales(v); await new Promise(r => setTimeout(r, 20));
   assert.equal(t.saiu.length, 1); assert.ok(/R\$ 25,00/.test(t.saiu[0].body) && /nt-cr">ctv 156/.test(t.saiu[0].body)); assert.equal(t.saiu[0].sub, 'Nair Souza');
   t = mk(null); t.sales([{...v[0], cr:''}]); assert.ok(/Criativo não identificado/.test(t.saiu[0].body), 'nunca sem criativo');
   t = mk(() => Promise.reject(new Error('x'))); t.sales(v); await new Promise(r => setTimeout(r, 20)); assert.ok(/Criativo não identificado/.test(t.saiu[0].body));
+  t = mk(() => new Promise(r => setTimeout(() => r('ctv 115'), 15))); t.sales(v); assert.ok(t.visto(v[0].id)); t.solta(); assert.ok(!t.visto(v[0].id), 'F5 no meio da busca: a venda volta a valer para avisar'); await new Promise(r => setTimeout(r, 30)); assert.equal(t.saiu.length, 0);
+  t = mk(async () => 'ctv 115'); t.sales(v); await new Promise(r => setTimeout(r, 20)); t.solta(); assert.ok(t.visto(v[0].id), 'já avisada não repete');
   console.log('aviso de venda ok');
 })().catch(e => { console.error(e); process.exit(1); });
