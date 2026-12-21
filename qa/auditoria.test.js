@@ -130,7 +130,7 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
 /* ---- venda manual entra na oferta escolhida (18/12) ---- */
 {
   const S = {offers:[{id:'cro', name:'Crochês x1'}, {id:'por', name:'Porteira'}]}, offerOf = id => S.offers.find(o => o.id === id) || null;
-  const so = new Function('S', 'offerOf', 'autoRules', 'attribAd', 'adOffer', 'const doCliente = () => null;\n' + fn('saleOffer') + '\nreturn saleOffer;')(S, offerOf, () => ({ids:{77:'cro'}, prod:{}}), x => x.sid ? {ad:x.sid} : null, () => S.offers[0]);
+  const so = new Function('S', 'offerOf', 'autoRules', 'attribAd', 'adOffer', fn('saleOffer') + '\nreturn saleOffer;')(S, offerOf, () => ({ids:{77:'cro'}, prod:{}}), x => x.sid ? {ad:x.sid} : null, () => S.offers[0]);
   assert.equal(so({of:'por'}).id, 'por'); assert.equal(so({of:'por', sid:'11'}).id, 'por', 'a escolha dele vale mais que o anúncio');
   assert.equal(so({of:'apagada', pid:'77'}).id, 'cro', 'oferta apagada volta para a regra normal'); assert.equal(so({}), null);
   const ms = new Function('S', 'saleOffer', 'offerForSale', linha('manSameOffer') + '\nreturn manSameOffer;')(S, so, x => so(x) || S.offers[0]);
