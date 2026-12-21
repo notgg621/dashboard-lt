@@ -6,9 +6,9 @@ const pega = re => { const m = s.match(re); assert.ok(m, 'não achei ' + re); re
 const fn = n => pega(new RegExp(`(?:async )?function ${n}\\([\\s\\S]*?\\n\\}`));
 const linha = n => pega(new RegExp(`(?:const|let) ${n} = .*`));
 /* ---- anúncio x disparo ---- */
-const at = new Function('C', 'ADS', 'adIdOf', 'LEADS', [linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('linkAd'), linha('linkOf'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
+const at = new Function('C', 'ADS', 'adIdOf', 'LEADS', 'NL', 'tzParts', [linha('adLead'), linha('LOTE'), linha('loteK'), fn('lotes'), linha('temAd'), linha('importado'), linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), fn('attrib'), linha('crName'), fn('linkAd'), linha('linkOf'), fn('attribAd')].join('\n') + '\nreturn {attrib, attribAd, crName, isDisparo};');
 const ADS = {11:{k:'ctv 41', l:'ctv 41', a:'c3'}}, adIdOf = x => x.sid;
-let C = {links:{sale:{}, source:{}}}, LEADS = {}, T = at(C, ADS, adIdOf, LEADS);
+let C = {links:{sale:{}, source:{}}}, LEADS = {}, NL = {by:{}}, tz = d => { const x = new Date(+d - 3 * 36e5).toISOString(); return {date:x.slice(0, 10), hour:+x.slice(11, 13), min:+x.slice(14, 16)}; }, T = at(C, ADS, adIdOf, LEADS, NL, tz);
 const natal = {id:'1', pid:'36994', sid:'11', v:20, d:'2026-12-14', at:'2026-12-14T15:00:00Z', ln:'5511'}, comum = {id:'2', pid:'16397', sid:'11', v:20};
 assert.equal(T.attrib(comum).k, 'ctv 41');
 assert.equal(T.attrib(natal), null, 'disparo não dá crédito ao anúncio antigo');
@@ -16,6 +16,15 @@ assert.equal(T.attribAd(natal).ad, '11', 'a oferta ainda é achada pelo anúncio
 assert.equal(T.crName(natal), 'Disparo');
 assert.equal(T.attrib({...natal, d:'2026-12-06'}).k, 'ctv 41', 'antes do 1º disparo a venda é do anúncio');
 LEADS['5511'] = {c:'2026-12-13T09:00:00Z'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'cliente que acabou de chegar veio do anúncio');
+/* lista que nós subimos (15 ou mais sem anúncio no mesmo minuto) comprando logo depois: disparo, sem criativo (21/12) */
+const nova = {...natal, id:'9', sid:null, ln:'5599'}, poe = (n, a) => { NL.by = {}; for (let i = 0; i < n; i++) NL.by[i] = {d:'2026-12-13', h:20, m:12, a, s:0}; };
+LEADS['5599'] = {c:'2026-12-13T23:12:40Z'}; poe(50);
+assert.equal(T.isDisparo(nova), true, 'importada por nós: disparo'); assert.equal(T.crName(nova), 'Disparo'); assert.equal(T.attrib(nova), null);
+LEADS['5599'].u = '120250858679300620'; assert.equal(T.isDisparo(nova), false, 'importada que depois clicou num anúncio é do anúncio'); delete LEADS['5599'].u;
+assert.equal(T.isDisparo({...nova, sid:'120250858679300620'}), false, 'a venda trouxe o anúncio');
+LEADS['5599'].c = '2026-12-13T23:13:10Z'; assert.equal(T.isDisparo(nova), false, 'outro minuto: cliente nova, segue sem criativo e aparece para conferir');
+LEADS['5599'].c = '2026-12-13T23:12:40Z'; poe(12); assert.equal(T.isDisparo(nova), false, 'poucos juntos é celular desligado, não lista'); poe(50, '120250858679300620'); assert.equal(T.isDisparo(nova), false, 'muitos de anúncio no mesmo minuto não é lista');
+assert.equal(T.isDisparo({...nova, pid:'16397'}), false, 'produto que não é do disparo continua como antes'); NL.by = {}; delete LEADS['5599'];
 LEADS['5511'] = {c:'2026-11-20T09:00:00Z'}; assert.equal(T.attrib(natal), null, 'cliente antiga: disparo');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41', auto:1}; assert.equal(T.attrib(natal), null, 'vínculo automático não vale');
 C.links.sale['1'] = {k:'ctv 41', l:'ctv 41'}; assert.equal(T.attrib(natal).k, 'ctv 41', 'escolhido à mão vale');
@@ -29,7 +38,7 @@ const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S
   const addM = (t, x, b) => { t.sp += b; t.im += 1; }, sumDays = () => zero(), met = t => ({...t}), tres = () => null;
   const PEND = {id:'__pend', name:'sem oferta'}, accSetOf = () => new Set(), rowOffer = x => S.offers.find(o => o.id === x.of);
   const offerForSale = s => S.offers.find(o => o.id === s.of), adIdOf = s => s.sid, salesIn = (a, b) => Object.values(SALES).filter(s => s.d >= a && s.d <= b);
-  const LEADS = {};
+  const LEADS = {}, importado = () => false;
   ${[linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), linha('provavel'), fn('attrib'), linha('OFK'), linha('baseK'), fn('linkAd'), linha('linkOf'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
   let TK; const tickets = () => null;
   return compute();`)({DATA:{r:{start:'2026-12-14', end:'2026-12-14'}, fr:{start:'2026-12-10', end:'2026-12-14'}, rows, reach:{}}, SALES, zero, activeOffer:() => ativa,

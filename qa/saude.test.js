@@ -53,7 +53,7 @@ for (const [p, re] of [['api/_leona-core.js', /!Array\.isArray\(r\.sales\)/], ['
   /* anúncio do contato: texto "{source_id}" não vale; o que chegou depois vale */
   const ad = new Function(linha('adLead') + '\nreturn adLead;')();
   assert.equal(ad({a:'{source_id}', s:'120250858679300620'}), '120250858679300620'); assert.equal(ad({a:'52590592321756', s:'120250858679300620'}), '52590592321756'); assert.equal(ad({a:'{source_id}', s:1}), null); assert.equal(ad({a:null, s:null}), null);
-  const ps = by => new Function('NL', 'tzParts', linha('adLead') + '\n' + linha('LOTE') + '\n' + fn('leadsReais') + '\n' + fn('presos') + '\n' + linha('presoMuito') + "\nconst p = presos(Date.parse('2026-12-16T18:00:00-03:00')); return [p.n, p.de, presoMuito(p)];")({by}, d => { const x = new Date(+d - 3 * 36e5).toISOString(); return {date:x.slice(0, 10), hour:+x.slice(11, 13)}; });
+  const ps = by => new Function('NL', 'tzParts', linha('adLead') + '\n' + linha('LOTE') + '\n' + linha('loteK') + '\n' + fn('lotes') + '\n' + fn('leadsReais') + '\n' + fn('presos') + '\n' + linha('presoMuito') + "\nconst p = presos(Date.parse('2026-12-16T18:00:00-03:00')); return [p.n, p.de, presoMuito(p)];")({by}, d => { const x = new Date(+d - 3 * 36e5).toISOString(); return {date:x.slice(0, 10), hour:+x.slice(11, 13)}; });
   const L = (n, d, h, a) => Array.from({length:n}, () => ({d, h, a}));
   assert.deepEqual(ps([...L(5, '2026-12-16', 10, null), ...L(20, '2026-12-16', 11, '120250858679300620'), ...L(9, '2026-12-15', 9, null)]), [5, 25, true], 'mais de 24 h não conta');
   assert.deepEqual(ps([...L(3, '2026-12-16', 10, null), ...L(5, '2026-12-16', 11, '120250858679300620')]), [3, 8, false], 'poucos: não avisa');

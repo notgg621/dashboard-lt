@@ -1180,8 +1180,11 @@ function met(t0, fs=1, fv=1){
    Soma no total da oferta, mas não dá crédito a anúncio nenhum. Só conta para um criativo se ele escolher à mão. */
 const DISPARO = ['36994']; /* Papai Noel Porta-Rolo (Natal), 12/12 */
 const DISP0 = '2026-12-12'; /* 1º disparo: antes disso o mesmo produto foi vendido por anúncio */
-/* cliente que chegou até 3 dias antes da compra veio do anúncio, não da lista antiga: a venda é do anúncio dela */
-const dispNovo = s => { const c = LEADS[s.ln]?.c; return !!c && !!s.at && new Date(s.at) - new Date(c) < 3 * 864e5; };
+/* cliente que chegou até 3 dias antes da compra veio do anúncio, não da lista antiga: a venda é do anúncio dela.
+   Menos quem NÓS subimos na Leona para o disparo (lista importada, sem anúncio): essa também acabou de chegar, mas veio do disparo (21/12) */
+const dispNovo = s => { const c = LEADS[s.ln]?.c; return !!c && !!s.at && new Date(s.at) - new Date(c) < 3 * 864e5 && !importado(s); };
+const temAd = x => /^\d{6,}$/.test(String(x || '').trim());
+const importado = s => { const L = LEADS[s.ln]; if (!L?.c || [s.sid, L.u, L.a, L.s].some(temAd)) return false; const t = tzParts(new Date(L.c)); return (lotes()[t.date + ' ' + t.hour + ':' + t.min] || 0) >= LOTE; };
 const isDisparo = s => !!s.pid && s.d >= DISP0 && (C.disparo || DISPARO).includes(String(s.pid)) && !dispNovo(s);
 function attrib(s){
   if (isDisparo(s)){ const lk = C.links.sale[s.id]; return lk && (!lk.auto || lk.mao) ? linkOf(s, lk) : null; }
@@ -3891,10 +3894,14 @@ async function fetchNewLeads(start){
 /* contato que NÓS subimos na Leona para um disparo (lista importada): entra todo no mesmo minuto e sem anúncio. Não é lead de anúncio.
    Medido: 50 num minuto em 19/12 contra no máximo 7 por minuto de contato normal (09/11). Quem clicar num anúncio depois volta a contar. */
 const LOTE = 15;
+const loteK = l => l.m == null ? null : l.d + ' ' + l.h + ':' + l.m;
+/* quantos contatos sem anúncio entraram em cada minuto */
+function lotes(){
+  const n = {}; for (const l of Object.values(NL.by)) if (!adLead(l) && loteK(l)) n[loteK(l)] = (n[loteK(l)] || 0) + 1;
+  return n;
+}
 function leadsReais(){
-  const L = Object.values(NL.by), n = {}, k = l => l.m == null ? null : l.d + ' ' + l.h + ':' + l.m;
-  for (const l of L) if (!adLead(l) && k(l)) n[k(l)] = (n[k(l)] || 0) + 1;
-  return L.filter(l => adLead(l) || !(n[k(l)] >= LOTE));
+  const n = lotes(); return Object.values(NL.by).filter(l => adLead(l) || !(n[loteK(l)] >= LOTE));
 }
 /* anúncio preso no celular: a 1ª mensagem só abre quando o WhatsApp do celular responde, e aí todos chegam juntos (medido em 17/12: lotes de 3 a 12 no mesmo instante; nenhum depois de 25 h) */
 function presos(now = Date.now()){
@@ -3970,10 +3977,11 @@ function leadsFor(a, b, off){
   return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : main)?.id === off.id; });
 }
 /* dentro de um desenho (lendo), estas contas são feitas uma vez só: mesma lista e mesma ordem */
-{ const ro = ruleOffer, so = saleOffer, lr = leadsReais, lf = leadsFor, si = salesIn;
+{ const ro = ruleOffer, so = saleOffer, lr = leadsReais, lt = lotes, lf = leadsFor, si = salesIn;
   ruleOffer = (cid, cname) => lembra('o|' + (cid || '') + '|' + (cname || ''), () => ro(cid, cname));
   saleOffer = s => lembra(s, () => so(s));
   leadsReais = () => lembra('lr', lr);
+  lotes = () => lembra('lt', lt);
   const corta = (k, f, a, b) => { const tudo = () => lembra(k, () => f('', '~')); return a === b ? [...(lembra('d' + k, () => porDia(tudo()))[a] || [])] : tudo().filter(x => x.d >= a && x.d <= b); };
   leadsFor = (a, b, off) => LEM ? corta('l|' + (off?.id || ''), (x, y) => lf(x, y, off), a, b) : lf(a, b, off);
   salesIn = (a, b) => LEM ? corta('v|' + (activeOffer()?.id || ''), si, a, b) : si(a, b); }

@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797863000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797864000)
+- Disparo × contato importado (21/12): a exceção "cliente de até 3 dias veio do anúncio" pegava também a lista que nós subimos. Agora `importado(s)` (sem anúncio na venda e no contato, criado num minuto com LOTE=15+ contatos sem anúncio) conta como Disparo. Lista com menos de 15 por minuto não é reconhecida: a venda fica sem criativo.
 - F5 sem tremer (20/12): os cartões nasciam com 109 px e esticavam por animação até o tamanho certo, e a grade era baixada duas vezes. Agora `#gs.gs-abrindo` esconde a grade até a 1ª pintura com dados (máx. 3 s) e ela aparece uma vez só; animação da grade só depois (para arrastar).
 - "Venda aprovada!" mostra sempre valor (verde), criativo (etiqueta) e cliente. `CR.criativoDaVenda`: vínculo/anúncio da venda; senão relê o contato na Leona (até 8 s); pelo horário sai "(provável)"; sem nada, "Criativo não identificado".
 - Pedido do Rhuan: venda só avisa quando cai ("Venda aprovada!"). O Atualizar não repete mais com "Vendas +N"; lead, clique, checkout e gasto continuam.

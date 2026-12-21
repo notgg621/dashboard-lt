@@ -163,3 +163,4 @@ LIST
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
 criativoDaVenda|criativos.js|Aviso de venda sempre com o criativo
 gs-abrindo|wg.js|F5 sem tremer: grade aparece pronta
+const importado|criativos.js|Contato importado por nós conta como disparo
