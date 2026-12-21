@@ -158,6 +158,8 @@ const FEITO|criativos.js|Atualizar em andamento não desfaz liga, desliga e orç
 function semRodar|criativos.js|Campanha ligada sem anúncio rodando avisa na linha
 const provavel|criativos.js|Venda só provável aparece marcada
 function herdaLink|criativos.js|Criativo da venda à mão passa para a verdadeira
+cliente.js?v=|index.html|Oferta de cliente num espaço separado, primeiro script da página
+async importaVendas|criativos.js|Subir planilha de vendas do cliente
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dashboard</title>
+<script src="cliente.js?v=1797870000"></script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231d1d22'/%3E%3Cstop offset='1' stop-color='%23070709'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Crect x='1.5' y='1.5' width='61' height='61' rx='14.5' fill='none' stroke='%23ffffff' stroke-opacity='.18' stroke-width='2'/%3E%3Crect x='15' y='34' width='8' height='15' rx='4' fill='%2371717a'/%3E%3Crect x='28' y='24' width='8' height='25' rx='4' fill='%23d4d4d8'/%3E%3Crect x='41' y='14' width='8' height='35' rx='4' fill='%23ffffff'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#09090b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,8 +13,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css" integrity="sha384-3466xzONp5jWI9wRY4i5C4LQqPF7wQiNl2TPqqWNEKMxqleN1p3y+uCjs5rObTFv" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" integrity="sha384-nK6N0YlXqSXYT4GJKLD6y4mPJ9w1v9DtgfsQHqltu+OHCjpKMRZ2koek3LRIcbCK" crossorigin="anonymous" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797869000">
-<link rel="stylesheet" href="mtm.css?v=1797869000">
+<link rel="stylesheet" href="criativos.css?v=1797870000">
+<link rel="stylesheet" href="mtm.css?v=1797870000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -679,17 +680,19 @@ function posOfferInd(instant){
 }
 const offersSig = () => S.offers.map(f=>`${f.id}:${f.name}:${f.color}:${f.hide?1:0}`).join('|');
 function renderTop(){
-  const o = $('#offers');
+  const o = $('#offers'), cli = window.CLIENTE?.atual;
+  if (cli) S.ui.offer = S.offers[0]?.id || 'all'; /* espaço do cliente: uma oferta só, sem "Todas" */
   if (S.ui.offer !== 'all' && !S.offers.some(f => f.id === S.ui.offer && !f.hide)) S.ui.offer = 'all'; /* oferta oculta não fica aberta */
   const sig = offersSig(), nHide = S.offers.filter(f => f.hide).length;
   if (o.dataset.sig !== sig){
     o.dataset.sig = sig;
     o.innerHTML = `<span class="off-ind" aria-hidden="true"></span>` +
-      `<button class="chip" data-o="all" style="--oc:#f4f4f5">Todas</button>` +
+      (cli ? `<button class="chip add" data-cli="" title="Voltar para as suas ofertas">‹ Minhas ofertas</button><span class="off-sep" aria-hidden="true"></span>` : `<button class="chip" data-o="all" style="--oc:#f4f4f5">Todas</button>`) +
       visOffers().map(f=>`<button class="chip" data-o="${f.id}" style="--oc:${f.color}"><span class="dot" style="background:${f.color}"></span><span class="cname">${esc(f.name)}</span><span class="ed" data-edit="${f.id}" title="Editar oferta">✎</span></button>`).join('') +
       `<span class="off-sep" aria-hidden="true"></span>` +
+      (cli ? `<button class="chip add" data-imp title="Subir a planilha de pedidos pagos (CSV)">Subir planilha de vendas</button><input type="file" id="cliFile" accept=".csv,.json,.txt" hidden>` : (window.CLIENTE?.lista || []).map(c => `<button class="chip cli" data-cli="${c.id}" title="Oferta de cliente: separada, não entra nos seus totais"><span class="dot" style="background:${c.color}"></span>${esc(c.name)}<small>cliente</small></button><span class="off-sep" aria-hidden="true"></span>`).join('') +
       `<button class="chip add" data-new>+ Oferta</button>` +
-      `<button class="chip add org" data-org title="Organizar ofertas: mostrar e ocultar" aria-label="Organizar ofertas${nHide ? ', ' + nHide + ' ocultas' : ''}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></svg>${nHide ? `<small>${nHide}</small>` : ''}</button>`;
+      `<button class="chip add org" data-org title="Organizar ofertas: mostrar e ocultar" aria-label="Organizar ofertas${nHide ? ', ' + nHide + ' ocultas' : ''}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></svg>${nHide ? `<small>${nHide}</small>` : ''}</button>`);
     o.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === S.ui.offer));
     try { window.CR?.onOfferChange?.(); } catch(_) {}
     requestAnimationFrame(() => posOfferInd(true));
@@ -979,7 +982,7 @@ async function renderHourChart(r, still){
   if (ah){
     const hh = String(lastH).padStart(2,'0') + 'h';
     const cmp = cumB ? ` · ${d === today() ? 'ontem' : 'dia anterior'} até ${hh}: <b class="${sign(cumB[lastH])}">${money(cumB[lastH])}</b>` : '';
-    ah.innerHTML = `rastreado Meta + Leona · até ${hh}: <b class="${sign(cum[lastH])}">${money(cum[lastH])}</b>${cmp}${A.ok ? '' : ' · <span class="neg">gasto por hora indisponível agora</span>'}`;
+    ah.innerHTML = `rastreado Meta + ${window.CLIENTE?.atual ? 'planilha' : 'Leona'} · até ${hh}: <b class="${sign(cum[lastH])}">${money(cum[lastH])}</b>${cmp}${A.ok ? '' : ' · <span class="neg">gasto por hora indisponível agora</span>'}`;
   }
   const W = Math.max(260, Math.round(el.clientWidth || 800)), H = Math.max(150, Math.round(el.clientHeight || 240));
   const mob = W < 520, pl = mob?50:64, pr = 4, pt = 10, pb = 26, iw = W-pl-pr, ih = H-pt-pb;
@@ -1168,7 +1171,10 @@ function startEdit(id){
 function stopEdit(){ editingId=null; $('#editing').style.display='none'; $('#fBtn').textContent='Salvar'; }
 $('#cancelEdit').onclick = () => { stopEdit(); $('#fInv').value=''; $('#fFat').value=''; $('#fDate').value=today(); preview(); };
 
+document.addEventListener('change', async e => { if (e.target.id !== 'cliFile') return; const a = e.target.files[0]; e.target.value = ''; if (a) window.CR?.importaVendas?.(a); });
 document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cli]'); if (c) return window.CLIENTE.ir(c.dataset.cli);
+  if (e.target.closest('[data-imp]')) return $('#cliFile')?.click();
   const t = e.target.closest('[data-edit],[data-o],[data-new],[data-org],[data-p],[data-ed],[data-del],[data-close]'); if (!t) return;
   if (t.dataset.edit){ e.stopPropagation(); return openOffer(t.dataset.edit); }
   if (t.dataset.o){ S.ui.offer=t.dataset.o; save(); stopEdit(); kpiFrom0=true; return render(); }
@@ -1567,19 +1573,19 @@ render();
 })();
 </script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797869000"></script>
-<script src="idade.js?v=1797869000"></script>
-<script src="prova.js?v=1797869000"></script>
-<script src="criativos.js?v=1797869000"></script>
-<script src="ganchos.js?v=1797869000"></script>
-<script src="clientes.js?v=1797869000"></script>
-<script src="resumo.js?v=1797869000"></script>
-<script src="wg.js?v=1797869000"></script>
+<script src="versao.js?v=1797870000"></script>
+<script src="idade.js?v=1797870000"></script>
+<script src="prova.js?v=1797870000"></script>
+<script src="criativos.js?v=1797870000"></script>
+<script src="ganchos.js?v=1797870000"></script>
+<script src="clientes.js?v=1797870000"></script>
+<script src="resumo.js?v=1797870000"></script>
+<script src="wg.js?v=1797870000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797869000"></script>
-<script src="notif.js?v=1797869000"></script>
+<script src="periodo.js?v=1797870000"></script>
+<script src="notif.js?v=1797870000"></script>
 <script src="hero.js?v=1796268800"></script>
-<script src="bg.js?v=1797869000"></script>
+<script src="bg.js?v=1797870000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>

@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797869000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797870000)
+- **Oferta de CLIENTE num espaço separado (21/12, v=1797870000).** A Porteira (conta C5, cliente do Rhuan) abre pelo botão "Porteira · cliente" da barra, em `/?cliente=porteira`. `cliente.js` é o 1º script da página: tudo que o navegador guarda (ofertas, vendas, contas, chaves, histórico, cópias, conversa entre abas, trava de aviso) ganha o prefixo `cliente-porteira:`, então nenhum número dela chega em "Todas" nem nos totais dele, e vice-versa. No espaço do cliente: Leona e Cakto nunca são consultadas, a edição na Meta fica bloqueada (só leitura) e a tela usa os blocos de página. Vendas entram por "Subir planilha de vendas" (CSV): só linha paga conta, repetir não duplica, reembolsado sai, e o anúncio vem do utm_content. Novo cliente = mais uma linha na LISTA de `cliente.js`. Nunca somar cliente com as ofertas dele. Teste: `qa/cliente.test.js`.
 - Faixa "Fora das linhas" (21/12): sem negrito, valor em verde (#86e3ae); gasto escondido pelo filtro fica branco (`cn-s`).
 - Aviso de venda não se perde no F5 (21/12): a venda era marcada como avisada antes de o criativo chegar (até 8 s). Agora `solta()` desmarca no `pagehide` e o aviso sai na próxima abertura.
 - Janela de orçamento: botão de R$ 80 (21/12); 9 valores em grade 3x3.

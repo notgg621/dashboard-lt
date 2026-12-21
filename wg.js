@@ -11,9 +11,9 @@
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
   const curOffer = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}')?.ui?.offer || 'all'; } catch(_){ return 'all'; } };
   const offersSt = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}').offers || []; } catch(_){ return []; } };
-  const isDirectOffer = (id = curOffer()) => { const o = offersSt().find(x => x.id === id); return !!(o && /latam|direct/i.test(o.name || '')); };
+  const isDirectOffer = (id = curOffer()) => { if (window.CLIENTE?.atual) return true; /* cliente vende por página */ const o = offersSt().find(x => x.id === id); return !!(o && /latam|direct/i.test(o.name || '')); };
   const directify = items => !items ? null : items.map(it => {
-    const mapT = { funil:'funilDirect', estados:'paises' };
+    const mapT = { funil:'funilDirect', ...(window.CLIENTE?.atual ? {} : {estados:'paises'}) }; /* cliente é do Brasil: fica em estados */
     const mapP = { vendasX1:'vendasDirect', x1:'direct' };
     const n = { ...it };
     if (mapT[n.t]) n.t = mapT[n.t];

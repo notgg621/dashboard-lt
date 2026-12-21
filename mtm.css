@@ -736,6 +736,7 @@ html.th-graf #crCfgBox{display:flex;flex-direction:column;padding:0!important;ov
 .cfg.cfg2{flex:1;min-height:0;display:grid!important;grid-template-columns:224px 1fr;grid-template-rows:minmax(0,1fr);gap:0}
 .cfg-nav{display:flex;flex-direction:column;gap:3px;padding:16px 12px;border-right:1px solid rgba(255,255,255,.06);background:rgba(0,0,0,.22);overflow:auto}
 .cfg-nav button{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;border:1px solid transparent;border-radius:11px;background:transparent;color:rgba(255,255,255,.56);font:inherit;font-size:13px;font-weight:500;text-align:left;transition:background .18s,color .18s,border-color .18s}
+.cfg-nav button[hidden]{display:none}
 .cfg-nav button svg{flex:none;opacity:.75}
 .cfg-nav button:hover{background:rgba(255,255,255,.045);color:#fff}
 .cfg-nav button.on{background:rgba(255,255,255,.085);border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);color:#fff;font-weight:600}
@@ -1444,6 +1445,7 @@ html.th-graf #offers .chip .ed:hover{opacity:1;color:#fff}
 html.th-graf #offers .chip.add{padding:0 12px;color:rgba(255,255,255,.54)}
 html.th-graf #offers .chip.add:hover{color:#fff;background:rgba(255,255,255,.06)!important}
 @media (hover:none){html.th-graf #offers .chip.on .ed{opacity:.65;transform:scale(1)}}
+html.th-graf #offers .chip.cli small{font-size:11px;font-weight:400;color:rgba(255,255,255,.5);margin-left:2px}
 html.th-graf #offers .chip.org{padding:0 9px;gap:5px}html.th-graf #offers .chip.org small{font-size:11px;color:rgba(255,255,255,.5);font-variant-numeric:tabular-nums}
 
 /* ---------- organizar ofertas ---------- */

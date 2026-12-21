@@ -420,8 +420,11 @@ const campPg = cid => {
   if (CPGv !== LVV){ CPG = {}; for (const id in ADS){ const A = ADS[id]; if (A && A.cid && A.pg && !CPG[A.cid]) CPG[A.cid] = A.pg; } CPGv = LVV; }
   return CPG[cid] || '';
 };
+/* espaço do cliente (cliente.js): só existe uma oferta, então gasto e venda são sempre dela */
+const doCliente = () => (window.CLIENTE?.atual && typeof S !== 'undefined' && S.offers?.[0]) || null;
 function ruleOffer(cid, cname){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  const dc = doCliente(); if (dc) return dc;
   const px = cid ? campPx(cid) : '', R = autoRules();
   if (cid && R.ids[cid]) return offerOf(R.ids[cid]);
   if (cid && R.lost.has('ca:' + cid)) return PEND;
@@ -442,6 +445,7 @@ const rowOffer = x => ruleOffer(x.cid || ADS[x.ad]?.cid, x.camp || ADS[x.ad]?.c)
 const adOffer = id => { const A = ADS[id]; return A && !A.miss ? ruleOffer(A.cid, A.c) : null; };
 function saleOffer(s){
   if (typeof S === 'undefined' || !Array.isArray(S.offers)) return null;
+  const dc = doCliente(); if (dc) return dc;
   if (s.of){ const o = offerOf(s.of); if (o) return o; } /* venda manual: a oferta que ele escolheu */
   if (s.pid){ const o = offerOf(autoRules().ids[s.pid]); if (o) return o; }
   if (s.pr){ const id = autoRules().prod[s.pr]; if (id){ const o = offerOf(id); if (o) return o; } }
@@ -962,6 +966,7 @@ function proxyUrl(){
   return (h==='127.0.0.1' || h==='localhost' || location.protocol==='file:') ? 'http://127.0.0.1:8787/api/leona' : '/api/leona';
 }
 async function leona(params, ov){
+  if (window.CLIENTE?.atual) return {sales:[], leads:[], customers:[], has_more:false}; /* a Leona é do Rhuan: o espaço do cliente nunca pergunta nada a ela */
   const h = {}, tk = ov?.token ?? SEC.leona, pk = ov?.key ?? SEC.panelKey;
   if (tk) h['x-leona-token'] = tk;
   if (pk) h['x-painel-key'] = pk;
@@ -1049,7 +1054,7 @@ async function varreVendas(){
   if (mudou) pinta();
 }
 /* ---------- Cakto (LATAM / LP) via /api/cakto, somente leitura ---------- */
-const caktoOn = () => !!(SEC.caktoId && SEC.caktoSecret);
+const caktoOn = () => !window.CLIENTE?.atual && !!(SEC.caktoId && SEC.caktoSecret);
 async function cakto(params, ov){
   const h = {'x-cakto-id': ov?.id ?? SEC.caktoId, 'x-cakto-secret': ov?.secret ?? SEC.caktoSecret};
   if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
@@ -1154,24 +1159,29 @@ function parseDateBR(s){
 }
 function importSales(text, filename){
   let list = [];
+  text = String(text).replace(/^\ufeff/, '');
+  if (/^PK/.test(text)) throw new Error('é um arquivo do Excel; salve como CSV e suba de novo');
   if (/^\s*[\[{]/.test(text)){
     const j = JSON.parse(text); list = Array.isArray(j) ? j : (j.sales || j.data || []);
   } else {
     const rows = parseCSV(text); const H = rows.shift().map(h=>h.trim().toLowerCase());
-    const col = re => H.findIndex(h=>re.test(h));
-    const ix = {id:col(/^(id|id da venda|sale.?id|venda id)$/), v:col(/^(amount|valor|valor total|total|preço|preco)/), at:col(/sold_?at|data|date|vendid/),
-      sid:col(/source_?id|an[uú]ncio|ad.?id|id do an/), src:col(/^(source|origem|fonte)$/), ln:col(/lead|telefone|whats|n[uú]mero|phone/), nm:col(/cliente|customer|nome/), pr:col(/produto|product/), cur:col(/currency|moeda/)};
+    const col = (...rs) => { for (const re of rs){ const i = H.findIndex(h=>re.test(h)); if (i >= 0) return i; } return -1; }; /* o mais certo primeiro */
+    const ix = {id:col(/^(id|id da venda|sale.?id|venda id)$/, /^(id do pedido|pedido|n[ºo°.]* ?(do )?pedido|order.?id|transa[cç][aã]o|transaction.?id)$/), v:col(/^(amount|valor|valor total|total|preço|preco)/),
+      at:col(/^(pago em|data d[oe] pagamento|paid.?at|sold.?at)/, /sold_?at|data|date|vendid|criado em/), st:col(/^(status|situa[cç][aã]o|status d[oe] pagamento|payment.?status)$/),
+      sid:col(/source_?id|an[uú]ncio|ad.?id|id do an/), utm:col(/utm.?content/), uc:col(/utm.?campaign/), src:col(/^(source|origem|fonte)$/), ln:col(/lead|telefone|whats|celular|phone/, /^n[uú]mero$/), nm:col(/cliente|customer|comprador|nome/), pr:col(/produto|product|sorteio/, /^campanha$/), cur:col(/currency|moeda/)};
     if (ix.v<0 || ix.at<0) throw new Error('não encontrei as colunas de valor e data no arquivo');
-    list = rows.map(r => ({id:ix.id>=0?r[ix.id]:'', amount:num(r[ix.v]), sold_at:parseDateBR(r[ix.at]), source_id:ix.sid>=0?r[ix.sid]:'', source:ix.src>=0?r[ix.src]:'', lead_number:ix.ln>=0?r[ix.ln]:'', customer_name:ix.nm>=0?r[ix.nm]:'', product_name:ix.pr>=0?r[ix.pr]:'', currency:ix.cur>=0?r[ix.cur]:'BRL'}));
+    const g = (r, k) => ix[k] >= 0 ? r[ix[k]] || '' : '';
+    list = rows.map(r => ({id:g(r, 'id'), amount:num(r[ix.v]), sold_at:parseDateBR(r[ix.at]), status:g(r, 'st'), source_id:g(r, 'sid'), utm:g(r, 'utm'), utm_campaign:g(r, 'uc'), source:g(r, 'src'), lead_number:g(r, 'ln'), customer_name:g(r, 'nm'), product_name:g(r, 'pr'), currency:g(r, 'cur') || 'BRL'}));
   }
-  let add = 0, upd = 0;
+  let add = 0, upd = 0, ign = 0;
   list.forEach(x => {
     if (!x.id) x.id = 'csv-' + [x.sold_at, x.lead_number, x.amount].join('|');
-    const s = normSale(x, 'csv'); if (!s || !(s.v>0)) return;
+    const pago = !/^\s*(n[aã]o|sem pag|processa|em an[aá]lise|inv[aá]lid)/i.test(String(x.status || '')), s = pago ? normSale(x, 'csv') : null;
+    if (!s || !(s.v>0)){ ign++; if (SALES[x.id]?.o === 'csv') delete SALES[x.id]; return; } /* estava paga e foi devolvida: sai */
     SALES[s.id] ? upd++ : add++; SALES[s.id] = s;
   });
   saveSales();
-  return {add, upd};
+  return {add, upd, ign};
 }
 
 /* ---------- agregação ---------- */
@@ -1971,7 +1981,9 @@ function renderAlert(){
     let nb = document.getElementById('onbNotice');
     if (isUnconfigured()){
       if (!nb){ nb = document.createElement('div'); nb.id = 'onbNotice'; nb.className = 'onb-bar onb-rz'; rz.querySelector('.rz-hero')?.after(nb); }
-      nb.innerHTML = `<span><b>Sem contas conectadas ainda.</b> Conecte o <b>Meta Ads</b> e a <b>Leona</b> (ou Hotmart, Cakto e outro checkout) para começar a acompanhar seus números.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Conectar contas</button><button class="t" type="button" data-onb="guide">Ajuda com Claude</button></div>`;
+      const cli = window.CLIENTE?.atual;
+      if (cli) nb.innerHTML = `<span><b>Falta a chave da conta ${esc(cli.conta.label)}.</b> Cole em Configurações, na linha dela, para o gasto aparecer. As vendas entram por <b>Subir planilha de vendas</b>.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Colar a chave</button></div>`;
+      else nb.innerHTML = `<span><b>Sem contas conectadas ainda.</b> Conecte o <b>Meta Ads</b> e a <b>Leona</b> (ou Hotmart, Cakto e outro checkout) para começar a acompanhar seus números.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Conectar contas</button><button class="t" type="button" data-onb="guide">Ajuda com Claude</button></div>`;
     } else if (nb) nb.remove();
   }
 }
@@ -2280,6 +2292,7 @@ function cellsFor(m, cols, r, isSub){
 const WR = {ok:false, info:null, err:''};
 const WLOG = 'painel-meta-log';
 async function metaW(method, body){
+  if (window.CLIENTE?.atual) throw new Error('oferta de cliente é só leitura: mude no Gerenciador de Anúncios');
   const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
   const ord = method === 'POST' ? 1 : 0; window.__envios = (window.__envios || 0) + ord; /* ordem indo para a Meta: a recarga automática espera */
   let r, j; try { r = await fetch('/api/meta' + (method === 'GET' ? '?op=ping' : ''), {method, headers:h, body: body ? JSON.stringify(body) : undefined}); j = await r.json().catch(() => ({})); } finally { window.__envios -= ord; }
@@ -3477,7 +3490,7 @@ function cfgTabs(box){
   const short = t => t.split(' (')[0].replace('Regras de classificação', 'Regras').replace(/^Cores.*/, 'Cores');
   if (cfgSec >= secs.length) cfgSec = 0;
   const nav = document.createElement('nav'); nav.className = 'cfg-nav';
-  nav.innerHTML = secs.map(([t], i) => { const k = short(t), d = CFG_IC[k] || CFG_IC['Avançado']; return `<button type="button" data-cfgs="${i}" class="${i===cfgSec?'on':''}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${esc(k)}</button>`; }).join('');
+  nav.innerHTML = secs.map(([t], i) => { const k = short(t), d = CFG_IC[k] || CFG_IC['Avançado']; return `<button type="button" data-cfgs="${i}" ${window.CLIENTE?.atual && /^(Leona|Nuvem)/.test(k) ? 'hidden' : ''} class="${i===cfgSec?'on':''}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${esc(k)}</button>`; }).join('');
   const body = document.createElement('div'); body.className = 'cfg-b';
   secs.forEach(([, el], i) => { el.hidden = i !== cfgSec; body.appendChild(el); });
   cfg.innerHTML = ''; cfg.classList.add('cfg2'); cfg.append(nav, body);
@@ -4207,12 +4220,20 @@ addEventListener('keydown', e => {
 window.CR = {
   quickSale, addManual, reconcile, creativeOf,
   /* opções do cadastro de oferta: produtos vistos nas vendas e pixels vistos nos conjuntos (com as campanhas que usam) */
+  /* planilha de pedidos do cliente: só no espaço dele */
+  async importaVendas(arq){
+    if (!window.CLIENTE?.atual) return;
+    try { const r = importSales(await arq.text(), arq.name); for (const k in MEM) if (k.startsWith('cr|')) delete MEM[k];
+      if (DATA) render(); window.renderMain?.();
+      toast(`${r.add} venda(s) nova(s)` + (r.upd ? `, ${r.upd} já estavam` : '') + (r.ign ? `, ${r.ign} linha(s) sem pagamento` : '')); }
+    catch(e){ toast('Não deu para ler a planilha: ' + e.message); }
+  },
   offerSources(draft){
     const R = autoRules(draft), offName = id => offerOf(id)?.name || (draft && draft.id === id ? draft.name : '');
     const isMan = o => isManual(o);
     const prods = {}; for (const x of Object.values(SALES)) if (x.pr) prods[x.pr] = (prods[x.pr] || 0) + 1;
     const pix = {};
-    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px) continue;
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !A.px || accFora(A)) continue; /* conta que saiu não oferece pixel para oferta nova */
       const p = pix[A.px] ||= {id:A.px, camps:new Set(), accs:new Set(), on:false};
       if (A.c) p.camps.add(A.c); if (A.a) p.accs.add(accLabel(A.a)); if ((A.cst || A.st) === "ACTIVE") p.on = true; }
     return {
