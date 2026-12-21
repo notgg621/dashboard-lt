@@ -871,8 +871,9 @@ body[data-screen="sec-resumo"] .hdr .chips{justify-content:center}
 .cn.on{display:inline-flex}
 .cn:hover{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.22);color:var(--txt)}
 .cn svg{width:15px;height:15px;flex:none;opacity:.9}
-.cn b{color:#fff;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.cn i{font-style:normal;color:#fff;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;padding-left:9px;margin-left:2px;border-left:1px solid rgba(255,255,255,.2)}
+.cn b{color:#fff;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums}
+.cn i{font-style:normal;color:#86e3ae;font-size:14px;font-weight:500;font-variant-numeric:tabular-nums;padding-left:9px;margin-left:2px;border-left:1px solid rgba(255,255,255,.2)}
+.cn-s i{color:#fff} /* gasto não é dinheiro que entrou: fica branco */
 .cn-w{cursor:pointer}
 .cn-w svg{opacity:1;color:#e4e4e7}
 .cn-a{font-size:12px;font-weight:600;color:var(--txt);margin-left:2px;opacity:.85}

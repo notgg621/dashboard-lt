@@ -2933,7 +2933,7 @@ function renderTable(){
     dn && chip('disparo', dn, pl(dn, 'de disparo', 'de disparo'), so(VIEW.disp), `<b>${dn} ${pl(dn, 'venda', 'vendas')} de disparo · ${so(VIEW.disp)}</b><br>Vieram de mensagem para a base, não de anúncio.<br>Entram no faturamento e não dão crédito a nenhuma campanha.`),
     na && chip('campanha', na, pl(na, 'sem campanha certa', 'sem campanha certa'), so(VIEW.noAd), `<b>${na} ${pl(na, 'venda', 'vendas')} sem campanha certa · ${so(VIEW.noAd)}</b><br>Sabemos o criativo (${esc(qual(VIEW.noAd))}), mas ele roda em mais de uma campanha.<br>Conta no total e fica fora das linhas para não chutar.`),
     np && chip('provavel', np, pl(np, 'provável', 'prováveis'), so(VIEW.prov), `<b>${np} ${pl(np, 'venda', 'vendas')} só ${pl(np, 'provável', 'prováveis')} · ${so(VIEW.prov)}</b><br>Ligada a ${esc(qual(VIEW.prov))} pelo horário, sem prova do anúncio.<br>Já está na linha dele; pode mudar se a prova chegar.`),
-    C.product && LVH.n && chip('filtro', LVH.n, ' escondidas pelo filtro', M(LVH.sp), `<b>Filtro de produto</b><br>Escondeu ${LVH.n} com gasto e sem venda deste produto (${M(LVH.sp)}).<br>A etiqueta continua contando todos os produtos.`)
+    C.product && LVH.n && chip('filtro', LVH.n, ' escondidas pelo filtro', M(LVH.sp), `<b>Filtro de produto</b><br>Escondeu ${LVH.n} com gasto e sem venda deste produto (${M(LVH.sp)}).<br>A etiqueta continua contando todos os produtos.`, 'cn-s')
   ].filter(Boolean).join('');
 
   avisoProva();
