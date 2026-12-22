@@ -1,4 +1,8 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797872000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797873000)
+- **Reenvio à Meta da venda que ganhou o anúncio depois (22/12): pronto, DESLIGADO por falta de chave.** `api/zap.js` + `zapEnvia()` (fim do `autoUn`). Só Crochês x1, venda da Leona nascida sem anúncio e com o anúncio provado pelo contato (auto:1), até 6 dias. O servidor relê tudo na Leona e manda Purchase `business_messaging` com page_id + ctwa_clid. Prova do problema (14 a 22/12): venda que nasce com anúncio, 72 de 85 contadas pela Meta; que ganha depois, 0 de 14.
+  - Liga sozinho quando existir META_ZAP_TOKEN na Vercel: chave com `page_events` na Página da Rose, do app "Rastreio Biblioteca" (BM 1), que já tem essa permissão. A chave Painel Edicao não serve (erro 200, page_events). Conferir com `CR.zapCheck()` (não envia) e `CR.zapFila()`.
+  - O pixel é o "pixel pagina wpp" da Leona (1850...2234): é o pixel de mensagens da Página, e a Meta não o mostra no Gerenciador de Eventos. Outro pixel é recusado no código.
+  - A Meta não tira repetida neste tipo de evento: marca gravada antes do envio (`painel-zap-v1` e `links.sale[id].z`), sem resposta não insiste. Nunca apagar essas marcas. Teste `qa/zap.test.js`.
 - **Porteira e o espaço de cliente removidos de vez (21/12, v=1797871000).** O Rhuan vai usar só a Utmify para ela. Não recriar. Ficaram duas melhorias gerais: importar vendas por planilha só conta pedido pago e lê o utm_content (`qa/planilha.test.js`), e conta que saiu das Configurações não aparece mais na janela Nova oferta.
 - Faixa "Fora das linhas" (21/12): sem negrito, valor em verde (#86e3ae); gasto escondido pelo filtro fica branco (`cn-s`).
 - Aviso de venda não se perde no F5 (21/12): a venda era marcada como avisada antes de o criativo chegar (até 8 s). Agora `solta()` desmarca no `pagehide` e o aviso sai na próxima abertura.

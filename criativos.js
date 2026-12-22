@@ -1750,7 +1750,7 @@ function adByMeta(s, cands){
 let AUN = false;
 async function autoUn(){
   AUN = true;
-  try { guardaAd(); await autoUn1(); } finally { AUN = false; if (!JUNTO) try { window.renderMain?.(); } catch(_){} }
+  try { guardaAd(); await autoUn1(); } finally { AUN = false; if (!JUNTO) try { window.renderMain?.(); } catch(_){} zapEnvia().catch(() => {}); }
 }
 /* guarda no vínculo o anúncio já provado, para não depender do contato continuar salvo */
 function guardaAd(){
@@ -2284,11 +2284,39 @@ function cellsFor(m, cols, r, isSub){
 /* ---------- edição limitada na Meta (liga/desliga + orçamento diário) via /api/meta ---------- */
 const WR = {ok:false, info:null, err:''};
 const WLOG = 'painel-meta-log';
-/* venda do WhatsApp à Meta (/api/venda): só com a chave do painel */
-async function vendaApi(q, body){
-  const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
-  const r = await fetch('/api/venda?' + new URLSearchParams(q), {method:body ? 'POST' : 'GET', headers:h, body:body ? JSON.stringify(body) : undefined, signal:AbortSignal.timeout(20000)});
-  const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), {status:r.status}); return j;
+/* venda do WhatsApp que ganhou o anúncio depois: a Leona avisou a Meta sem o clique e o anúncio ficou sem a compra.
+   Reenvia pelo servidor (/api/zap), uma vez só. A Meta não tira repetida aqui, então a marca é gravada ANTES do envio:
+   número = hora em que a Meta recebeu · '?' = sem resposta, não insiste · 'x' = não é caso de reenviar. */
+const ZK = 'painel-zap-v1', ZPG = '1124438724094804', ZOF = '84gv1oe7';
+async function zapApi(body){
+  const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey; if (SEC.leona) h['x-leona-token'] = SEC.leona;
+  const r = await fetch('/api/zap', {method:body ? 'POST' : 'GET', headers:h, body:body ? JSON.stringify(body) : undefined, signal:AbortSignal.timeout(55000)});
+  const j = await r.json().catch(() => null); if (!r.ok || !j) throw Object.assign(new Error(j?.error || 'HTTP ' + r.status), {status:r.status, antes:[400, 401, 503].includes(r.status) && !!j}); return j;
+}
+function zapDeve(v){
+  const de = addDays(tToday(), -6);
+  return Object.values(SALES).filter(s => { const lk = C.links.sale[s.id], A = ADS[lk?.ad];
+    return s.o === 'api' && s.d >= de && !s.sid && lk?.auto === 1 && !lk.z && !v[s.id] && A && !A.miss && A.pg === ZPG && saleOffer(s)?.id === ZOF && !isDisparo(s); });
+}
+async function zapEnvia(){
+  if (!SEC.panelKey || !navigator.locks?.request) return;
+  await navigator.locks.request('dash-zap', {ifAvailable:true}, async tem => { /* duas abas abertas: só uma envia */
+    if (!tem) return;
+    const Z = jget(ZK) || {}; Z.v ||= {}; if (Date.now() < (Z.ate || 0)) return;
+    const L = zapDeve(Z.v).slice(0, 5); if (!L.length) return;
+    L.forEach(s => { Z.v[s.id] = '?'; }); if (!jset(ZK, Z)) return; /* sem conseguir anotar, não envia */
+    let j;
+    try { j = await zapApi({itens:L.map(s => ({id:s.id, d:s.d, ad:C.links.sale[s.id].ad}))}); }
+    catch(e){ if (e.antes) L.forEach(s => { delete Z.v[s.id]; }); Z.ate = Date.now() + 3600e3; jset(ZK, Z); return; } /* recusado antes de enviar: volta para a fila */
+    for (const r of j.itens || []){
+      const s = SALES[r.id]; if (!(r.id in Z.v)) continue;
+      if (r.r === 'ok'){ Z.v[r.id] = Date.now(); if (C.links.sale[r.id]) C.links.sale[r.id].z = 1;
+        if (s) window.NT?.push?.({k:'ok', offer:offTag(offerForSale(s)), title:`Venda de ${M(s.v)} enviada à Meta`, body:`O anúncio chegou depois; agora a Meta recebeu a compra com ele: <b>${esc(C.links.sale[r.id]?.l || '')}</b>`, plain:'Venda enviada à Meta', sub:s.nm || ''}, {silent:true}); }
+      else if (r.r === 'fora' && !/sem o clique|não achad/.test(r.motivo || '')) Z.v[r.id] = 'x';
+      else if (r.r !== 'duvida'){ delete Z.v[r.id]; Z.ate = Date.now() + 3600e3; Z.m = r.motivo || ''; }
+    }
+    jset(ZK, Z); saveC();
+  });
 }
 async function metaW(method, body){
   const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
@@ -4275,7 +4303,7 @@ window.CR = {
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
   prova(){ return provaTela(); },
-  zapCheck(pagina, pixels){ return vendaApi({op:'zapcheck', pagina:pagina || '', pixels:pixels || ''}); },
+  zapCheck(){ return zapApi(); }, zapFila(){ return zapDeve({}).map(s => ({id:s.id, d:s.d, v:s.v, cr:C.links.sale[s.id].l, reg:(jget(ZK)?.v || {})[s.id] || null})); },
   guarda(){ saveC(); },
   async refreshNow(){
     if (JUNTO) return;

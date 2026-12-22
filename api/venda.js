@@ -11,7 +11,6 @@
      GET  ?op=check&pixels=1,2           → validade/permissões da chave e quais pixels ela enxerga (não envia nada)
      GET  ?op=teste&pixel=&codigo=TEST1  → envia o evento "TesteDashboard" (nunca Purchase: a Meta conta evento de teste na medição)
      POST ?simular=1&produto=&pixel=     → devolve o evento montado, sem enviar
-     GET  ?op=zapcheck&pagina=&pixels=   → pixels que a chave enxerga nas contas e na Página, e se o envio é aceito (não envia nada)
    Chave: META_PIXEL_TOKEN; sem ela, META_WRITE_TOKEN ("Painel Edicao"). */
 const crypto = require('crypto');
 const V = process.env.META_API_VERSION || 'v21.0';
@@ -110,16 +109,6 @@ module.exports = async (req, res) => {
         const ev = {event_name:'TesteDashboard', event_time:Math.floor(Date.now() / 1000), event_id:'teste_' + Date.now(), action_source:'website',
           event_source_url:'https://pay.cakto.com.br/', user_data:{external_id:[sha('teste-dashboard')], client_user_agent:'TesteDashboard'}};
         return res.status(200).json(await show(graph(pixel + '/events', token, {post:{data:JSON.stringify([ev]), test_event_code:q.codigo}})));
-      }
-      /* venda do WhatsApp: acha o pixel da Página. Pedido vazio no envio, como no op=check: nenhum evento sai daqui */
-      if (q.op === 'zapcheck'){
-        const contas = String(process.env.META_ACCOUNTS || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(x => /^\d{8,20}$/.test(x));
-        const pagina = /^\d{8,20}$/.test(q.pagina || '') ? q.pagina : '';
-        const [d, pg, ...cs] = await Promise.all([show(graph('debug_token', token, {q:{input_token:token}})), pagina ? show(graph(pagina + '/dataset', token)) : null,
-          ...contas.map(async c => ({conta:c, ...(await show(graph('act_' + c + '/adspixels', token, {q:{fields:'id,name', limit:50}})))}))]);
-        const ids = [...new Set([...String(q.pixels || '').split(','), pg?.id, pg?.dataset_id].filter(x => /^\d{10,20}$/.test(x || '')))].slice(0, 6);
-        return res.status(200).json({permissoes:d.data?.scopes, pagina:pg, contas:cs.map(c => ({conta:c.conta, erro:c.erro, pixels:(c.data || []).map(p => p.id + ' ' + p.name)})),
-          envio:await Promise.all(ids.map(async id => ({id, ...(await show(graph(id + '/events', token, {post:{data:'[]'}})))})))});
       }
       throw erro(400, 'Operação inválida.');
     }
