@@ -2284,6 +2284,12 @@ function cellsFor(m, cols, r, isSub){
 /* ---------- edição limitada na Meta (liga/desliga + orçamento diário) via /api/meta ---------- */
 const WR = {ok:false, info:null, err:''};
 const WLOG = 'painel-meta-log';
+/* venda do WhatsApp à Meta (/api/venda): só com a chave do painel */
+async function vendaApi(q, body){
+  const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
+  const r = await fetch('/api/venda?' + new URLSearchParams(q), {method:body ? 'POST' : 'GET', headers:h, body:body ? JSON.stringify(body) : undefined, signal:AbortSignal.timeout(20000)});
+  const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw Object.assign(new Error(j.error || 'HTTP ' + r.status), {status:r.status}); return j;
+}
 async function metaW(method, body){
   const h = {'Content-Type':'application/json'}; if (SEC.panelKey) h['x-painel-key'] = SEC.panelKey;
   const ord = method === 'POST' ? 1 : 0; window.__envios = (window.__envios || 0) + ord; /* ordem indo para a Meta: a recarga automática espera */
@@ -4269,6 +4275,7 @@ window.CR = {
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
   isolamento(){ return isolamento(); },
   prova(){ return provaTela(); },
+  zapCheck(pagina, pixels){ return vendaApi({op:'zapcheck', pagina:pagina || '', pixels:pixels || ''}); },
   guarda(){ saveC(); },
   async refreshNow(){
     if (JUNTO) return;

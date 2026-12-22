@@ -1,4 +1,4 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797871000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797872000)
 - **Porteira e o espaço de cliente removidos de vez (21/12, v=1797871000).** O Rhuan vai usar só a Utmify para ela. Não recriar. Ficaram duas melhorias gerais: importar vendas por planilha só conta pedido pago e lê o utm_content (`qa/planilha.test.js`), e conta que saiu das Configurações não aparece mais na janela Nova oferta.
 - Faixa "Fora das linhas" (21/12): sem negrito, valor em verde (#86e3ae); gasto escondido pelo filtro fica branco (`cn-s`).
 - Aviso de venda não se perde no F5 (21/12): a venda era marcada como avisada antes de o criativo chegar (até 8 s). Agora `solta()` desmarca no `pagehide` e o aviso sai na próxima abertura.
