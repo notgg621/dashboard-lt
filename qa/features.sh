@@ -160,6 +160,7 @@ const provavel|criativos.js|Venda só provável aparece marcada
 function herdaLink|criativos.js|Criativo da venda à mão passa para a verdadeira
 async function zapEnvia|criativos.js|Venda com anúncio atrasado é reenviada à Meta, uma vez só
 const PIXEL = /^1850|api/zap.js|Reenvio só para o pixel da Página da Rose
+venda reenviada conta na Meta no dia do ENVIO|criativos.js|Venda reenviada não vira palpite de criativo no dia do envio
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

@@ -42,3 +42,13 @@ const R = (status, j) => ({ok:status < 400, status, json:async () => { if (j ===
   w = mundo(item('ok')); w.g.livre = false; await w.zapEnvia(); assert.equal(w.env.length, 0, 'outra aba já está enviando'); w.g.livre = true; w.g.falhaGravar = true; await w.zapEnvia(); assert.equal(w.env.length, 0, 'sem anotar, não envia');
   console.log('zap ok');
 })().catch(e => { console.error(e); process.exit(1); });
+/* venda reenviada conta na Meta no dia do envio: não pode virar palpite de criativo para outra venda desse dia */
+{ const i = src.indexOf('function adByMeta('), fn = src.slice(i, src.indexOf('\n}\n', i) + 2);
+  const roda = (z, rows, extra = {}) => { const SALES = {N:{id:'N', d:'2026-12-22'}, V:{id:'V', d:'2026-12-17', k:'c149'}, ...extra}, ADS = {A:{k:'c149', l:'ctv 149'}, B:{k:'c88', l:'ctv 88'}};
+    return new Function('SALES', 'ADS', 'DATA', 'C', 'jget', "const ZK = 'z', saleOffer = () => ({id:'o'}), accSetOf = () => 0, rowMine = () => true, attrib = o => o.k ? {k:o.k} : null, tzParts = d => ({date:new Date(+d - 3 * 3600e3).toISOString().slice(0, 10)});" + fn + "return adByMeta(SALES.N, []);")
+      (SALES, ADS, {rows}, {excludedProducts:[], links:{sale:{V:{k:'c149'}, H:{k:'c149'}}}}, () => ({v:z})); };
+  const AS = Date.parse('2026-12-22T11:31:00-03:00'), A1 = [{d:'2026-12-22', ad:'A', pu:1}], B1 = {d:'2026-12-22', ad:'B', pu:1};
+  assert.equal(roda({}, A1).l, 'ctv 149'); assert.equal(roda({V:AS}, A1), null); assert.equal(roda({V:AS}, [...A1, B1]).l, 'ctv 88');
+  assert.equal(roda({V:'?'}, A1).l, 'ctv 149'); assert.equal(roda({V:AS - 864e5}, A1).l, 'ctv 149');
+  assert.equal(roda({H:AS}, [{...A1[0], pu:2}], {H:{id:'H', d:'2026-12-22', k:'c149'}}).l, 'ctv 149', 'do mesmo dia já sai pela venda, não desconta duas vezes'); }
+console.log('reenvio não vira palpite: ok');

@@ -1742,6 +1742,8 @@ function adByMeta(s, cands){
   if (!Object.keys(pu).length) return null;
   for (const id in SALES){ const o = SALES[id]; if (o.d !== s.d || o.id === s.id || C.excludedProducts.includes(o.pr) || saleOffer(o)?.id !== so.id) continue;
     const a = attrib(o); if (a?.k && pu[a.k]) pu[a.k]--; }
+  /* venda reenviada conta na Meta no dia do ENVIO, não no da venda: sem tirar, sobraria compra num criativo que não vendeu nesse dia */
+  const zv = jget(ZK)?.v || {}; for (const id in zv){ const k = C.links.sale[id]?.k; if (zv[id] > 0 && k && pu[k] && SALES[id]?.d !== s.d && tzParts(new Date(zv[id])).date === s.d) pu[k]--; }
   let ks = Object.keys(pu).filter(k => pu[k] > 0);
   if (cands.length) ks = ks.filter(k => cands.includes(lab[k]));
   return ks.length === 1 ? {k:ks[0], l:lab[ks[0]]} : null;
