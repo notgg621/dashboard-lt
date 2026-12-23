@@ -13,9 +13,10 @@ function mundo(comOferta){
   const src = `let LVV = 1, SV = 1, CPG0; const SHARED = '*', tToday = () => '2026-12-23', addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), saveC = () => {}, saveNL = () => {}, accById = id => C.accounts.find(a => a.id === id), accOffer = a => S.offers.find(o => o.id === a.offerId)?.name || '', accIs = (a, o) => a?.offerId === o?.id, sameOffer = (a, b) => a === b, normOf = x => String(x || '').toLowerCase(), panelOffer = () => S.offers[0], isMain = o => o.id === 'cro', isShared = () => false,
     accSetOf = o => new Set(C.accounts.filter(a => accIs(a, o)).map(a => a.id)), campPx = () => '', adIdOf = v => v.sid || '', attribAd = v => v.sid && ADS[v.sid] ? {ad:v.sid, acc:ADS[v.sid].a} : null, leona = async q => { chamadas.push(q); return resp[q.cx]; };
     ${s.slice(i, f).replace(/const accsForOffer[\s\S]*$/, '')}
-    ${['adLead', 'LOTE', 'loteK', 'deOutra', 'leadAds'].map(linha).join('\n')}
-    ${['lotes', 'leadsReais', 'leadsFor', 'leNumeros'].map(fn).join('\n')}
-    return {ruleOffer, saleOffer, rowMine, saleMine, accSetOf, leadsFor, leNumeros, deOutra};`;
+    ${['adLead', 'LOTE', 'loteK', 'deOutra', 'leadAds', 'doNumero'].map(linha).join('\n')}
+    const tzParts = d => { const x = new Date(+d - 3 * 3600e3).toISOString(); return {date:x.slice(0, 10), hour:+x.slice(11, 13), min:+x.slice(14, 16)}; };
+    ${['addLeads', 'lotes', 'leadsReais', 'leadsFor', 'leNumeros'].map(fn).join('\n')}
+    return {ruleOffer, saleOffer, rowMine, saleMine, accSetOf, leadsFor, leNumeros, deOutra, addLeads};`;
   return {...new Function('S', 'C', 'ADS', 'SALES', 'NL', 'PXN', 'DATA', 'chamadas', 'resp', src)(S, C, ADS, SALES, NL, PXN, {rows:[]}, chamadas, resp), S, NL, SALES, chamadas};
 }
 (async () => {
@@ -32,6 +33,9 @@ function mundo(comOferta){
   assert.equal(await M.leNumeros(), 1); assert.equal(M.NL.by[10].o, 'ami'); assert.ok(!M.NL.by[11].o, 'contato antigo continua onde estava');
   assert.deepEqual(M.S.offers.map(o => M.leadsFor('2026-12-20', t, o).length), [4, 0, 2]); assert.equal(M.leadsFor('2026-12-20', t, null).length, 6, 'cada contato numa oferta só');
   assert.equal(M.chamadas[0].from, '2026-12-22'); await M.leNumeros(); assert.equal(M.chamadas.length, 2);
+  /* a lista de contatos chega DEPOIS da leitura do número: o novo entra na oferta, o antigo não */
+  { const N = mundo(true); await N.leNumeros(); N.addLeads([{id:10, c:'2026-12-23T09:00:00-03:00'}, {id:11, c:'2026-12-20T09:00:00-03:00'}]); assert.equal(N.NL.by[10].o, 'ami'); assert.ok(!N.NL.by[11].o, 'contato antigo não muda de oferta');
+    N.NL.cxAt['777'] = Date.parse('2026-12-24T10:00:00-03:00'); await N.leNumeros(); assert.equal(N.chamadas[1].from, '2026-12-23', 'relê desde a última leitura, não só 2 dias'); }
   /* palpite nunca atravessa de uma oferta para a outra */
   const [o1, , o3] = M.S.offers; assert.equal(M.deOutra(AD, o1), true); assert.equal(M.deOutra('5', o3), true); assert.equal(M.deOutra('5', o1), false); assert.equal(M.deOutra(AD, o3), false); assert.equal(M.deOutra(AD, null), false);
   const h = fs.readFileSync(__dirname + '/../index.html', 'utf8'), re = eval(h.match(/\$\('#moIds'\)\.value\.toLowerCase\(\)\.match\((\/.*?\/g)\)/)[1]);

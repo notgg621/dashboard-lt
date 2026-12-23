@@ -1494,7 +1494,7 @@ async function refresh(force){
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
-    const leadsP = Promise.all([fetchNewLeads(prevStart(r)), leNumeros()]).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
+    const leadsP = Promise.all([fetchNewLeads(prevStart(r)), leNumeros().catch(e => { warns.push('Contatos do número próprio da oferta: ' + e.message); })]).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
     /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
     const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
     const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
@@ -3939,7 +3939,7 @@ function addLeads(list){
   for (const l of list || []){
     if (!l.c) continue;
     const p = tzParts(new Date(l.c));
-    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || '', ...(NL.cx?.[l.id] ? {o:NL.cx[l.id]} : {})};
+    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || '', ...(NL.cx?.[l.id] && doNumero(l.id, p.date) ? {o:NL.cx[l.id]} : {})};
     if (!(l.id <= (NL.max || 0))) allKnown = false;
     NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
     if (!oldest || p.date < oldest) oldest = p.date;
@@ -3948,14 +3948,16 @@ function addLeads(list){
 }
 /* oferta com número próprio de WhatsApp (offer.cx = [{id: conexão da Leona, de: dia em que o número passou a ser dela}]):
    o contato que chegou por ele, mesmo sem anúncio, é dela. Antes todo contato sem anúncio contava na principal. */
+/* contato que já existia antes de o número ser desta oferta continua onde estava, mesmo que a lista dele só carregue depois */
+const doNumero = (id, d) => { const o = NL.cx?.[id]; return !!o && (offerOf(o)?.cx || []).some(x => d >= x.de); };
 async function leNumeros(){
   let n = 0;
   for (const o of S.offers) for (const x of o.cx || []){
-    const rec = addDays(tToday(), -2), from = NL.cxAt?.[x.id] && rec > x.de ? rec : x.de;
+    const at = NL.cxAt?.[x.id], rec = at ? addDays(tzParts(new Date(at)).date, -1) : '', from = rec > x.de ? rec : x.de; /* desde a última leitura: dias sem abrir a Dashboard não deixam buraco */
     for (let page = 1; page <= 5; page++){
       const r = await leona({op:'numero', cx:x.id, from, page}); NL.cx ||= {};
       for (const id of r.ids || []){ const l = NL.by[id]; if (l && l.d < x.de) continue; /* já era contato antes de o número ser desta oferta */
-        if (NL.cx[id] !== o.id){ NL.cx[id] = o.id; n++; } if (l) l.o = o.id; }
+        if (NL.cx[id] !== o.id){ NL.cx[id] = o.id; n++; } if (l && doNumero(id, l.d)) l.o = o.id; }
       if (!r.has_more) break;
     }
     (NL.cxAt ||= {})[x.id] = Date.now();
