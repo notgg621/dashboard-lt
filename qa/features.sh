@@ -164,6 +164,8 @@ const PIXEL = /^1850|api/zap.js|Reenvio só para o pixel da Página da Rose
 venda reenviada conta na Meta no dia do ENVIO|criativos.js|Venda reenviada não vira palpite de criativo no dia do envio
 async function leNumeros|criativos.js|Contato sem anúncio vai para a oferta do número de WhatsApp dele
 const deOutra|criativos.js|Palpite de criativo nunca atravessa de uma oferta para outra
+Math.min(1.17|index.html|Tela em 100% do tamanho do antigo 90%
+data-screen="sec-criativos"] .app>.wrap{max-width:none|mtm.css|Tabela de campanhas na largura toda
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
