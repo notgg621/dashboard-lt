@@ -695,7 +695,7 @@ const IDB = (() => {
   };
 })();
 /* ---------- cópia automática: 1 por dia, 14 dias, num banco à parte (a limpeza do histórico não apaga). Sem chaves. ---------- */
-const CPK = ['painel-lt-v1', CK, VK];
+const CPK = ['painel-lt-v1', CK, VK, 'painel-lembretes-v1'];
 const COPIA = (() => {
   let dbp = null;
   const open = () => dbp ||= new Promise((res, rej) => { const q = indexedDB.open('painel-copias', 1); q.onupgradeneeded = () => q.result.createObjectStore('c'); q.onsuccess = () => res(q.result); q.onerror = () => { dbp = null; rej(q.error); }; });

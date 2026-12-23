@@ -81,7 +81,7 @@ assert.ok(!/sameOffer\([^)]*C\.offer\.panelName\)/.test(s), 'principal só pelo 
   assert.deepEqual(f('b'), {1:{inv:2, fat:30, rows:1}});
 }
 /* 7) cópia automática: nunca leva as chaves */
-assert.ok(/const CPK = \['painel-lt-v1', CK, VK\];/.test(s)); assert.ok(/COPIA\.diaria\(\)/.test(s));
+assert.ok(/const CPK = \['painel-lt-v1', CK, VK, 'painel-lembretes-v1'\];/.test(s)); assert.ok(/COPIA\.diaria\(\)/.test(s));
 /* aviso "de qual oferta é?": conta cadastrada avisa; conta tirada das Configurações (C5) não, mesmo com anúncio guardado */
 {
   const corpo = pega(s, /pendingList\(\)\{[\s\S]*?\n  \},/).replace(/,$/, '');
