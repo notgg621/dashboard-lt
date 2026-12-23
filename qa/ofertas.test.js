@@ -91,4 +91,24 @@ assert.ok(/const CPK = \['painel-lt-v1', CK, VK\];/.test(s)); assert.ok(/COPIA\.
   assert.deepEqual(L.map(g => g.camps[0]), ['nova']); assert.deepEqual(L[0].accs, ['C2']);
   assert.ok(/!A\.a \|\| accFora\(A\) \|\| !adInOffer\(id\)/.test(s), 'campanha de conta tirada também não aparece na tabela');
 }
+/* 8) oferta com número próprio (o.cx) só recebe o que tem o ID dela; o nome não liga nada (23/12: "Amigurumis" puxou 4 vendas antigas do gnomo) */
+{
+  const cro = {id:'cro', name:'Crochês x1'}, lat = {id:'lat', name:'Crochês Latam'}, bib = {id:'bib', name:'Bíblia'}, ami = {id:'ami', name:'Amigurumis', ids:['111', '41054', '999'], cx:[{id:'94949', de:'2026-12-22'}]};
+  const G = 'Guinomo Amigurumi Crochê', roda = (offers, learn = {}, ADS = {}, PXN = {}) => {
+    const S = {offers}, C = {learnOffer:learn, pinOffer:{}, accounts:[{id:'c2', offerId:'cro'}], links:{sale:{}}}, SALES = {g:{id:'g', pr:G, d:'2026-09-21'}, c:{id:'c', pr:'Cardigã', d:'2026-12-18'}};
+    const src = [/const PEND = .*/, /const ST_OFF = .*/, /const setSt = .*/, /const adSt = .*/, /const accFora = .*/, /const isOn = .*/, /const soId = .*/, /const isManual = .*/, /const OFF_STOP = .*/, /const offStem = .*/, /const NAME_W = .*/, /const offWords = .*/, /const accOff = .*/, /let AUTO = null.*/, /let ART = null.*/, /const campPg = [\s\S]*?\n\};/, /const campPx = [\s\S]*?\n\};/].map(r => pega(s, r)).join('\n') + '\nlet CPG = {}, CPGv = -1, CPX = {}, CPXv = -1;\n' + fn('autoRules') + '\n' + fn('autoRules1') + '\n' + fn('ruleOffer');
+    const ctx = {S, C, SALES, ADS, PXN, LVV:1, SV:1, SHARED:'*', adIdOf:() => '', accById:id => C.accounts.find(a => a.id === id), accOffer:() => 'Crochês x1', accLabel:x => x, sameOffer:(a, b) => a === b, saveC:() => {}, tToday:() => '2026-12-23', normOf:x => String(x || '').toLowerCase(), offerOf:id => offers.find(o => o.id === id) || null};
+    return {C, ...new Function(...Object.keys(ctx), src + '\nreturn {R:autoRules(), ruleOffer, PEND};')(...Object.values(ctx))};
+  };
+  const antes = {['pr:' + G]:{o:'cro', w:'pelo nome'}};
+  assert.equal(roda([cro, lat, ami], {...antes}).R.prod[G], 'cro', 'produto com dono não muda por causa da oferta nova');
+  assert.notEqual(roda([cro, lat, ami]).R.prod[G], 'ami', 'sem dono, o nome também não liga');
+  assert.notEqual(roda([cro, lat, ami], {['pr:' + G]:{o:'ami', w:'pelo nome'}}).R.prod[G], 'ami', 'gravação errada de 22/12 não vale mais');
+  assert.equal(roda([cro, lat, {...ami, cx:[], ids:[]}], {...antes}).R.prod[G], 'cro', 'vale para qualquer oferta nova, mesmo sem número próprio');
+  const px = roda([cro, bib, {id:'bri', name:'Brincadeiras'}], {'px:7':{o:'bib', w:'pelo nome do pixel'}}, {}, {7:{n:'Brincando'}}); assert.equal(px.R.pix['7'], 'bri', 'pixel continua corrigido');
+  const T = roda([cro, lat, ami]);
+  assert.equal(T.ruleOffer('111', 'nome trocado').id, 'ami'); assert.equal(T.R.ids['41054'], 'ami'); assert.equal(T.R.pix['999'], 'ami');
+  assert.equal(T.ruleOffer('222', 'C2 | AMIGURUMIS nova'), T.PEND, 'campanha nova sem o ID pergunta; não cai no crochê nem entra pelo nome');
+  assert.equal(T.ruleOffer('333', 'C2 | ctv 41'), null, 'crochê segue pela conta');
+}
 console.log('ok: ofertas nunca se misturam');

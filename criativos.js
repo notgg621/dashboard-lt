@@ -322,6 +322,9 @@ const setSt = A => A.sst === 'CAMPAIGN_PAUSED' && A.cst === 'ACTIVE' ? 'ACTIVE' 
 const adSt = A => A.cst === 'ACTIVE' && (A.st === 'CAMPAIGN_PAUSED' || A.st === 'ADSET_PAUSED') ? (setSt(A) === 'ACTIVE' ? 'ACTIVE' : 'ADSET_PAUSED') : A.st;
 const accFora = A => !!A?.a && !accById(A.a); /* anúncio guardado de conta que saiu das Configurações */
 const isOn = A => !!A && !accFora(A) && (adSt(A) || A.cst) === 'ACTIVE' && !ST_OFF.includes(A.cst) && !ST_OFF.includes(setSt(A));
+/* oferta com número próprio de WhatsApp (o.cx): só entra nela o que tem o ID (campanha, produto, pixel, conexão). O nome nunca liga nada a ela.
+   23/12: "Amigurumis" puxou 4 vendas antigas do gnomo amigurumi, que eram do crochê, pela palavra do nome */
+const soId = o => !!(o?.cx || []).length;
 const isManual = o => !!o && (o.manual === true || (o.manual == null && ((o.prods || []).length || (o.pix || []).length)));
 const OFF_STOP = new Set(['oferta','ofertas','compras','compra','mensagens','conversas','copia','teste','testes','campanha','contribuicao','pixel']);
 const offStem = w => w.length > 5 ? w.slice(0, 5) : w;
@@ -337,9 +340,9 @@ function autoRules(extra){
   return out;
 }
 function autoRules1(extra){
-  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, ids:{}, lost:new Set(), byName:() => null};
+  if (typeof S === 'undefined' || !Array.isArray(S.offers)) return {prod:{}, pix:{}, why:{}, pend:{}, pgPend:{}, pgPin:{}, ids:{}, lost:new Set(), byName:() => null, quase:() => null};
   const offers = extra ? [...S.offers.filter(o => o.id !== extra.id), extra] : S.offers;
-  const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0, o.ids || 0]));
+  const key = LVV + '|' + SV + '|' + JSON.stringify(offers.map(o => [o.id, o.name, isManual(o), isManual(o) ? [o.prods, o.pix] : 0, o.ids || 0, soId(o)]));
   if (!extra && AUTO && AUTOk === key && Date.now() - AUTOat < 5000) return AUTO;
   const prod = {}, pix = {}, why = {}, pins = C.pinOffer || {};
   /* IDs colados na oferta (pixel, campanha ou produto/bump da Cakto): valem antes de tudo, inclusive do nome */
@@ -353,15 +356,20 @@ function autoRules1(extra){
     if (t === 'px:' && !pix[id]){ pix[id] = pins[k]; why['x|' + id] = 'escolhido por você'; } else if (t === 'pg:') pgPin[id] = pins[k];
     else if (t === 'ca:' && !ids[id]) ids[id] = pins[k]; /* campanha renomeada na Dashboard continua na oferta dela */ }
   /* palavras que só uma oferta automática tem — pelo radical (5 letras): "brincando" casa com "brincadeiras" */
-  const cnt = {}, ow = offers.filter(o => !isManual(o)).map(o => { const w = new Set(offWords(o.name).map(offStem)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
+  const cnt = {}, ow = offers.filter(o => !isManual(o) && !soId(o)).map(o => { const w = new Set(offWords(o.name).map(offStem)); w.forEach(x => cnt[x] = (cnt[x] || 0) + 1); return [o, w]; });
   const dist = ow.map(([o, w]) => [o, [...w].filter(x => cnt[x] === 1)]).filter(([, w]) => w.length);
   const byName = t => { const ws = new Set(offWords(t).map(offStem)); const hit = dist.filter(([, w]) => w.some(x => ws.has(x))); return hit.length === 1 ? hit[0][0] : null; };
+  /* nome parecido com o de uma oferta só por ID: campanha sem o ID cadastrado fica "sem oferta" e pergunta, não cai calada na oferta da conta */
+  const qz = offers.filter(soId).map(o => [o, offWords(o.name).map(offStem).filter(x => !cnt[x])]);
+  const quase = t => { const ws = new Set(offWords(t).map(offStem)); return qz.find(([, w]) => w.some(x => ws.has(x)))?.[0] || null; };
   /* 0b. já descoberto antes: fica gravado pelo ID do pixel (e pelo produto) — renomear pixel, campanha ou oferta não desfaz.
      Exceção: gravado PELO NOME e hoje o nome aponta para OUTRA oferta (ex.: oferta nova "brincadeiras" depois do
-     pixel "Brincando com a Bíblia" cair na oferta da Bíblia) → vale o nome de hoje, e a gravação é corrigida. */
+     pixel "Brincando com a Bíblia" cair na oferta da Bíblia) → vale o nome de hoje, e a gravação é corrigida.
+     Só para pixel: PRODUTO que já tem dono nunca troca de oferta por causa do nome de uma oferta nova. */
   const learn = C.learnOffer || {}, relearn = {};
   for (const k in learn){ const L = learn[k]; if (!L || !byId(L.o) || isManual(byId(L.o))) continue; const [t, id] = [k.slice(0, 3), k.slice(3)];
-    if (NAME_W.has(L.w)){ const nm = t === 'px:' ? PXN[id]?.n : t === 'pr:' ? id : ''; const o2 = nm && byName(nm); if (o2 && o2.id !== L.o){ relearn[k] = 1; continue; } }
+    if (NAME_W.has(L.w) && soId(byId(L.o)) && !ids[id]){ relearn[k] = 1; continue; }
+    if (NAME_W.has(L.w) && t === 'px:'){ const nm = PXN[id]?.n; const o2 = nm && byName(nm); if (o2 && o2.id !== L.o){ relearn[k] = 1; continue; } }
     if (t === 'px:' && !pix[id]){ pix[id] = L.o; why['x|' + id] = L.w; } else if (t === 'pr:' && !prod[id]){ prod[id] = L.o; why['p|' + id] = L.w; } }
   /* TRAVA: pixel ou produto que já teve dono e o dono saiu da lista fica "sem oferta". Nunca é herdado pela conta nem por outra oferta. */
   const lost = new Set(); for (const src of [pins, learn]) for (const k in src){ const o = src === pins ? pins[k] : learn[k]?.o; if (o && !byId(o)) lost.add(k); }
@@ -409,7 +417,7 @@ function autoRules1(extra){
     for (const p in prod) keep('pr:' + p, prod[p], why['p|' + p]);
     if (nw) setTimeout(saveC, 0); /* fora do cálculo: saveC muda a versão e refaz o cache uma vez */
   }
-  const out = {prod, pix, why, pend, pgPend, pgPin, byName, ids, lost};
+  const out = {prod, pix, why, pend, pgPend, pgPin, byName, quase, ids, lost};
   if (!extra){ AUTO = out; AUTOk = key; AUTOat = Date.now(); }
   return out;
 }
@@ -431,7 +439,7 @@ function ruleOffer(cid, cname){
   if (n) for (const o of S.offers){ const tg = normOf(o.tag); if (tg && n.includes(tg)) return o; }
   if (!px){
     /* campanha sem pixel: nome da oferta na campanha (opcional) → página escolhida no aviso → página nova = sem oferta */
-    if (cname){ const o = R.byName(cname); if (o) return offerOf(o.id); }
+    if (cname){ const o = R.byName(cname); if (o) return offerOf(o.id); if (R.quase(cname)) return PEND; }
     const pg = cid ? campPg(cid) : '';
     if (pg && R.pgPin[pg]) return offerOf(R.pgPin[pg]);
     if (pg && (R.pgPend[pg] || R.lost.has('pg:' + pg))) return PEND;
@@ -3875,7 +3883,8 @@ function isolamento(){
     if (Math.abs(tot - soma) > .05){ bad++; L.push('a soma das ofertas difere do total em ' + M(Math.abs(r2(tot - soma)))); }
   }
   for (const a of C.accounts) if (a.offerId && !offerOf(a.offerId)){ bad++; L.push('a conta ' + a.label + ' está ligada a uma oferta que não existe'); }
-  const old = jget(DNK) || {}, now = donos(), ids = autoRules().ids; let sv = 0;
+  const old = jget(DNK) || {}, now = donos(), {ids, prod} = autoRules(); let sv = 0;
+  for (const x of V) if (x.pr && prod?.[x.pr]) now['pr:' + x.pr] ||= {o:prod[x.pr], c:'O produto ' + x.pr}; /* 23/12: as 4 vendas do gnomo trocaram de oferta e este vigia, que só olhava campanha, disse que estava tudo separado */
   for (const cid in now){ const p = old[cid], o = now[cid].o; if (!p){ old[cid] = {o, c:now[cid].c, at:tToday()}; sv = 1; continue; }
     if (p.o === o) continue;
     if (p.o && !ids[cid] && !isManual(offerOf(o))) p.mud = {de:p.o, pa:o, at:tToday()}; /* escolhido por ele não é aviso */
@@ -4508,7 +4517,7 @@ window.CR = {
     if (typeof S === 'undefined') return [];
     const R = autoRules(), G2 = {};
     for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || !isOn(A)) continue;
-      const k = A.px && R.pend[A.px] ? 'px:' + A.px : (!A.px && A.pg && R.pgPend[A.pg] && !R.byName(A.c) ? 'pg:' + A.pg : null); if (!k) continue;
+      const k = A.px && R.pend[A.px] ? 'px:' + A.px : (!A.px && A.pg && R.pgPend[A.pg] && !R.byName(A.c) ? 'pg:' + A.pg : !A.px && A.cid && !R.ids[A.cid] && !R.byName(A.c) && R.quase(A.c) ? 'ca:' + A.cid : null); if (!k) continue;
       const g = G2[k] ||= {key:k, pxName:A.px ? (PXN[A.px]?.n || '') : '', camps:new Set(), accs:new Set(), th:''};
       if (A.c) g.camps.add(A.c); g.accs.add(accLabel(A.a)); if (!g.th && A.th) g.th = A.th; }
     return Object.values(G2).map(g => ({...g, camps:[...g.camps], accs:[...g.accs]}));

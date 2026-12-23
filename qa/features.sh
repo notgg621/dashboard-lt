@@ -63,6 +63,7 @@ function autoRules(extra)|criativos.js|Oferta liga produto e pixel sozinha (vend
 id="moAuto"|index.html|Chave "Ligar produtos e pixel sozinho" na oferta
 C.learnOffer|criativos.js|Vínculo descoberto fica gravado pelo ID do pixel (renomear não desfaz)
 relearn[k]|criativos.js|Vínculo gravado pelo nome é corrigido quando o nome aponta para outra oferta (Brincando → brincadeiras)
+const soId = o|criativos.js|Oferta com número próprio só por ID; o nome não liga nada a ela
 _lvCache.v === VIEW|criativos.js|Tabela de campanhas não reaproveita linhas de outra oferta (cache preso ao VIEW)
 /adspixels|criativos.js|Lê o nome dos pixels no Meta
 function drawPend|index.html|Aviso "Campanha nova: de qual oferta é?" (1 clique)
