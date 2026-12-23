@@ -113,6 +113,14 @@ async function handle(q, token) {
     });
     return { leads, has_more: !!r.pagination?.has_more, page };
   }
+  if (op === 'numero') {
+    /* contatos que falaram com um número (conexão) da Leona desde um dia: é o que diz de qual oferta é o contato sem anúncio */
+    if (!/^\d{3,9}$/.test(q.cx || '') || !/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) throw httpErr(400, 'número inválido');
+    const page = Math.min(5, Math.max(1, parseInt(q.page || '1', 10) || 1));
+    const r = await callTool(token, 'list_chats', { connection_ids: [+q.cx], activity_from: q.from, limit: 100, page });
+    if (!Array.isArray(r.chats)) throw httpErr(502, 'A Leona respondeu sem a lista de conversas.');
+    return { ids: r.chats.filter(c => String(c.connection?.id) === q.cx).map(c => c.customer?.id).filter(Boolean), has_more: !!r.pagination?.has_more, page };
+  }
   if (op === 'findLead') {
     const query = String(q.query || '').trim();
     if (query.length < 2 || query.length > 80) throw httpErr(400, 'busca inválida');

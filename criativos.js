@@ -1494,7 +1494,7 @@ async function refresh(force){
     else if (!C.fx.rate && accs.length) errs.push(['Câmbio', 'sem cotação USD→BRL — informe em Configurações']);
     const rows = [], reach = {};
     // 2) busca só o que falta (Meta, Leona e câmbio em paralelo; catálogo só bloqueia se vazio)
-    const leadsP = fetchNewLeads(prevStart(r)).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
+    const leadsP = Promise.all([fetchNewLeads(prevStart(r)), leNumeros()]).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
     /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
     const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
     const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
@@ -1681,7 +1681,9 @@ async function hourAds(acc, day){
   const v = rows.map(x => ({ad:x.ad_id, h:parseInt(x.hourly_stats_aggregated_by_advertiser_time_zone, 10), n:Math.max(+x.inline_link_clicks || 0, av(x.actions, 'link_click')) + av(x.actions, CONV)}));
   HRM[k] = {at:Date.now(), v}; return v;
 }
-async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar trackear): vale também para contato antigo, pelo dia em que chegou */
+/* anúncio que com certeza é de outra oferta: a venda de uma nunca vai para o criativo da outra (cada uma tem o seu número de WhatsApp) */
+const deOutra = (id, so) => { if (!so) return false; const o = adOffer(id), d = o === PEND ? null : o || S.offers.find(f => accSetOf(f).has(ADS[id]?.a)); return !!d && d.id !== so.id; };
+async function adByHour(L, old, so){ /* old = ele pediu (registrar venda / Tentar trackear): vale também para contato antigo, pelo dia em que chegou */
   if (!L || L.none || !L.c) return null;
   if (leadAds(L).length) return null; /* a Leona deu um anúncio que não está nas contas ligadas: não é dos nossos, não adivinha outro (20/12) */
   const hit = new Set(); let gap = false; /* gap = conta que não respondeu ou anúncio desconhecido na hora: não dá para dizer "único" */
@@ -1698,7 +1700,7 @@ async function adByHour(L, old){ /* old = ele pediu (registrar venda / Tentar tr
   if (velho) return null;
   for (const r of porConta.flat()){ if (!(r.n > 0)) continue;
     const A = ADS[r.ad]; if (!A?.k || A.miss){ gap = true; continue; }
-    if (!A.site) hit.add(r.ad); } /* anúncio que leva para site não abre conversa */
+    if (!A.site && !(so && deOutra(r.ad, so))) hit.add(r.ad); } /* anúncio que leva para site não abre conversa */
   const ids = [...hit];
   const cands = [...new Map(ids.map(id => [ADS[id].k, ADS[id].l])).values()]; /* o mesmo criativo em 2 campanhas conta 1 vez */
   return {one: cands.length === 1 && !gap ? ids[0] : null, ad: ids.length === 1 && !gap ? ids[0] : null, cands};
@@ -1720,14 +1722,14 @@ const leadAds = L => L && !L.none ? [L.u, L.a, L.s].map(x => String(x || '').tri
 const REL = new Map(); /* contato -> última reconsulta. O anúncio às vezes entra na Leona horas depois da venda: procura de novo a cada Atualizar (no máximo 1 vez a cada 5 min) */
 const relOk = n => { if (Date.now() - (REL.get(n) || 0) < 5 * 60e3) return false; REL.set(n, Date.now()); return true; };
 /* Criativo de uma cliente pelo TELEFONE: anúncio guardado no contato da Leona e, se não houver, o horário em que ela chegou */
-async function creativeOf(phone){
+async function creativeOf(phone, so){
   const n = String(phone || '').replace(/\D/g, ''); if (n.length < 8) return {how:'nada', cands:[]};
   delete LEADS[n]; await loadLeads([{ln:n}]);
   const L = LEADS[n], ids = leadAds(L);
-  const id = ids.find(x => ADS[x]?.k && !ADS[x].miss);
+  const id = ids.find(x => ADS[x]?.k && !ADS[x].miss && !(so && deOutra(x, so)));
   if (id) return {k:ADS[id].k, l:ADS[id].l, sid:String(id), how:'contato', cands:[]};
   if (ids.length) return {sid:String(ids[0]), how:'contato', cands:[]}; /* tem anúncio, mas ele não está nas contas ligadas */
-  const h = await adByHour(L, true).catch(() => null);
+  const h = await adByHour(L, true, so).catch(() => null);
   if (h?.one) return {k:ADS[h.one].k, l:ADS[h.one].l, how:'horario', ad:h.one, cands:[]};
   return {how:'nada', cands:h?.cands || []};
 }
@@ -1786,16 +1788,16 @@ async function autoUn1(){
   let seen = jget(UNK) || {}, changed = false;
   const auto = [], warn = [], hour = [], meta = [];
   for (const s of rec){
-    const L = LEADS[s.ln];
+    const L = LEADS[s.ln], so = saleOffer(s);
     const deFora = x => /^\d{6,}$/.test(String(x || '').trim()) && !ADS[String(x).trim()];
     /* a venda, ou o último clique da cliente, é de um anúncio que não é nosso: um anúncio nosso mais antigo não leva o crédito (20/12) */
-    const id = L && !L.none && !deFora(s.sid) && !deFora(leadAds(L)[0]) ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
+    const id = L && !L.none && !deFora(s.sid) && !deFora(leadAds(L)[0]) ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss && !deOutra(x, so)) : null;
     if (id){ C.links.sale[s.id] = {k:ADS[id].k, l:ADS[id].l, ad:id, auto:1}; auto.push([s, ADS[id].l]); changed = true; continue; }
     // contato sem anúncio na Leona (ex.: 1ª mensagem chegou sem descriptografar) → cruza o horário com a Meta
     const fora = leadAds(L).length || /^\d{6,}$/.test(String(s.sid || '')); /* tem anúncio, só que de fora das contas ligadas: nunca adivinha */
     if (porDica(s)){ if (fora && !C.links.sale[s.id].mao){ delete C.links.sale[s.id]; changed = true; } continue; } /* palpite antigo que contraria o anúncio do contato */
     if (s.d < from) continue;
-    const h = fora ? null : await adByHour(L).catch(() => null);
+    const h = fora ? null : await adByHour(L, false, so).catch(() => null);
     if (h?.one){ C.links.sale[s.id] = {k:ADS[h.one].k, l:ADS[h.one].l, ad:h.ad, auto:2}; hour.push([s, ADS[h.one].l]); changed = true; continue; }
     const mt = fora ? null : adByMeta(s, h?.cands || []);
     if (mt){ C.links.sale[s.id] = {k:mt.k, l:mt.l, auto:3}; meta.push([s, mt.l]); changed = true; }
@@ -1861,7 +1863,7 @@ function openUntrackedModal(){
       await loadLeads([s]).catch(() => {});
       if (s.ln && !LEADS[s.ln] && velho) LEADS[s.ln] = velho;
       const L = LEADS[s.ln];
-      const id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss) : null;
+      const so = saleOffer(s), id = L && !L.none ? leadAds(L).find(x => ADS[x]?.k && !ADS[x].miss && !deOutra(x, so)) : null;
       if (id){
         C.links.sale[s.id] = { k: ADS[id].k, l: ADS[id].l, ad: id, auto: 1 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
@@ -1870,7 +1872,7 @@ function openUntrackedModal(){
       }
       extra[s.id] = { state: 'loading', msg: 'Cruzando cliques e conversas por hora na Meta…' };
       renderUn();
-      const h = await adByHour(L, true).catch(() => null);
+      const h = await adByHour(L, true, so).catch(() => null);
       if (h?.one){
         C.links.sale[s.id] = { k: ADS[h.one].k, l: ADS[h.one].l, ad: h.ad, auto: 2 };
         saveC(); VIEW = compute(); render(); try { window.renderMain?.(); } catch(_){}
@@ -3937,12 +3939,28 @@ function addLeads(list){
   for (const l of list || []){
     if (!l.c) continue;
     const p = tzParts(new Date(l.c));
-    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || ''};
+    NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || '', ...(NL.cx?.[l.id] ? {o:NL.cx[l.id]} : {})};
     if (!(l.id <= (NL.max || 0))) allKnown = false;
     NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
     if (!oldest || p.date < oldest) oldest = p.date;
   }
   return {oldest, allKnown};
+}
+/* oferta com número próprio de WhatsApp (offer.cx = [{id: conexão da Leona, de: dia em que o número passou a ser dela}]):
+   o contato que chegou por ele, mesmo sem anúncio, é dela. Antes todo contato sem anúncio contava na principal. */
+async function leNumeros(){
+  let n = 0;
+  for (const o of S.offers) for (const x of o.cx || []){
+    const rec = addDays(tToday(), -2), from = NL.cxAt?.[x.id] && rec > x.de ? rec : x.de;
+    for (let page = 1; page <= 5; page++){
+      const r = await leona({op:'numero', cx:x.id, from, page}); NL.cx ||= {};
+      for (const id of r.ids || []){ const l = NL.by[id]; if (l && l.d < x.de) continue; /* já era contato antes de o número ser desta oferta */
+        if (NL.cx[id] !== o.id){ NL.cx[id] = o.id; n++; } if (l) l.o = o.id; }
+      if (!r.has_more) break;
+    }
+    (NL.cxAt ||= {})[x.id] = Date.now();
+  }
+  if (n) saveNL(); return n;
 }
 async function fetchNewLeads(start){
   while (nlP) { try { await nlP; } catch(_){} }
@@ -3980,7 +3998,7 @@ function leadsReais(){
 }
 /* anúncio preso no celular: a 1ª mensagem só abre quando o WhatsApp do celular responde, e aí todos chegam juntos (medido em 17/12: lotes de 3 a 12 no mesmo instante; nenhum depois de 25 h) */
 function presos(now = Date.now()){
-  const t = tzParts(new Date(now)), y = tzParts(new Date(now - 864e5)), q = leadsReais().filter(l => l.d === t.date || (l.d === y.date && l.h >= t.hour));
+  const t = tzParts(new Date(now)), y = tzParts(new Date(now - 864e5)), q = leadsReais().filter(l => !l.o).filter(l => l.d === t.date || (l.d === y.date && l.h >= t.hour));
   return {n:q.filter(l => !adLead(l)).length, de:q.length};
 }
 const presoMuito = p => p.n >= 4 && p.n / p.de > .12;
@@ -4045,11 +4063,11 @@ const ufOf = ph => {
   if (d.startsWith('54')) return null;
   return uf(d.slice(0, 2)) || (d[0] === '5' ? uf(d.slice(1, 3)) : null);
 };
-/* contato → oferta do anúncio dele, ou da conta do anúncio; sem anúncio conhecido é da principal (o WhatsApp é o dela) */
+/* contato → oferta do anúncio dele, ou da conta do anúncio; sem anúncio conhecido, a do número em que falou (l.o); senão a principal */
 function leadsFor(a, b, off){
   const L = leadsReais().filter(l => l.d >= a && l.d <= b); if (!off) return L;
   const own = {}, main = panelOffer(); for (const o of S.offers) for (const c of accSetOf(o)) own[c] ||= o;
-  return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : main)?.id === off.id; });
+  return L.filter(l => { const A = l.a && ADS[l.a]; return (A && !A.miss ? adOffer(l.a) || own[A.a] || PEND : (l.o && offerOf(l.o)) || main)?.id === off.id; });
 }
 /* dentro de um desenho (lendo), estas contas são feitas uma vez só: mesma lista e mesma ordem */
 { const ro = ruleOffer, so = saleOffer, lr = leadsReais, lt = lotes, lf = leadsFor, si = salesIn;
@@ -4462,7 +4480,7 @@ window.CR = {
     const s = SALES[id] || PEEK.find(x => x.id === id); if (!s) return 'Criativo não identificado';
     if (isDisparo(s)) return 'Disparo';
     const a = attrib(s); if (a?.l) return provavel(s) ? a.l + ' (provável)' : a.l;
-    if (s.ln){ const r = await creativeOf(s.ln).catch(() => null);
+    if (s.ln){ const r = await creativeOf(s.ln, saleOffer(s)).catch(() => null);
       if (r?.l) return r.how === 'horario' ? r.l + ' (provável)' : r.l;
       if (r?.cands?.length) return r.cands.slice(0, 2).join(' ou ') + ' (provável)'; }
     return 'Criativo não identificado';

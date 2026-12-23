@@ -161,6 +161,8 @@ function herdaLink|criativos.js|Criativo da venda à mão passa para a verdadeir
 async function zapEnvia|criativos.js|Venda com anúncio atrasado é reenviada à Meta, uma vez só
 const PIXEL = /^1850|api/zap.js|Reenvio só para o pixel da Página da Rose
 venda reenviada conta na Meta no dia do ENVIO|criativos.js|Venda reenviada não vira palpite de criativo no dia do envio
+async function leNumeros|criativos.js|Contato sem anúncio vai para a oferta do número de WhatsApp dele
+const deOutra|criativos.js|Palpite de criativo nunca atravessa de uma oferta para outra
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
