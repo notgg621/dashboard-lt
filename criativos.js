@@ -54,6 +54,7 @@ function merge(d, v){
   return o;
 }
 let C = merge(DEF(), jget(CK) || {});
+delete C.q; /* a busca por nome vale só enquanto a página está aberta: gravada, o texto apagado voltava ao recarregar (23/12) */
 if (C._mig4 !== 1){ C.cols = null; C.level = 'camp'; C._mig4 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
@@ -78,7 +79,7 @@ const lembra = (k, f) => {
 };
 const porDia = L => { const m = {}; for (const x of L) (m[x.d] ||= []).push(x); return m; };
 const _nBR = new Intl.NumberFormat('pt-BR'); /* um formatador só: criar um por número pesava */
-const saveC = () => { LVV++; jset(CK, C); };
+const saveC = () => { LVV++; const {q, ...p} = C; jset(CK, p); }; /* sem a busca (q) */
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
@@ -1645,7 +1646,7 @@ function shell(){
   ch('#crStaSel', v => C.status = v); ch('#crProdSel', v => C.product = v);
   $c('#crPerSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; C.period = b.dataset.p; saveC(); if (C.period==='custom' && !(C.custom.start && C.custom.end)) return render(); quickPeriod(); });
   $c('#crAccChips').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; toggleAcc(b.dataset.a); saveC(); $c('#crAccChips').querySelectorAll('[data-a]').forEach(x => x.classList.toggle('on', x.dataset.a === 'all' ? accSel() === 'all' : accChipOn(x.dataset.a))); VIEW && renderTable(); });
-  let qt; $c('#crQ').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { C.q = e.target.value; VIEW && renderTable(); }, 150); });
+  let qt; $c('#crQ').addEventListener('input', e => { C.q = e.target.value; clearTimeout(qt); qt = setTimeout(() => { VIEW && renderTable(); }, 150); });
   $c('#crUnBadge').addEventListener('click', () => openUntrackedModal());
   ['#crConcW', '#crUnW'].forEach(id => { const d = $c(id); if (d) d.open = true; });
 }
@@ -3611,7 +3612,7 @@ function wire(){
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
       const dt = e.target.closest('[data-cdet]'); if (dt){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
     });
-    va.addEventListener('input', e => { if (e.target.id === 'anQ'){ clearTimeout(aqt); aqt = setTimeout(() => { C.q = e.target.value; renderAnalise(); }, 150); } });
+    va.addEventListener('input', e => { if (e.target.id === 'anQ'){ C.q = e.target.value; clearTimeout(aqt); aqt = setTimeout(() => { renderAnalise(); }, 150); } });
     va.addEventListener('change', e => {
       const t = e.target;
       if (t.id === 'crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
@@ -4556,7 +4557,7 @@ window.CR = {
   },
   restore(b){
     if (!b || typeof b!=='object') return;
-    if (b.config){ C = merge(DEF(), b.config); saveC(); }
+    if (b.config){ C = merge(DEF(), b.config); delete C.q; saveC(); }
     if (b.sales && typeof b.sales==='object'){ Object.assign(SALES, b.sales); saveSales(); }
     if (b.secrets){ SEC = Object.assign({tokens:{}, leona:'', panelKey:''}, b.secrets); saveSec(); }
     for (const k in MEM) delete MEM[k]; saveMem(); DATA = null;
