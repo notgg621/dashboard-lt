@@ -165,7 +165,7 @@ venda reenviada conta na Meta no dia do ENVIO|criativos.js|Venda reenviada não 
 async function leNumeros|criativos.js|Contato sem anúncio vai para a oferta do número de WhatsApp dele
 const deOutra|criativos.js|Palpite de criativo nunca atravessa de uma oferta para outra
 Math.min(1.17|index.html|Tela em 100% do tamanho do antigo 90%
-data-screen="sec-criativos"] .app>.wrap{max-width:none|mtm.css|Tabela de campanhas na largura toda
+--tb:min(1780px|mtm.css|Tabela de campanhas mais larga que a página
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

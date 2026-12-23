@@ -1835,12 +1835,6 @@ html body .gn .tw th:first-child,html body .gn .tw td:first-child{text-align:lef
 /* F5 sem tremer: a grade aparece uma vez só, pronta (20/12) */
 #gs{transition:opacity .22s ease}#gs.gs-abrindo{opacity:0;transition:none}
 
-/* Campanhas: tabela na largura toda da tela; contas e Campanhas/Conjuntos/Anúncios na mesma linha, e a altura que sobra vira linha da tabela (23/12) */
-html.th-graf body[data-screen="sec-criativos"] .app>.wrap{max-width:none!important}
-@media (min-width:1000px){
-  body[data-screen="sec-criativos"] #vCriativos .top{display:grid!important;grid-template-columns:1fr auto 1fr;margin:0 0 6px!important}
-  body[data-screen="sec-criativos"] #vCriativos .top>.chips{justify-content:flex-start!important}
-  body[data-screen="sec-criativos"] #vCriativos .top>.top-r{justify-content:flex-end!important}
-  body[data-screen="sec-criativos"] #vCriativos .top>.ut-tabs{margin:0!important}
-}
+/* Campanhas: só a tabela (com a barra de filtros dela) é mais larga que a página; título, contas e botões ficam como sempre (23/12) */
+html.th-graf body[data-screen="sec-criativos"] #vCriativos .ut-box{--tb:min(1780px,calc(100vw / var(--z,1) - 80px));--sai:min(0px,calc((100% - var(--tb)) / 2));max-width:none!important;margin-left:var(--sai)!important;margin-right:var(--sai)!important}
 html.th-graf body[data-screen="sec-criativos"] #vCriativos .cr-legend{padding:8px 0 0!important;margin-top:0!important}
