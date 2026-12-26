@@ -37,7 +37,8 @@ async function wApply|criativos.js|Liga/pausa e orçamento de 1 item direto no c
 LVV++|criativos.js|Tabela atualiza na hora após editar status/orçamento/tags
 MAN_DEL = new Set|criativos.js|Venda manual não some quando outra aba salva vendas
 function quickSale|criativos.js|Botão + no dock e tecla V: registrar venda manual rápida (só faturamento)
-function reconcile()|criativos.js|Venda manual some sozinha quando a venda real (mesmo valor, até 12 h, mesmo nome) chega
+function reconcile()|criativos.js|Venda manual some sozinha quando a venda real (mesmo valor, até 12 h, mesmo nome ou telefone) chega
+const manTalvez =|criativos.js|Venda à mão sem nome nunca some sozinha: só avisa que pode ser a mesma
 vira venda manual, que conta em vendas|index.html|Lançamento acima do rastreado vira venda manual (conta em vendas, sem anúncio)
 ntp-clr|notif.js|Botão de limpar todas as notificações com confirmação
 bgModal|bg.js|Seletor de Backgrounds 4K com filtro Liquid/Blur

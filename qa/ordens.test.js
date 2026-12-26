@@ -47,7 +47,7 @@ const mf = new Function(['firstName', 'manName', 'ult8', 'manFits'].map(linha).j
 assert.equal(mf({v:20, at, nm:'Maria Silva', ln:'5541999990001'}, {v:20, at, nm:'Maria Souza', ln:'5511988880002'}), false, 'mesmo nome e valor, telefone diferente');
 assert.equal(mf({v:20, at, nm:'Maria Silva', ln:'41999990001'}, {v:20, at, nm:'Mary', ln:'5541999990001'}), true, 'mesmo telefone, nome diferente');
 assert.equal(mf({v:20, at, nm:'Maria'}, {v:20, at, nm:'MARIA LIMA', ln:'5541999990001'}), true, 'sem telefone: continua pelo nome');
-assert.equal(mf({v:20, at, nm:'', ln:'5541999990001'}, {v:20, at, nm:'Outra'}), false, 'só telefone na manual: a outra precisa ter o mesmo'); assert.equal(mf({v:20, at, nm:'', ln:'5541999990001', ex:[]}, {v:20, at, nm:'Outra'}), true);
+assert.equal(mf({v:20, at, nm:'', ln:'5541999990001'}, {v:20, at, nm:'Outra'}), false, 'só telefone na manual: a outra precisa ter o mesmo'); assert.equal(mf({v:20, at, nm:'', ln:'5541999990001', ex:[]}, {v:20, at, nm:'Outra'}), false, 'sem prova, não junta');
 const herda = (sale, prova, disp) => { const C = {links:{sale}}; new Function('C', 'attribAd', 'saveC', 'isDisparo', fn2('herdaLink') + "\nherdaLink({id:'m'}, {id:'a'});")(C, () => C.links.sale.a || prova, () => {}, () => !!disp); return C.links.sale.a; };
 function fn2(x){ return pega(new RegExp(`function ${x}\\(.*`)); }
 assert.deepEqual(herda({m:{k:'ctv 9', l:'ctv 9'}}, null), {k:'ctv 9', l:'ctv 9', auto:2, mao:1}); assert.equal(herda({m:{k:'ctv 9'}}, {k:'ctv 1'}), undefined, 'a venda real já tem anúncio provado');

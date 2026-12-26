@@ -91,16 +91,19 @@ const manDel = id => { MAN_DEL.add(id); try { jset(MDK, [...MAN_DEL].slice(-500)
 const dropDeleted = () => { try { for (const id of (jget(MDK) || [])) MAN_DEL.add(id); } catch(_){} for (const id of MAN_DEL) if (SALES[id]) delete SALES[id]; };
 dropDeleted();
 /* conciliação: quando a venda verdadeira chega (Leona), a manual equivalente sai sozinha.
-   Regra: mesmo valor (±R$ 0,01), até 12 h de diferença, e, se a manual tiver nome, o primeiro nome precisa bater. */
+   Regra: mesmo valor (±R$ 0,01), até 12 h de diferença E o telefone ou o primeiro nome batendo.
+   Manual sem nome e sem telefone nunca sai sozinha (26/12: a de uma cliente sumiu com a venda de outra): só avisa em manTalvez. */
 const firstName = x => (x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/)[0] || '';
 const manName = m => m.nm && !/^(venda manual|lançamento manual)/i.test(m.nm) ? firstName(m.nm) : '';
 const ult8 = x => { const n = String(x || '').replace(/\D/g, ''); return n.length >= 8 ? n.slice(-8) : ''; };
 /* telefone nas duas vendas manda mais que o nome: igual = mesma cliente, diferente = outra cliente (20/12) */
-const manFits = (m, a, fm) => { const x = ult8(m.ln), y = ult8(a.ln); return Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3 && (x && y ? x === y : fm ? firstName(a.nm) === fm : !x || !!m.ex); };
+const manFits = (m, a, fm) => { const x = ult8(m.ln), y = ult8(a.ln); return Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3 && (x && y ? x === y : !!fm && firstName(a.nm) === fm); };
 /* o criativo marcado na venda à mão passa para a verdadeira quando ela chega sem nenhum; o anúncio do contato, se aparecer, continua mandando */
 function herdaLink(m, a){ try { const lm = C.links.sale[m.id], lc = C.links.sale[a.id], chute = lm?.auto > 1 && !lm.mao; if (!lm?.k || (lc && (!(lc.auto > 1) || chute)) || (!isDisparo(a) && !lc && attribAd(a))) return; C.links.sale[a.id] = {k:lm.k, l:lm.l, ...(lm.ad ? {ad:lm.ad} : {}), auto:lm.auto || 2, ...(lm.auto ? {} : {mao:1})}; saveC(); } catch(e){ console.warn('herdaLink', e); } }
 /* manual com oferta escolhida só sai para venda da MESMA oferta. Com nome igual, basta a verdadeira não ser comprovadamente de outra */
 const manSameOffer = (m, a, fm) => { if (!m.of || typeof S === 'undefined' || !Array.isArray(S.offers)) return true; const o = saleOffer(a) || (fm ? null : offerForSale(a)); return !o || o.id === m.of; };
+/* manual sem nome e sem telefone com uma venda verdadeira de mesmo valor chegada depois: pode ser a mesma. Só mostra, quem decide é ele */
+const manTalvez = m => m.o !== 'manual' || manName(m) || ult8(m.ln) ? null : Object.values(SALES).find(a => a.o !== 'manual' && !(m.ex || []).includes(a.id) && Math.abs(a.v - m.v) < 0.011 && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3 && manSameOffer(m, a, '')) || null;
 function reconcile(){
   const used = new Set(Object.values(SALES).filter(x => x.o === 'manual' && x.rec).map(x => x.rec));
   const api = Object.values(SALES).filter(x => x.o !== 'manual');
@@ -109,7 +112,7 @@ function reconcile(){
     if (m.o !== 'manual') continue;
     const fm = manName(m);
     const tm = Date.parse(m.at);
-    if (!m.ex && !fm && !ult8(m.ln)) continue; /* manual antiga sem nome: sem como saber qual é a real */
+    if (!fm && !ult8(m.ln)) continue; /* sem nome e sem telefone: sem como saber qual é a real */
     const ex = new Set(m.ex || []);
     const cand = api.filter(a => !used.has(a.id) && !ex.has(a.id) && manFits(m, a, fm) && manSameOffer(m, a, fm))
       .sort((a, b) => Math.abs(Date.parse(a.at) - tm) - Math.abs(Date.parse(b.at) - tm))[0];
@@ -3849,6 +3852,8 @@ function confLocal(){
   const sobre = (a, b) => { const u = x => { const p = String(x || '').trim().split(/\s+/); return p.length > 1 ? firstName(p[p.length - 1]) : ''; }, x = u(a), y = u(b); return !x || !y || x === y; }; /* sobrenomes diferentes: outra pessoa */
   const rp = N.filter(m => m.o === 'manual' && ult8(m.ln) && manName(m)).map(m => [m, N.find(a => a.o !== 'manual' && ult8(a.ln) && ult8(a.ln) !== ult8(m.ln) && Math.abs(a.v - m.v) < 0.011 && firstName(a.nm) === manName(m) && sobre(a.nm, m.nm) && Math.abs(Date.parse(a.at) - Date.parse(m.at)) <= 12 * 3600e3)]).filter(x => x[1]);
   if (rp.length) out.push({k:'rep', st:'warn', t:'Possível venda repetida', s:`${rp.length} venda${rp.length > 1 ? 's' : ''} à mão com mesmo nome e valor de outra, mas telefone diferente. Confira no banco`, l:rp.map(([m, a]) => `${brShort(m.d)} · ${M(m.v)} · ${m.nm} (à mão) e ${a.nm}`)});
+  const tv = V.filter(m => m.o === 'manual' && m.d >= addDays(t, -2)).map(m => [m, manTalvez(m)]).filter(x => x[1]);
+  if (tv.length) out.push({k:'talvez', st:'warn', t:'Venda à mão que pode ser repetida', s:`${tv.length} venda${tv.length > 1 ? 's' : ''} à mão sem nome, e depois entrou outra de mesmo valor. As duas estão contando. Se no banco for uma só, tire a feita à mão`, l:tv.map(([m, a]) => `${brShort(m.d)} · ${M(m.v)} · à mão às ${hhmm(new Date(m.at))} e ${a.nm || 'sem nome'} às ${hhmm(new Date(a.at))}`)});
   /* contatos que a Leona entrega sem anúncio */
   const LR = leadsReais(), tx = (a, b) => { const l = LR.filter(x => x.d >= a && x.d <= b); return {n:l.length, p:l.length ? l.filter(x => !adLead(x)).length / l.length : 0}; };
   const ini = addDays(t, -36), pr = presos();
@@ -4164,8 +4169,8 @@ function quickSale(){
   const dot = o => `<i style="background:${esc(o?.color || '#a1a1aa')}"></i>`;
   const offs = () => S.offers.filter(o => !o.hide || o.id === sel).map(o => `<button type="button" role="radio" data-qso="${esc(o.id)}" aria-checked="${o.id === sel}">${dot(o)}${esc(o.name)}</button>`).join('');
   const list = () => today().map(x => {
-    const lk = attrib(x), o = offerForSale(x);
-    return `<div class="qs-r"><span title="${esc(o?.name || 'Sem oferta')}">${dot(o)}${esc(x.nm || 'Venda manual')}${o ? ` · ${esc(o.name)}` : ''}${lk?.l ? ` · <em class="ter">${esc(lk.l)}</em>` : ''}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`;
+    const lk = attrib(x), o = offerForSale(x), tv = manTalvez(x);
+    return `<div class="qs-r"><span title="${esc(o?.name || 'Sem oferta')}">${dot(o)}${esc(x.nm || 'Venda manual')}${o ? ` · ${esc(o.name)}` : ''}${lk?.l ? ` · <em class="ter">${esc(lk.l)}</em>` : ''}${tv ? ` · <em class="ter">pode ser a de ${esc((tv.nm || 'outra venda').split(' ')[0])}</em>` : ''}</span><b>${M(x.v)}</b><button data-qsdel="${esc(x.id)}" aria-label="Remover">×</button></div>`;
   }).join('');
   el.innerHTML = `<div class="qs" role="dialog" aria-modal="true" aria-label="Registrar Venda">
     <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
