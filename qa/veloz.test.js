@@ -11,12 +11,10 @@ const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(
   let t = Date.now(), r = await sp(d(120, 'novo'), d(5), async () => ({g:1}), T); assert.deepEqual(r, {g:1}); assert.ok(Date.now() - t < 80, 'não segurou'); await d(140); assert.deepEqual(tarde, [['novo', {g:1}]]);
   assert.equal(await sp(d(40, 'novo'), d(5), async () => ({falta:true}), T), 'novo', 'falta dia guardado: espera a Meta'); assert.equal(tarde.length, 1);
   await assert.rejects(sp(d(5, 0, true), d(30), async () => ({g:1}), T)); assert.deepEqual(await sp(d(50, 0, true), d(5), async () => ({g:2}), T), {g:2}); await d(60);
-  /* nome já procurado no clique não é procurado de novo; o que falhou é */
-  const mundo = (lidos, falha) => { const ped = [], f = new Function('ped', 'falha', 'lidos', `let LIDOS = lidos, busy = true; const LEADS = {}, setLoad = () => {}, saveSales = () => {}, saveLeads = () => {}, leona = async q => { ped.push(q.query || q.number); if (falha.x) throw new Error('caiu'); return {customers:[]}; };\n${fn('loadLeads')}\nreturn loadLeads;`)(ped, falha, lidos); return {ped, f}; };
-  const v = [{id:'a', nm:'Rosa'}, {id:'b', nm:'Rosa'}, {id:'c', nm:'Lia'}];
-  let M = mundo(new Set(), {}); await M.f(v); await M.f(v); assert.deepEqual(M.ped, ['Rosa', 'Lia']); await M.f([...v, {id:'e', nm:'Rosa'}]); assert.equal(M.ped.length, 3, 'venda nova com o mesmo nome procura');
-  M = mundo(null, {}); await M.f(v); await M.f(v); assert.equal(M.ped.length, 4, 'fora do clique, como antes');
-  const q = {x:1}; M = mundo(new Set(), q); await M.f(v).catch(() => {}); q.x = 0; await M.f(v); assert.equal(M.ped.length, 4, 'a que falhou é pedida de novo');
+  /* busca por nome: nunca por nome inventado, e no máximo a cada 10 min por venda; com telefone, sempre passa */
+  { let agora = 1e12; const ped = [], f = new Function('Date', 'ped', `const loadLeads = async l => { ped.push(l.map(s => s.id).join('')); }, leadAds = () => [], LEADS = {}, relOk = () => true;\n${s.match(/^const NMR = .*/m)[0]}\n${s.match(/^const releContatos = .*/m)[0]}\nreturn releContatos;`)({now:() => agora}, ped);
+    const v = [{id:'a', nm:'Rosa'}, {id:'b', nm:'Semcomprovante banco 3'}, {id:'c', nm:'Lia', ln:'5541'}, {id:'d', nm:'Venda manual'}];
+    await f(v); await f(v); agora += 11 * 60e3; await f(v); assert.deepEqual(ped, ['ac', 'c', 'ac']); }
   /* contatos: gente nova entra toda antes de a tela mudar; anúncio atrasado, depois */
   const ids = (a, b, dia, sem) => Array.from({length:a - b}, (_, i) => ({id:a - i, c:dia + 'T12:00:00Z', s:sem?.includes(a - i) ? null : '123456'}));
   const conta = async (NL, pag) => { const ped = [], f = new Function('NL', 'ped', 'pag', `let nlP = null, busy = false; const sleep = ms => new Promise(r => setTimeout(r, Math.min(ms, 5))), tToday = () => '2026-12-27', addDays = () => '2026-12-25', tzParts = x => ({date:x.toISOString().slice(0, 10), hour:9, min:1}), doNumero = () => false, saveNL = () => {}, avisaPresos = () => { ped.push('fim'); }, fullPhones = () => {}, backfillLeads = () => {}, leonaRetry = async q => { ped.push(q.page); return {leads:pag[q.page - 1] || [], has_more:!!pag[q.page]}; };

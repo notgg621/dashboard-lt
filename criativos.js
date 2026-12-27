@@ -1109,10 +1109,9 @@ async function fetchCakto(fr, force){
   novas.forEach(s => { SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
 }
-let LIDOS = null; /* nomes já procurados na Leona neste clique: adiantaVinculo lê, autoUn1 não pergunta de novo (era 1/4 de segundo parado no fim) */
 async function loadLeads(sales, reler){ /* reler: telefones lidos de novo; o que já se sabia só sai quando a resposta chega */
   const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && (!LEADS[n] || reler?.has(n))))];
-  const lidos = LIDOS, todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual' && !lidos?.has(s.id)).map(s => s.nm))];
+  const todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual').map(s => s.nm))];
   let i = 0, j = 0, done = 0, fail = null, dirtySales = false;
   const total = Math.max(1, todo.length + todoNames.length);
   const worker = async () => {
@@ -1127,7 +1126,6 @@ async function loadLeads(sales, reler){ /* reler: telefones lidos de novo; o que
       try {
         const r = await leona({op:'findLead', query:nm});
         const nn = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-        if (lidos) sales.forEach(s => { if (!s.ln && s.nm === nm) lidos.add(s.id); }); /* só depois de a resposta chegar: a que falhou é pedida de novo */
         const same = (r.customers || []).filter(x => nn(x.name) === nn(nm)), c = same.length === 1 ? same[0] : null; /* nome repetido: não chuta de quem é a venda */
         if (c){
           if (c.phone) LEADS[c.phone] = {c:c.created_at, a:c.primeiro_anuncio, u:c.ultimo_anuncio, s:c.source_id};
@@ -1491,7 +1489,7 @@ let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vig
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
   busy = true; busyAt = Date.now(); warns = []; errs = []; LEVE = {}; const t0 = performance.now();
-  const junto = JUNTO && force === true; let leadsOk = null; LIDOS = junto ? new Set() : null;
+  const junto = JUNTO && force === true; let leadsOk = null;
   const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
@@ -1546,7 +1544,7 @@ async function refresh(force){
     await Promise.all([salesP, fxP, caktoP]);
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 6e3);
+      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 4e3);
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1558,13 +1556,13 @@ async function refresh(force){
     errs = [...new Map(errs.map(x => [x.join('|'), x])).values()]; /* o mesmo motivo em 3 contas é um aviso só */
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
-      await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 5e3); prog.liga = 1;
+      await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 2500); prog.liga = 1;
       if (!SILENT){ setLoad(true, 1); await sleep(120); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();
   activeRefresh = run;
-  try { await run; } finally { busy = false; activeRefresh = null; LIDOS = null; }
+  try { await run; } finally { busy = false; activeRefresh = null; }
   if (JUNTO && !junto) return; /* era a atualização da abertura: a do clique vem logo atrás e mostra tudo */
   if (junto){ const q = crRange(); if (DATA.r.start !== q.start || DATA.r.end !== q.end) return refresh(true); } /* foi para um período fora do que veio */
   /* daqui até os avisos é um quadro só: números, barrinha e avisos mudam no mesmo instante */
@@ -1797,7 +1795,9 @@ const porDica = s => C.links.sale[s.id]?.auto > 1;
 const semContato = () => { const far = addDays(tToday(), -30); return Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && (isDisparo(s) ? s.d >= far : s.o === 'api' && s.pid && s.d >= addDays(tToday(), -13))); }; /* a recente que já trouxe o anúncio também: é assim que um disparo fora da lista aparece na Saúde */
 const porLigar = () => { const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
   return [...new Set([...(VIEW?.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from)); };
-const releContatos = rec => loadLeads(rec, new Set(rec.filter(s => s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)).map(s => s.ln))).catch(() => {});
+/* venda à mão sem telefone: procurar pelo nome é a busca mais lenta da Leona (27/12: de 5 a 15 s, em todo clique, por 3 vendas "Semcomprovante"). No máximo 1 vez a cada 10 min por venda, e nunca por nome que não é de gente */
+const NMR = new Map(), nomeOk = s => { if (/^sem ?comprovante|^venda manual/i.test(s.nm || '') || Date.now() - (NMR.get(s.id) || 0) < 10 * 60e3) return false; NMR.set(s.id, Date.now()); return true; };
+const releContatos = rec => loadLeads(rec.filter(s => s.ln || nomeOk(s)), new Set(rec.filter(s => s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)).map(s => s.ln))).catch(() => {});
 /* no clique: lê os contatos e o gasto por hora que autoUn1 vai usar enquanto a Meta ainda responde. Só lê, quem decide é autoUn1 */
 async function adiantaVinculo(){
   const rec = porLigar(), from = addDays(tToday(), -2); if (!rec.length && !semContato().length) return;
