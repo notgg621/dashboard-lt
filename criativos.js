@@ -1530,6 +1530,9 @@ async function entraDepois(l, fr){
   await Promise.race([todos, sleep(3000)]); if (!await entra()) return; if (!veio){ await todos; if (!await entra()) return; }
   if (porLigar().length && !AUN) await autoUn(); /* contato que chegou agora pode dizer o criativo de uma venda nova */
 }
+const statusDe = () => JSON.stringify(Object.keys(ADS).map(id => { const A = ADS[id]; return [id, A?.st, A?.cst, A?.sst, A?.cb, A?.ab, A?.c]; }));
+const vendasCk = () => Object.keys(SALES).filter(id => SALES[id].o === 'cakto').join();
+function seMudou(p, foto, fr, fim){ const era = foto(); p.then(() => { fim?.(); if (foto() !== era) return entraDepois([], fr); }).catch(() => {}); }
 /* Cakto sem venda na última semana não segura o clique (levava até 1,4 s para responder "nada"); se vier venda, entra logo depois */
 const caktoViva = () => { const de = addDays(tToday(), -7); return Object.values(SALES).some(s => s.o === 'cakto' && s.d >= de); };
 let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vigia e ainda fora dos números */
@@ -1566,7 +1569,9 @@ async function refresh(force){
     const leadsP = Promise.all([fetchNewLeads(prevStart(r)), leNumeros().catch(e => { warns.push('Contatos do número próprio da oferta: ' + e.message); })]).catch(e => { warns.push('Leads da Leona: ' + e.message); LEVE.falta = [...(LEVE.falta || []), 'contatos da Leona']; }).then(() => chegou('leads')); leadsOk = leadsP;
     /* gasto por hora (gráfico do dia e "ontem até agora") vem junto: antes era pedido só depois de a tela mudar */
     const hd = tToday(), dias = [...new Set([hd, addDays(hd, -1), ...(r.start === r.end ? [r.start, addDays(r.start, -1)] : [])])];
-    const horaP = junto ? Promise.all(accs.flatMap(a => dias.map(d => hourRows(a, d, true)))).then(() => chegou('hora')) : null;
+    const horaDe = l => Promise.all(l.flatMap(a => dias.map(d => hourRows(a, d, true)))), pa = a => !!DATA && contaParada(a.id);
+    if (junto) horaDe(accs.filter(pa)); /* conta parada: é lida, mas ninguém espera por ela */
+    const horaP = junto ? horaDe(accs.filter(a => !pa(a))).then(() => chegou('hora')) : null;
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { chegou('sales'); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
     const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); }).then(() => chegou('cakto'));
@@ -1591,8 +1596,7 @@ async function refresh(force){
     await Promise.all([salesP, fxP, espCk && caktoP]); let tarde = [];
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      tarde = await folga([catP, leadsP, horaP], 250);
-      if (!espCk){ const ck = () => Object.keys(SALES).filter(id => SALES[id].o === 'cakto').join(), eram = ck(); caktoP.then(() => { if (ck() !== eram) entraDepois([], fr).catch(() => {}); }); } /* sem venda nova da Cakto, nada é redesenhado */
+      tarde = await folga([leadsP, horaP], 250);
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1606,6 +1610,8 @@ async function refresh(force){
       ART = null; VIEW = lendo(compute);
       await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 1500); prog.liga = 1;
       if (tarde.length) entraDepois(tarde, fr).catch(() => {});
+      /* status das campanhas e Cakto parada não seguram: chegam por trás, e a tela só é redesenhada se algo mudou desde este desenho */
+      seMudou(catP, statusDe, fr, saveAds); if (!espCk) seMudou(caktoP, vendasCk, fr);
       if (!SILENT){ setLoad(true, 1); await sleep(120); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }

@@ -2,6 +2,7 @@
 const fs = require('fs'), assert = require('assert');
 const s = fs.readFileSync(__dirname + '/../criativos.js', 'utf8').replace(/\r\n/g, '\n');
 const fn = n => { const m = s.match(new RegExp('(?:async )?function ' + n + '\\([\\s\\S]*?\\n\\}')); assert(m, n); return m[0]; };
+const fn0 = n => s.match(new RegExp('^function ' + n + '\\(.*', 'm'))[0]; /* função de uma linha só */
 const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(new Error('x')) : ok(v), ms));
 (async () => {
   /* conta parada: guardado só vale completo, e o que chega depois é conferido */
@@ -52,6 +53,8 @@ const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(
   { const F = new Function('sleep', fn('folga') + '\nreturn folga;')(ms => new Promise(r => setTimeout(r, ms))); const lento = d(150), t0 = Date.now(), falta = await F([d(5), lento, null, d(5, 0, true)], 40); assert.deepEqual(falta, [lento]); assert.ok(Date.now() - t0 < 120);
     const E = (fr, atual) => { const ev = [], g = new Function('ev', 'DATA', `const busy = false, AUN = false, sleep = ms => new Promise(r => setTimeout(r, Math.min(ms, 60))), saveAds = () => {}, pinta = () => ev.push('tela'), notifyOfferDeltas = () => ev.push('aviso'), renderAlert = () => {}, porLigar = () => [1], autoUn = async () => ev.push('liga');\n${fn('entraDepois')}\nreturn entraDepois;`)(ev, {fr:atual}); return {ev, g}; };
     const A = {}, B = {}; let e = E(A, A); await e.g([d(5), d(10)], A); assert.deepEqual(e.ev, ['tela', 'aviso', 'liga']); e = E(A, A); await e.g([d(5), d(120)], A); assert.deepEqual(e.ev, ['tela', 'aviso', 'tela', 'aviso', 'liga']); e = E(A, B); await e.g([d(5)], A); assert.deepEqual(e.ev, []); }
+  /* status e Cakto por trás: redesenha só se mudou */
+  { let n = 0, x = 1, fim = 0; const M = new Function('entraDepois', fn0('seMudou') + '\nreturn seMudou;')(async () => { n++; }); M(d(5), () => x, {}, () => fim++); await d(15); assert.deepEqual([n, fim], [0, 1]); M(d(5), () => x, {}); x = 2; await d(15); assert.equal(n, 1); M(d(5, 0, true), () => x, {}); x = 3; await d(15); assert.equal(n, 1); }
   /* Cakto só deixa de segurar sem venda há mais de 7 dias */
   { const c = d => new Function('SALES', `const tToday = () => '2026-12-27', addDays = () => '2026-12-20';\n${s.match(/^const caktoViva = .*/m)[0]}\nreturn caktoViva();`)({x:{o:'cakto', d}, y:{o:'api', d:'2026-12-27'}}); assert.equal(c('2026-12-21'), true); assert.equal(c('2026-12-10'), false); }
   /* WhatsApp fora do ar */
