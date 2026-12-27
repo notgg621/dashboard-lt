@@ -1591,7 +1591,8 @@ async function refresh(force){
     await Promise.all([salesP, fxP, espCk && caktoP]); let tarde = [];
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      tarde = await folga([catP, leadsP, horaP, caktoP], 250);
+      tarde = await folga([catP, leadsP, horaP], 250);
+      if (!espCk){ const ck = () => Object.keys(SALES).filter(id => SALES[id].o === 'cakto').join(), eram = ck(); caktoP.then(() => { if (ck() !== eram) entraDepois([], fr).catch(() => {}); }); } /* sem venda nova da Cakto, nada é redesenhado */
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
