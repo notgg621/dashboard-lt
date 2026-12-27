@@ -1998,7 +1998,19 @@ function openUntrackedModal(){
   };
 }
 
-const render = () => lendo(render1);
+/* filtros de Campanhas com memória por oferta (27/12): conta, status, produto e etiqueta ficam gravados; a busca vale só com a página aberta.
+   C.status e os outros são sempre os da oferta C.fAt; trocou de oferta, guarda os dela e traz os da outra. Oferta nunca filtrada abre limpa */
+const FLIMPO = {account:'all', status:'all', product:'', tagF:''}, FQ = {};
+function filtroDaOferta(){
+  const o = S.ui?.offer || 'all', era = C.fAt; if (era === o) return;
+  if (era){
+    C.fOf ||= {}; C.fOf[era] = Object.fromEntries(Object.keys(FLIMPO).map(k => [k, C[k] ?? FLIMPO[k]])); FQ[era] = C.q || '';
+    Object.assign(C, FLIMPO, C.fOf[o]); C.q = FQ[o] || '';
+    for (const id in C.fOf) if (id !== 'all' && !S.offers.some(x => x.id === id)) delete C.fOf[id];
+  }
+  C.fAt = o; saveC();
+}
+const render = () => { filtroDaOferta(); return lendo(render1); };
 function render1(){
   if (!$c('#crKpis')) shell();
   $c('#crPerSeg').innerHTML = PER.map(([k,l]) => `<button data-p="${k}" class="${C.period===k?'on':''}">${esc(l)}</button>`).join('');
