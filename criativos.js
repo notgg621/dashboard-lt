@@ -1574,7 +1574,7 @@ async function refresh(force){
   setLoad(''); window.NT?.segura?.(false);
   /* tudo que subiu na tela é avisado junto: no clique, já; ao abrir, quando os contatos (que chegam por último) entram. Com outra busca andando, é ela que avisa */
   if (junto) avisaTudo(); else Promise.resolve(leadsOk).then(() => { if (!busy) avisaTudo(); });
-  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); else if (semContato().length) loadLeads(semContato()).catch(() => {}); try { checkTrack(); } catch(_){} if (force === true) varreVendas().catch(e => console.warn('releitura de 45 dias', e.message)); if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
+  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); else if (semContato().length) loadLeads(semContato()).catch(() => {}); try { checkTrack(); } catch(_){} olhaNumeros().catch(() => {}); if (force === true) varreVendas().catch(e => console.warn('releitura de 45 dias', e.message)); if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
   window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
@@ -3988,9 +3988,9 @@ function addLeads(list){
 const doNumero = (id, d) => { const o = NL.cx?.[id]; return !!o && (offerOf(o)?.cx || []).some(x => d >= x.de); };
 /* número de WhatsApp fora do ar na Leona: ninguém é atendido e comprovante não chega (27/12: a Ana ficou horas assim com anúncio rodando).
    Só avisa na 2ª leitura seguida, para uma queda de segundos não incomodar; repete a cada 30 min enquanto durar */
-const NUMK = 'painel-numeros-v1', NUM = jget(NUMK) || {}; let numAt = 0;
+const NUMK = 'painel-numeros-v2', numLe = () => { const x = jget(NUMK) || {}; return {at:x.at || 0, n:x.n || {}}; }; /* sempre do navegador: vale igual para todas as abas abertas */
 const donoNum = id => S.offers.find(o => (o.cx || []).some(x => String(x.id) === String(id))) || panelOffer();
-function vereNumeros(l, now = Date.now()){
+function vereNumeros(l, NUM, now = Date.now()){
   const av = [];
   for (const x of l){
     const n = NUM[x.id] ||= {}, o = donoNum(x.id); n.nm = (o?.name || x.n) + ' (final ' + x.f + ')';
@@ -4002,11 +4002,14 @@ function vereNumeros(l, now = Date.now()){
   return av;
 }
 async function olhaNumeros(){
-  if (!(SEC.leona || SEC.panelKey) || Date.now() - numAt < (Object.values(NUM).some(n => n.off && !n.av) ? 45e3 : 3 * 60e3)) return; numAt = Date.now();
+  if (!(SEC.leona || SEC.panelKey)) return;
+  const a = numLe(); if (Date.now() - a.at < (Object.values(a.n).some(n => n.off && !n.av) ? 45e3 : 3 * 60e3)) return;
+  jset(NUMK, {...a, at:Date.now()}); /* reserva a vez: outra aba não lê junto */
   const r = await leona({op:'conexoes'}); if (!r.cx?.length) return;
-  const av = vereNumeros(r.cx); jset(NUMK, NUM); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
+  const b = numLe(), av = vereNumeros(r.cx, b.n); for (const id in b.n) if (!r.cx.some(x => x.id === id)) delete b.n[id];
+  jset(NUMK, {at:Date.now(), n:b.n}); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
 }
-const faixaNum = () => !numAt ? '' : Object.values(NUM).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return `<div class="cr-trava"><b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a></div>`; }).join('');
+const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return `<div class="cr-trava"><b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a></div>`; }).join('');
 async function leNumeros(){
   let n = 0;
   for (const o of S.offers) for (const x of o.cx || []){

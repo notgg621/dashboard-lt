@@ -37,11 +37,17 @@ const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(
   g = await gasto({}); assert.deepEqual(g, {ped:['2026-12-25>2026-12-26', '2026-12-27>2026-12-27'], sp:{25:9, 26:9, 27:9}});
   await assert.rejects(gasto({'2026-12-25':900, '2026-12-26':1}, true), /Meta fora/);
   /* WhatsApp fora do ar */
-  const V = new Function('S', `const NUM = {}, panelOffer = () => S.offers[0];\n${s.match(/^const donoNum = .*/m)[0]}\n${fn('vereNumeros')}\nreturn vereNumeros;`)({offers:[{id:'c', name:'Crochês x1'}, {id:'a', name:'Amigurumis', cx:[{id:'949'}]}]});
+  const V = new Function('S', `const NUM = {}, panelOffer = () => S.offers[0];\n${s.match(/^const donoNum = .*/m)[0]}\n${fn('vereNumeros')}\nreturn (l, t) => vereNumeros(l, NUM, t);`)({offers:[{id:'c', name:'Crochês x1'}, {id:'a', name:'Amigurumis', cx:[{id:'949'}]}]});
   const L = on => [{id:'692', n:'wpp1', f:'5154', on:true}, {id:'949', n:'x', f:'0874', on}], m = 60e3;
   assert.equal(V(L(true), 0).length, 0); assert.equal(V(L(false), m).length, 0, 'uma leitura só não assusta'); let a = V(L(false), 2 * m); assert.equal(a.length, 1); assert.ok(/Amigurumis \(final 0874\) desconectado/.test(a[0].title));
   assert.equal(V(L(false), 5 * m).length, 0); assert.equal(V(L(false), 33 * m).length, 1, 'repete a cada 30 min'); a = V(L(true), 40 * m); assert.ok(/voltou/.test(a[0].title)); assert.equal(V(L(true), 41 * m).length, 0);
   V(L(false), 50 * m); assert.equal(V(L(true), 51 * m).length, 0, 'queda de segundos: silêncio');
+  /* duas abas: o estado é um só, uma lê e as duas mostram, sem aviso repetido */
+  { const st = {}, avisos = []; let agora = 1e12, lidas = 0; class D extends Date { static now(){ return agora; } }
+    const aba = () => new Function('Date', 'st', 'avisos', 'leona', `const jget = k => st[k] ? JSON.parse(st[k]) : null, jset = (k, v) => { st[k] = JSON.stringify(v); return true; }, SEC = {leona:'x'}, S = {offers:[{id:'a', name:'Amigurumis', cx:[{id:'949'}]}]}, panelOffer = () => S.offers[0], window = {NT:{push:n => avisos.push(n.title)}}, busy = false, renderAlert = () => {}, esc = x => x, tToday = () => '2026-12-27', tzParts = () => ({date:'2026-12-27', hour:8, min:5});
+      ${s.match(/^const NUMK = .*/m)[0]}\n${s.match(/^const donoNum = .*/m)[0]}\n${fn('vereNumeros')}\n${fn('olhaNumeros')}\n${s.match(/^const faixaNum = .*/m)[0]}\nreturn {olhaNumeros, faixaNum};`)(D, st, avisos, async () => { lidas++; return {cx:[{id:'949', n:'x', f:'0874', on:false}]}; });
+    const A = aba(), B = aba(); await A.olhaNumeros(); await B.olhaNumeros(); assert.equal(lidas, 1); agora += 60e3; await A.olhaNumeros(); await B.olhaNumeros(); assert.deepEqual([lidas, avisos.length], [2, 1]);
+    assert.ok(/desconectado.*Visto às 8:05/.test(B.faixaNum()), 'a outra aba também mostra'); assert.ok(/desconectado/.test(aba().faixaNum()), 'e depois de recarregar'); }
   const {handle} = require('../api/_leona-core.js'); assert.ok(handle);
   console.log('veloz ok');
 })().catch(e => { console.error(e); process.exit(1); });
