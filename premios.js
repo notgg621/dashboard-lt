@@ -50,7 +50,7 @@
       <form autocomplete="off"><label for="prM">Meta</label><span class="pr-in">R$<input id="prM" inputmode="numeric" value="${c.m.toLocaleString('pt-BR')}" maxlength="16"></span><button type="submit">Salvar</button></form>
       <div class="pr-c" role="radiogroup" aria-label="Cor">${cores(k).map(x => `<button type="button" role="radio" data-c="${x}" aria-checked="${x === c.c}" aria-label="${NOME[x]}" title="${NOME[x]}" style="--c:${COR[x]}"></button>`).join('')}</div>`;
     const b = bar.querySelector(`[data-p="${k}"]`); pop.style.right = `calc(${getComputedStyle(bar).right} + ${bar.offsetWidth - b.offsetLeft - b.offsetWidth}px)`;
-    pop.classList.add('on'); bar.querySelectorAll('.pr').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-expanded', x === b); });
+    document.body.style.setProperty('--pr-r', parseFloat(getComputedStyle(pop).right) + pop.offsetWidth + 2 + 'px'); pop.classList.add('on'); bar.querySelectorAll('.pr').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-expanded', x === b); });
   }
   function fecha(){ if (!ab) return; ab = ''; pop.classList.remove('on'); bar.querySelectorAll('.pr').forEach(x => { x.classList.remove('on'); x.setAttribute('aria-expanded', 'false'); }); }
   const guarda = (k, v) => { const m = metas(); Object.assign(m[k], v); S.ui.metas = m; save(); pinta(); };

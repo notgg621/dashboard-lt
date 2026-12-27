@@ -1886,7 +1886,7 @@ html.th-graf body[data-bg-mode="liquid"] #lbPop{background:linear-gradient(180de
 @media (prefers-reduced-motion:reduce){#lbPop,#lbPop *{transition-duration:.01ms!important;animation:none!important}}
 
 /* ===== Metas do topo (27/12): Faturamento e Lucro. Rolam com a página, não ficam por cima do conteúdo ===== */
-#prBar{position:absolute;top:15px;right:calc(80px + var(--lb-w,113px));z-index:120;display:flex;gap:26px;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}
+#prBar{position:absolute;top:15px;right:calc(116px + var(--lb-w,113px));z-index:120;display:flex;gap:26px;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}
 .pr{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:18px;row-gap:9px;align-items:center;width:216px;padding:4px 0 6px;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:16px;letter-spacing:-.005em;text-align:left;cursor:pointer}
 .pr::before{content:"";position:absolute;inset:-5px -11px -4px;border-radius:12px;background:rgba(255,255,255,.055);opacity:0;transition:opacity .18s}.pr:hover::before,.pr.on::before{opacity:1}.pr>*{position:relative}
 .pr:focus-visible,#prPop button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:4px;border-radius:8px}
@@ -1907,6 +1907,9 @@ html.th-graf body[data-bg-mode="liquid"] #prPop{background:linear-gradient(180de
 #prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}
 #prPop form button{height:32px;padding:0 13px;border:0;border-radius:10px;background:#f4f4f5;color:#111113;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .16s,transform .16s}#prPop form button:hover{background:#fff}#prPop form button:active{transform:scale(.96)}
 .pr-c{display:flex;gap:13px;margin:15px 0 0}.pr-c button{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;opacity:.72;transition:opacity .16s,box-shadow .18s}.pr-c button:hover{opacity:1}.pr-c [aria-checked=true]{opacity:1;box-shadow:0 0 0 2.5px #1d1d21,0 0 0 4px var(--c)}
+/* com avisos na tela, Lembretes vira só o ícone e "Fechar todas" cabe ali, sem cobrir o Lucro; com a janelinha aberta, os avisos vão para o lado dela */
+@media (min-width:1341px){body:has(#ntAll.on):not(:has(#ntPanel.on)) #lbBtn{padding:0 9px}body:has(#ntAll.on):not(:has(#ntPanel.on)) #lbBtn :is(span,b){display:none}body:has(#ntAll.on):not(:has(#ntPanel.on)) #ntAll{right:106px}
+body:has(#prPop.on):not(:has(#ntPanel.on)) #ntStack{right:var(--pr-r)!important;transition:right .3s var(--e)}}
 @media (max-width:1560px){#prBar{gap:22px}.pr{width:178px;column-gap:10px}}
 @media (max-width:1340px){#prBar,#prPop{display:none}}
 @media (prefers-reduced-motion:reduce){#prBar,#prBar *,#prPop,#prPop *{transition-duration:.01ms!important}}
