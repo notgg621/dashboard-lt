@@ -15,6 +15,9 @@ const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(
   { let agora = 1e12; const ped = [], f = new Function('Date', 'ped', `const loadLeads = async l => { ped.push(l.map(s => s.id).join('')); }, leadAds = () => [], LEADS = {}, relOk = () => true;\n${s.match(/^const NMR = .*/m)[0]}\n${s.match(/^const releContatos = .*/m)[0]}\nreturn releContatos;`)({now:() => agora}, ped);
     const v = [{id:'a', nm:'Rosa'}, {id:'b', nm:'Semcomprovante banco 3'}, {id:'c', nm:'Lia', ln:'5541'}, {id:'d', nm:'Venda manual'}];
     await f(v); await f(v); agora += 11 * 60e3; await f(v); assert.deepEqual(ped, ['ac', 'c', 'ac']); }
+  /* no clique, só espera o contato de quem ainda não tem criativo (ou de disparo); fora dele, todos */
+  { const g = J => new Function('JUNTO', `const semContato = () => [{id:'comAd', ad:1}, {id:'semAd'}, {id:'disp', ad:1, dis:1}], isDisparo = s => !!s.dis, attrib = s => s.ad;\n${s.match(/^const semContatoJa = .*/m)[0]}\nreturn semContatoJa().map(s => s.id);`)(J);
+    assert.deepEqual(g(true), ['semAd', 'disp']); assert.deepEqual(g(false), ['comAd', 'semAd', 'disp']); }
   /* contatos: gente nova entra toda antes de a tela mudar; anúncio atrasado, depois */
   const ids = (a, b, dia, sem) => Array.from({length:a - b}, (_, i) => ({id:a - i, c:dia + 'T12:00:00Z', s:sem?.includes(a - i) ? null : '123456'}));
   const conta = async (NL, pag) => { const ped = [], f = new Function('NL', 'ped', 'pag', `let nlP = null, busy = false; const sleep = ms => new Promise(r => setTimeout(r, Math.min(ms, 5))), tToday = () => '2026-12-27', addDays = () => '2026-12-25', tzParts = x => ({date:x.toISOString().slice(0, 10), hour:9, min:1}), doNumero = () => false, saveNL = () => {}, avisaPresos = () => { ped.push('fim'); }, fullPhones = () => {}, backfillLeads = () => {}, leonaRetry = async q => { ped.push(q.page); return {leads:pag[q.page - 1] || [], has_more:!!pag[q.page]}; };

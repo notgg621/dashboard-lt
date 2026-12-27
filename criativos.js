@@ -1544,7 +1544,8 @@ async function refresh(force){
     await Promise.all([salesP, fxP, caktoP]);
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 4e3);
+      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 2500);
+      if (LEVE.falta?.includes('contatos da Leona')) leadsP.then(async () => { while (busy) await sleep(200); pinta(); }); /* a Leona demorou: os contatos entram sozinhos quando chegarem */
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1556,7 +1557,7 @@ async function refresh(force){
     errs = [...new Map(errs.map(x => [x.join('|'), x])).values()]; /* o mesmo motivo em 3 contas é um aviso só */
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
-      await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 2500); prog.liga = 1;
+      await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 1500); prog.liga = 1;
       if (!SILENT){ setLoad(true, 1); await sleep(120); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
@@ -1573,7 +1574,7 @@ async function refresh(force){
   setLoad(''); window.NT?.segura?.(false);
   /* tudo que subiu na tela é avisado junto: no clique, já; ao abrir, quando os contatos (que chegam por último) entram. Com outra busca andando, é ela que avisa */
   if (junto) avisaTudo(); else Promise.resolve(leadsOk).then(() => { if (!busy) avisaTudo(); });
-  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); try { checkTrack(); } catch(_){} if (force === true) varreVendas().catch(e => console.warn('releitura de 45 dias', e.message)); if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
+  setTimeout(() => { if (!junto) autoUn().catch(()=>{}); else if (semContato().length) loadLeads(semContato()).catch(() => {}); try { checkTrack(); } catch(_){} if (force === true) varreVendas().catch(e => console.warn('releitura de 45 dias', e.message)); if (force !== 'silent') conferir(force === true).catch(e => console.warn('conferência', e.message)); }, 0);
   window.__lastRefreshMs = Math.round(performance.now() - t0);
   if (pendingRefresh){ const f = pendingRefresh === true; pendingRefresh = false; SILENT = false; return refresh(f); }
   const rr = crRange(); if (!DATA || DATA.r.start !== rr.start || DATA.r.end !== rr.end) return refresh(false);
@@ -1793,6 +1794,8 @@ function guardaAd(){
 const porDica = s => C.links.sale[s.id]?.auto > 1;
 /* venda de disparo sem o contato guardado: busca uma vez, para saber se a cliente é antiga ou acabou de chegar */
 const semContato = () => { const far = addDays(tToday(), -30); return Object.values(SALES).filter(s => s.ln && !LEADS[s.ln] && (isDisparo(s) ? s.d >= far : s.o === 'api' && s.pid && s.d >= addDays(tToday(), -13))); }; /* a recente que já trouxe o anúncio também: é assim que um disparo fora da lista aparece na Saúde */
+/* no clique só segura a tela o contato que pode mudar o criativo ou o disparo. A venda que já veio com anúncio não depende dele: é lido depois, por trás */
+const semContatoJa = () => semContato().filter(s => !JUNTO || isDisparo(s) || !attrib(s));
 const porLigar = () => { const from = addDays(tToday(), -2), far = addDays(tToday(), -30);
   return [...new Set([...(VIEW?.un || []), ...Object.values(SALES).filter(s => (s.o === 'api' || s.o === 'manual' || s.o === 'cakto') && !C.excludedProducts.includes(s.pr) && !isDisparo(s) && (!attrib(s) || porDica(s)))])].filter(s => s.d >= (s.ln ? far : from)); };
 /* venda à mão sem telefone: procurar pelo nome é a busca mais lenta da Leona (27/12: de 5 a 15 s, em todo clique, por 3 vendas "Semcomprovante"). No máximo 1 vez a cada 10 min por venda, e nunca por nome que não é de gente */
@@ -1800,8 +1803,8 @@ const NMR = new Map(), nomeOk = s => { if (/^sem ?comprovante|^venda manual/i.te
 const releContatos = rec => loadLeads(rec.filter(s => s.ln || nomeOk(s)), new Set(rec.filter(s => s.ln && !leadAds(LEADS[s.ln]).length && relOk(s.ln)).map(s => s.ln))).catch(() => {});
 /* no clique: lê os contatos e o gasto por hora que autoUn1 vai usar enquanto a Meta ainda responde. Só lê, quem decide é autoUn1 */
 async function adiantaVinculo(){
-  const rec = porLigar(), from = addDays(tToday(), -2); if (!rec.length && !semContato().length) return;
-  await loadLeads(semContato()).catch(() => {}); await releContatos(rec);
+  const rec = porLigar(), from = addDays(tToday(), -2); if (!rec.length && !semContatoJa().length) return;
+  await loadLeads(semContatoJa()).catch(() => {}); await releContatos(rec);
   await Promise.all(rec.filter(s => s.d >= from && !porDica(s) && !leadAds(LEADS[s.ln]).length && !/^\d{6,}$/.test(String(s.sid || ''))).map(s => adByHour(LEADS[s.ln]).catch(() => null)));
 }
 async function autoUn1(){
@@ -1810,7 +1813,7 @@ async function autoUn1(){
   /* o anúncio do contato chega atrasado na Leona (1ª mensagem sem descriptografar): por 30 dias a venda continua procurando por ele.
      Horário e compras da Meta seguem só nos últimos 3 dias. */
   /* últimos 3 dias, e não só o período aberto na tela: venda da noite anterior também ganha criativo */
-  const semC = semContato();
+  const semC = semContatoJa();
   if (semC.length){ const era = new Set(semC.filter(isDisparo)); await loadLeads(semC).catch(()=>{}); if (semC.some(s => era.has(s) !== isDisparo(s) || LEADS[s.ln]?.c)){ VIEW = compute(); pinta(); } }
   const rec = porLigar();
   if (!rec.length) return;
