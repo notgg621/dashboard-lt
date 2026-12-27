@@ -610,7 +610,17 @@ function lerMeta(url){
     vai(); if (ehGasto(url)) tm = setTimeout(() => { if (!fim) vai(); }, 3500);
   });
 }
-async function gget(url, label){
+/* busca adiantada (27/12): ao voltar para a aba ou chegar perto do Atualizar, as leituras lentas saem antes do clique. Aqui fica só a RESPOSTA: nada na tela
+   nem nos números muda até ele clicar. Vale 30 s; a que falhou sai da lista e o clique pede de novo. Venda nunca é adiantada: é sempre lida no clique */
+const QT = new Map(), QT_VALE = 30e3;
+const jaVeio = k => { const q = QT.get(k); if (!q) return null; if (Date.now() - q.at < QT_VALE) return q.p; QT.delete(k); return null; };
+const guardaQt = (k, p) => { const q = {at:Date.now(), p}; QT.set(k, q); p.catch(() => { if (QT.get(k) === q) QT.delete(k); }); return p; };
+async function gget(url, label, antes){
+  const q = jaVeio(url); if (q) return q;
+  if (antes) return guardaQt(url, gget1(url));
+  return gget1(url);
+}
+async function gget1(url){
   if (INFLIGHT.has(url)) return INFLIGHT.get(url);
   const p = (async () => {
   for (let a = 0; a < 3; a++){
@@ -634,11 +644,11 @@ async function gget(url, label){
   INFLIGHT.set(url, p);
   try { return await p; } finally { INFLIGHT.delete(url); }
 }
-async function gall(url, label){
+async function gall(url, label, antes){
   const out = []; let u = url, n = 0, minLim = 10;
   while (u && n++ < 300){
     try {
-      const j = await gget(u, label); out.push(...(j.data || [])); u = j.paging?.next || null;
+      const j = await gget(u, label, antes); out.push(...(j.data || [])); u = j.paging?.next || null;
     } catch(e){
       if (e instanceof ReduceDataError){
         /* reduz limit pela metade na URL atual e retenta */
@@ -775,17 +785,41 @@ function chunks(days){
   return out;
 }
 let histNoVideo = false;
-async function loadAccount(acc, fr, r, force, offline, progCb){
-  const token = SEC.tokens[acc.id], act = actId(acc);
-  const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
-  const keys = days.map(d => act + '|' + d);
-  const have = await IDB.getMany(keys).catch(() => ({}));
-  const need = days.filter(d => { const h = have[act + '|' + d];
+const urlDias = (act, c, token, video) => G(act+'/insights', {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(video ? F_VID : [])].join(',')}, token);
+const urlAlcance = (act, r, token) => G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:r.start, until:r.end}), limit:200, fields:'ad_id,reach'}, token);
+const urlHora = (act, date, token) => G(act+'/insights', {level:'campaign', time_range:JSON.stringify({since:date, until:date}),
+  breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:200}, token);
+/* dias que precisam ser pedidos de novo à Meta */
+function diasPedir(have, act, days, force){
+  const t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
+  return days.filter(d => { const h = have[act + '|' + d];
     if (!h) return true;
     if (d >= addDays(t, -7) && h.rows.length && h.rows[0].pu === undefined) return true; /* dia guardado antes de ler as compras da Meta */
     if (d === t) return force || Date.now() - h.at > LIVE_TTL;
     if (d >= recentFrom) return Date.now() - h.at > RECENT_TTL; /* ontem já fechou: nem o clique relê antes de 3 min (dobrava a resposta da Meta) */
     return diaVelho(h, d); });
+}
+/* adianta as leituras lentas das contas vivas e os contatos. No máximo 1 vez a cada 25 s, e só com a aba na frente. Status das campanhas fica de fora: gasta a cota da conta */
+let qtAt = 0;
+async function adianta(){
+  if (busy || JUNTO || !DATA || document.hidden || Date.now() - qtAt < 25e3) return false; qtAt = Date.now();
+  for (const [k, q] of QT) if (Date.now() - q.at >= QT_VALE) QT.delete(k);
+  const t = tToday(), r = crRange(), fr = fetchRange(r), q = p => p.catch(() => {}), l = [];
+  for (const a of C.accounts){ const token = SEC.tokens[a.id], act = actId(a); if (!act || !token || contaParada(a.id)) continue;
+    l.push(q(gall(urlHora(act, t, token), a.label, true)), (async () => {
+      const days = dayList(fr.start, fr.end), have = await IDB.getMany(days.map(d => act + '|' + d)).catch(() => ({})), need = diasPedir(have, act, days, true);
+      await Promise.all([...(need.includes(t) ? [{start:t, end:t}] : []), ...chunks(need.filter(d => d !== t)).slice(0, 1)].map(c => q(gall(urlDias(act, c, token, !histNoVideo), a.label, true))));
+    })());
+    if (r.end >= t && daysBetween(r.start, r.end) <= 92) l.push(q(gall(urlAlcance(act, r, token), a.label, true))); }
+  if (SEC.leona || SEC.panelKey) for (const p of [{op:'leads', page:1}, ...S.offers.flatMap(o => (o.cx || []).map(x => ({op:'numero', cx:x.id, from:numDesde(x), page:1})))]) if (!jaVeio(qtLeona(p))) l.push(q(guardaQt(qtLeona(p), leona(p))));
+  await Promise.all(l); return true;
+}
+async function loadAccount(acc, fr, r, force, offline, progCb){
+  const token = SEC.tokens[acc.id], act = actId(acc);
+  const days = dayList(fr.start, fr.end), t = tToday(), recentFrom = addDays(t, -(RECENT_DAYS-1));
+  const keys = days.map(d => act + '|' + d);
+  const have = await IDB.getMany(keys).catch(() => ({}));
+  const need = diasPedir(have, act, days, force);
   if (offline){
     const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
     const rk = `reach|${act}|${r.start}|${r.end}`;
@@ -801,13 +835,12 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   await hojeP;
   async function le(c){
     setLoad(true); const video = !histNoVideo; /* dois pedidos ao mesmo tempo: cada um tenta de novo sem vídeo */
-    const p = {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(histNoVideo ? [] : F_VID)].join(',')};
     let daily;
-    try { daily = await gall(G(act+'/insights', p, token), acc.label); }
+    try { daily = await gall(urlDias(act, c, token, video), acc.label); }
     catch(e){
       if (e.code!==100 || !video) throw e;
       if (!histNoVideo) warns.push(`${acc.label}: a Meta recusou campos de vídeo (${e.raw}) — carregado sem retenção.`);
-      histNoVideo = true; p.fields = F_BASE.join(','); daily = await gall(G(act+'/insights', p, token), acc.label);
+      histNoVideo = true; daily = await gall(urlDias(act, c, token, false), acc.label);
     }
     const put = {}; const now = Date.now();
     for (const d of dayList(c.start, c.end)) put[act + '|' + d] = {at:now, rows:[]};
@@ -828,7 +861,7 @@ async function reachFor(acc, r, act, token, t, recentFrom){
     const fresh = MEM[rk] && (r.end < recentFrom && MEM[rk].at > fimDia(r.end) || Date.now() - MEM[rk].at < (r.end >= t ? LIVE_TTL : RECENT_TTL));
     if (fresh) reach = MEM[rk].reach;
     else try {
-      const tot = await gall(G(act+'/insights', {level:'ad', time_range:JSON.stringify({since:r.start, until:r.end}), limit:200, fields:'ad_id,reach'}, token), acc.label);
+      const tot = await gall(urlAlcance(act, r, token), acc.label);
       reach = Object.fromEntries(tot.map(t=>[t.ad_id, +t.reach||0])); MEM[rk] = {at:Date.now(), reach}; saveMem();
     } catch(e){ warns.push(`${acc.label}: alcance/frequência indisponível agora (${e.message}).`); }
   }
@@ -976,7 +1009,9 @@ function proxyUrl(){
   const h = location.hostname;
   return (h==='127.0.0.1' || h==='localhost' || location.protocol==='file:') ? 'http://127.0.0.1:8787/api/leona' : '/api/leona';
 }
+const qtLeona = p => 'leona?' + new URLSearchParams(p);
 async function leona(params, ov){
+  const q = !ov && jaVeio(qtLeona(params)); if (q) return q;
   const h = {}, tk = ov?.token ?? SEC.leona, pk = ov?.key ?? SEC.panelKey;
   if (tk) h['x-leona-token'] = tk;
   if (pk) h['x-painel-key'] = pk;
@@ -1485,6 +1520,18 @@ async function esperaTudo(l, ms){
   await Promise.race([Promise.all(l.map(([n, p]) => Promise.resolve(p).catch(() => {}).then(() => falta.delete(n)))), sleep(ms)]);
   if (falta.size) LEVE.falta = [...(LEVE.falta || []), ...falta];
 }
+/* clique leve: venda e gasto seguram a tela; o resto ganha uma folga curta e, se passar dela, entra sozinho logo depois, num desenho só (no máximo dois) */
+async function folga(l, ms){
+  const falta = new Set(l); await Promise.race([Promise.all(l.map(p => Promise.resolve(p).catch(() => {}).then(() => falta.delete(p)))), sleep(ms)]); return [...falta];
+}
+async function entraDepois(l, fr){
+  const entra = async () => { while (busy) await sleep(150); if (DATA?.fr !== fr) return false; saveAds(); pinta(); try { notifyOfferDeltas(); } catch(_){} renderAlert(); return true; };
+  const todos = Promise.allSettled(l); let veio = false; todos.then(() => { veio = true; });
+  await Promise.race([todos, sleep(3000)]); if (!await entra()) return; if (!veio){ await todos; if (!await entra()) return; }
+  if (porLigar().length && !AUN) await autoUn(); /* contato que chegou agora pode dizer o criativo de uma venda nova */
+}
+/* Cakto sem venda na última semana não segura o clique (levava até 1,4 s para responder "nada"); se vier venda, entra logo depois */
+const caktoViva = () => { const de = addDays(tToday(), -7); return Object.values(SALES).some(s => s.o === 'cakto' && s.d >= de); };
 let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vigia e ainda fora dos números */
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
@@ -1523,7 +1570,7 @@ async function refresh(force){
     const salesP = fetchSales(fr, force, p => { prog.sales = p; })
       .catch(e => { chegou('sales'); errs.push(['Leona', e.message + (salesIn(fr.start, fr.end).length ? ' — usando vendas já salvas' : '')]); });
     const caktoP = fetchCakto(fr, force).catch(e => { errs.push(['Cakto', e.message]); }).then(() => chegou('cakto'));
-    const adiP = junto ? Promise.all([salesP, caktoP]).then(adiantaVinculo).catch(() => {}) : null;
+    const espCk = !junto || !DATA || caktoViva(), adiP = junto ? Promise.all([salesP, espCk && caktoP]).then(adiantaVinculo).catch(() => {}) : null;
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
     const parada = accs.map(a => junto && !!DATA && contaParada(a.id));
@@ -1541,11 +1588,10 @@ async function refresh(force){
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
     });
     rows.forEach(x => { const k = ckey(x.n); ADS[x.ad] = {...(ADS[x.ad]||{}), n:x.n, k:k.k, l:k.l, a:x.acc, cid:ADS[x.ad]?.cid || x.cid, c:ADS[x.ad]?.c || x.camp /* nome de hoje, não o do dia guardado */, o:x.obj, miss:false}; });
-    await Promise.all([salesP, fxP, caktoP]);
+    await Promise.all([salesP, fxP, espCk && caktoP]); let tarde = [];
     if (junto){
       if (errs.some(([s]) => s === 'Leona' || s === 'Cakto')) CR.usePeek(); /* a busca falhou: a venda que já foi avisada entra do mesmo jeito */
-      await esperaTudo([['status das campanhas', catP], ['contatos da Leona', leadsP], ['gasto por hora', horaP]], 2500);
-      if (LEVE.falta?.includes('contatos da Leona')) leadsP.then(async () => { while (busy) await sleep(200); pinta(); }); /* a Leona demorou: os contatos entram sozinhos quando chegarem */
+      tarde = await folga([catP, leadsP, horaP, caktoP], 250);
     } else {
       if (Object.keys(ADS).length) catP.then(() => { saveAds(); pinta(); }); else await catP;
       leadsP.then(pintaResumo);
@@ -1558,6 +1604,7 @@ async function refresh(force){
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
       await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 1500); prog.liga = 1;
+      if (tarde.length) entraDepois(tarde, fr).catch(() => {});
       if (!SILENT){ setLoad(true, 1); await sleep(120); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
@@ -3783,8 +3830,7 @@ async function hourRows(a, date, novo){
   const t = tToday(), key = hrKey(a, date), h = MEM[key];
   if (h && !(novo && date === t) && (date < t && h.at > fimDia(date) || Date.now() - h.at < LIVE_TTL)) return {rows:h.rows, ok:true}; /* lido ainda durante o dia não vale como dia fechado */
   try {
-    const list = await gall(G(actId(a) + '/insights', {level:'campaign', time_range:JSON.stringify({since:date, until:date}),
-      breakdowns:'hourly_stats_aggregated_by_advertiser_time_zone', fields:'campaign_id,campaign_name,spend,impressions,clicks,inline_link_clicks,outbound_clicks,actions,account_currency', limit:200}, SEC.tokens[a.id]), a.label);
+    const list = await gall(urlHora(actId(a), date, SEC.tokens[a.id]), a.label);
     const rows = list.map(x => ({
       h: parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0,
       cid: x.campaign_id || '', camp: x.campaign_name || '',
@@ -4010,10 +4056,11 @@ async function olhaNumeros(){
   jset(NUMK, {at:Date.now(), n:b.n}); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
 }
 const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return `<div class="cr-trava"><b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a></div>`; }).join('');
+const numDesde = x => { const at = NL.cxAt?.[x.id], rec = at ? addDays(tzParts(new Date(at)).date, -1) : ''; return rec > x.de ? rec : x.de; }; /* desde a última leitura: dias sem abrir a Dashboard não deixam buraco */
 async function leNumeros(){
   let n = 0;
   for (const o of S.offers) for (const x of o.cx || []){
-    const at = NL.cxAt?.[x.id], rec = at ? addDays(tzParts(new Date(at)).date, -1) : '', from = rec > x.de ? rec : x.de; /* desde a última leitura: dias sem abrir a Dashboard não deixam buraco */
+    const from = numDesde(x);
     for (let page = 1; page <= 5; page++){
       const r = await leona({op:'numero', cx:x.id, from, page}); NL.cx ||= {};
       for (const id of r.ids || []){ const l = NL.by[id]; if (l && l.d < x.de) continue; /* já era contato antes de o número ser desta oferta */
@@ -4567,6 +4614,7 @@ window.CR = {
   usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;
     l.forEach(s => { SALES[s.id] = s; }); saveSales(); return l.length; },
   olhaNumeros(){ return olhaNumeros(); },
+  adianta(){ return adianta().catch(() => false); },
   async peekSales(){
     if (busy) return null;
     const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];

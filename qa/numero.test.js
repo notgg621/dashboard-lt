@@ -15,6 +15,7 @@ function mundo(comOferta){
     ${s.slice(i, f).replace(/const accsForOffer[\s\S]*$/, '')}
     ${['adLead', 'LOTE', 'loteK', 'deOutra', 'leadAds', 'doNumero'].map(linha).join('\n')}
     const tzParts = d => { const x = new Date(+d - 3 * 3600e3).toISOString(); return {date:x.slice(0, 10), hour:+x.slice(11, 13), min:+x.slice(14, 16)}; };
+    ${s.match(/^const numDesde = .*/m)[0]}
     ${['addLeads', 'lotes', 'leadsReais', 'leadsFor', 'leNumeros'].map(fn).join('\n')}
     return {ruleOffer, saleOffer, rowMine, saleMine, accSetOf, leadsFor, leNumeros, deOutra, addLeads};`;
   return {...new Function('S', 'C', 'ADS', 'SALES', 'NL', 'PXN', 'DATA', 'chamadas', 'resp', src)(S, C, ADS, SALES, NL, PXN, {rows:[]}, chamadas, resp), S, NL, SALES, chamadas};

@@ -144,6 +144,8 @@ usePeek(){|criativos.js|Venda já avisada entra nos números mesmo se a busca fa
 const junto = JUNTO && force === true|criativos.js|Atualizar troca a tela inteira de uma vez, no fim da barrinha
 async function semPrender(|criativos.js|Conta parada não segura o Atualizar
 nomeOk = s =>|criativos.js|Venda sem telefone não prende o Atualizar na busca por nome
+async function adianta(|criativos.js|Busca adiantada: voltar para a aba ou chegar perto do botão
+const caktoViva = |criativos.js|Clique leve: venda e gasto seguram, o resto entra logo depois
 async function releAnuncios(|criativos.js|Anúncio atrasado do contato é lido depois da tela
 function vereNumeros(|criativos.js|Avisa número de WhatsApp desconectado na Leona
 async function esperaTudo(|criativos.js|Busca lenta não prende a tela: avisa pelo nome
