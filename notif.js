@@ -458,7 +458,7 @@
      Com várias abas abertas, uma só olha (a trava passa para outra quando ela fecha). */
   function watchSales(){
     let on = false;
-    const tick = async () => { if (on) return; on = true; try { const l = await window.CR?.peekSales?.(); if (l?.length) sales(l); } catch(_){} on = false; };
+    const tick = async () => { if (on) return; on = true; try { const l = await window.CR?.peekSales?.(); if (l?.length) sales(l); } catch(_){} try { await window.CR?.olhaNumeros?.(); } catch(_){} on = false; }; /* e se algum número de WhatsApp caiu */
     const start = () => { setTimeout(tick, 15e3); setInterval(tick, 60e3); return new Promise(() => {}); };
     navigator.locks?.request ? navigator.locks.request('dash-aviso-venda', start).catch(() => {}) : start();
   }

@@ -789,7 +789,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
   if (offline){
     const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
     const rk = `reach|${act}|${r.start}|${r.end}`;
-    return {at:Date.now(), rows, reach: MEM[rk]?.reach || {}, cached:true};
+    return {at:Date.now(), rows, reach: MEM[rk]?.reach || {}, cached:true, falta:days.some(d => !have[act + '|' + d])};
   }
   const reachP = reachFor(acc, r, act, token, t, recentFrom); /* ao mesmo tempo que os dias: antes esperava eles terminarem */
   const parts = chunks(need);
@@ -1106,9 +1106,10 @@ async function fetchCakto(fr, force){
   novas.forEach(s => { SALES[s.id] = s; });
   saveSales(); MEM[key] = {at:Date.now()}; saveMem();
 }
+let LIDOS = null; /* nomes já procurados na Leona neste clique: adiantaVinculo lê, autoUn1 não pergunta de novo (era 1/4 de segundo parado no fim) */
 async function loadLeads(sales, reler){ /* reler: telefones lidos de novo; o que já se sabia só sai quando a resposta chega */
   const todo = [...new Set(sales.map(s=>s.ln).filter(n => n && (!LEADS[n] || reler?.has(n))))];
-  const todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual').map(s => s.nm))];
+  const lidos = LIDOS, todoNames = [...new Set(sales.filter(s => !s.ln && s.nm && s.nm !== 'Venda manual' && !lidos?.has(s.id)).map(s => s.nm))];
   let i = 0, j = 0, done = 0, fail = null, dirtySales = false;
   const total = Math.max(1, todo.length + todoNames.length);
   const worker = async () => {
@@ -1123,6 +1124,7 @@ async function loadLeads(sales, reler){ /* reler: telefones lidos de novo; o que
       try {
         const r = await leona({op:'findLead', query:nm});
         const nn = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+        if (lidos) sales.forEach(s => { if (!s.ln && s.nm === nm) lidos.add(s.id); }); /* só depois de a resposta chegar: a que falhou é pedida de novo */
         const same = (r.customers || []).filter(x => nn(x.name) === nn(nm)), c = same.length === 1 ? same[0] : null; /* nome repetido: não chuta de quem é a venda */
         if (c){
           if (c.phone) LEADS[c.phone] = {c:c.created_at, a:c.primeiro_anuncio, u:c.ultimo_anuncio, s:c.source_id};
@@ -1469,6 +1471,13 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
+/* conta sem campanha ligada nem gasto hoje não segura o Atualizar: se as outras já responderam, vale o que está guardado dela, desde que tenha todos os dias. Se depois vier gasto, entra na hora */
+async function semPrender(p, vivas, guardado, tarde){
+  let veio = false; p.then(() => { veio = true; }, () => { veio = true; });
+  await Promise.race([p.catch(() => {}), vivas]); if (veio) return p;
+  const c = await guardado().catch(() => null); if (veio || !c || c.falta) return p;
+  p.then(x => tarde(x, c), () => {}); return c;
+}
 /* espera as buscas até o limite. A que passar do tempo não prende a tela: fica dita no aviso e aparece no próximo desenho */
 async function esperaTudo(l, ms){
   const falta = new Set(l.map(x => x[0]));
@@ -1479,7 +1488,7 @@ let busyAt = 0, activeRefresh = null, PEEK = []; /* PEEK: vendas vistas pelo vig
 async function refresh(force){
   if (busy && Date.now() - busyAt < 45e3){ pendingRefresh = pendingRefresh || force || 'p'; return activeRefresh; }
   busy = true; busyAt = Date.now(); warns = []; errs = []; LEVE = {}; const t0 = performance.now();
-  const junto = JUNTO && force === true; let leadsOk = null;
+  const junto = JUNTO && force === true; let leadsOk = null; LIDOS = junto ? new Set() : null;
   const run = (async () => {
   const r = crRange(), fr = fetchRange(r);
   const accs = C.accounts.filter(a => actId(a) && SEC.tokens[a.id]);
@@ -1516,10 +1525,16 @@ async function refresh(force){
     const adiP = junto ? Promise.all([salesP, caktoP]).then(adiantaVinculo).catch(() => {}) : null;
     const catForce = force === true && accs.some(a => !C._catAt?.[a.id] || Date.now() - C._catAt[a.id] > 3 * 60e3);
     const catP = Promise.all(accs.map((a, i) => loadAdMeta(a, null, catForce, p => { prog.cat[i] = p; }).catch(()=>{ prog.cat[i] = 1; setLoad(true); })));
-    const res = await Promise.allSettled(accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
+    const parada = accs.map(a => junto && !!DATA && contaParada(a.id));
+    const gasto = accs.map((a, i) => loadAccount(a, fr, r, force, false, p => { prog.meta[i] = p; }).catch(async e => { prog.meta[i] = 1; setLoad(true);
       /* conta que falhou sumia do investimento e o lucro parecia maior: usa o último número salvo e avisa */
       const c = await loadAccount(a, fr, r, false, true); if (!c.rows.length) throw e;
-      errs.push(e.limite ? ['Gasto da Meta', e.message + '; ficou o último que veio'] : [a.label, e.message + ' — usando o último gasto salvo']); return c; })));
+      errs.push(e.limite ? ['Gasto da Meta', e.message + '; ficou o último que veio'] : [a.label, e.message + ' — usando o último gasto salvo']); return c; }));
+    const vivas = Promise.allSettled(gasto.filter((_, i) => !parada[i])), hojeSp = l => l.reduce((n, x) => n + (x.d === hd ? x.sp : 0), 0);
+    const res = await Promise.allSettled(gasto.map((p, i) => !parada[i] || parada.every(Boolean) ? p : semPrender(p, vivas, () => loadAccount(accs[i], fr, r, false, true), async (x, c) => {
+      if (hojeSp(x.rows) === hojeSp(c.rows)) return;
+      while (busy) await sleep(200); if (DATA?.fr !== fr) return; /* já veio outra atualização */
+      DATA.rows = semIcWpp([...DATA.rows.filter(y => y.acc !== accs[i].id), ...x.rows]); VIEW = compute(); pinta(); })));
     res.forEach((x,i) => {
       if (x.status==='fulfilled'){ rows.push(...x.value.rows); Object.assign(reach, x.value.reach); }
       else errs.push([accs[i].label, x.reason?.message || String(x.reason)]);
@@ -1541,12 +1556,12 @@ async function refresh(force){
     if (junto){ /* liga as vendas aos anúncios antes de mostrar, para o criativo não mudar depois */
       ART = null; VIEW = lendo(compute);
       await esperaTudo([['vínculo das vendas', adiP.then(autoUn)]], 5e3); prog.liga = 1;
-      if (!SILENT){ setLoad(true, 1); await sleep(200); } /* a barrinha enche, e aí tudo entra */
+      if (!SILENT){ setLoad(true, 1); await sleep(120); } /* a barrinha enche, e aí tudo entra */
     }
   } catch(e){ errs.push(['Erro', e.message]); DATA ||= {rows:[], reach:{}, r, fr, at:Date.now()}; }
   })();
   activeRefresh = run;
-  try { await run; } finally { busy = false; activeRefresh = null; }
+  try { await run; } finally { busy = false; activeRefresh = null; LIDOS = null; }
   if (JUNTO && !junto) return; /* era a atualização da abertura: a do clique vem logo atrás e mostra tudo */
   if (junto){ const q = crRange(); if (DATA.r.start !== q.start || DATA.r.end !== q.end) return refresh(true); } /* foi para um período fora do que veio */
   /* daqui até os avisos é um quadro só: números, barrinha e avisos mudam no mesmo instante */
@@ -1984,7 +1999,7 @@ function renderAlert(){
   } else {
     const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
     const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
-    const tv = faixaSitu();
+    const tv = faixaNum() + faixaSitu();
     el.innerHTML = tv + e + w; el.className = 'cr-alert' + (tv||e||w ? ' on' : '') + (e ? ' err' : '');
   }
   const rz = document.getElementById('sec-resumo');
@@ -3950,21 +3965,42 @@ async function leonaRetry(params, tries = 4){
 const adLead = l => [l.a, l.s].map(x => String(x || '')).find(x => /^\d{6,}$/.test(x)) || null;
 const NLA = '2026-11-28'; /* antes disso o anúncio do contato não era guardado */
 function addLeads(list){
-  let oldest = null, allKnown = true;
+  let oldest = null, allKnown = true, achou = false;
   for (const l of list || []){
     if (!l.c) continue;
     const p = tzParts(new Date(l.c));
     NL.by[l.id] = {d:p.date, h:p.hour, m:p.min, s:l.s ? 1 : 0, a:adLead(l), p:l.p || '', ...(NL.cx?.[l.id] && doNumero(l.id, p.date) ? {o:NL.cx[l.id]} : {})};
-    if (!(l.id <= (NL.max || 0))) allKnown = false;
+    if (l.id <= (NL.max || 0)) achou = true; else allKnown = false;
     NL.maxSeen = Math.max(NL.maxSeen || 0, l.id);
     if (!oldest || p.date < oldest) oldest = p.date;
   }
-  return {oldest, allKnown};
+  return {oldest, allKnown, achou};
 }
 /* oferta com número próprio de WhatsApp (offer.cx = [{id: conexão da Leona, de: dia em que o número passou a ser dela}]):
    o contato que chegou por ele, mesmo sem anúncio, é dela. Antes todo contato sem anúncio contava na principal. */
 /* contato que já existia antes de o número ser desta oferta continua onde estava, mesmo que a lista dele só carregue depois */
 const doNumero = (id, d) => { const o = NL.cx?.[id]; return !!o && (offerOf(o)?.cx || []).some(x => d >= x.de); };
+/* número de WhatsApp fora do ar na Leona: ninguém é atendido e comprovante não chega (27/12: a Ana ficou horas assim com anúncio rodando).
+   Só avisa na 2ª leitura seguida, para uma queda de segundos não incomodar; repete a cada 30 min enquanto durar */
+const NUMK = 'painel-numeros-v1', NUM = jget(NUMK) || {}; let numAt = 0;
+const donoNum = id => S.offers.find(o => (o.cx || []).some(x => String(x.id) === String(id))) || panelOffer();
+function vereNumeros(l, now = Date.now()){
+  const av = [];
+  for (const x of l){
+    const n = NUM[x.id] ||= {}, o = donoNum(x.id); n.nm = (o?.name || x.n) + ' (final ' + x.f + ')';
+    if (x.on){ if (n.av) av.push({k:'ok', title:'WhatsApp de ' + n.nm + ' voltou', body:'O número está conectado na Leona de novo.'}); delete n.off; delete n.av; continue; }
+    if (!n.off){ n.off = now; continue; }
+    if (n.av && now - n.av < 30 * 60e3) continue; n.av = now;
+    av.push({k:'warn', title:'WhatsApp de ' + n.nm + ' desconectado', body:'Ninguém está sendo atendido e comprovante não chega. Reconecte na Leona, em <b>Conexões</b>.', plain:'Reconecte na Leona, em Conexões'});
+  }
+  return av;
+}
+async function olhaNumeros(){
+  if (!(SEC.leona || SEC.panelKey) || Date.now() - numAt < (Object.values(NUM).some(n => n.off && !n.av) ? 45e3 : 3 * 60e3)) return; numAt = Date.now();
+  const r = await leona({op:'conexoes'}); if (!r.cx?.length) return;
+  const av = vereNumeros(r.cx); jset(NUMK, NUM); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
+}
+const faixaNum = () => !numAt ? '' : Object.values(NUM).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return `<div class="cr-trava"><b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a></div>`; }).join('');
 async function leNumeros(){
   let n = 0;
   for (const o of S.offers) for (const x of o.cx || []){
@@ -3979,26 +4015,41 @@ async function leNumeros(){
   }
   if (n) saveNL(); return n;
 }
+/* anúncio que chegou atrasado no contato já conhecido: lido depois que a tela mudou, no máximo 1 vez por minuto. Entra no próximo Atualizar, sem mexer na tela sozinho.
+   A venda não depende disto: o contato de quem comprou é lido um a um em adiantaVinculo */
+let reAt = 0;
+async function releAnuncios(page, falta){
+  if (Date.now() - reAt < 60e3) return; reAt = Date.now();
+  await sleep(300); while (busy || nlP) await sleep(300);
+  for (; page <= 5; page++){
+    const r = await leonaRetry({op:'leads', page}, 1), {oldest} = addLeads(r.leads);
+    if (!r.has_more || !oldest || oldest < falta) break;
+  }
+  saveNL(); avisaPresos();
+}
 async function fetchNewLeads(start){
   while (nlP) { try { await nlP; } catch(_){} }
   let done; nlP = new Promise(r => done = r);
   try {
     const de = addDays(tToday(), -2), falta = Object.values(NL.by).filter(l => l.d >= de && !adLead(l)).map(l => l.d).sort()[0]; /* relê até o mais antigo que ainda espera o anúncio */
     /* quantas páginas vão ser precisas dá para saber antes: vão juntas. Uma esperando a outra era o que segurava o Atualizar (3 páginas, 3,4 s) */
-    const lote = !NL.max || !falta ? 1 : Math.min(5, Math.floor(Object.values(NL.by).filter(l => l.d >= falta).length / 100) + 1);
+    const parado = Date.now() - (NL.lt || 0) > 30 * 60e3; /* meia hora sem ler: podem ser várias páginas de gente nova, vão juntas como antes */
+    const lote = !NL.max || !falta || !parado ? 1 : Math.min(5, Math.floor(Object.values(NL.by).filter(l => l.d >= falta).length / 100) + 1);
     const pre = Array.from({length:lote}, (_, i) => { const p = leonaRetry({op:'leads', page:i + 1}, 1); p.catch(() => {}); return p; });
-    for (let page = 1; page <= 60; page++){
+    let resto = 0; for (let page = 1; page <= 60; page++){
       const r = await (pre[page - 1] || leonaRetry({op:'leads', page}, 1));
-      const {oldest, allKnown} = addLeads(r.leads);
+      const {oldest, allKnown, achou} = addLeads(r.leads);
       if (!NL.from && oldest) NL.from = oldest;
       if (!r.has_more || !r.leads?.length){ NL.from = '2000-01-01'; break; }
+      /* chegou em quem já era conhecido: gente nova acabou. O que falta é só o anúncio atrasado dos antigos, e isso é lido depois, sem segurar a tela */
+      if (achou && NL.max && !parado){ if (falta && oldest >= falta && page < 5) resto = page + 1; break; }
       if (allKnown && NL.max && (!falta || oldest < falta || page >= 5)) break;
       if (!NL.max && oldest && oldest < start){ NL.from = addDays(oldest, 1); NL.dp = page; break; }
       if (!NL.max) NL.dp = page;
     }
-    NL.max = Math.max(NL.max || 0, NL.maxSeen || 0); saveNL();
+    NL.max = Math.max(NL.max || 0, NL.maxSeen || 0); NL.lt = Date.now(); saveNL();
+    if (resto) releAnuncios(resto, falta).catch(() => {}); else setTimeout(avisaPresos, 0);
   } finally { const d0 = done; nlP = null; d0(); }
-  avisaPresos();
   if (NL.from > start) backfillLeads(start); else fullPhones();
 }
 /* contato que NÓS subimos na Leona para um disparo (lista importada): entra todo no mesmo minuto e sem anúncio. Não é lead de anúncio.
@@ -4506,6 +4557,7 @@ window.CR = {
   /* venda que já apareceu no aviso e a busca não trouxe (fonte fora do ar): entra nos números do mesmo jeito. Não desenha */
   usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;
     l.forEach(s => { SALES[s.id] = s; }); saveSales(); return l.length; },
+  olhaNumeros(){ return olhaNumeros(); },
   async peekSales(){
     if (busy) return null;
     const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];

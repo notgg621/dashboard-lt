@@ -9,7 +9,7 @@
    token tenha permissão. Usado por api/leona.js (Vercel) e leona-proxy.js (local). */
 
 const MCP_URL = process.env.LEONA_MCP_URL || 'https://apiaws.leonasolutions.io/mcp';
-const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account', 'list_chats']);
+const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account', 'list_chats', 'list_connections']);
 const sessions = new Map(); // token -> {sid, proto}
 const pendingSessions = new Map(); // token -> Promise<{sid, proto}>
 const RPC_TIMEOUT_MS = 15000;
@@ -120,6 +120,12 @@ async function handle(q, token) {
     const r = await callTool(token, 'list_chats', { connection_ids: [+q.cx], activity_from: q.from, limit: 100, page });
     if (!Array.isArray(r.chats)) throw httpErr(502, 'A Leona respondeu sem a lista de conversas.');
     return { ids: r.chats.filter(c => String(c.connection?.id) === q.cx).map(c => c.customer?.id).filter(Boolean), has_more: !!r.pagination?.has_more, page };
+  }
+  if (op === 'conexoes') {
+    /* os números de WhatsApp e se estão conectados; do telefone sai só o final */
+    const r = await callTool(token, 'list_connections', { limit: 50 });
+    if (!Array.isArray(r.connections)) throw httpErr(502, 'A Leona respondeu sem a lista de números.');
+    return { cx: r.connections.filter(x => x.active !== false).map(x => ({ id: String(x.id), n: x.name || '', f: String(x.phone_number || '').slice(-4), on: x.status === 'connected' })) };
   }
   if (op === 'findLead') {
     const query = String(q.query || '').trim();

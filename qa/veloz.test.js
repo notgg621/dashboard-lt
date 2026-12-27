@@ -1,0 +1,37 @@
+/* node qa/veloz.test.js — Atualizar mais rápido sem perder número, e aviso de WhatsApp desconectado. Dados inventados, código real. */
+const fs = require('fs'), assert = require('assert');
+const s = fs.readFileSync(__dirname + '/../criativos.js', 'utf8').replace(/\r\n/g, '\n');
+const fn = n => { const m = s.match(new RegExp('(?:async )?function ' + n + '\\([\\s\\S]*?\\n\\}')); assert(m, n); return m[0]; };
+const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(new Error('x')) : ok(v), ms));
+(async () => {
+  /* conta parada: guardado só vale completo, e o que chega depois é conferido */
+  const sp = new Function(fn('semPrender') + '\nreturn semPrender;')(); let tarde = [];
+  const T = (x, c) => tarde.push([x, c]);
+  assert.equal(await sp(d(5, 'novo'), d(30), async () => ({g:1}), T), 'novo', 'chegou a tempo: vale o novo'); assert.equal(tarde.length, 0);
+  let t = Date.now(), r = await sp(d(120, 'novo'), d(5), async () => ({g:1}), T); assert.deepEqual(r, {g:1}); assert.ok(Date.now() - t < 80, 'não segurou'); await d(140); assert.deepEqual(tarde, [['novo', {g:1}]]);
+  assert.equal(await sp(d(40, 'novo'), d(5), async () => ({falta:true}), T), 'novo', 'falta dia guardado: espera a Meta'); assert.equal(tarde.length, 1);
+  await assert.rejects(sp(d(5, 0, true), d(30), async () => ({g:1}), T)); assert.deepEqual(await sp(d(50, 0, true), d(5), async () => ({g:2}), T), {g:2}); await d(60);
+  /* nome já procurado no clique não é procurado de novo; o que falhou é */
+  const mundo = (lidos, falha) => { const ped = [], f = new Function('ped', 'falha', 'lidos', `let LIDOS = lidos, busy = true; const LEADS = {}, setLoad = () => {}, saveSales = () => {}, saveLeads = () => {}, leona = async q => { ped.push(q.query || q.number); if (falha.x) throw new Error('caiu'); return {customers:[]}; };\n${fn('loadLeads')}\nreturn loadLeads;`)(ped, falha, lidos); return {ped, f}; };
+  const v = [{id:'a', nm:'Rosa'}, {id:'b', nm:'Rosa'}, {id:'c', nm:'Lia'}];
+  let M = mundo(new Set(), {}); await M.f(v); await M.f(v); assert.deepEqual(M.ped, ['Rosa', 'Lia']); await M.f([...v, {id:'e', nm:'Rosa'}]); assert.equal(M.ped.length, 3, 'venda nova com o mesmo nome procura');
+  M = mundo(null, {}); await M.f(v); await M.f(v); assert.equal(M.ped.length, 4, 'fora do clique, como antes');
+  const q = {x:1}; M = mundo(new Set(), q); await M.f(v).catch(() => {}); q.x = 0; await M.f(v); assert.equal(M.ped.length, 4, 'a que falhou é pedida de novo');
+  /* contatos: gente nova entra toda antes de a tela mudar; anúncio atrasado, depois */
+  const ids = (a, b, dia, sem) => Array.from({length:a - b}, (_, i) => ({id:a - i, c:dia + 'T12:00:00Z', s:sem?.includes(a - i) ? null : '123456'}));
+  const conta = async (NL, pag) => { const ped = [], f = new Function('NL', 'ped', 'pag', `let nlP = null, busy = false; const sleep = ms => new Promise(r => setTimeout(r, Math.min(ms, 5))), tToday = () => '2026-12-27', addDays = () => '2026-12-25', tzParts = x => ({date:x.toISOString().slice(0, 10), hour:9, min:1}), doNumero = () => false, saveNL = () => {}, avisaPresos = () => { ped.push('fim'); }, fullPhones = () => {}, backfillLeads = () => {}, leonaRetry = async q => { ped.push(q.page); return {leads:pag[q.page - 1] || [], has_more:!!pag[q.page]}; };
+    ${s.match(/^const adLead = .*/m)[0]}\n${fn('addLeads')}\nlet reAt = 0;\n${fn('releAnuncios')}\n${fn('fetchNewLeads')}\nreturn fetchNewLeads;`)(NL, ped, pag); await f('2026-12-01'); const na = ped.filter(x => x !== 'fim'); await d(60); return {na, ped}; };
+  const base = () => { const by = {}; for (let i = 1; i <= 500; i++) by[i] = {d:i > 100 ? '2026-12-26' : '2026-12-20', a:i === 350 ? null : '123456'}; return {by, max:500, maxSeen:500, from:'2000-01-01', lt:Date.now()}; };
+  const pags = novo => { const all = [...ids(500 + novo, 100, '2026-12-26', [350]), ...ids(100, 0, '2026-12-20')], o = []; for (let i = 0; i < all.length; i += 100) o.push(all.slice(i, i + 100)); return o; };
+  let N = base(), x = await conta(N, pags(3)); assert.deepEqual(x.na, [1], 'só uma página segura'); assert.equal(N.max, 503); assert.deepEqual(x.ped, [1, 2, 3, 4, 5, 'fim'], 'o resto vem depois');
+  N = base(); x = await conta(N, pags(250)); assert.deepEqual(x.na, [1, 2, 3], 'muita gente nova: lê até alcançar'); assert.equal(Object.keys(N.by).length, 750);
+  N = {...base(), lt:Date.now() - 3600e3}; x = await conta(N, pags(3)); assert.ok(x.na.length >= 5, 'uma hora sem ler: todas antes, como era');
+  /* WhatsApp fora do ar */
+  const V = new Function('S', `const NUM = {}, panelOffer = () => S.offers[0];\n${s.match(/^const donoNum = .*/m)[0]}\n${fn('vereNumeros')}\nreturn vereNumeros;`)({offers:[{id:'c', name:'Crochês x1'}, {id:'a', name:'Amigurumis', cx:[{id:'949'}]}]});
+  const L = on => [{id:'692', n:'wpp1', f:'5154', on:true}, {id:'949', n:'x', f:'0874', on}], m = 60e3;
+  assert.equal(V(L(true), 0).length, 0); assert.equal(V(L(false), m).length, 0, 'uma leitura só não assusta'); let a = V(L(false), 2 * m); assert.equal(a.length, 1); assert.ok(/Amigurumis \(final 0874\) desconectado/.test(a[0].title));
+  assert.equal(V(L(false), 5 * m).length, 0); assert.equal(V(L(false), 33 * m).length, 1, 'repete a cada 30 min'); a = V(L(true), 40 * m); assert.ok(/voltou/.test(a[0].title)); assert.equal(V(L(true), 41 * m).length, 0);
+  V(L(false), 50 * m); assert.equal(V(L(true), 51 * m).length, 0, 'queda de segundos: silêncio');
+  const {handle} = require('../api/_leona-core.js'); assert.ok(handle);
+  console.log('veloz ok');
+})().catch(e => { console.error(e); process.exit(1); });

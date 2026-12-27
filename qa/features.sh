@@ -142,6 +142,9 @@ crFade|mtm.css|Tabela de campanhas: cabeçalho e Total sem faixa, linha se apaga
 window.paintNow = |index.html|Atualizar: números e avisos no mesmo quadro
 usePeek(){|criativos.js|Venda já avisada entra nos números mesmo se a busca falhar
 const junto = JUNTO && force === true|criativos.js|Atualizar troca a tela inteira de uma vez, no fim da barrinha
+async function semPrender(|criativos.js|Conta parada não segura o Atualizar
+async function releAnuncios(|criativos.js|Anúncio atrasado do contato é lido depois da tela
+function vereNumeros(|criativos.js|Avisa número de WhatsApp desconectado na Leona
 async function esperaTudo(|criativos.js|Busca lenta não prende a tela: avisa pelo nome
 function lerMeta(|criativos.js|Meta lenta: pede de novo depois de 3,5 s
 const contaParada = id =>|criativos.js|Conta parada não gasta consulta a cada clique
