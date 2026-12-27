@@ -177,6 +177,8 @@ Math.min(1.17|index.html|Tela em 100% do tamanho do antigo 90%
 const {q, ...p} = C|criativos.js|Busca por nome não fica gravada
 const K = 'painel-lembretes-v1'|lembretes.js|Lembretes ao lado do sino
 body:has(#lbPop.on)|mtm.css|Avisos saem da frente dos lembretes abertos
+function totais(){|criativos.js|Metas do topo com faturamento e lucro de sempre
+id = 'prBar'|premios.js|Barras de Faturamento e Lucro com meta e cor
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

@@ -1884,3 +1884,29 @@ body:has(#lbPop.on) #ntStack{right:378px!important;transition:right .3s var(--e)
 #lbPop footer button{height:24px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:12px;cursor:pointer}#lbPop footer button:hover{background:rgba(255,255,255,.2)}
 html.th-graf body[data-bg-mode="liquid"] #lbPop{background:linear-gradient(180deg,rgba(32,32,38,.66),rgba(16,16,20,.6));border-color:rgba(255,255,255,.17)}
 @media (prefers-reduced-motion:reduce){#lbPop,#lbPop *{transition-duration:.01ms!important;animation:none!important}}
+
+/* ===== Metas do topo (27/12): Faturamento e Lucro. Rolam com a página, não ficam por cima do conteúdo ===== */
+#prBar{position:absolute;top:15px;right:calc(80px + var(--lb-w,113px));z-index:120;display:flex;gap:26px;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}
+.pr{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:18px;row-gap:9px;align-items:center;width:216px;padding:4px 0 6px;border:0;background:none;color:inherit;font:inherit;font-size:12px;line-height:16px;letter-spacing:-.005em;text-align:left;cursor:pointer}
+.pr::before{content:"";position:absolute;inset:-5px -11px -4px;border-radius:12px;background:rgba(255,255,255,.055);opacity:0;transition:opacity .18s}.pr:hover::before,.pr.on::before{opacity:1}.pr>*{position:relative}
+.pr:focus-visible,#prPop button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:4px;border-radius:8px}
+.pr-t{display:inline-flex;align-items:center;gap:7px;font-weight:500;color:rgba(240,240,248,.82)}.pr-t svg{color:var(--pc);flex:none}
+.pr-v{justify-self:end;white-space:nowrap;font-variant-numeric:tabular-nums}.pr-v b{font-weight:600;color:#fff}.pr-v em{margin-left:5px;font-style:normal;color:rgba(235,235,245,.5)}.pr.neg .pr-v b{color:#f19a9a}
+.pr-l{grid-column:1/-1;display:block;height:4px;border-radius:99px;background:rgba(255,255,255,.1);box-shadow:inset 0 .5px 1px rgba(0,0,0,.35)}
+.pr-l i{display:block;height:100%;min-width:4px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 45%,transparent),var(--pc));box-shadow:0 0 12px -1px color-mix(in srgb,var(--pc) 60%,transparent);transition:width .7s var(--e),background .25s}
+#prPop{position:absolute;top:70px;z-index:503;width:300px;padding:17px 18px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.11);background:rgba(20,20,23,.82);backdrop-filter:blur(32px) saturate(170%);-webkit-backdrop-filter:blur(32px) saturate(170%);box-shadow:0 28px 70px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.09);opacity:0;visibility:hidden;transform:translateY(-6px) scale(.975);transform-origin:80% 0;transition:opacity .16s var(--e),transform .2s var(--e),visibility 0s .2s}
+#prPop.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s var(--e),transform .26s var(--e),visibility 0s}
+html.th-graf body[data-bg-mode="liquid"] #prPop{background:linear-gradient(180deg,rgba(32,32,38,.72),rgba(16,16,20,.68));border-color:rgba(255,255,255,.17)}
+#prPop header{display:flex;align-items:center;gap:8px}#prPop header svg{color:var(--pc)}#prPop h3{margin:0;font-size:13px;font-weight:500;color:rgba(240,240,248,.82)}
+.pr-g{margin:8px 0 13px;font-size:27px;font-weight:600;line-height:32px;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
+#prPop dl{margin:14px 0 0}#prPop dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:12.5px;line-height:18px}#prPop dl div+div{border-top:.5px solid rgba(255,255,255,.07)}
+#prPop dt{color:rgba(235,235,245,.6)}#prPop dd{margin:0;color:#fff;font-variant-numeric:tabular-nums}
+#prPop p{margin:9px 0 0;font-size:11.5px;line-height:16px;color:rgba(235,235,245,.5)}
+#prPop form{display:flex;align-items:center;gap:10px;margin:15px 0 0;padding-top:15px;border-top:.5px solid rgba(255,255,255,.1);font-size:12.5px}#prPop label{color:rgba(235,235,245,.6)}
+.pr-in{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:rgba(235,235,245,.5);transition:border-color .16s}.pr-in:focus-within{border-color:var(--pc)}#prPop .er .pr-in{border-color:#f19a9a}
+#prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}
+#prPop form button{height:32px;padding:0 13px;border:0;border-radius:10px;background:#f4f4f5;color:#111113;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .16s,transform .16s}#prPop form button:hover{background:#fff}#prPop form button:active{transform:scale(.96)}
+.pr-c{display:flex;gap:13px;margin:15px 0 0}.pr-c button{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;opacity:.72;transition:opacity .16s,box-shadow .18s}.pr-c button:hover{opacity:1}.pr-c [aria-checked=true]{opacity:1;box-shadow:0 0 0 2.5px #1d1d21,0 0 0 4px var(--c)}
+@media (max-width:1560px){#prBar{gap:22px}.pr{width:178px;column-gap:10px}}
+@media (max-width:1340px){#prBar,#prPop{display:none}}
+@media (prefers-reduced-motion:reduce){#prBar,#prBar *,#prPop,#prPop *{transition-duration:.01ms!important}}

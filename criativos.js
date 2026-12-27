@@ -4263,6 +4263,43 @@ function liveDay(offerId, d){
   const b = by[d];
   return b ? {inv: Math.round(b.inv*100)/100, fat: Math.round(b.fat*100)/100, rows: b.rows} : {inv:0, fat:0, rows:0};
 }
+/* ---------- metas do topo (premios.js): gasto e faturamento de sempre, de todas as ofertas ----------
+   Dentro do período carregado usa DATA (igual à tela); fora dele, os dias guardados neste navegador. Dia lançado à mão vale no lugar do automático, como no Resumo. */
+const TOT_DE = '2026-08-12'; // primeiro dia com venda
+let TH = null, thKey = '', thPede = '';
+async function leTotais(key){
+  if (thKey === key) return; thKey = key;
+  const t = tToday(), days = dayList(TOT_DE, t), rows = [], buraco = [];
+  for (const a of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){ const act = actId(a), have = await IDB.getMany(days.map(d => act + '|' + d)), f = [];
+    for (const d of days){ const h = have[act + '|' + d]; if (h) for (const x of h.rows) rows.push({...x, acc:a.id}); else f.push(d); }
+    if (f.length) buraco.push([a, f]); }
+  if (thKey !== key) return;
+  TH = {rows, falta:new Set(buraco.flatMap(x => x[1]).filter(d => !DATA?.fr || d < DATA.fr.start || d > DATA.fr.end)).size};
+  if (!JUNTO) window.PR?.pinta?.();
+  if (TH.falta && thPede !== t){ thPede = t; tapaTotais(buraco).catch(e => console.warn('metas', e.message)); }
+}
+/* navegador novo ou muito tempo sem abrir: busca uma vez por dia o que falta, uma conta por vez e sem insistir */
+async function tapaTotais(buraco){
+  for (let i = 0; busy && activeRefresh && i < 5; i++) await activeRefresh.catch(() => {});
+  for (const [a, f] of buraco) for (const c of chunks(f)) await loadAccount(a, c, crRange());
+  const sd = dayList(TOT_DE, addDays(tToday(), -1)).filter(d => !SDONE[d]); if (sd.length && SEC.leona) await fetchSales({start:sd[0], end:sd[sd.length - 1]}, false);
+  thKey = ''; window.PR?.pinta?.();
+}
+function totais(){
+  if (!DATA?.fr || !window.PR) return null;
+  const fr = DATA.fr, t = tToday(), key = [t, fr.start, fr.end, fr.end < t ? DATA.at : '', ...C.accounts.map(a => a.id + (SEC.tokens[a.id] ? 1 : 0))].join('|');
+  if (thKey !== key) leTotais(key).catch(e => { thKey = ''; console.warn('metas', e.message); });
+  if (!TH) return null;
+  const iof = iofF(), rt = {}, G = {}, F = {}, L = {}, valor = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, dentro = d => d >= fr.start && d <= fr.end;
+  const gastos = DATA.rows.filter(x => dentro(x.d)).concat(TH.rows.filter(x => !dentro(x.d))), vendas = Object.values(SALES).filter(s => !C.excludedProducts.includes(s.pr));
+  for (const e of S.entries) if (S.offers.some(o => o.id === e.offerId)) (L[e.date] ||= []).push({e, off:S.offers.find(o => o.id === e.offerId), g:0, f:0}); else { G[e.date] = (G[e.date] || 0) + e.inv; F[e.date] = (F[e.date] || 0) + e.fat; }
+  for (const l of Object.values(L).flat()){ l.accs = accSetOf(l.off); l.main = isMain(l.off); }
+  for (const x of gastos){ const v = valor(x); G[x.d] = (G[x.d] || 0) + v; for (const l of L[x.d] || []) if (rowMine(x, l.off, l.accs)) l.g += v; }
+  for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
+  for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
+  return {...PR.soma(G, F, t, (d, n) => addDays(d, -n)), falta:TH.falta};
+}
+
 /* ---------- backup (chamado pelo index.html) ---------- */
 
 /* ---------- Venda rápida: registrar uma venda que não entrou sozinha (só faturamento) ---------- */
@@ -4463,6 +4500,7 @@ window.CR = {
   isPartial(e){ return isPartial(e); },
   liveDay(offerId, d){ return liveDay(offerId, d); },
   liveToday(offerId){ return liveDay(offerId, tToday()); },
+  totais(){ return totais(); },
   /* para o painel de ofertas: tem dado ligado a ela (então não pode ser excluída)? tem campanha no ar? */
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
