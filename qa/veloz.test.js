@@ -26,6 +26,15 @@ const d = (ms, v, falha) => new Promise((ok, no) => setTimeout(() => falha ? no(
   let N = base(), x = await conta(N, pags(3)); assert.deepEqual(x.na, [1], 'só uma página segura'); assert.equal(N.max, 503); assert.deepEqual(x.ped, [1, 2, 3, 4, 5, 'fim'], 'o resto vem depois');
   N = base(); x = await conta(N, pags(250)); assert.deepEqual(x.na, [1, 2, 3], 'muita gente nova: lê até alcançar'); assert.equal(Object.keys(N.by).length, 750);
   N = {...base(), lt:Date.now() - 3600e3}; x = await conta(N, pags(3)); assert.ok(x.na.length >= 5, 'uma hora sem ler: todas antes, como era');
+  /* gasto: o clique relê hoje; ontem só depois de 3 min; dia que falta é pedido; falha de hoje aparece */
+  const gasto = async (idade, falha) => { const ped = [], T = '2026-12-27', Y = '2026-12-26', X = '2026-12-25', have = {}; for (const [k, m] of Object.entries(idade)) have['act|' + k] = {at:Date.now() - m * 60e3, rows:[{d:k, sp:1, pu:0}]};
+    const f = new Function('ped', 'have', 'falha', `const SEC = {tokens:{a:'x'}}, actId = () => 'act', dayList = (a, b) => { const o = []; for (let t = Date.parse(a); t <= Date.parse(b); t += 864e5) o.push(new Date(t).toISOString().slice(0, 10)); return o; }, tToday = () => '${T}', addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), RECENT_DAYS = 2, LIVE_TTL = 45e3, RECENT_TTL = 18e4, IDB = {getMany:async () => ({...have}), putMany:async () => {}}, diaVelho = () => false, reachFor = async () => ({}), chunks = l => l.length ? [{start:l[0], end:l.at(-1)}] : [], setLoad = () => {}, F_BASE = [], F_VID = [], warns = [], note = () => {}, MEM = {}, G = (p, q) => q, normRow = x => x; let histNoVideo = false;
+      const gall = async q => { const r = JSON.parse(q.time_range); ped.push(r.since + '>' + r.until); if (falha) throw new Error('Meta fora'); return dayList(r.since, r.until).map(d => ({d, sp:9, pu:0})); };\n${fn('loadAccount')}\nreturn loadAccount({id:'a', label:'C2'}, {start:'${X}', end:'${T}'}, {start:'${T}', end:'${T}'}, true);`);
+    const r = await f(ped, have, falha); return {ped:ped.sort(), sp:Object.fromEntries(r.rows.map(x => [x.d.slice(8), x.sp]))}; };
+  let g = await gasto({'2026-12-25':900, '2026-12-26':1, '2026-12-27':.1}); assert.deepEqual(g, {ped:['2026-12-27>2026-12-27'], sp:{25:1, 26:1, 27:9}});
+  g = await gasto({'2026-12-25':900, '2026-12-26':4, '2026-12-27':.1}); assert.deepEqual(g, {ped:['2026-12-26>2026-12-26', '2026-12-27>2026-12-27'], sp:{25:1, 26:9, 27:9}});
+  g = await gasto({}); assert.deepEqual(g, {ped:['2026-12-25>2026-12-26', '2026-12-27>2026-12-27'], sp:{25:9, 26:9, 27:9}});
+  await assert.rejects(gasto({'2026-12-25':900, '2026-12-26':1}, true), /Meta fora/);
   /* WhatsApp fora do ar */
   const V = new Function('S', `const NUM = {}, panelOffer = () => S.offers[0];\n${s.match(/^const donoNum = .*/m)[0]}\n${fn('vereNumeros')}\nreturn vereNumeros;`)({offers:[{id:'c', name:'Crochês x1'}, {id:'a', name:'Amigurumis', cx:[{id:'949'}]}]});
   const L = on => [{id:'692', n:'wpp1', f:'5154', on:true}, {id:'949', n:'x', f:'0874', on}], m = 60e3;

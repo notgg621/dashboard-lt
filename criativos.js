@@ -784,7 +784,7 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
     if (!h) return true;
     if (d >= addDays(t, -7) && h.rows.length && h.rows[0].pu === undefined) return true; /* dia guardado antes de ler as compras da Meta */
     if (d === t) return force || Date.now() - h.at > LIVE_TTL;
-    if (d >= recentFrom) return force || Date.now() - h.at > RECENT_TTL;
+    if (d >= recentFrom) return Date.now() - h.at > RECENT_TTL; /* ontem já fechou: nem o clique relê antes de 3 min (dobrava a resposta da Meta) */
     return diaVelho(h, d); });
   if (offline){
     const rows = []; for (const k of keys) if (have[k]) for (const x of have[k].rows) rows.push({...x, acc:acc.id});
@@ -792,19 +792,22 @@ async function loadAccount(acc, fr, r, force, offline, progCb){
     return {at:Date.now(), rows, reach: MEM[rk]?.reach || {}, cached:true, falta:days.some(d => !have[act + '|' + d])};
   }
   const reachP = reachFor(acc, r, act, token, t, recentFrom); /* ao mesmo tempo que os dias: antes esperava eles terminarem */
-  const parts = chunks(need);
+  /* hoje vai num pedido só dele, ao mesmo tempo que o resto */
+  const parts = chunks(need.filter(d => d !== t)), hojeP = need.includes(t) ? le({start:t, end:t}) : null; hojeP?.catch(() => {});
   for (let i = 0; i < parts.length; i++){
-    const c = parts[i];
     progCb?.(i / (parts.length + 1)); /* só conta o que já chegou */
-    setLoad(true);
+    await le(parts[i]);
+  }
+  await hojeP;
+  async function le(c){
+    setLoad(true); const video = !histNoVideo; /* dois pedidos ao mesmo tempo: cada um tenta de novo sem vídeo */
     const p = {level:'ad', time_increment:1, time_range:JSON.stringify({since:c.start, until:c.end}), limit:200, fields:[...F_BASE, ...(histNoVideo ? [] : F_VID)].join(',')};
     let daily;
     try { daily = await gall(G(act+'/insights', p, token), acc.label); }
     catch(e){
-      if (e.code!==100 || histNoVideo) throw e;
-      histNoVideo = true;
-      warns.push(`${acc.label}: a Meta recusou campos de vídeo (${e.raw}) — carregado sem retenção.`);
-      p.fields = F_BASE.join(','); daily = await gall(G(act+'/insights', p, token), acc.label);
+      if (e.code!==100 || !video) throw e;
+      if (!histNoVideo) warns.push(`${acc.label}: a Meta recusou campos de vídeo (${e.raw}) — carregado sem retenção.`);
+      histNoVideo = true; p.fields = F_BASE.join(','); daily = await gall(G(act+'/insights', p, token), acc.label);
     }
     const put = {}; const now = Date.now();
     for (const d of dayList(c.start, c.end)) put[act + '|' + d] = {at:now, rows:[]};
