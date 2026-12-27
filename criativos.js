@@ -54,7 +54,7 @@ function merge(d, v){
   return o;
 }
 let C = merge(DEF(), jget(CK) || {});
-delete C.q; /* a busca por nome vale só enquanto a página está aberta: gravada, o texto apagado voltava ao recarregar (23/12) */
+delete C.fAt; delete C.fOf; delete C.q; /* a busca por nome vale só enquanto a página está aberta: gravada, o texto apagado voltava ao recarregar (23/12) */
 if (C._mig4 !== 1){ C.cols = null; C.level = 'camp'; C._mig4 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig5 !== 1){ C.adjust = false; C._mig5 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
 if (C._mig3 !== 1){ C.adjust = true; if (+C.fx.iof === 3.5) C.fx.iof = 0; C._mig3 = 1; try { localStorage.setItem(CK, JSON.stringify(C)); } catch(_) {} }
@@ -79,7 +79,11 @@ const lembra = (k, f) => {
 };
 const porDia = L => { const m = {}; for (const x of L) (m[x.d] ||= []).push(x); return m; };
 const _nBR = new Intl.NumberFormat('pt-BR'); /* um formatador só: criar um por número pesava */
-const saveC = () => { LVV++; const {q, ...p} = C; jset(CK, p); }; /* sem a busca (q) */
+/* memória dos filtros por oferta: ver filtroDaOferta */
+const FLK = 'painel-filtros-v1', FLIMPO = {account:'all', status:'all', product:'', tagF:''}, FQ = {}; let FAT = '';
+const filtrosJa = () => Object.fromEntries(Object.keys(FLIMPO).map(k => [k, C[k] ?? FLIMPO[k]]));
+function guardaFiltro(){ if (!FAT) return; const m = jget(FLK) || {}, f = filtrosJa(); if (JSON.stringify(m[FAT]) !== JSON.stringify(f)){ m[FAT] = f; jset(FLK, m); } }
+const saveC = () => { guardaFiltro(); LVV++; const {q, ...p} = C; jset(CK, p); }; /* sem a busca (q) */
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
@@ -1999,16 +2003,14 @@ function openUntrackedModal(){
 }
 
 /* filtros de Campanhas com memória por oferta (27/12): conta, status, produto e etiqueta ficam gravados; a busca vale só com a página aberta.
-   C.status e os outros são sempre os da oferta C.fAt; trocou de oferta, guarda os dela e traz os da outra. Oferta nunca filtrada abre limpa */
-const FLIMPO = {account:'all', status:'all', product:'', tagF:''}, FQ = {};
+   Chave própria, fora do C: o C viaja entre as abas abertas, e uma aba levava o filtro da outra. FAT = oferta que ESTA aba está mostrando.
+   Trocou de oferta, traz os dela. Oferta nunca filtrada abre limpa */
 function filtroDaOferta(){
-  const o = S.ui?.offer || 'all', era = C.fAt; if (era === o) return;
-  if (era){
-    C.fOf ||= {}; C.fOf[era] = Object.fromEntries(Object.keys(FLIMPO).map(k => [k, C[k] ?? FLIMPO[k]])); FQ[era] = C.q || '';
-    Object.assign(C, FLIMPO, C.fOf[o]); C.q = FQ[o] || '';
-    for (const id in C.fOf) if (id !== 'all' && !S.offers.some(x => x.id === id)) delete C.fOf[id];
-  }
-  C.fAt = o; saveC();
+  const o = S.ui?.offer || 'all'; if (FAT === o) return;
+  const m = jget(FLK) || {}; if (FAT) FQ[FAT] = C.q || '';
+  if (FAT || Object.keys(m).length) Object.assign(C, FLIMPO, m[o]); /* primeira vez de todas: o filtro que já estava fica na oferta aberta */
+  if (FAT) C.q = FQ[o] || '';
+  FAT = o; saveC();
 }
 const render = () => { filtroDaOferta(); return lendo(render1); };
 function render1(){
