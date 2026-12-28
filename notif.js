@@ -1,16 +1,18 @@
 /* Notificações estilo macOS (canto superior direito) + central permanente com sino.
    Vendas novas, o que mudou em cada oferta e avisos importantes, ao clicar em Atualizar.
    Só a venda avisa sozinha, de minuto em minuto (pedido de 15/12): aviso + som, sem mexer em nenhum número do painel.
-   Guarda os últimos 30 avisos neste navegador (painel-notif-v1). */
+   Guarda os últimos 30 avisos e TODAS as vendas do dia neste navegador (painel-notif-v1). */
 (() => {
   const KEY = 'painel-notif-v1', MAX = 30; /* o sino guarda só os 30 últimos (pedido de 15/12); na tela aparecem todos */
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_){}
   st = Object.assign({list:[], seen:{}, sound:true, native:false, boot:false, vol:0.85}, st || {});
   st.list = st.list.filter(n => !/^(Escalar |Cortar .*\?$|.* perdendo força$)/.test(n.title || '')); /* avisos automáticos que saíram em 20/12 */
-  if (st.list.length > MAX) st.list.length = MAX;
+  /* venda de hoje nunca sai do sino: o limite de 30 vale só para o resto (28/12: leads e cliques empurravam venda para fora) */
+  const poda = l => { const h = new Date().setHours(0, 0, 0, 0); let n = 0; return l.filter(x => (x.k === 'sale' && (x.ts >= h || x.at >= h)) || ++n <= MAX); };
+  st.list = poda(st.list);
   let optsOpen = false;
   const save = () => {
-    if (st.list.length > MAX) st.list.length = MAX;
+    st.list = poda(st.list);
     const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]);
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(_){}
   };
@@ -22,7 +24,7 @@
     if (e.key !== KEY || !e.newValue) return;
     try {
       const o = JSON.parse(e.newValue), has = new Set((o.list || []).map(n => n.id)), mine = saveT ? st.list.filter(n => !has.has(n.id) && Date.now() - n.at < 2000) : [];
-      st = {...st, ...o, list:[...mine, ...(o.list || [])].slice(0, MAX), seen:{...st.seen, ...o.seen}};
+      st = {...st, ...o, list:poda([...mine, ...(o.list || [])]), seen:{...st.seen, ...o.seen}};
       syncBell(); if (panel.classList.contains('on')) renderPanel();
     } catch(_){}
   });
@@ -100,7 +102,7 @@
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
     const nTot = st.list.length;
     const volPct = Math.round((st.vol ?? 0.85) * 100);
-    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · guarda os últimos ${MAX}` : 'Tudo em dia'}</small></div><div class="ntp-act">
+    panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? `${nTot} registro${nTot > 1 ? 's' : ''} · guarda os últimos ${MAX} e as vendas de hoje` : 'Tudo em dia'}</small></div><div class="ntp-act">
         ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
         <button data-a="mute" class="${!st.sound ? 'on' : ''}" data-tip="${st.sound ? 'Silenciar sons' : 'Ativar sons'}">${st.sound ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'}</button>
         <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
@@ -128,7 +130,7 @@
       ov.addEventListener('click', e => {
         const b = e.target.closest('[data-ntc]'); if (!b) return;
         ov.classList.remove('on');
-        if (b.dataset.ntc === 'yes'){ st.list = []; save(); /* limpa só o histórico: o que já foi avisado não volta como novo */ syncBell(); renderPanel(); }
+        if (b.dataset.ntc === 'yes'){ st.list = []; st.limpo = Date.now(); save(); /* limpa só o histórico: o que já foi avisado não volta como novo */ syncBell(); renderPanel(); }
       });
     }
     ov.querySelector('#ntCfTxt').textContent = `Remover ${st.list.length} registro${st.list.length > 1 ? 's' : ''} do histórico.`;
@@ -385,11 +387,11 @@
   function segura(on){ if (on){ fila ||= []; return; } const l = fila || []; fila = null; l.forEach(x => push(...x)); }
   function push(n, {silent = false, quiet = false, test = false} = {}){
     if (fila && !test){ fila.push([n, {silent, quiet}]); return; }
-    const pk = `${n.k}|${n.title}|${n.body}|${n.sub || ''}|${n.offer?.name || ''}`; /* com a oferta: "Cliques +1" de duas ofertas são dois avisos */
+    const pk = `${n.k}|${n.title}|${n.body}|${n.sub || ''}|${n.offer?.name || ''}|${n.sid || ''}`; /* duas vendas iguais (nome, valor e criativo) são duas; com a oferta: "Cliques +1" de duas ofertas são dois avisos */
     if (!test && pk === lastPushKey && Date.now() - lastPushAt < 500) return;
     lastPushKey = pk; lastPushAt = Date.now();
     n.id = n.id || 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); n.at = Date.now(); n.ts = n.ts || n.at; n.read = false;
-    if (!test){ st.list.unshift(n); if (st.list.length > MAX) st.list.length = MAX; saveSoon(); syncBell(); }
+    if (!test){ if (n.sid) st.list = st.list.filter(x => x.sid !== n.sid); st.list.unshift(n); st.list = poda(st.list); saveSoon(); syncBell(); }
     if (panel.classList.contains('on')) panRaf ||= requestAnimationFrame(() => { panRaf = 0; renderPanel(); });
     if (silent) return;
     banner(n); if (!quiet) (n.k === 'sale' ? chaChing : ding)();
@@ -402,22 +404,36 @@
   /* ---------- vendas ---------- */
   /* as que sales() vai avisar agora */
   const novas = list => { if (!st.boot || !Array.isArray(list)) return []; let v = st.seen; try { v = {...v, ...JSON.parse(localStorage.getItem(KEY) || '{}').seen}; } catch(_){} return list.filter(s => !v['s:' + s.id] && !s.man); };
+  const nome = v => String(v || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+  /* valor, criativo e cliente, na hora certa da venda */
+  const cartao = (s, c) => { const cr = c || s.cr || 'Criativo não identificado'; return {k:'sale', sid:s.id, title:'Venda aprovada!', body:`<b class="nt-v">${brl(s.v)}</b><span class="nt-cr">${esc(cr)}</span>`, plain:`${brl(s.v)} · ${cr}${s.nm ? ' · ' + nome(s.nm) : ''}`, sub:nome(s.nm), offer:s.offer, ts:Math.min(Date.now(), Date.parse(s.at) || Date.now())}; };
+  /* confere o sino com as vendas de hoje: a já avisada que não está na lista volta para o lugar dela, calada. O que ele limpou não volta */
+  function repoe(list){
+    if (!st.boot || !Array.isArray(list)) return 0;
+    const h = Math.max(new Date().setHours(0, 0, 0, 0), st.limpo || 0), tem = (s, ts) => st.list.some(x => x.k === 'sale' && (x.sid ? x.sid === s.id : x.ts === ts && x.sub === nome(s.nm))) || (fila || []).some(x => x[0].sid === s.id);
+    let q = 0;
+    for (const s of list){
+      const ts = Date.parse(s.at); if (!(ts >= h) || s.man || st.seen['s:' + s.id] !== 1 || pend.has(s.id) || tem(s, ts)) continue;
+      const n = {...cartao(s), id:'v' + s.id, at:ts, read:true}, i = st.list.findIndex(x => x.at < ts);
+      st.list.splice(i < 0 ? st.list.length : i, 0, n); q++;
+    }
+    if (q){ save(); syncBell(); if (panel.classList.contains('on')) renderPanel(); }
+    return q;
+  }
   function sales(list){
     if (!Array.isArray(list)) return;
     try { Object.assign(st.seen, JSON.parse(localStorage.getItem(KEY) || '{}').seen); } catch(_){} /* outra aba pode ter avisado agora */
     const fresh = list.filter(s => !st.seen['s:' + s.id]);
     fresh.forEach(s => st.seen['s:' + s.id] = 1);
-    if (!st.boot){ st.boot = true; save(); return; } /* primeira vez: só marca o que já existia */
+    if (!st.boot){ st.boot = true; st.limpo = Date.now(); save(); return; } /* primeira vez: só marca o que já existia */
     if (!fresh.length){ save(); return; }
     const news = fresh.filter(s => !s.man); /* venda que ele registrou à mão já foi avisada na hora */
     if (!news.length){ save(); return; }
     save();
     news.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-    const nome = v => String(v || '').toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
     const mostra = crs => news.forEach((s, i) => {
-      const ts = Math.min(Date.now(), Date.parse(s.at) || Date.now()), cr = crs[i] || s.cr || 'Criativo não identificado'; /* hora certa da venda, com minutos */
-      /* valor, criativo e cliente; todas aparecem; o som toca uma vez só, na última */
-      push({k:'sale', title:'Venda aprovada!', body:`<b class="nt-v">${brl(s.v)}</b><span class="nt-cr">${esc(cr)}</span>`, plain:`${brl(s.v)} · ${cr}${s.nm ? ' · ' + nome(s.nm) : ''}`, sub:nome(s.nm), offer:s.offer, ts}, {quiet:i < news.length - 1});
+      /* todas aparecem; o som toca uma vez só, na última */
+      push(cartao(s, crs[i]), {quiet:i < news.length - 1});
     });
     /* o criativo vem antes do aviso (até 8 s: o anúncio do contato pode estar na Leona) */
     const busca = news.map(s => window.CR?.criativoDaVenda?.(s.id));
@@ -534,11 +550,11 @@
   }
   let infoN = 0; /* número próprio: dois avisos juntos não se apagam */
   const info = (msg, k = 'info') => status('i' + (++infoN), k === 'ok' ? 'Feito' : 'Aviso', msg, {hold:k === 'ok' ? 4000 : 6000, kind:k});
-  const seen = id => { st.seen['s:' + id] = 1; saveSoon(); };
+  const seen = id => { st.seen['s:' + id] = 2; /* 2 = já vista como venda à mão: não volta como outra */ saveSoon(); };
   window.toast = m => info(m);
   const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
-  window.NT = {drop, novas, sales, check, errors, push, demo, status, info, seen, ding, segura};
+  window.NT = {drop, novas, sales, repoe, check, errors, push, demo, status, info, seen, ding, segura};
   syncBell();
   watchSales();
-  setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length) sales(l); } catch(_){} }, 4000);
+  setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length){ sales(l); repoe(l); } } catch(_){} }, 4000);
 })();

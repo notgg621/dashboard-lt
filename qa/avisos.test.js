@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const s = ler('criativos.js'), nt = ler('notif.js'), pega = (t, re) => { const m = t.match(re); assert.ok(m, 'não achei ' + re); return m[0]; };
 const codigo = [/const rowDe = .*/, /const offTag = .*/, /function hojeDaOferta\([\s\S]*?\n\}/, /function notifyOfferDeltas\([\s\S]*?\n\}/, /function avisaTudo\([\s\S]*?\n\}/].map(r => pega(s, r)).join('\n');
-const vendas = [/  const pend = new Set.*/, /  const novas = list[\s\S]*?\n  \};|  const novas = .*/, /  function sales\(list\)\{[\s\S]*?\n  \}/].map(r => pega(nt, r)).join('\n');
+const vendas = [/  const pend = new Set.*/, /  const novas = .*/, /  const nome = .*/, /  const cartao = .*/, /  function sales\(list\)\{[\s\S]*?\n  \}/].map(r => pega(nt, r)).join('\n');
 /* uma aba: guarda (localStorage) é dividida entre as abas, o resto é de cada uma */
 function aba(mundo, guarda){
   const ls = {getItem:k => guarda[k] ?? null, setItem:(k, v) => { guarda[k] = v; }};

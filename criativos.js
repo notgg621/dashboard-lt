@@ -1644,7 +1644,7 @@ const OSNAP_K = 'painel-offer-snap-v2';
 let OFFER_SNAP = (() => { try { return JSON.parse(localStorage.getItem(OSNAP_K) || 'null'); } catch(_){ return null; } })();
 function avisaTudo(){
   try { notifyOfferDeltas(); } catch(e){ console.warn('avisos', e); }
-  try { window.NT?.sales(CR.salesRecent()); } catch(e){ console.warn('aviso de venda', e); }
+  try { const l = CR.salesRecent(); window.NT?.sales(l); window.NT?.repoe?.(l); } catch(e){ console.warn('aviso de venda', e); }
   try { window.NT?.errors(errs, manualRef); } catch(_){}
 }
 function hojeDaOferta(off, t){
