@@ -712,7 +712,7 @@ const IDB = (() => {
   };
 })();
 /* ---------- cópia automática: 1 por dia, 14 dias, num banco à parte (a limpeza do histórico não apaga). Sem chaves. ---------- */
-const CPK = ['painel-lt-v1', CK, VK, 'painel-lembretes-v1'];
+const CPK = ['painel-lt-v1', CK, VK];
 const COPIA = (() => {
   let dbp = null;
   const open = () => dbp ||= new Promise((res, rej) => { const q = indexedDB.open('painel-copias', 1); q.onupgradeneeded = () => q.result.createObjectStore('c'); q.onsuccess = () => res(q.result); q.onerror = () => { dbp = null; rej(q.error); }; });
@@ -4285,6 +4285,24 @@ async function tapaTotais(buraco){
   const sd = dayList(TOT_DE, addDays(tToday(), -1)).filter(d => !SDONE[d]); if (sd.length && SEC.leona) await fetchSales({start:sd[0], end:sd[sd.length - 1]}, false);
   thKey = ''; window.PR?.pinta?.();
 }
+/* ao vivo (27/12): o que entrou depois do último Atualizar. Só as barras do topo leem isto; a tela continua mudando só no clique.
+   Vendas: as mesmas que o aviso já lê a cada minuto. Gasto: 1 leitura pequena por conta a cada 2 min (insights, fora dos 35 pontos), só com a página na frente.
+   Guardado no navegador para todas as abas mostrarem o mesmo número e só uma perguntar. */
+const VIVOK = 'painel-vivo-v1', GASTO_A_CADA = 110e3;
+const vivo = () => { const v = jget(VIVOK) || {}, t = tToday(), y = addDays(t, -1); return {s:(v.s || []).filter(s => s.d >= y), vt:v.vt || 0, d:t, g:v.d === t ? v.g || {} : {}, gt:v.d === t ? v.gt || 0 : 0}; };
+/* a venda que ele já registrou à mão não conta de novo */
+const jaManual = s => Object.values(SALES).some(m => { if (m.o !== 'manual') return false; const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm) && manSameOffer(m, s, fm); });
+async function vivoGasto(){
+  if (busy || JUNTO || !DATA || document.hidden || Date.now() - vivo().gt < GASTO_A_CADA) return; const t = tToday(); jset(VIVOK, {...vivo(), gt:Date.now()}); /* reserva a vez */
+  const g = {}; await Promise.all(C.accounts.map(async a => { const k = SEC.tokens[a.id], act = actId(a); if (!act || !k || contaParada(a.id)) return;
+    try { const x = (await gget1(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:t, until:t}), fields:'spend,account_currency'}, k))).data?.[0]; if (x) g[a.id] = {sp:+x.spend || 0, cur:x.account_currency || 'USD'}; } catch(_){} }));
+  if (t === tToday() && Object.keys(g).length){ const v = vivo(); jset(VIVOK, {...v, g:{...v.g, ...g}}); }
+}
+async function vivoLe(){
+  if (!DATA || document.hidden) return;
+  await Promise.all([Date.now() - vivo().vt > 150e3 ? CR.peekSales().catch(() => {}) : 0, vivoGasto().catch(() => {})]);
+  if (!busy && !JUNTO) window.PR?.pinta?.();
+}
 function totais(){
   if (!DATA?.fr || !window.PR) return null;
   const fr = DATA.fr, t = tToday(), key = [t, fr.start, fr.end, fr.end < t ? DATA.at : '', ...C.accounts.map(a => a.id + (SEC.tokens[a.id] ? 1 : 0))].join('|');
@@ -4292,12 +4310,14 @@ function totais(){
   if (!TH) return null;
   const iof = iofF(), rt = {}, G = {}, F = {}, L = {}, valor = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, dentro = d => d >= fr.start && d <= fr.end;
   const gastos = DATA.rows.filter(x => dentro(x.d)).concat(TH.rows.filter(x => !dentro(x.d))), vendas = Object.values(SALES).filter(s => !C.excludedProducts.includes(s.pr));
+  const V = vivo(); for (const s of V.s) if (!SALES[s.id] && !C.excludedProducts.includes(s.pr) && !jaManual(s)) vendas.push(s);
+  for (const a in V.g){ const x = V.g[a], mais = x.sp - gastos.reduce((n, q) => n + (q.acc === a && q.d === t ? q.sp : 0), 0); if (mais > .004) gastos.push({d:t, acc:a, sp:mais, cur:x.cur}); }
   for (const e of S.entries) if (S.offers.some(o => o.id === e.offerId)) (L[e.date] ||= []).push({e, off:S.offers.find(o => o.id === e.offerId), g:0, f:0}); else { G[e.date] = (G[e.date] || 0) + e.inv; F[e.date] = (F[e.date] || 0) + e.fat; }
   for (const l of Object.values(L).flat()){ l.accs = accSetOf(l.off); l.main = isMain(l.off); }
   for (const x of gastos){ const v = valor(x); G[x.d] = (G[x.d] || 0) + v; for (const l of L[x.d] || []) if (rowMine(x, l.off, l.accs)) l.g += v; }
   for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
   for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
-  return {...PR.soma(G, F, t, (d, n) => addDays(d, -n)), falta:TH.falta};
+  return {...PR.soma(G, F, t, (d, n) => addDays(d, -n)), falta:TH.falta, em:Math.max(V.vt, V.gt)};
 }
 
 /* ---------- backup (chamado pelo index.html) ---------- */
@@ -4673,17 +4693,18 @@ window.CR = {
   usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;
     l.forEach(s => { SALES[s.id] = s; }); saveSales(); return l.length; },
   olhaNumeros(){ return olhaNumeros(); },
+  vivoLe(){ return vivoLe(); },
   adianta(){ return adianta().catch(() => false); },
   async peekSales(){
     if (busy) return null;
-    const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = [];
+    const t = tToday(), y = addDays(t, -1), q = {start:addDays(y, -1), end:addDays(t, 1)}, got = []; let veio = true;
     const leo = async () => { if (!(SEC.leona || SEC.panelKey)) return;
       for (let page = 1; page <= 5; page++){ const j = await leona({op:'sales', ...q, page}); (j.sales || []).forEach(x => { const s = normSale(x, 'api'); if (s) got.push(s); }); if (!j.has_more) break; } };
     const cak = async () => { if (caktoOn()) got.push(...caktoSales((await cakto({op:'sales', ...q})).sales, y, t)); };
-    await Promise.all([leo().catch(() => {}), cak().catch(() => {})]);
-    const man = Object.values(SALES).filter(m => m.o === 'manual');
+    await Promise.all([leo().catch(() => { veio = false; }), cak().catch(() => { veio = false; })]);
     const nv = got.filter(s => s.d >= y && !SALES[s.id] && !C.excludedProducts.includes(s.pr)
-      && !man.some(m => { const fm = manName(m); return (m.ex || fm) && !(m.ex || []).includes(s.id) && manFits(m, s, fm) && manSameOffer(m, s, fm); })) /* a que ele já registrou à mão não avisa de novo */;
+      && !jaManual(s)) /* a que ele já registrou à mão não avisa de novo */;
+    { const v = vivo(), l = veio ? nv : [...nv, ...v.s.filter(s => !nv.some(n => n.id === s.id))]; jset(VIVOK, {...v, s:l, vt:Date.now()}); if (!busy && !JUNTO) window.PR?.pinta?.(); } /* fonte fora do ar: o que já tinha entrado continua */
     PEEK = nv; return nv.map(saleNote);
   },
   /* campanhas ligadas que nenhum sinal liga a uma oferta: o gasto delas fica só em "Todas" até ele escolher (1 clique) */
@@ -4750,7 +4771,8 @@ wireModals();
   /* aba aberta de um dia pro outro: ao voltar pra ela num dia novo, busca de novo */
   let openDay = tToday();
   const virou = () => { if (document.visibilityState !== 'visible') return; const t = tToday(); if (t !== openDay){ openDay = t; refresh(false).catch(()=>{}); } };
-  document.addEventListener('visibilitychange', virou); setInterval(virou, 60e3); /* tela aberta à meia-noite: "Hoje" continuava sendo ontem (20/12) */
+  document.addEventListener('visibilitychange', () => { virou(); if (!document.hidden) vivoLe(); }); setInterval(vivoLe, 30e3); addEventListener('storage', e => { if (e.key === VIVOK && !document.hidden && !busy && !JUNTO) window.PR?.pinta?.(); });
+  setInterval(virou, 60e3); /* tela aberta à meia-noite: "Hoje" continuava sendo ontem (20/12) */
   if (document.body.dataset.screen === 'sec-config') openCfg(true);
   try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}
 })();

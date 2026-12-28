@@ -175,9 +175,8 @@ const deOutra|criativos.js|Palpite de criativo nunca atravessa de uma oferta par
 Math.min(1.17|index.html|Tela em 100% do tamanho do antigo 90%
 --tb:min(1780px|mtm.css|Tabela de campanhas mais larga que a página
 const {q, ...p} = C|criativos.js|Busca por nome não fica gravada
-const K = 'painel-lembretes-v1'|lembretes.js|Lembretes ao lado do sino
-body:has(#lbPop.on)|mtm.css|Avisos saem da frente dos lembretes abertos
 function totais(){|criativos.js|Metas do topo com faturamento e lucro de sempre
+const VIVOK = 'painel-vivo-v1'|criativos.js|Barras do topo ao vivo, sem mexer no resto da tela
 id = 'prBar'|premios.js|Barras de Faturamento e Lucro com meta e cor
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1

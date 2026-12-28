@@ -104,10 +104,10 @@ assert.deepEqual(compute({id:'A'}, rows.slice(0, 1), {}).list.map(c => c.key), [
   const now = '2026-12-15T15:00:00Z', SALES = {ja:{id:'ja', d:'2026-12-15', o:'api', v:10, at:now}, m1:{id:'m1', o:'manual', nm:'Maria Silva', v:30, at:now, d:'2026-12-15', ex:[]}};
   const antes = JSON.stringify(SALES);
   const O = new Function('SALES', 'got', `const busy = false, tToday = () => '2026-12-15', addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10), SEC = {leona:'x'}, C = {excludedProducts:['fora']}, caktoOn = () => false, cakto = null, caktoSales = null;
-    const leona = async () => ({sales:got, has_more:false}), normSale = x => x, saleNote = x => ({id:x.id, v:x.v});
-    ${[linha('firstName'), linha('manName'), linha('ult8'), linha('manFits'), linha('manSameOffer')].join('\n')}\nreturn {${peek}};`);
+    const leona = async () => ({sales:got, has_more:false}), normSale = x => x, saleNote = x => ({id:x.id, v:x.v}), JUNTO = false, window = {}, VIVOK = 'k', vivo = () => ({s:[], g:{}}), jset = (k, v) => { globalThis.__vivo = v; }; let PEEK;
+    ${[linha('firstName'), linha('manName'), linha('ult8'), linha('manFits'), linha('manSameOffer'), linha('jaManual')].join('\n')}\nreturn {${peek}};`);
   const got = [{id:'ja', d:'2026-12-15', v:10, at:now}, {id:'nova', d:'2026-12-15', v:20, at:now, nm:'Ana'}, {id:'manual real', d:'2026-12-15', v:30, at:now, nm:'Maria'}, {id:'velha', d:'2026-12-01', v:5, at:now}, {id:'x', pr:'fora', d:'2026-12-15', v:5, at:now}];
-  assert.deepEqual(await O(SALES, got).peekSales(), [{id:'nova', v:20}]);
+  assert.deepEqual(await O(SALES, got).peekSales(), [{id:'nova', v:20}]); assert.deepEqual(globalThis.__vivo.s.map(s => s.id), ['nova'], 'as barras do topo recebem só a venda nova');
   assert.equal(JSON.stringify(SALES), antes, 'as vendas do painel ficam iguais');
   const nt = fs.readFileSync(path.join(__dirname, '..', 'notif.js'), 'utf8'), w = nt.match(/function watchSales\(\)\{[\s\S]*?\n  \}/)[0];
   assert.ok(/peekSales/.test(w) && /60e3/.test(w) && !/refresh|render/.test(w), 'a cada minuto, só o aviso');
