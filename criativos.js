@@ -2955,10 +2955,8 @@ function creSummaryBar(L){
   </div>`;
 }
 function creGallery(L, allCre){
-  const curSort = C.creSort || {k:'lu', dir:-1};
-  const toolbar = `<div class="cg-bar"><div class="cg-pills"></div><div class="cg-sort"><span>Ordenar</span><select id="crCreSort">${CRE_SORTS.map(([k, l]) => `<option value="${k}" ${curSort.k===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" id="crCreDir" title="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button></div></div>`;
   const sum = creSummaryBar(L);
-  if (!L.length) return toolbar + sum + `<div class="empty">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div>`;
+  if (!L.length) return sum + `<div class="empty">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div>`;
   const f = (k, v) => { const c = COLS.find(x => x.k === k); return c?.f ? c.f(v) : (ok(v) ? v : NA); };
   const cards = L.map(r => {
     const m = r.m, c = r.c, ads = Object.values(c.ads);
@@ -2989,7 +2987,7 @@ function creGallery(L, allCre){
         <p class="cg-v">${esc(dg.bottleneck)}</p>
       </div></article>`;
   }).join('');
-  return toolbar + sum + `<div class="cg">${cards}</div>`;
+  return sum + `<div class="cg">${cards}</div>`;
 }
 let anV = 'cre'; /* Análise: Criativos ou Ganchos; abre sempre em Criativos */
 /* mesma lista da tabela (conta e produto valem), com os pausados: o placar precisa de tudo que já rodou */
@@ -3029,6 +3027,7 @@ function renderAnalise(){
     <label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Filtrar por nome" autocomplete="off"></label>
     <label class="ut-f in"><span>Status</span><select id="anStaSel">${optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status)}</select></label>
     <label class="ut-f in"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>
+    <label class="ut-f in"><span>Ordenar</span><select id="crCreSort">${optHTML(CRE_SORTS, curSort.k)}</select></label><button type="button" class="an-dir" id="crCreDir" title="Inverter ordem" aria-label="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button>
   </div>`;
   const activeEl = document.activeElement?.id === 'anQ';
   const curPos = activeEl ? document.activeElement.selectionStart : null;
@@ -4475,7 +4474,7 @@ function quickSale(){
     <button class="qs-ok" id="qsOk">Registrar</button>
     <div class="qs-l" id="qsL">${list()}</div></div>`;
   document.body.appendChild(el);
-  const $q = sel => el.querySelector(sel), close = () => el.remove();
+  const $q = sel => el.querySelector(sel), close = () => { el.removeAttribute('id'); el.classList.add('sai'); setTimeout(() => el.remove(), 150); }; /* sai com o mesmo tempo das outras janelas */
   let matched = null, findT = null, findSeq = 0, wait = '', people = [], found = null;
   const say = t => { const h = $q('#qsHint'); h.hidden = !t; h.textContent = t || ''; };
   const reset = () => { matched = null; found = null; wait = ''; people = []; $q('#qsWho').hidden = true; $q('#qsWho').innerHTML = ''; say(''); if ($q('#qsC').dataset.auto){ $q('#qsC').value = ''; delete $q('#qsC').dataset.auto; } };

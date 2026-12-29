@@ -3,7 +3,7 @@
 /* barra de progresso de rolagem (gradiente Mars) */
 (function scrollBar(){
   const b = document.createElement('div'); b.className = 'scroll-progress'; document.body.appendChild(b);
-  const up = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.width = (h > 0 ? scrollY / h * 100 : 0) + '%'; };
+  const up = () => { const h = document.documentElement.scrollHeight - innerHeight; b.style.display = h > 40 ? '' : 'none'; }; /* o traço anda pelo CSS (padrao.css) */
   addEventListener('scroll', up, {passive:true}); addEventListener('resize', up); up();
 })();
 

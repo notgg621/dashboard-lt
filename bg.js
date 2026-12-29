@@ -88,7 +88,7 @@
       modal.id = 'bgModal';
       modal.className = 'ov';
       modal.innerHTML = `<div class="card modal bg-box" role="dialog" aria-modal="true" aria-label="Backgrounds">
-        <div class="m-head"><div><h3>Backgrounds</h3><small class="cfg-sub">Paisagens 4K estilo MacBook & fundos Grafite</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
+        <div class="m-head"><div><h3>Backgrounds</h3><small class="cfg-sub">Escolha a foto ou a cor do fundo</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
         <div class="bg-ctrls">
           <div class="bg-modes">
             <span>Efeito</span>
@@ -102,7 +102,7 @@
         </div>
         <div class="bg-sec">Sólidos</div>
         <div class="bg-solids">${SOLIDS.map(s => `<button type="button" class="bg-sw" data-bgid="${s.id}" title="${s.name}"><i style="background:${s.css}"></i><span>${s.name}</span></button>`).join('')}</div>
-        <div class="bg-sec">Paisagens 4K (15)</div>
+        <div class="bg-sec">Paisagens</div>
         <div class="bg-grid">${PHOTOS.map(p => `<button type="button" class="bg-ph" data-bgid="${p.id}"><img src="${p.thumb}" alt="${p.name}" loading="lazy"><span>${p.name}</span></button>`).join('')}</div>
       </div>`;
       document.body.appendChild(modal);

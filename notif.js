@@ -370,7 +370,7 @@
     stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
     allBtn.classList.toggle('on', closable().length > 1);
   };
-  function hide(el){ el.classList.add('out'); many(); setTimeout(() => { el.remove(); many(); }, 420); }
+  function hide(el){ el.classList.add('out'); many(); setTimeout(() => { el.remove(); many(); }, 160); }
   allBtn.addEventListener('click', () => {
     allBtn.blur(); stack.scrollTop = 0;
     closable().forEach((el, i) => { const d = Math.min(i, 7) * 16; el.style.setProperty('animation-delay', d + 'ms', 'important'); hide(el); });

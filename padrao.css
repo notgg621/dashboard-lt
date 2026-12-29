@@ -245,3 +245,9 @@ html.th-graf body .bg-box .bg-sw{border:0!important;background:none!important;fo
 html.th-graf body .bg-box .bg-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 html.th-graf body .bg-box .bg-ph span{font-weight:400!important}
 html.th-graf body #sec-lanc #cliTela{margin:0 0 14px!important}
+/* períodos na mesma altura em todas as telas, Resumo incluído */
+html.th-graf body[data-screen="sec-resumo"] #tabs #perBar{margin:0 auto 26px!important}
+/* o "i" não ocupa lugar: título da coluna alinhado com o número dela */
+html.th-graf body .cr-table th .ut-i{position:absolute!important;left:2px;top:50%;transform:translateY(-50%);margin:0!important}
+html.th-graf body #crColsBox button{border:0!important}html.th-graf body #crColsBox .cols-l button:not(:hover){background:none!important}
+html.th-graf body #mOrg .og-r{border-color:var(--fo-li)!important}

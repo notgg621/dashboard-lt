@@ -56,3 +56,12 @@ Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O 
 - Mexer é igual ao iPhone: segurar 1,5 s, arrastar, − tira, clicar fora guarda.
 - Topo é texto: ofertas e períodos sem cápsula, o ativo em branco com risco fino embaixo.
 - O que flutua dentro de lista que rola não leva sombra: a lista corta e aparece um retângulo.
+
+## Padrão único (29/12) — `padrao.css`
+
+- Peça nova usa os tokens daqui, nunca tempo, curva, raio ou verde/vermelho avulso: `--m1/--m2/--m3`, `--me`, `--in/--in-h`, `--rc`, `--pos/--neg`.
+- Movimento: tela só aparece (fade); janela sobe 8 px; menu desce 6 px do botão; aviso e painel entram 14 px da direita. Sai em .14s. Nada anima parado.
+- Número peso 500, título 16 a 17 px peso 500, rótulo 12,5 px peso 400. Nada em maiúsculas.
+- Campo e botão sem borda; botão em cápsula; claro só na ação principal. Fechar é sempre o X redondo de 30 px.
+- Sem contorno preto em ponto, número ou selo. Sem brilho (glow).
+- Janela aberta esconde o menu de baixo.
