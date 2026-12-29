@@ -148,7 +148,7 @@
   };
 
   W.chart = (el, D) => {
-    if (!el.querySelector('#chart')) el.innerHTML = `<div class="w-h"><h3>Lucro por Dia</h3><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div><div id="chart" class="w-chart"></div>`;
+    if (!el.querySelector('#chart')) el.innerHTML = `<div class="w-h w-hc"><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div><div id="chart" class="w-chart"></div>`;
     try { renderChart(D.list, D.r, true); } catch(_){}
   };
 
@@ -206,9 +206,9 @@
   W.semana = el => {
     const Q = window.CR?.semana?.(S.ui.offer); el.__sem = Q; el.dataset.sem = '';
     if (!Q?.ok){ el.innerHTML = head('Melhores Dias da Semana') + `<p class="w-empty">${Q ? 'Aparece Depois de 3 Semanas de Anúncio' : 'Carregando…'}</p>`; return; }
-    const w = Q.w, ord = [1, 2, 3, 4, 5, 6, 0], mx = Math.max(1, ...w.map(x => Math.abs(x.l))), hj = parseISO(today()).getDay(), n0 = v => (v < 0 ? '−' : '') + Math.round(Math.abs(v)).toLocaleString('pt-BR');
+    const w = Q.w, ord = [1, 2, 3, 4, 5, 6, 0], mx = Math.max(1, ...w.map(x => Math.abs(x.l))), hj = parseISO(today()).getDay(), rs = w.some(x => Math.abs(x.l) >= 999.5) ? '' : 'R$ ', n0 = v => (v < 0 ? '−' : '') + rs + Math.round(Math.abs(v)).toLocaleString('pt-BR');
     const dest = (i, t) => `<div class="sm-d" data-dc="sm:${i}"><b>${DIAS[i]}</b><span>${t}${w[i].roi != null ? `, ROI ${fX(w[i].roi)}` : ''}</span></div>`;
-    el.innerHTML = head('Melhores Dias da Semana', 'Lucro num Dia Comum') + `<div class="sm-t">${dest(Q.b, 'Rende Mais')}${dest(Q.p, 'Rende Menos')}</div>
+    el.innerHTML = head('Melhores Dias da Semana', 'Lucro num Dia Comum') + `<div class="sm-t">${dest(Q.b, 'Melhor Dia')}${dest(Q.p, 'Pior Dia')}</div>
       <div class="sm-g">${ord.map(i => `<div class="sm-c ${i === Q.b ? 'sm-mx' : i === Q.p ? 'sm-mn' : ''} ${w[i].l < 0 ? 'sm-ng' : ''} ${i === hj ? 'sm-hj' : ''}" data-dc="sm:${i}"><div><em>${n0(w[i].l)}</em><i style="height:calc((100% - 18px) * ${Math.max(.04, Math.abs(w[i].l) / mx).toFixed(3)})"></i></div><span>${Dc[i]}</span></div>`).join('')}</div>`;
   };
 

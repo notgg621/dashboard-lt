@@ -145,8 +145,6 @@ html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!imp
 /* 2 linhas de números num bloco baixo: respiro igual em cima e embaixo */
 html.th-graf .wgi .w-h{margin-bottom:9px}
 html.th-graf .wgi .gp-m>b{margin:6px 0 4px}
-html.th-graf .wgi .gp-d{min-height:0}
-html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:-8px!important}
 /* gráfico de lucro: barra de cor cheia */
 #mtmBar stop{stop-color:#e9e9ec!important;stop-opacity:.9!important}
 #mtmBarN stop{stop-color:#e58f8f!important;stop-opacity:.9!important}
@@ -179,3 +177,32 @@ html.th-graf body .modal .mh,html.th-graf body .modal>.hd,html.th-graf body #crD
 .cr-av+.cr-av{border-top:1px solid var(--fo-li);margin-top:5px;padding-top:5px}
 .cr-avx{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:99px;background:none;color:var(--tx2);cursor:pointer}
 .cr-avx:hover{background:var(--fo3);color:#fff}
+/* ---------- blocos sem título (pedido do Rhuan, 29/12): o conteúdo ocupa o bloco inteiro, com o mesmo respiro dos quatro lados ---------- */
+html.th-graf .wgi .w-h{display:none}
+html.th-graf body .wgi .wg-body.wg-body{padding:18px 20px}
+html.th-graf body.wg-editing .wgi .wg-body.wg-body{padding:44px 20px 14px}
+html.th-graf .wgi .stk-v{padding-right:0}
+/* números: fileiras iguais que dividem a altura; o lugar da variação fica guardado mesmo vazio, para nada desalinhar */
+html.th-graf .wgi .gp{flex:1;gap:0;grid-auto-rows:minmax(0,1fr);align-content:stretch}
+html.th-graf body .wgi .gp-m.gp-m{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0}
+html.th-graf .wgi .gp-m .gp-d{min-height:17px}
+/* listas: as linhas dividem a altura */
+html.th-graf .wgi .cr-l,html.th-graf .wgi .uf-l,html.th-graf .wgi .fd{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center}
+html.th-graf .wgi .cr-r,html.th-graf .wgi .uf-r{flex:1 0 34px;max-height:48px;height:auto}
+html.th-graf .wgi .fd-r{flex:1 0 46px;max-height:64px;padding:0}
+html.th-graf .wgi .fn{flex:1;justify-content:space-between;gap:10px}
+html.th-graf .wgi .w-foot{justify-content:center;margin-top:16px;padding-top:14px}
+html.th-graf .wgi .hr-w{flex:1;min-height:0;align-items:center}
+html.th-graf .wgi .hr-svg{width:auto;height:100%;max-width:100%;max-height:250px}
+/* gráfico de lucro: no lugar do título ficam só o resumo e a legenda, na mesma linha */
+html.th-graf .wgi .w-h.w-hc{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+html.th-graf .wgi .w-hc .legend{margin-left:auto}
+html.th-graf .wgi .w-hc .legend,html.th-graf .wgi .w-hc small{white-space:nowrap;flex-wrap:nowrap}
+/* bloco alto: números maiores, para não sobrar vazio */
+html.th-graf .wgi .wg-body.sz-G .gp-m>b{font-size:clamp(28px,2.35vw,42px);margin:10px 0 8px}
+html.th-graf .wgi .wg-body.sz-G .gp-l{font-size:13.5px}
+html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:-22px!important}
+/* carregando ou vazio: a frase fica no meio do bloco */
+html.th-graf body .wgi .w-h:only-child:not(.w-hc){display:flex!important;flex:1;align-items:center;justify-content:center;margin:0}
+html.th-graf .wgi .w-h:only-child h3{display:none}
+html.th-graf .wgi .w-empty{margin:auto;text-align:center}
