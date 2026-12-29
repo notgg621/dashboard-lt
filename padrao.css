@@ -251,3 +251,13 @@ html.th-graf body[data-screen="sec-resumo"] #tabs #perBar{margin:0 auto 26px!imp
 html.th-graf body .cr-table th .ut-i{position:absolute!important;left:2px;top:50%;transform:translateY(-50%);margin:0!important}
 html.th-graf body #crColsBox button{border:0!important}html.th-graf body #crColsBox .cols-l button:not(:hover){background:none!important}
 html.th-graf body #mOrg .og-r{border-color:var(--fo-li)!important}
+/* Ganchos: mesmo painel translúcido das outras telas */
+html.th-graf body #vAnalise .ut-box:not(.is-cre){border:0!important;border-radius:var(--fo-r)!important;background:var(--fo)!important;padding:8px 6px 4px;overflow:hidden}
+html.th-graf body #vAnalise .gn-l{border:0!important;background:var(--in);font-weight:400!important;font-size:12px;color:var(--tx)}
+html.th-graf body #vAnalise .gn-l.repetir{background:#ececef;color:#131316}
+/* barra das campanhas marcadas */
+html.th-graf body .cr-bulk :is(button,.bk-a){height:32px;padding:0 14px;border:0!important;border-radius:99px!important;font-size:13px;font-weight:400}
+html.th-graf body .cr-bulk button{background:var(--in)}html.th-graf body .cr-bulk button:hover{background:var(--in-h)}
+html.th-graf body .cr-bulk .bk-x{padding:0;border-radius:50%!important;background:none}
+html.th-graf body .cr-table th .ar{margin-left:5px}
+html.th-graf body #vConf #crMan .btn{margin:12px 0 14px}
