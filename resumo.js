@@ -127,20 +127,6 @@
   const head = (title, small, icon) => `<div class="w-h">${icon ? ic(icon, 14) : ''}<h3>${title}</h3>${small ? `<small>${small}</small>` : ''}</div>`;
   const W = {};
 
-  W.metric = (el, D, sz, o) => {
-    if (sz !== 'G') return W.group(el, D, sz, {ms:[o.m in M ? o.m : 'lucro']}); /* número sozinho sai igual aos dos grupos (29/12) */
-    const m = M[o.m] || M.lucro, v = m.v(D), p = m.p?.(D), cls = m.cls?.(D) || '';
-    const val = m.txt ? m.txt(D) : big(v, m.f, o.m + el.dataset.id);
-    const rows = (m.tip?.(D) || []).filter(Boolean);
-    el.innerHTML = `<div class="mt-w" data-dc="rm:${o.m in M ? o.m : 'lucro'}">
-      <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : D.fixedPer ? `<em>${D.per}</em>` : ''}</div>
-      <div class="mt-v ${cls}">${val}</div>
-      <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? semAnt(p) : '')}</div>
-      ${sz !== 'P' && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}
-      ${sz === 'G' ? `<div class="mt-rows">${rows.map(([l, val2, t]) => `<div class="${t || ''}"><i></i><span>${l}</span><b>${val2}</b></div>`).join('')}</div>` : ''}
-    </div>`;
-  };
-
   W.group = (el, D, sz, o) => {
     const ms = (o.ms || []).filter(k => M[k]);
     const pf = D.A?.partialFrom && ms.some(k => ['leads', 'cpl', 'conv', 'convMin', 'leadsVenda'].includes(k)) ? ` · Leads desde ${brShort(D.A.partialFrom)}` : '';
@@ -153,55 +139,6 @@
     try { renderChart(D.list, D.r, true); } catch(_){}
   };
 
-  W.hoje = (el, D) => {
-    if (!D.ck){ el.innerHTML = head('Hoje', 'Carregando…'); return; }
-    const h = D.ck.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 30, C = 2 * Math.PI * R;
-    el.innerHTML = `<div class="w-h"><h3>Hoje</h3><small class="live"><i></i>Ao Vivo · ${String(D.ck.nowH).padStart(2, '0')}h</small></div>
-      <div class="hj"><div class="hj-v ${sg(h.lu)}" data-dc="hj:lu">${big(h.lu, 'm')}<p>Lucro do Dia</p></div>
-        <div class="hj-ring" data-dc="hj:meta">
-        <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="${R}" class="bg"/><circle cx="36" cy="36" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${Math.round(f * 100)}%</b><span>da Meta</span></div></div>
-      <div class="hj-s"><div data-dc="hj:inv">${ic('coin')}<span>Gasto</span><b>${fM(h.inv)}</b></div><div data-dc="hj:fat">${ic('cart')}<span>Faturamento</span><b>${fM(h.fat)}</b></div>
-        <div data-dc="hj:vendas">${ic('tag')}<span>Vendas</span><b>${fN(h.vendas)}</b></div><div data-dc="hj:leads">${ic('user')}<span>Leads</span><b>${fN(h.leads)}</b></div></div>`;
-  };
-
-  const renderFunnel = (el, D, title, st, foot) => {
-    const T = D.T;
-    if (!T){ el.innerHTML = head(title, 'Carregando…'); return; }
-    el.__st = st;
-    const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
-    el.innerHTML = head(title, D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-      return `<div class="fn-r" data-dc="fn:${i}"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
-      <div class="w-foot">${foot}</div>`;
-  };
-  W.funil = (el, D) => {
-    const T = D.T, A = D.A;
-    if (!T) return renderFunnel(el, D, 'Funil X1', []);
-    renderFunnel(el, D, 'Funil X1',
-      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Conversas', T.cv, 'chat'], ['Vendas', A?.Sa ?? T.sn, 'cart']],
-      `<span>Custo por Conversa <b>${fM(T.cpc)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
-  };
-  W.funilDirect = (el, D) => {
-    const T = D.T, A = D.A;
-    if (!T) return renderFunnel(el, D, 'Funil Direct', []);
-    renderFunnel(el, D, 'Funil Direct',
-      [['Impressões', T.im, 'eye'], ['Cliques no Link', T.cl, 'click'], ['Vis. de Página', T.lpv || 0, 'eye'], ['Initiate Checkout', T.ic || 0, 'tag'], ['Vendas', A?.Sa ?? T.sn, 'cart']],
-      `<span>Custo / IC <b>${fM(T.cpic)}</b></span><span>CPA <b>${fM(A?.cac)}</b></span>`);
-  };
-
-  W.horas = (el, D) => {
-    const H = D.ck?.hours || Array.from({length:24}, () => ({n:0, v:0})), mx = Math.max(1, ...H.map(h => h.n));
-    const tot = H.reduce((s, h) => s + h.n, 0), peak = H.map((h, i) => [h.n, i]).sort((a, b) => b[0] - a[0]).filter(q => q[0]).slice(0, 3);
-    const cx = 110, cy = 110, r0 = 46, r1 = 98; let bars = '';
-    H.forEach((h, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, a2 = a + (Math.PI * 2 / 24) * .7, len = h.n ? r0 + 6 + (h.n / mx) * (r1 - r0 - 6) : r0 + 3;
-      const pt = (rr, aa) => `${(cx + rr * Math.cos(aa)).toFixed(1)} ${(cy + rr * Math.sin(aa)).toFixed(1)}`;
-      const cls = D.ck?.isToday && i === D.ck.nowH ? 'now' : peak.some(q => q[1] === i) ? 'pk' : h.n ? 'on' : '';
-      const fatia = (cl, ate, x) => `<path class="${cl}" d="M${pt(r0, a)} L${pt(ate, a)} A${ate} ${ate} 0 0 1 ${pt(ate, x)} L${pt(r0, x)} A${r0} ${r0} 0 0 0 ${pt(r0, a)}Z"/>`;
-      bars += `<g class="hg" data-dc="hr:${i}" data-dc-lado>${fatia('hx', r1 + 6, a + Math.PI / 12)}${fatia('hb ' + cls, len, a2)}</g>`; });
-    const lbl = [0, 6, 12, 18].map(i => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(cx + (r1 + 10) * Math.cos(a)).toFixed(1)}" y="${(cy + (r1 + 10) * Math.sin(a) + 3).toFixed(1)}">${i}h</text>`; }).join('');
-    el.innerHTML = head('Vendas por Hora', D.per) + `<div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg"><circle cx="${cx}" cy="${cy}" r="${r1}" class="hr-g"/>${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
-      <div class="w-foot"><span>Picos <b>${peak.length ? peak.map(q => q[1] + 'h').join(' · ') : '—'}</b></span></div>`;
-  };
-
   /* Melhores Dias: lucro de um dia comum (o do meio) em cada dia da semana. A conta fica em semana.js e CR.semana */
   const Dc = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   W.semana = el => {
@@ -211,89 +148,6 @@
     const dest = (i, t) => `<div class="sm-d" data-dc="sm:${i}"><b>${DIAS[i]}</b><span>${t}${w[i].roi != null ? `, ROI ${fX(w[i].roi)}` : ''}</span></div>`;
     el.innerHTML = head('Melhores Dias da Semana', 'Lucro num Dia Comum') + `<div class="sm-t">${dest(Q.b, 'Melhor Dia')}${dest(Q.p, 'Pior Dia')}</div>
       <div class="sm-g">${ord.map(i => `<div class="sm-c ${i === Q.b ? 'sm-mx' : i === Q.p ? 'sm-mn' : ''} ${w[i].l < 0 ? 'sm-ng' : ''} ${i === hj ? 'sm-hj' : ''}" data-dc="sm:${i}"><div><em>${n0(w[i].l)}</em><i style="height:calc((100% - 18px) * ${Math.max(.04, Math.abs(w[i].l) / mx).toFixed(3)})"></i></div><span>${Dc[i]}</span></div>`).join('')}</div>`;
-  };
-
-  W.estados = (el, D) => {
-    const rows = (D.ck?.uf || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
-    el.innerHTML = head('Estados', 'Pelo DDD do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
-      return `<div class="uf-r" data-dc="uf:${r.u}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
-  };
-
-  W.paises = (el, D) => {
-    const rows = (D.ck?.countries || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
-    el.innerHTML = head('Países', 'Pelo DDI do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
-      return `<div class="uf-r" data-dc="pa:${r.u}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
-  };
-
-  W.dinheiro = (el, D) => {
-    const mx = D.ck?.mix; if (!mx){ el.innerHTML = head('Para Onde Foi o Dinheiro', 'Carregando…'); return; }
-    const tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
-    el.innerHTML = head('Para Onde Foi o Dinheiro', D.per) + `<div class="mxb"><i class="g" data-dc="mx:ok" style="width:${w(mx.ok)}%"></i><i class="y" data-dc="mx:bad" style="width:${w(mx.bad)}%"></i><i class="r" data-dc="mx:none" style="width:${w(mx.none)}%"></i></div>
-      <div class="mxl"><span data-dc="mx:ok"><i class="g"></i>No Lucro <b>${fM(mx.ok)}</b></span><span data-dc="mx:bad"><i class="y"></i>No Prejuízo <b>${fM(mx.bad)}</b></span><span data-dc="mx:none"><i class="r"></i>Sem Venda <b>${fM(mx.none)}</b></span></div>`;
-  };
-
-  W.criativos = (el, D, sz) => {
-    if (!D.ck){ el.innerHTML = head('Criativos', 'Carregando…'); return; }
-    const n = Math.max(4, Math.floor((el.clientHeight - 90) / 36)), top = D.ck.top.slice(0, n), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
-    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-dc="cre:${esc(c.key)}">
-      <span class="cr-n">${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><b class="${sg(c.lu)}">${fM(c.lu)}</b></button>`).join('') : '<p class="w-empty">Sem Criativos no Período</p>'}</div>`;
-  };
-
-  W.vendas = (el, D) => {
-    const f = D.ck?.feed || [];
-    el.innerHTML = head('Últimas Vendas', D.per) + (f.length ? `<div class="fd">${f.map(q => `<div class="fd-r" data-dc="venda:${esc(q.id)}"><i></i><div><b>${esc(q.nm)}</b><small>${q.cr ? esc(q.cr) : 'Sem Criativo'} · ${brShort(q.d)} ${String(q.h).padStart(2, '0')}h</small></div><b class="pos">${fM(q.v)}</b></div>`).join('')}</div>` : '<p class="w-empty">Nenhuma Venda no Período</p>');
-  };
-
-  W.placar = (el, D) => {
-    const end = D.r.end, short = D.r.start === D.r.end;
-    const w = el.clientWidth || 720, maxCols = w < 540 ? 5 : w < 680 ? 6 : w < 820 ? 7 : 9;
-    const minFrom = addDays(end, -(maxCols - 1));
-    const from = short ? addDays(end, -Math.min(6, maxCols - 1)) : (D.r.start < minFrom ? minFrom : D.r.start);
-    const cols = []; for (let d = from; d <= end; d = addDays(d, 1)) cols.push(d);
-    const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
-    const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + '<small class="rs">R$</small>' + s; };
-    const cell = (d, f) => bd[d] ? f(bd[d]) : '<span class="mut">—</span>';
-    const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}" ${bd[d] ? `data-dc="dia:${d}"` : ''}>${cell(d, f)}</td>`).join('')}${short ? '' : `<td class="tot">${tot}</td>`}</tr>`; /* num dia só, o total repetia a coluna do dia */
-    el.innerHTML = head('Placar', `${cols.length} Dias`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}${short ? '' : `<td class="tot">${D.per}</td>`}</tr>
-      ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}${row('Lucro', v => `<b class="${sg(v.l)}">${n(v.l)}</b>`, `<b class="${sg(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fX(v.roi), fX(a.roi))}</table></div>`;
-  };
-
-  let pulseOn = false;
-  W.pulso = (el, D) => {
-    const A = D.A, nodes = [
-      {k:'click', l:'CPC', v:fM(D.cpcL), g:[12, 50], o:[22, 70]}, {k:'tag', l:'CPA', v:fM(A?.cac), g:[30, 34], o:[26, 22]}, {k:'cart', l:'Vendas', v:fN(A?.S), g:[50, 22], o:[60, 16]},
-      {k:'user', l:'Leads', v:fN(A?.L), g:[70, 34], o:[58, 74]}, {k:'bolt', l:'ROAS', v:fX(A?.roas), g:[88, 50], o:[82, 58]}];
-    const paths = ['M200 300 C200 230 48 250 48 168', 'M200 300 C200 230 120 220 120 112', 'M200 300 C200 220 200 180 200 72', 'M200 300 C200 230 280 220 280 112', 'M200 300 C200 230 352 250 352 168'], dl0 = [300, 150, 0, 150, 300];
-    if (!el.querySelector('.pl')){
-      el.innerHTML = head('Pulso da Operação', D.per) + `<div class="pl ${pulseOn ? 'on' : ''}"><p class="pl-idle">Toque no Núcleo Pra Ver os Números</p><p class="pl-live"><b>Conectado</b> ao Seu Caixa</p>
-        <svg class="pl-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet">${paths.map((d, i) => `<g style="--d:${dl0[i]}ms"><path d="${d}" class="pl-glow"/><path d="${d}" class="pl-line" pathLength="1"/><circle r="2.6" class="pl-dot" style="offset-path:path('${d}');animation-delay:${dl0[i] + 600}ms"/></g>`).join('')}</svg>
-        ${nodes.map((n, i) => `<div class="pl-n pl-n${i}" data-dc="rm:${['cpc', 'cpa', 'vendas', 'leads', 'roas'][i]}" style="--gx:${n.g[0]}%;--gy:${n.g[1]}%;--ox:${n.o[0]}%;--oy:${n.o[1]}%;--dl:${dl0[i]}ms"><div class="pl-o">${ic(n.k, 18)}</div><div class="pl-v"><b data-pv="${i}"></b><span>${n.l}</span></div></div>`).join('')}
-        <button class="pl-core" aria-label="Mostrar números principais"><span></span></button></div>`;
-      el.querySelector('.pl-core').addEventListener('click', () => { pulseOn = !pulseOn; el.querySelector('.pl').classList.toggle('on', pulseOn); });
-    }
-    el.querySelector('.w-h small').textContent = D.per;
-    nodes.forEach((n, i) => { const b = el.querySelector(`[data-pv="${i}"]`); if (b) b.textContent = n.v; });
-  };
-
-  /* pilha (Smart Stack): vários widgets no mesmo espaço, troca com pontinhos/rolagem/sozinha */
-  const STK = {};
-  W.stack = (el, D, sz, o) => {
-    const items = (o.items || []).filter(x => CAT[x.t] && x.t !== 'stack'); if (!items.length){ el.closest('.wgi')?.classList.add('vazio'); el.innerHTML = '<p class="w-empty">Pilha vazia. Use ⋯ para adicionar widgets.</p>'; return; }
-    el.closest('.wgi')?.classList.remove('vazio');
-    const id = el.dataset.id; let i = (STK[id]?.i || 0) % items.length;
-    if (!el.querySelector('.stk')){
-      el.innerHTML = `<div class="stk"><div class="stk-v"></div><div class="stk-d"></div></div>`;
-      el.addEventListener('click', e => { const b = e.target.closest('[data-si]'); if (!b) return; STK[id].i = +b.dataset.si; STK[id].draw(true); });
-      el.addEventListener('mouseenter', () => STK[id] && (STK[id].hov = 1)); el.addEventListener('mouseleave', () => STK[id] && (STK[id].hov = 0));
-    }
-    const s = STK[id] ||= {i, hov:0};
-    s.n = items.length; s.D = D; s.items = items; s.sz = sz;
-    s.draw = anim => { const v = el.querySelector('.stk-v'), it = s.items[s.i];
-      if (anim){ v.classList.remove('in'); void v.offsetWidth; v.classList.add('in'); }
-      CAT[it.t].render(v, s.D, s.sz, {...(it.o || {})});
-      el.querySelector('.stk-d').innerHTML = s.items.map((_, k) => `<button data-si="${k}" class="${k === s.i ? 'on' : ''}" aria-label="Item ${k + 1}"></button>`).join(''); };
-    s.draw(false);
-    clearInterval(s.t); if (s.n > 1) s.t = setInterval(() => { if (!s.hov && !document.body.classList.contains('wg-editing') && document.body.contains(el)) { s.i = (s.i + 1) % s.n; s.draw(true); } else if (!document.body.contains(el)) clearInterval(s.t); }, 8000);
   };
 
   /* ---------- balões do mouse (dica.js): calculados só quando ele passa o mouse, com o mesmo D do bloco ---------- */
@@ -354,11 +208,6 @@
     return DC.card({t:t || (d === today() ? 'Hoje' : brShort(d)), s:t ? `${sem(d)}, ${brShort(d)}` : sem(d),
       r:[['Lucro', fM(x.a.l), sg(x.a.l)], ['Faturamento', fM(x.a.fat)], ['Investido', fM(x.a.inv)], ['ROI', x.a.inv ? fX(x.a.roi) : ''], ['Vendas', A.S ? fN(A.S) : ''], ['Custo por Venda', x.a.inv && A.Sa ? fM(A.cac) : ''], (c => c && ['Criativo que Puxou', `${esc(c.l)} · ${pl(c.n, 'venda', 'vendas')}`])(window.CR?.creDia?.(d)), ...mais], n:d === today() ? 'Dia em andamento.' : ''}); }
   DC.on('dia', (d, el) => { const D = dDe(el); return D ? cardDia(d, D) : ''; });
-  DC.on('hj', (k, el) => { const h = dDe(el)?.ck?.hoje; if (!h) return '';
-    if (k === 'meta'){ const mv = h.meta?.v || 0; if (!(mv > 0)) return DC.card({t:'Meta do Dia', n:'Aparece quando houver lucro médio nos últimos 14 dias.'}); return DC.card({t:'Meta do Dia', s:'Hoje', r:[['Meta', fM(mv)], ['Lucro Agora', fM(h.lu), sg(h.lu)], h.lu < mv ? ['Falta', fM(mv - h.lu)] : ['Passou', fM(h.lu - mv), 'pos']], n:h.meta?.auto ? 'A meta é a média de lucro dos últimos 14 dias.' : ''}); }
-    const st = window.CR?.sameTimePrev?.(S.ui.offer), o = st && !st.loading ? st : null, T = today(), D = dDe(el), y = junto(() => mini(D, addDays(T, -1), addDays(T, -1))), w = junto(() => mini(D, addDays(T, -7), addDays(T, -1)));
-    const q = {lu:['Lucro do Dia', x => x.pa.l, x => x.a.l, fM], inv:['Investido', x => x.pa.inv, x => x.a.inv, fM], fat:['Faturamento', x => x.pa.fat, x => x.a.fat, fM], vendas:['Vendas', x => x.B.S, x => x.A?.S, fN], leads:['Leads', x => x.B.L, x => x.A?.L, fN]}[k];
-    return q ? DC.card({t:q[0], s:'Hoje', r:[o && [o.label, q[3](q[1](o))], ['Ontem Fechou em', q[3](q[2](y))], ['Média por Dia, 7 Dias Antes', q[3](q[2](w) / 7)]]}) : ''; });
   DC.on('fn', (i, el) => { i = +i; const D = dDe(el); let st = null; for (let e = el; e && !st; e = e.parentElement) st = e.__st; if (!D?.T || !st) return ''; const [l, v] = st[i], sp = D.T.sp;
     const e = D.r.end, um = D.r.start === e, x = fatos(D), K = {'Impressões':'im', 'Cliques no Link':'cl', 'Conversas':'cv', 'Vis. de Página':'lpv', 'Initiate Checkout':'ic', 'Vendas':'sn'}, val = (m, n) => n === 'Vendas' ? m.A?.Sa : m.T?.[K[n]], m7 = um ? junto(() => mini(D, addDays(e, -7), addDays(e, -1))) : null, antes = l === 'Vendas' ? D.B?.Sa : D.Tb?.[K[l]], pr = [um && D.prevLabel === 'Período Anterior' ? 'Dia Anterior' : D.prevLabel, seNum(antes, fN)];
     if (!i) return DC.card({t:l, s:D.per, r:[pr, m7 && ['Média por Dia, 7 Dias Antes', seNum(val(m7, l) / 7, fN)], !um && D.nd > 1 && ['Média por Dia', fN(v / D.nd)], x.horas && pico(x.horas.map(q => q.im), fN, 'Hora que Mais Apareceu'), lider(x, c => c.im, fN, 'Quem Mais Apareceu', 1)]});
@@ -382,68 +231,125 @@
   /* gráfico de lucro (index.html) */
   window.diaCard = (d, mais) => { const D = dDe(document.getElementById('chart')); return D ? cardDia(d, D, '', mais) : ''; };
 
-  /* ---------- catálogo das laterais: cada lateral tem 6 colunas (3 = metade, 6 = a lateral inteira) e linha de 84px. O gráfico de lucro mora no feed ---------- */
+  /* ---------- pacote definitivo das laterais (29/12): cada widget responde uma pergunta só, e nenhum número se repete nas outras nem no feed do meio ---------- */
+  const vz = (el, t) => { el.innerHTML = `<p class="w-empty">${t}</p>`; }, cap = (l, v, s = '', c = '') => `<div class="pk-c"><span>${l}</span><b class="${c}">${v}</b>${s ? `<small>${s}</small>` : ''}</div>`;
+  const rs = v => fM(v).replace(/,00$/, ''), pc = v => v == null || !isFinite(v) ? '—' : `${Math.round(v * 100)}<i>%</i>`, reais = v => { const [i, c] = fM(Math.abs(v)).replace(/^R\$\s?/, '').split(','); return `${v < 0 ? '−' : ''}<i>R$</i>${i}${c && c !== '00' ? `<i>,${c}</i>` : ''}`; };
+  const linha = (dc, n, larg, a, b = '', c = '') => `<div class="pk-l" data-dc="${dc}"><span>${n}</span><em><i class="${c}" style="width:${Math.max(1.5, larg * 100).toFixed(1)}%"></i></em><b>${a}</b>${b !== '' ? `<small>${b}</small>` : ''}</div>`;
+  const lado = (el, sz, c, v, k = '') => { el.innerHTML = `<div class="pk ${sz?.w >= 6 ? 'pk-w' : ''} ${k}">${c}<div class="pk-v">${v}</div></div>`; }, eixo = '<div class="pk-x"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>';
+
+  /* ritmo: vendido hoje somado hora a hora, contra a média dos 7 dias antes na mesma hora */
+  const ritmo = () => { const t = today(), L = window.CR?.salesList?.(addDays(t, -7), t, S.ui.offer); if (!L) return null; const ag = agoraMin(), h0 = Math.floor(ag / 60), dias = new Set(L.filter(q => q.d !== t).map(q => q.d)).size, min = q => q.h * 60 + (q.m || 0);
+    const ate = (f, m) => soma(L.filter(q => f(q) && min(q) < m), q => q.v), H = Array.from({length:25}, (_, h) => ({h, n:dias ? ate(q => q.d !== t, h * 60) / dias : null, x:h * 60 <= ag ? ate(q => q.d === t, h * 60) : null}));
+    return {H, ag, h0, dias, hoje:ate(q => q.d === t, 1441), normal:dias ? ate(q => q.d !== t, ag + 1) / dias : null}; };
+  W.ritmo = (el, D, sz) => { const Q = ritmo(); if (!Q || !D.ck) return vz(el, 'Carregando…'); if (Q.dias < 3) return vz(el, 'Aparece Depois de 3 Dias com Venda'); const dif = Q.hoje - Q.normal, mx = Math.max(1, Q.H[24].n, Q.hoje) * 1.04, X = m => (m / 14.4).toFixed(2), Y = v => (100 - v / mx * 100).toFixed(2);
+    const nor = Q.H.map((q, i) => (i ? 'L' : 'M') + X(q.h * 60) + ' ' + Y(q.n)).join(''), hj = Q.H.filter(q => q.x != null).map((q, i) => (i ? 'L' : 'M') + X(q.h * 60) + ' ' + Y(q.x)).join('') + `L${X(Q.ag)} ${Y(Q.hoje)}`;
+    lado(el, sz, cap('Ritmo de Hoje', (dif > 0 ? '+' : '') + reais(Math.round(dif)), `${dif < 0 ? 'abaixo' : 'acima'} do normal até ${Q.h0}h`, sg(dif)), `<div class="pk-g"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="n" d="${nor}"/><path class="h" d="${hj}"/></svg><u style="left:${X(Q.ag)}%;top:${Y(Q.hoje)}%"></u>${Q.H.slice(0, 24).map(q => `<s data-dc="rt:${q.h}" style="left:${X(q.h * 60)}%"></s>`).join('')}</div>${eixo}`); };
+  DC.on('rt', h => { const Q = ritmo(), q = Q?.H[+h + 1]; if (!q) return ''; const p = q.x ?? (+h === Q.h0 ? Q.hoje : null); return DC.card({t:`Até ${+h + 1}h`, s:'Vendido Somado', r:[['Hoje', p == null ? '' : fM(p)], ['Média dos 7 Dias Antes', fM(q.n)], p != null && ['Diferença', fM(p - q.n), sg(p - q.n)]], n:p == null ? 'Ainda não chegou.' : +h === Q.h0 ? 'Hora em andamento.' : ''}); });
+
+  /* últimas vendas: quem, de qual criativo, e quanto tempo levou para decidir */
+  W.vendas = (el, D) => { const f = D.ck?.feed; if (!f) return vz(el, 'Carregando…'); if (!f.length) return vz(el, 'Nenhuma Venda no Período'); const um = D.r.start === D.r.end;
+    el.innerHTML = `<div class="pk"><div class="pk-t"><span>Últimas Vendas</span><span>decidiu em</span></div><div class="fd">${f.map(q => `<div class="fd-r" data-dc="venda:${esc(q.id)}"><div><b>${esc(q.nm)}</b><small>${um ? '' : brShort(q.d) + ' '}${String(q.h).padStart(2, '0')}:${String(q.m ?? 0).padStart(2, '0')} · ${q.cr ? esc(curto(q.cr)) : 'sem criativo'}</small></div><div><b class="pos">${rs(q.v)}</b><small>${q.lv != null ? tempo(q.lv) : '—'}</small></div></div>`).join('')}</div></div>`; };
+  const curto = n => String(n).match(/ctv\s*\d+/i)?.[0] || (String(n).length > 20 ? String(n).slice(0, 19) + '…' : n);
+
+  W.horas = (el, D, sz) => { const H = D.ck?.hours; if (!H) return vz(el, 'Carregando…'); const tot = soma(H, h => h.n); if (!tot) return vz(el, 'Nenhuma Venda no Período'); const mx = Math.max(...H.map(h => h.n)), i = H.findIndex(h => h.n === mx), emp = H.filter(h => h.n === mx).length;
+    lado(el, sz, cap('Hora que Mais Vende', `${i}<i>h</i>`, emp > 1 ? `empatada com mais ${emp - 1}` : `${pl(mx, 'venda', 'vendas')} de ${fN(tot)}`), `<div class="pk-b">${H.map((h, k) => `<s data-dc="hr:${k}" class="${h.n === mx ? 'tp' : ''} ${D.r.start === today() && k > D.ck.nowH ? 'ft' : ''}"><i style="height:${(h.n / mx * 100).toFixed(1)}%"></i></s>`).join('')}</div>${eixo}`); };
+
+  /* quanto cada pessoa resolve pagar */
+  const valores = D => { const V = fatos(D).vendas, q = {}; V.forEach(s => (q[s.v] ||= {v:s.v, n:0, L:[]}, q[s.v].n++, q[s.v].L.push(s))); return {tot:V.length, L:Object.values(q).sort((a, b) => b.n - a.n || b.v - a.v)}; };
+  W.valores = (el, D, sz) => { if (!D.ck) return vz(el, 'Carregando…'); const Q = valores(D); if (!Q.tot) return vz(el, 'Nenhuma Venda no Período'); const T = Q.L.slice(0, 6), mx = T[0].n;
+    lado(el, sz, cap('Valor que Mais Pagam', reais(T[0].v), `${fP(T[0].n / Q.tot, 0)} das vendas`), [...T].sort((a, b) => a.v - b.v).map(x => linha('vl:' + x.v, rs(x.v), x.n / mx, fN(x.n))).join('')); };
+  DC.on('vl', (v, el) => { const D = dDe(el), Q = D && valores(D), x = Q?.L.find(q => q.v === +v); if (!x) return ''; const c = {}; x.L.forEach(s => { if (s.cr) c[s.cr] = (c[s.cr] || 0) + 1; }); const b = Object.entries(c).sort((a, z) => z[1] - a[1])[0], volta = x.L.filter(s => s.volta).length;
+    return DC.card({t:fM(x.v), s:D.per, r:[['Vendas', `${fN(x.n)} · ${fP(x.n / Q.tot, 0)}`], ['Faturamento', fM(x.v * x.n)], b && ['Quem Mais Trouxe', `${esc(curto(b[0]))} · ${b[1]}`], volta && ['De Quem Já Tinha Comprado', fN(volta)]]}); });
+
+  /* do primeiro oi até o Pix, só na primeira compra de cada pessoa */
+  const FX = [['na 1ª hora', 1], ['em até 6 h', 6], ['em até 24 h', 24], ['em até 3 dias', 72], ['depois', Infinity]];
+  const demora = D => { const L = fatos(D).vendas.filter(q => q.levou != null && !q.volta), F = FX.map(() => ({n:0, v:0})); L.forEach(q => { const f = F[FX.findIndex(x => q.levou <= x[1])]; f.n++; f.v += q.v; }); return {L, F, m:meio(L.map(q => q.levou))}; };
+  W.tempo = (el, D, sz) => { if (!D.ck) return vz(el, 'Carregando…'); const Q = demora(D), n = Q.L.length; if (n < 3) return vz(el, 'Aparece com 3 Vendas de Gente Nova'); const mx = Math.max(...Q.F.map(f => f.n)), [q, u] = tempo(Q.m).split(' ');
+    lado(el, sz, cap('Metade Compra em Até', `${q}<i> ${u}</i>`, `de ${pl(n, 'cliente nova', 'clientes novas')}`), Q.F.map((f, i) => linha('tc:' + i, FX[i][0], f.n / mx, fP(f.n / n, 0))).join('')); };
+  DC.on('tc', (i, el) => { const D = dDe(el), Q = D && demora(D), f = Q?.F[i]; return f ? DC.card({t:'Compraram ' + FX[i][0], s:D.per, r:[['Clientes', fN(f.n)], ['Faturamento', fM(f.v)], f.n && ['Valor Médio', fM(f.v / f.n)]], n:'Conta do primeiro contato no WhatsApp até o pagamento.'}) : ''; });
+
+  /* quem volta a comprar: histórico inteiro da oferta */
+  const VT = {k:'', at:0}, voltam = () => { const k = S.ui.offer + today(); if (VT.k !== k || !VT.q?.length || Date.now() - VT.at > 6e4){ const V = window.CR?.clientesVendas?.(); if (!V || !window.CLI) return null; Object.assign(VT, {k, at:Date.now(), q:CLI.monta(V, today()).L}); } return VT.q; };
+  W.voltam = (el, D, sz) => { const L = D.ck && voltam(); if (!L) return vz(el, 'Carregando…'); if (L.length < 5) return vz(el, 'Aparece com 5 Clientes'); const v = L.filter(c => c.vezes > 1), u = L.filter(c => c.vezes < 2), a = v.length ? soma(v, c => c.v) / v.length : 0, b = u.length ? soma(u, c => c.v) / u.length : 0, mx = Math.max(a, b, 1);
+    lado(el, sz, cap('Voltaram a Comprar', pc(v.length / L.length), `${fN(v.length)} de ${fN(L.length)} clientes, desde o início`), `<p class="pk-n">Quanto cada uma já gastou</p>` + linha('vt:2', 'Voltou', a / mx, rs(a)) + linha('vt:1', 'Comprou 1 vez', b / mx, rs(b)), 'pk-m'); };
+  DC.on('vt', k => { const L = voltam(); if (!L) return ''; const q = L.filter(c => k === '2' ? c.vezes > 1 : c.vezes < 2), t = soma(L, c => c.v), s = soma(q, c => c.v), m = q.length ? Math.max(...q.map(c => c.vezes)) : 0; return DC.card({t:k === '2' ? 'Voltaram a Comprar' : 'Compraram 1 Vez', s:'Desde o Início', r:[['Clientes', fN(q.length)], ['Já Gastaram', `${fM(s)}${t ? ` · ${fP(s / t, 0)} do total` : ''}`], k === '2' && m > 2 && ['Quem Mais Voltou', `${m} vezes`], ['Paradas Há 30 Dias ou Mais', fN(q.filter(c => c.par >= 30).length)]], n:'Compras no mesmo dia contam como uma vez.'}); });
+
+  const lugar = (k, dc) => (el, D, sz) => { const T = D.ck?.[k]; if (!T) return vz(el, 'Carregando…'); if (!T.length) return vz(el, 'Nenhum Lead no Período'); const R = T.slice(0, sz?.h >= 6 ? 12 : 9), mx = Math.max(1, ...R.map(r => r.L)), base = D.A?.conv || 0;
+    el.innerHTML = `<div class="pk"><div class="pk-t pk-u"><span>${k === 'uf' ? 'Estado' : 'País'}</span><span>leads</span><span>compram</span></div><div class="uf-l">${R.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null; return `<div class="uf-r" data-dc="${dc}:${r.u}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv > 0 && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv, 0)}</span></div>`; }).join('')}</div></div>`; };
+  W.estados = lugar('uf', 'uf'); W.paises = lugar('countries', 'pa');
+
+  /* até onde dá para pagar em cada passo sem perder dinheiro */
+  const limites = D => { const T = D.T, A = D.A; if (!T || !A?.fatA) return []; return [['Clique', T.cl ? D.cpcL : null, T.cl ? A.fatA / T.cl : null, 'cpc'], T.cv ? ['Conversa', T.cpc, A.fatA / T.cv, 'cpconv'] : ['Página Aberta', T.lpv ? T.sp / T.lpv : null, T.lpv ? A.fatA / T.lpv : null, 'cpc'], ['Venda', A.cac, A.tk, 'cpa']].filter(q => q[1] != null && q[2] != null); };
+  W.limite = (el, D, sz) => { if (!D.ck) return vz(el, 'Carregando…'); const L = limites(D), A = D.A; if (!L.length) return vz(el, 'Nenhuma Venda de Anúncio no Período'); const s = A.tk - A.cac;
+    lado(el, sz, cap('Sobra por Venda', reais(s), `de ${fM(A.tk)} que cada pessoa paga`, sg(s)), `<table class="pk-tb"><tr><th></th><th>Custa</th><th>Pode Custar</th></tr>${L.map(([n, a, b, k]) => `<tr data-dc="rm:${k}"><td>${n}</td><td class="${a > b ? 'neg' : ''}">${fM(a)}</td><td>${fM(b)}</td></tr>`).join('')}</table>`); };
+
+  W.verba = (el, D, sz) => { const m = D.ck?.mix; if (!m) return vz(el, 'Carregando…'); const t = m.ok + m.bad + m.none; if (!t) return vz(el, 'Nenhum Gasto no Período'); const g = [['ok', 'No Lucro', 'g'], ['bad', 'Vendeu, Não se Pagou', 'y'], ['none', 'Não Vendeu', 'r']];
+    lado(el, sz, cap('Verba que Deu Lucro', pc(m.ok / t), `${fM(m.ok)} de ${fM(t)}`), `<div class="mxb">${g.map(([k, , c]) => m[k] ? `<i class="${c}" data-dc="mx:${k}" style="width:${(m[k] / t * 100).toFixed(1)}%"></i>` : '').join('')}</div><div class="pk-k">${g.map(([k, n, c]) => `<div data-dc="mx:${k}"><i class="${c}"></i><span>${n}</span><b>${fP(m[k] / t, 0)}</b></div>`).join('')}</div>`, 'pk-m'); };
+
+  /* quanto a oferta depende de poucos criativos */
+  W.puxam = (el, D, sz) => { if (!D.ck) return vz(el, 'Carregando…'); const L = fatos(D).cre.filter(c => c.sv > 0).sort((a, b) => b.sv - a.sv), t = soma(L, c => c.sv); if (!t) return vz(el, 'Nenhuma Venda de Criativo no Período'); const n = sz?.h >= 4 ? 5 : 3, T = L.slice(0, n), r = L.slice(n), q = soma(r, c => c.sv), mx = Math.max(T[0].sv, q);
+    lado(el, sz, cap('Quem Puxa as Vendas', esc(T[0].l), `${fP(T[0].sv / t, 0)} do que os criativos venderam`), T.map(c => linha('cre:' + esc(c.key), esc(c.l), c.sv / mx, fP(c.sv / t, 0))).join('') + (r.length ? `<div class="pk-l pk-o"><span>Mais ${r.length}</span><em><i style="width:${(q / mx * 100).toFixed(1)}%"></i></em><b>${fP(q / t, 0)}</b></div>` : '')); };
+
+  /* caminho: de cada 100 que chegam num passo, quantos seguem para o outro */
+  const caminho = (st, el, D) => { el.__st = st; const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
+    el.innerHTML = `<div class="fn">${st.map(([l, v, k], i) => { const p = i ? st[i - 1][1] : 0; return `<div class="fn-r" data-dc="fn:${i}"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? (p ? fP(v / p, i === 1 ? 2 : 1) + ' seguem' : '') : ''}</small></div>`; }).join('')}</div>`; };
+  W.funil = (el, D) => D.T ? caminho([['Impressões', D.T.im, 'eye'], ['Cliques no Link', D.T.cl, 'click'], ['Conversas', D.T.cv, 'chat'], ['Vendas', D.A?.Sa ?? D.T.sn, 'cart']], el, D) : vz(el, D.ck ? 'Nenhum Anúncio no Período' : 'Carregando…');
+  W.funilDirect = (el, D) => D.T ? caminho([['Impressões', D.T.im, 'eye'], ['Cliques no Link', D.T.cl, 'click'], ['Vis. de Página', D.T.lpv || 0, 'eye'], ['Initiate Checkout', D.T.ic || 0, 'tag'], ['Vendas', D.A?.Sa ?? D.T.sn, 'cart']], el, D) : vz(el, D.ck ? 'Nenhum Anúncio no Período' : 'Carregando…');
+
+  /* o vídeo segura? quem passa dos 3 s e quem fica até 15 s, com as melhores aberturas */
+  W.video = (el, D, sz) => { if (!D.T) return vz(el, D.ck ? 'Nenhum Anúncio no Período' : 'Carregando…'); if (!D.T.v3) return vz(el, 'Nenhum Vídeo no Período'); const L = fatos(D).cre.filter(c => c.im >= 500 && c.hook).sort((a, b) => b.hook - a.hook).slice(0, sz?.h >= 5 ? 6 : 4), mx = L[0]?.hook || 1;
+    el.innerHTML = `<div class="pk ${sz?.w >= 6 ? 'pk-w' : ''}"><div class="pk-2">${cap('Passam dos 3 s', pc(D.T.hook))}${cap('Ficam até 15 s', pc(D.T.hold))}</div><div class="pk-v">${L.length ? '<p class="pk-n">Melhores Aberturas</p>' + L.map(c => linha('cre:' + esc(c.key), esc(c.l), c.hook / mx, fP(c.hook, 0))).join('') : '<p class="pk-n">Aberturas aparecem com 500 impressões</p>'}</div></div>`;
+    el.querySelectorAll('.pk-2>*').forEach((e, i) => e.dataset.dc = i ? 'rm:hold' : 'rm:hook'); };
+
+  /* o que saiu do normal: contra os 14 dias antes do período */
+  const NOR = [['cpm', 'CPM', D => D.T?.cpm, 0, 'mais caro', 'mais barato'], ['ctr', 'CTR', D => D.T?.ctr, 1, 'mais cliques', 'menos cliques'], ['cpconv', 'Conversa', D => D.T?.cpc, 0, 'mais cara', 'mais barata'], ['conv', 'Conversão', D => D.A?.conv, 1, 'vende mais', 'vende menos'], ['ticket', 'Valor Pago', D => D.A?.tk, 1, 'pagam mais', 'pagam menos']];
+  const normal = D => { const c = window.CR?.cov?.() || {}, a0 = addDays(D.r.start, -14), a = a0 < c.meta ? c.meta : a0, b = addDays(D.r.start, -1); if (!c.meta || daysBetween(a, b) < 2) return null; const m = junto(() => mini(D, a, b)); return {n:daysBetween(a, b) + 1, L:NOR.map(([k, l, f, up, mais, men]) => { const x = f(D), y = f(m), d = x && y ? x / y - 1 : null; return {k, l, x, y, d, bom:d == null ? '' : Math.abs(d) < .15 ? '' : (d > 0) === !!up ? 'pos' : 'neg', t:d == null ? 'sem dado' : Math.abs(d) < .15 ? 'normal' : d > 0 ? mais : men}; })}; };
+  W.saude = (el, D, sz) => { if (!D.ck || !D.T) return vz(el, D.ck ? 'Nenhum Anúncio no Período' : 'Carregando…'); const Q = normal(D); if (!Q) return vz(el, 'Escolha um Período Mais Curto para Comparar'); const f = Q.L.filter(q => q.bom === 'neg').length, g = Q.L.filter(q => q.bom === 'pos').length;
+    lado(el, sz, cap('Contra o Seu Normal', f ? `${f} ${f > 1 ? 'pioraram' : 'piorou'}` : g ? `${g} ${g > 1 ? 'melhoraram' : 'melhorou'}` : 'Tudo igual', `média dos ${Q.n} dias antes`, f ? 'neg' : g ? 'pos' : ''), Q.L.map(q => `<div class="pk-s" data-dc="nr:${q.k}"><span>${q.l}</span><em><u class="${q.bom}" style="left:${(50 + Math.max(-1, Math.min(1, (q.d || 0))) * 46).toFixed(1)}%"></u></em><b class="${q.bom}">${q.t}</b></div>`).join(''), 'pk-tx'); };
+  DC.on('nr', (k, el) => { const D = dDe(el), Q = D && normal(D), q = Q?.L.find(x => x.k === k), m = M[k]; return q ? DC.card({t:m.l, s:D.per, r:[['Agora', num(m, q.x)], [`Média dos ${Q.n} Dias Antes`, num(m, q.y)], q.d != null && ['Diferença', `${q.d > 0 ? '+' : ''}${fP(q.d, 0)}`, q.bom]], n:'Até 15% de diferença conta como normal.'}) : ''; });
+
+  /* quanto rende um criativo em cada semana de vida */
+  W.idade = (el, D, sz) => { const I = D.ck && window.CR?.idades?.(S.ui.offer); if (!I) return vz(el, 'Carregando…'); const C = I.curva.slice(0, 6).filter(c => c.q >= 3 && c.sp >= 30 && c.roi != null); if (C.length < 2) return vz(el, 'Aparece com 3 Criativos de 2 Semanas'); el.__cv = C; const mx = Math.max(1.2, ...C.map(c => c.roi)), b = C.reduce((a, c, i) => c.roi > C[a].roi ? i : a, 0);
+    lado(el, sz, cap('Criativo Rende Mais na', `${b + 1}ª<i> semana</i>`, `ROI ${fX(C[b].roi)} por semana de vida`), `<div class="pk-i"><s style="bottom:calc(20px + (100% - 38px) * ${(1 / mx).toFixed(3)})"></s>${C.map((c, i) => `<div data-dc="id:${i}" class="${i === b ? 'tp' : ''} ${c.roi < 1 ? 'ng' : ''}"><em>${c.roi.toFixed(1).replace('.', ',')}</em><i style="height:calc((100% - 38px) * ${(c.roi / mx).toFixed(3)})"></i><span>${i + 1}ª</span></div>`).join('')}</div>`); };
+  DC.on('id', (i, el) => { let e = el; while (e && !e.__cv) e = e.parentElement; const c = e?.__cv[i]; return c ? DC.card({t:`${+i + 1}ª Semana de Vida`, s:'Desde o Início', r:[['Lucro', fM(c.lu), sg(c.lu)], ['Gasto', fM(c.sp)], ['Vendas', fN(c.sn)], ['Criativos', fN(c.q)]], n:'Conta só os dias em que o criativo gastou. A linha marca o empate.'}) : ''; });
+
+  /* que tipo de abertura dá lucro */
+  W.gancho = (el, D, sz) => { const G = D.ck && window.CR?.ganchos?.(); if (!D.ck) return vz(el, 'Carregando…'); if (!G) return vz(el, 'Escolha uma Oferta'); const L = G.R.filter(r => r.t && r.sp > 0).sort((a, b) => b.lu - a.lu).slice(0, Math.max(3, Math.floor(((sz?.h || 4) * 84 - 70) / 40))); if (!L.length) return vz(el, 'Nenhum Gancho no Período'); const mx = Math.max(1, ...L.map(r => Math.abs(r.lu))); el.__gn = L;
+    el.innerHTML = `<div class="pk"><div class="pk-t"><span>Gancho que Mais Vende</span><span>lucro</span></div><div class="pk-h">${L.map((r, i) => `<div data-dc="gn:${i}"><span>${esc(r.t)}</span><b class="${sg(r.lu)}">${rs(Math.round(r.lu))}</b><em><i class="${r.lu < 0 ? 'neg' : ''}" style="width:${Math.max(1.5, Math.abs(r.lu) / mx * 100).toFixed(1)}%"></i></em></div>`).join('')}</div></div>`; };
+  DC.on('gn', (i, el) => { let e = el; while (e && !e.__gn) e = e.parentElement; const r = e?.__gn[i], D = dDe(el); return r ? DC.card({t:esc(r.t), s:D?.per || '', r:[['Gasto', fM(r.sp)], ['ROI', r.roi != null ? fX(r.roi) : ''], ['Vendas', fN(r.sn)], ['Criativos no Lucro', `${r.bom} de ${r.test} testados`], ['Quem Mais Vendeu', esc(curto(r.top))]]}) : ''; });
+
+  /* ---------- catálogo: cada lateral tem 6 colunas (3 = metade, 6 = a lateral inteira) e linha de 84px. q = a pergunta que ela responde; so = só nesse tipo de oferta ---------- */
   const CAT = {
-    metric:{n:'Métrica', sizes:[[3, 2], [6, 2], [3, 4], [6, 4]], render:W.metric},
-    group:{n:'Grupo de Métricas', sizes:[[6, 2], [6, 3], [3, 3], [3, 4], [3, 5]], render:W.group},
-    pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 5]], render:W.pulso, uniq:true},
-    horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
-    semana:{n:'Melhores Dias da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
-    funil:{n:'Funil X1', ic:'funnel', g:'Gráficos', sizes:[[6, 4], [3, 5], [3, 4]], render:W.funil},
-    funilDirect:{n:'Funil Direct (Latam)', ic:'funnel', g:'Gráficos', sizes:[[6, 4], [3, 5], [3, 6]], render:W.funilDirect},
-    estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
-    paises:{n:'Países (Latam)', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.paises},
-    dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
-    hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
-    criativos:{n:'Ranking de Criativos', ic:'list', g:'Criativos', sizes:[[3, 5], [3, 6], [6, 5], [6, 6]], render:W.criativos},
-    vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 5], [3, 4], [3, 6], [6, 4]], render:W.vendas},
-    placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4]], render:W.placar},
-    stack:{n:'Pilha', ic:'layers', sizes:[[3, 2], [3, 3], [3, 4], [6, 2], [6, 4]], render:W.stack},
-  };
-  const PACKS = {
-    resultado:{n:'Resultado', ms:['lucro', 'fat', 'inv', 'roi'], t:'', big:true, spark:true, st:'plain', w:6, h:2},
-    x1:{n:'X1 WhatsApp', ms:['leads', 'cpl', 'conv', 'cpa'], t:'Métricas X1', st:'plain', w:6, h:2},
-    vendasX1:{n:'Vendas X1', ms:['vendas', 'ticket', 'convMin', 'leadsVenda'], t:'Vendas X1', st:'plain', w:6, h:2},
-    vendasDirect:{n:'Vendas Direct', ms:['lpv', 'ic', 'vendas', 'ticket'], t:'Vendas Direct', st:'plain', w:6, h:2},
-    direct:{n:'Métricas Direct', ms:['c2lpv', 'cpic', 'cpa', 'roi'], t:'Métricas Direct', st:'plain', w:6, h:2},
-    trafego:{n:'Tráfego Meta', ms:['ctr', 'cpm', 'cpc', 'cpconv'], t:'Tráfego Meta', cols:2, st:'card', w:3, h:4},
-    meta:{n:'Meta Avançado', ms:['hook', 'hold', 'freq', 'gasto'], t:'Criativos na Meta', cols:2, st:'card', w:3, h:4},
-  };
-  const STACKS = {
-    resultado:{n:'Pilha · Resultado', items:[{t:'metric', o:{m:'lucro'}}, {t:'metric', o:{m:'roi'}}, {t:'metric', o:{m:'margem'}}, {t:'metric', o:{m:'proj'}}]},
-    x1:{n:'Pilha · X1', items:[{t:'metric', o:{m:'leads'}}, {t:'metric', o:{m:'conv'}}, {t:'metric', o:{m:'cpa'}}, {t:'metric', o:{m:'ticket'}}]},
-    graficos:{n:'Pilha · Gráficos', items:[{t:'horas'}, {t:'semana'}, {t:'funil'}], w:3, h:4},
+    ritmo:{n:'Ritmo de Hoje', q:'Hoje está vendendo mais ou menos que o normal?', sizes:[[6, 3], [6, 4], [3, 4]], render:W.ritmo},
+    limite:{n:'Sobra por Venda', q:'Até quanto dá para pagar sem perder dinheiro?', sizes:[[3, 4], [6, 3]], render:W.limite},
+    saude:{n:'Contra o Seu Normal', q:'O que mudou nos anúncios?', sizes:[[3, 4], [6, 3]], render:W.saude},
+    funil:{n:'Caminho até a Venda', q:'Em que passo as pessoas param?', sizes:[[6, 4], [3, 5]], render:W.funil, so:'x1'},
+    funilDirect:{n:'Caminho até a Venda', q:'Em que passo as pessoas param?', sizes:[[6, 5], [3, 6]], render:W.funilDirect, so:'dir'},
+    video:{n:'O Vídeo Segura?', q:'Quem para para ver e quais aberturas funcionam?', sizes:[[3, 4], [3, 5], [6, 3]], render:W.video},
+    puxam:{n:'Quem Puxa as Vendas', q:'Quanto você depende de poucos criativos?', sizes:[[3, 4], [3, 5], [6, 3]], render:W.puxam},
+    verba:{n:'Verba que Deu Lucro', q:'Quanto do gasto está valendo a pena?', sizes:[[3, 4], [6, 3]], render:W.verba},
+    idade:{n:'Vida do Criativo', q:'Em que semana ele rende mais e quando cansa?', sizes:[[3, 4], [6, 3]], render:W.idade},
+    gancho:{n:'Gancho que Mais Vende', q:'Que tipo de abertura dá lucro?', sizes:[[6, 4], [6, 5], [3, 5]], render:W.gancho},
+    vendas:{n:'Últimas Vendas', q:'Quem acabou de comprar e quanto demorou?', sizes:[[3, 5], [3, 4], [3, 6], [6, 4]], render:W.vendas},
+    estados:{n:'Estados', q:'De onde vêm e onde mais compram?', sizes:[[3, 5], [3, 4], [3, 6], [6, 4]], render:W.estados, so:'x1'},
+    paises:{n:'Países', q:'De onde vêm e onde mais compram?', sizes:[[3, 5], [3, 4], [6, 4]], render:W.paises, so:'dir'},
+    horas:{n:'Hora que Mais Vende', q:'Em que horas do dia o dinheiro entra?', sizes:[[6, 3], [3, 4]], render:W.horas},
+    tempo:{n:'Tempo até Comprar', q:'Quanto demora do primeiro oi até pagar?', sizes:[[3, 4], [6, 3]], render:W.tempo},
+    valores:{n:'Valor que Mais Pagam', q:'Quanto cada pessoa escolhe pagar?', sizes:[[3, 4], [6, 3]], render:W.valores},
+    voltam:{n:'Voltaram a Comprar', q:'Quantas clientes compram de novo e quanto valem?', sizes:[[3, 4], [6, 3]], render:W.voltam},
   };
   const DEFAULT = {
-    l:[{t:'group', w:6, h:3, o:{p:'trafego'}}, {t:'funil', w:6, h:4}, {t:'horas', w:6, h:4}],
-    r:[{t:'group', w:6, h:3, o:{p:'vendasX1'}}, {t:'group', w:6, h:3, o:{p:'x1'}}, {t:'estados', w:3, h:5}, {t:'vendas', w:3, h:5}],
+    l:[{t:'ritmo', w:6, h:3}, {t:'limite', w:3, h:4}, {t:'saude', w:3, h:4}, {t:'funil', w:6, h:4}, {t:'video', w:3, h:4}, {t:'puxam', w:3, h:4}, {t:'gancho', w:6, h:4}],
+    r:[{t:'vendas', w:3, h:5}, {t:'estados', w:3, h:5}, {t:'horas', w:6, h:3}, {t:'tempo', w:3, h:4}, {t:'valores', w:3, h:4}, {t:'verba', w:3, h:4}, {t:'idade', w:3, h:4}, {t:'voltam', w:6, h:3}],
   };
-  const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
-
+  const DEFAULT_DIR = {l:DEFAULT.l.map(i => i.t === 'funil' ? {t:'funilDirect', w:6, h:5} : i), r:DEFAULT.r.map(i => i.t === 'estados' ? {...i, t:'paises'} : i)};
   /* encaixe: o conteúdo se adapta ao tamanho do widget (nunca transborda) */
-  const ROWS = '.uf-r,.fd-r,.cr-r,.att-r,.tp-r';
+  const ROWS = '.uf-r,.fd-r,.pk-h>div';
   function fit(body){
-    body.classList.remove('fit1', 'fit2', 'fit3');
-    if (body.closest('.wgi.plain')){ /* bloco comum: só não deixa a última linha da lista cortada no meio */
+        /* bloco comum: só não deixa a última linha da lista cortada no meio */
       if (!body.__ro && window.ResizeObserver) (body.__ro = new ResizeObserver(() => fit(body))).observe(body); /* aberto por outra aba: mede de novo quando o Resumo aparece */
       const l = [...body.querySelectorAll(ROWS)]; l.forEach(x => { x.style.display = ''; }); if (!body.clientHeight) return; /* tela fechada não tem medida */ const lim = body.getBoundingClientRect().bottom - 12;
-      for (let i = l.length - 1; i > 0 && l[i].getBoundingClientRect().bottom > lim; i--) l[i].style.display = 'none'; return; }
-    const over = () => body.clientHeight > 0 && (body.scrollHeight > body.clientHeight + 6 || body.scrollWidth > body.clientWidth + 6);
-    if (!over()) return;
-    /* grupos: reorganiza colunas antes de esconder conteúdo (1 linha se couber; senão 2×2) */
-    const gp = body.querySelector('.gp');
-    if (gp){ const n = gp.children.length, cur = +getComputedStyle(gp).getPropertyValue('--gc') || n;
-      gp.style.removeProperty('--gc');
-      const opts = [n, Math.ceil(n / 2)].filter(c => body.clientWidth / c >= 118);
-      for (const c of opts){ if (c === cur) continue; gp.style.setProperty('--gc', c); if (!over()) return; }
-      if (opts.length) gp.style.setProperty('--gc', opts[0]); /* nenhuma coube: fica com a mais baixa e segue nos níveis */
-    }
-    body.classList.add('fit1'); if (!over()) return;
-    let rows = [...body.querySelectorAll(ROWS)];
-    while (rows.length > 3 && over()){ rows.pop().remove(); }
-    if (!over()) return;
-    for (const c of ['fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
-    while (rows.length > 1 && over()){ rows.pop().remove(); }
+      for (let i = l.length - 1; i > 0 && l[i].getBoundingClientRect().bottom > lim; i--) l[i].style.display = 'none';
   }
   /* ---------- feed do meio (29/12): números, gráfico e relatórios, sem nenhum card. Card é só das laterais (wg.js) ---------- */
   let Q = null; const PAR = {}; /* Q: dias da oferta aberta, contas em feed.js */
@@ -504,7 +410,7 @@
   DC.on('fd', d => { const q = Q && [...Q.cur, ...Q.ult].find(x => x.d === d); if (!q) return ''; const c = window.CR?.creDia?.(d), ac = Q.cur.find(x => x.d === d);
     return DC.card({t:d === today() ? 'Hoje' : brShort(d), s:sem(d), r:q.falta ? [] : [['Lucro', fM(q.l), sg(q.l)], ['Faturamento', fM(q.f)], ['Investido', fM(q.i)], ['ROI', q.roi == null ? '' : fX(q.roi)], ['Vendas', fN(q.n)], ac && ['Somado no Mês', fM(ac.ac), sg(ac.ac)], c && ['Criativo que Puxou', `${esc(c.l)} · ${pl(c.n, 'venda', 'vendas')}`]], n:q.falta ? 'O gasto deste dia ainda não foi lido.' : d === today() ? 'Dia em andamento.' : ''}); });
 
-  window.RZ = {semana:() => { document.querySelectorAll('[data-sem]').forEach(e => { if (!e.__sem) W.semana(e, e.__D); }); dias(); }, dias, fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
+  window.RZ = {semana:() => { document.querySelectorAll('[data-sem]').forEach(e => { if (!e.__sem) W.semana(e, e.__D); }); dias(); }, dias, fit, buildD, W, M, CAT, DEFAULT, DEFAULT_DIR, ic, esc};
 
   const render = () => window.CR?.lendo ? CR.lendo(render1) : render1();
   function render1(){

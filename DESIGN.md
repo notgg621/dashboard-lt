@@ -52,7 +52,8 @@ Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O 
 ## Resumo em 3 partes (29/12, desenho do Rhuan)
 
 - **Meio é feed, sem card nenhum**: seções separadas só por linha fina, números centralizados. Card existe só nas widgets das laterais.
-- Widget só na lateral: metade (3) ou inteira (6). Nada do feed se repete nelas.
+- Widget só na lateral: metade (3) ou inteira (6). Nada do feed se repete nelas, e cada widget existe uma vez só.
+- Anatomia única da widget (`.pk`): pergunta pequena, resposta grande, detalhe pequeno e o desenho embaixo (na larga, ao lado). Cada uma responde a uma pergunta; se não responde, não entra.
 - Mexer é igual ao iPhone: segurar 1,5 s, arrastar, − tira, clicar fora guarda.
 - Topo é texto: ofertas e períodos sem cápsula, o ativo em branco com risco fino embaixo.
 - O que flutua dentro de lista que rola não leva sombra: a lista corta e aparece um retângulo.

@@ -16,9 +16,6 @@
 html.th-graf body .wg-l .wgi{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
 /* ---------- blocos do Resumo ---------- */
-html.th-graf body .grid-stack .wgi,html.th-graf body .grid-stack .wgi.plain,html.th-graf body .grid-stack .wgi.card{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;box-shadow:none!important}
-html.th-graf .wgi.card{backdrop-filter:none;-webkit-backdrop-filter:none}
-html.th-graf .wgi.card::before{display:none}
 html.th-graf .wgi.plain .wg-body,html.th-graf .wgi.card .wg-body{padding:16px 20px}
 html.th-graf .wgi .w-h{justify-content:center;align-items:baseline;gap:8px;margin-bottom:12px}
 html.th-graf .wgi .w-h h3{font-size:14px!important;font-weight:600!important;color:var(--tx);letter-spacing:-.005em}
@@ -115,7 +112,6 @@ html.th-graf .pr-g i{background:rgba(134,227,174,.8)}
 /* a barra de edição fica escondida acima da tela: sem isto a sombra dela escurecia o topo */
 html.th-graf body:not(.wg-editing) .wg-bar-ed{box-shadow:none!important;visibility:hidden}
 html.th-graf .seg button.on{background:#ececef!important;box-shadow:none!important}
-html.th-graf body .grid-stack .wgi.card{padding:0!important}
 /* funil: a taxa fica ao lado do nome, assim cabe tudo com o rodapé */
 html.th-graf .wgi .fn{gap:13px}
 html.th-graf .wgi .fn-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:7px 8px}
@@ -125,7 +121,6 @@ html.th-graf .wgi .fn-t b{grid-column:3;grid-row:1}
 html.th-graf .wgi .fn-bar{grid-column:1/-1;grid-row:2;margin:0}
 html.th-graf .wgi .gp{gap:10px 0}
 /* pilha sem nada dentro só aparece quando ele está arrumando a tela */
-html.th-graf body:not(.wg-editing) .grid-stack .wgi.vazio{background:none!important}html.th-graf body:not(.wg-editing) .wgi.vazio .w-empty{display:none}
 /* avisos: mesma camada fosca, sem contorno */
 html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack .nt{background:var(--fo-up)!important;border:0!important;outline:0!important;box-shadow:none!important} /* sem sombra: a lista rola e cortava a sombra num retângulo escuro (29/12) */
 html.th-graf body #ntPanel#ntPanel .ntp-l .nt{background:var(--fo2)!important;border:0!important}
@@ -231,35 +226,16 @@ html.th-graf body[data-screen="sec-resumo"] #periods{flex:1;justify-content:cent
 .rz-g.gs-abrindo{opacity:0;transition:none}
 .wg-l{margin:calc(-1*var(--rz-up,0px)) -7px 0;min-height:260px;-webkit-user-select:none;user-select:none}
 @media (max-width:1180px){.rz-g{grid-template-columns:minmax(0,1fr)}.fe{order:-1;margin-bottom:40px}.wg-l{margin-top:0}}
-/* GridStack só traz largura pronta para 12 colunas: aqui são 6 */
-.gs-6>.grid-stack-item[gs-w="1"]{width:16.667%}.gs-6>.grid-stack-item[gs-w="2"]{width:33.333%}.gs-6>.grid-stack-item[gs-w="3"]{width:50.000%}.gs-6>.grid-stack-item[gs-w="4"]{width:66.667%}.gs-6>.grid-stack-item[gs-w="5"]{width:83.333%}.gs-6>.grid-stack-item[gs-w="6"]{width:100.000%}
-.gs-6>.grid-stack-item{width:16.667%}
-.gs-6>.grid-stack-item[gs-x="1"]{left:16.667%}.gs-6>.grid-stack-item[gs-x="2"]{left:33.333%}.gs-6>.grid-stack-item[gs-x="3"]{left:50.000%}.gs-6>.grid-stack-item[gs-x="4"]{left:66.667%}.gs-6>.grid-stack-item[gs-x="5"]{left:83.333%}
-.wg-l>.grid-stack-item>.grid-stack-item-content,body>.grid-stack-item>.grid-stack-item-content{inset:7px!important}
 html.th-graf .wg-l .hr-svg{max-height:210px}
 
 /* ---------- mexendo: balança, − tira, puxa de qualquer parte ---------- */
-.wg-tl{display:none!important}
 .wg-x,.wg-menu{display:none}
-.wg-seg>.wgi{transform:scale(.955);transition:transform 1.5s cubic-bezier(.3,.1,.3,1)!important}
-.wg-l>.grid-stack-item>.wgi{transition:transform .22s cubic-bezier(.2,.9,.3,1.2)}
-body.wg-editing .grid-stack-item>.wgi{cursor:grab;border:0!important;background:rgba(255,255,255,.075)!important}
-body.wg-editing .grid-stack-item>.wgi>.wg-body{pointer-events:none}
-@media (prefers-reduced-motion:no-preference){
-  body.wg-editing .wg-l>.grid-stack-item:not(.ui-draggable-dragging):not(.ui-resizable-resizing)>.wgi{animation:wgBal .26s ease-in-out infinite alternate}
-  body.wg-editing .wg-l>.grid-stack-item:nth-child(2n)>.wgi{animation-duration:.29s!important;animation-delay:-.13s!important}
-  body.wg-editing .wg-l>.grid-stack-item:nth-child(3n)>.wgi{animation-duration:.24s!important;animation-delay:-.07s!important}
-}
 @keyframes wgBal{from{transform:rotate(-.32deg)}to{transform:rotate(.32deg)}}
 body.wg-editing .wg-x{display:block;position:absolute;left:0;top:0;z-index:6;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:#d9d9de;cursor:pointer}
 body.wg-editing .wg-x::before{content:"";position:absolute;left:7px;right:7px;top:12px;height:2px;border-radius:2px;background:#131316}
 body.wg-editing .wg-x:hover{background:#fff}
 body.wg-editing .wg-menu{display:grid;place-items:center;position:absolute;right:14px;top:13px;z-index:6;width:28px;height:22px;padding:0 0 6px;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;line-height:1;cursor:pointer}
 body.wg-editing .wg-menu:hover{background:rgba(255,255,255,.24)}
-body.wg-editing .grid-stack-item.ui-draggable-dragging{z-index:120}
-html.th-graf body.wg-editing .grid-stack-item.ui-draggable-dragging>.wgi,html.th-graf body.wg-editing .grid-stack-item.ui-resizable-resizing>.wgi{cursor:grabbing;opacity:1!important;background:rgba(74,74,80,.72)!important;-webkit-backdrop-filter:var(--fo-bl);backdrop-filter:var(--fo-bl);box-shadow:0 24px 60px rgba(0,0,0,.4)!important;border-radius:var(--fo-r)!important}
-.wg-l .grid-stack-placeholder>.placeholder-content{border:0!important;background:rgba(255,255,255,.05)!important;border-radius:var(--fo-r)!important;inset:7px!important}
-body.wg-editing .grid-stack-item>.ui-resizable-se{right:15px!important;bottom:15px!important}
 html.th-graf body.wg-editing .fe,html.th-graf body.wg-editing #perBar{opacity:.28;transition:opacity .2s}
 .wp-or button{font-size:13px}
 

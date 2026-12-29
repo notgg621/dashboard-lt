@@ -184,6 +184,10 @@ id = 'prBar'|premios.js|Lucro este mês no topo
 g.DC = {card|dica.js|Balão do mouse único
 DC.on('cel'|criativos.js|Balão nos números de Campanhas e Análise
 DC.on('rm'|resumo.js|Balão nas métricas do Resumo
+const ima =|grade.js|Arrastar próprio dos widgets, sem biblioteca
+Para Adicionar|wg.js|Lista separa o que falta do que já está na tela
+idades(o)|criativos.js|Widget Vida do Criativo
+ganchos()|criativos.js|Widget Gancho que Mais Vende
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

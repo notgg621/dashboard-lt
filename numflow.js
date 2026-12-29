@@ -25,7 +25,7 @@
       const txt = (el.textContent || '').trim();
       const val = parseNum(txt);
       if (val == null) return;
-      const box = el.closest('.grid-stack-item, [data-cdet], tr, .ck-t, .kpi, .stat');
+      const box = el.closest('.wi, [data-cdet], tr, .ck-t, .kpi, .stat');
       const bid = box?.getAttribute('gs-id') || box?.dataset?.cdet || box?.querySelector?.('.nmt, th')?.textContent?.trim()?.slice(0, 40) || '';
       const lbl = el.closest('.gp-m, .cg-m, .hj-s > div, .fn-r, td, .kpi, .stat')?.querySelector('span, small, th')?.textContent?.trim()?.slice(0, 40) || box?.querySelector('h3, h4, small, span')?.textContent?.trim()?.slice(0, 40) || '';
       const base = `${bid}|${lbl}`, n = seen.get(base) || 0; seen.set(base, n + 1);

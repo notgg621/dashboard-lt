@@ -1,0 +1,111 @@
+/* ===== Laterais do Resumo (29/12): grade própria + pacote definitivo de widgets. Carrega por último ===== */
+.wg-l{position:relative;min-height:260px}
+.wi{position:absolute;padding:0}
+.wi>.wgi{position:absolute;inset:7px}
+html.th-graf body .wgi{display:flex;flex-direction:column;overflow:hidden;background:var(--fo);border:0;border-radius:var(--fo-r);container-type:inline-size;transition:transform .22s cubic-bezier(.2,.9,.3,1.2)}
+html.th-graf body .wgi .wg-body.wg-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 20px}
+.wgi .w-empty{margin:auto;max-width:200px;font-size:13px;line-height:1.45;text-align:center;color:var(--tx2)}
+
+/* anatomia única: pergunta pequena, resposta grande, detalhe pequeno, e o desenho embaixo (ou ao lado, na larga) */
+.pk{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;color:var(--tx);font-variant-numeric:tabular-nums}
+.pk-c{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:0}
+.pk-c span{font-size:13px;line-height:17px;color:var(--tx2)}
+.pk-c b{max-width:100%;margin:5px 0 4px;font-size:30px;line-height:34px;font-weight:500;letter-spacing:-.03em;color:#fff;white-space:nowrap}
+.pk-c b i{font-style:normal;font-size:.56em;font-weight:400;letter-spacing:-.01em}.pk-c b i:first-child{margin-right:2px}
+.pk-c small{font-size:12px;line-height:16px;color:var(--tx2)}
+.pk .pos{color:var(--pos)}.pk .neg{color:var(--neg)}
+.pk-tx .pk-c b{font-size:24px}
+.pk-v{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
+.pk-w{flex-direction:row;align-items:stretch;gap:26px}.pk-w>.pk-c,.pk-w>.pk-2{flex:0 0 34%;justify-content:center}.pk-w>.pk-v{min-width:0}
+.pk-n{margin:0;font-size:12px;line-height:16px;text-align:center;color:var(--tx2)}
+.pk-t{display:grid;grid-template-columns:1fr auto;gap:10px;font-size:12px;line-height:16px;color:var(--tx2)}
+.pk-t.pk-u{grid-template-columns:1fr 34px 48px;text-align:right}.pk-t.pk-u span:first-child{text-align:left}
+
+/* linha: nome, barra, valor */
+.pk-l{display:grid;grid-template-columns:auto minmax(0,1fr) 38px;align-items:center;gap:12px;min-height:22px;font-size:13px}
+.pk-l span{min-width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-l b{font-weight:500;text-align:right;white-space:nowrap}
+.pk-v:has(>[data-dc^="tc:"]) .pk-l span{width:88px}.pk-v:has(>[data-dc^="vt:"]) .pk-l{grid-template-columns:auto minmax(0,1fr) 62px}.pk-v:has(>[data-dc^="vt:"]) .pk-l span{width:98px}
+.pk-l em,.pk-h em{display:block;height:4px;border-radius:9px;background:var(--fo2);overflow:hidden}.pk-l em i,.pk-h em i{display:block;height:100%;border-radius:9px;background:#e9e9ec}.pk-h em i.neg{background:var(--neg)}
+.pk-l:first-child em i{background:#fff}.pk-o span,.pk-o b{color:var(--tx2)}.pk-o em i{background:rgba(255,255,255,.32)}
+
+/* ritmo e horas */
+.pk-g{position:relative;flex:1;min-height:0}.pk-g svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.pk-g path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.pk-g .n{stroke:rgba(255,255,255,.3);stroke-width:1.5;stroke-dasharray:3 5}.pk-g .h{stroke:#f4f4f5}
+.pk-g u{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.16)}
+.pk-g s{position:absolute;top:0;bottom:0;width:4.166%;border-radius:4px}.pk-g s:hover{background:rgba(255,255,255,.06)}
+.pk-x{flex:none;display:flex;justify-content:space-between;margin-top:8px;font-size:11px;line-height:14px;color:var(--tx2)}
+.pk-b{flex:1;min-height:0;display:grid;grid-template-columns:repeat(24,1fr)}.pk-b s{display:flex;align-items:flex-end;justify-content:center;padding:0 12%;border-radius:4px;text-decoration:none}.pk-b s:hover{background:rgba(255,255,255,.06)}
+.pk-b i{width:100%;min-height:2px;border-radius:3px;background:rgba(255,255,255,.3)}.pk-b .tp i{background:#f4f4f5}.pk-b .ft i{background:rgba(255,255,255,.1)}
+
+/* sobra por venda */
+.pk-tb{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}.pk-tb th,.pk-tb td{height:29px;padding:0;border:0;background:none;text-align:center;font-weight:400;color:var(--tx);white-space:nowrap}
+.pk-tb th{height:22px;font-size:12px;color:var(--tx2);text-transform:none;letter-spacing:0}.pk-tb td:first-child{text-align:left;color:var(--tx2)}.pk-tb tr+tr td{border-top:1px solid var(--fo-li)}.pk-tb td.neg{color:var(--neg)}
+
+/* contra o normal */
+.pk-s{display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:22px;font-size:13px}.pk-s b{min-width:82px;font-size:12.5px;font-weight:400;text-align:right;color:var(--tx2);white-space:nowrap}
+.pk-s em{position:relative;height:4px;border-radius:9px;background:var(--fo2)}.pk-s em::before{content:"";position:absolute;left:50%;top:-4px;width:1px;height:12px;background:rgba(255,255,255,.28)}
+.pk-s u{position:absolute;top:-2px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#d7d7dc}.pk-s u.pos{background:var(--pos)}.pk-s u.neg{background:var(--neg)}
+
+/* verba */
+.pk .mxb{display:flex;gap:3px;height:8px;margin:0;background:none!important;overflow:visible!important}.pk .mxb i{height:8px;min-width:3px;border-radius:9px}.pk i.g{background:var(--pos)!important}.pk i.y{background:var(--at)!important}.pk i.r{background:var(--neg)!important}
+.pk-k>div{display:grid;grid-template-columns:7px 1fr auto;align-items:center;gap:10px;height:28px;font-size:13px}.pk-k i{width:7px;height:7px;border-radius:50%}.pk-k b{font-weight:500}.pk-k span{color:var(--tx2)}
+
+/* o vídeo segura? */
+.pk-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:center}.pk-2 .pk-c b{margin-bottom:0}
+
+/* vida do criativo */
+.pk-i{position:relative;flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.pk-i>div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:0}
+.pk-i em{font-style:normal;font-size:12px;line-height:18px;color:var(--tx2)}.pk-i i{width:100%;max-width:34px;border-radius:5px;background:rgba(255,255,255,.3)}.pk-i span{font-size:11.5px;line-height:20px;color:var(--tx2)}
+.pk-i .tp i{background:#f4f4f5}.pk-i .tp em{color:#fff}.pk-i .ng i{background:color-mix(in srgb,var(--neg) 62%,transparent)}.pk-i>s{position:absolute;left:0;right:0;height:0;border-top:1px dashed rgba(255,255,255,.26)}
+
+/* ganchos */
+.pk-h{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}.pk-h>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;font-size:13px;line-height:18px}.pk-h span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk-h b{font-weight:500}.pk-h em{grid-column:1/-1}
+
+/* últimas vendas e estados */
+html.th-graf .wgi .fd{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-start}
+html.th-graf .wgi .fd-r{flex:1 1 48px;max-height:60px;min-height:46px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0;border:0}
+html.th-graf .wgi .fd-r+.fd-r{border-top:1px solid var(--fo-li)!important}.wgi .fd-r>div{min-width:0}.wgi .fd-r>div:last-child{text-align:right;flex:none}
+html.th-graf .wgi .fd-r b{display:block;font-size:13.5px;font-weight:500;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}html.th-graf .wgi .fd-r small{display:block;margin:1px 0 0;font-size:12px;line-height:16px;color:var(--tx2);white-space:nowrap}
+.wgi .uf-r{grid-template-columns:24px minmax(0,1fr) 34px 48px!important;gap:0 10px}
+.wgi[data-t="paises"] .uf-r{grid-template-columns:24px minmax(0,1fr) 34px 48px!important}
+
+/* caminho até a venda */
+html.th-graf .wgi .fn-r{align-items:center}html.th-graf .wgi .fn-r small{margin:0;font-size:12px;line-height:18px}html.th-graf .wgi .fn-r span,html.th-graf .wgi .fn-r b{line-height:18px}
+
+/* ---------- mexendo ---------- */
+.wg-rs{display:none}.wg-seg>.wgi{transform:scale(.955);transition:transform 1.5s cubic-bezier(.3,.1,.3,1)!important}
+body.wg-editing .wg-l{align-self:stretch;min-height:100vh;border-radius:26px;transition:background .2s}
+body.wg-pegou .wg-l{background:rgba(255,255,255,.028)}
+body.wg-editing .wi{transition:top .26s cubic-bezier(.22,1,.36,1),left .26s cubic-bezier(.22,1,.36,1)}
+html.th-graf body.wg-editing .wi>.wgi{cursor:grab;touch-action:none}html.th-graf body.wg-editing.sem-card .wi>.wgi{background:rgba(255,255,255,.055)}
+body.wg-editing .wgi>.wg-body{pointer-events:none}
+body.wg-editing .wg-rs{display:block;position:absolute;right:7px;bottom:7px;z-index:6;width:34px;height:34px;cursor:nwse-resize;touch-action:none}
+.wg-rs::after{content:"";position:absolute;right:10px;bottom:10px;width:11px;height:11px;border:solid rgba(255,255,255,.5);border-width:0 2px 2px 0;border-radius:0 0 7px 0;transition:border-color .14s}.wg-rs:hover::after,.wg-pux .wg-rs::after{border-color:#fff}
+@media (prefers-reduced-motion:no-preference){
+  body.wg-editing .wi:not(.wg-alvo):not(.wg-pux)>.wgi{animation:wgBal .26s ease-in-out infinite alternate}
+  body.wg-editing .wi:nth-child(2n)>.wgi{animation-duration:.29s!important;animation-delay:-.13s!important}
+  body.wg-editing .wi:nth-child(3n)>.wgi{animation-duration:.24s!important;animation-delay:-.07s!important}
+}
+/* lugar onde vai cair e o cartão preso no mouse */
+.wg-alvo>*{visibility:hidden}.wg-alvo::after{content:"";position:absolute;inset:7px;border-radius:var(--fo-r);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.2)}
+.wg-gh{position:fixed;left:0;top:0;z-index:430;pointer-events:none;will-change:transform}
+html.th-graf body .wg-gh>.wgi{position:absolute;inset:0;animation:none!important;background:rgba(74,74,80,.6);-webkit-backdrop-filter:var(--fo-bl);backdrop-filter:var(--fo-bl);box-shadow:0 24px 60px rgba(0,0,0,.4);transform:scale(1.02)}
+.wg-cai{transition:transform .18s cubic-bezier(.22,1,.36,1)}html.th-graf body .wg-cai>.wgi{transform:none}
+body.wg-pegou,body.wg-pegou *{cursor:grabbing!important;user-select:none}body.wg-pegou:has(.wg-pux) *{cursor:nwse-resize!important}
+.wi.wg-new>.wgi{animation:wgNew 1.2s var(--e)!important}
+.wg-ba [data-a="lib"] i{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:rgba(255,255,255,.14);font-style:normal;font-size:11.5px;line-height:18px;text-align:center}
+
+/* ---------- lista: a widget de verdade, separada do que já está na tela ---------- */
+.wg-lib{width:392px}
+html.th-graf .wl-l h4{display:flex;justify-content:space-between;margin:6px 2px 12px;font-size:13px;font-weight:500;color:var(--tx);text-transform:none;letter-spacing:0}.wl-l h4 span{color:var(--tx2);font-weight:400}.wl-l h4:not(:first-child){margin-top:26px}
+.wl-c{margin-bottom:12px;padding:14px;border-radius:20px;background:rgba(255,255,255,.05);cursor:grab;transition:background .14s;touch-action:none;user-select:none}.wl-c:hover{background:rgba(255,255,255,.09)}.wl-c:focus-visible{outline:2px solid rgba(255,255,255,.5)}
+.wl-t{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.wl-t b{display:block;font-size:14px;font-weight:500;color:#fff}.wl-t small{display:block;margin-top:2px;font-size:12.5px;line-height:17px;color:var(--tx2)}
+.wl-t i{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);font-style:normal;font-size:18px;font-weight:300;line-height:27px;text-align:center;color:#fff}.wl-c:hover .wl-t i{background:#f4f4f5;color:#111}
+.wl-p{position:relative;width:297px;margin:0 auto;pointer-events:none}.wl-p .wgi{position:absolute;inset:0}.wl-p.wl-g{width:100%;overflow:hidden}.wl-p.wl-g .wgi{width:600px;right:auto;transform:scale(.53);transform-origin:0 0}.wl-p.wl-g{height:auto!important;aspect-ratio:600/262}
+.wl-g:has([data-pv="funil"]),.wl-g:has([data-pv="gancho"]){aspect-ratio:600/336}.wl-g:has([data-pv="funil"]) .wgi,.wl-g:has([data-pv="gancho"]) .wgi{height:322px}.wl-g .wgi{height:238px}
+.wl-j{display:grid;grid-template-columns:1fr auto;align-items:center;height:42px;border-top:1px solid var(--fo-li)}.wl-j button{height:32px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--tx);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}.wl-j button:first-child{padding-left:2px}.wl-j button:last-child{color:var(--tx2);font-size:12.5px}.wl-j button:hover{color:#fff}.wl-j button:last-child:hover{background:rgba(255,255,255,.08)}
+.wl-n{margin:0 2px 8px;font-size:13px;color:var(--tx2)}.wp-q{margin:-2px 0 14px;font-size:12.5px;line-height:17px;color:var(--tx2)}
+body.is-priv .pk b,body.is-priv .pk td{filter:blur(7px)}
+/* ⋯ no canto, par do −: não cobre número nem título */
+html.th-graf body.wg-editing .wg-menu{right:0;top:0;width:26px;height:26px;padding:0 0 7px;border-radius:50%;background:#4b4b52;font-size:14px}html.th-graf body.wg-editing .wg-menu:hover{background:#68686f}
+.pk-2 .pk-c span{white-space:nowrap}.pk-w>.pk-2{flex-basis:44%}

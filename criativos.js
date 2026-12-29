@@ -4666,8 +4666,8 @@ window.CR = {
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; if (isDisparo(x)) o.D = (o.D || 0) + 1; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const cansa = cansados().map(v => ({key:v.key, k:v.k, label:v.l, offer:offTag(S.offers.find(o => o.id === v.of)), de:v.cansa.de, para:v.cansa.para, n:v.n}));
-    const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
-      .map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
+    const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0') + String(b.m ?? 0).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0') + String(a.m ?? 0).padStart(2, '0'))).slice(0, 8)
+      .map(x => ({id:x.id, d:x.d, h:x.h, m:x.m ?? 0, lv:(h => h >= 0 ? h : null)(LEADS[x.ln]?.c && x.at ? (new Date(x.at) - new Date(LEADS[x.ln].c)) / 36e5 : -1), v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
     return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, cansa, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none, l:mixL}, top, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
   /* o que não está escrito na tela, para os balões do Resumo (só leitura, com o que já foi baixado): criativo a criativo, venda a venda, hora a hora e verba */
@@ -4802,6 +4802,9 @@ window.CR = {
   clientesVendas(){ return salesIn('0000', '9999').map(s => ({d:s.d, at:s.at, v:s.v, ln:s.ln, nm:s.nm, pr:s.pr, cr:crName(s) || '', of:activeOffer() ? '' : offerForSale(s)?.name || ''})); },
   rmk(L){ if (L){ C.rmk = L; saveC(); } return C.rmk || []; },
   /* idade e cansaço de todos os criativos, separados por oferta (só leitura) */
+  /* widgets do Resumo: rendimento por semana de vida e placar por gancho, com as mesmas contas da Análise */
+  idades(o){ const L = Object.values(vidas()).filter(v => !o || o === 'all' || v.of === o); return L.length && window.IDADE ? {n:L.length, curva:IDADE.curva(L)} : HIS.key ? {n:0, curva:[]} : null; },
+  ganchos(){ const of = activeOffer()?.id; return of && VIEW && window.GAN?.monta ? GAN.monta(of, ganLista(), C.gan) : null; },
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
   ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
   ganRefaz(){ renderAnalise(); },
