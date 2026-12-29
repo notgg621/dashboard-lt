@@ -277,7 +277,8 @@
   /* pilha (Smart Stack): vários widgets no mesmo espaço, troca com pontinhos/rolagem/sozinha */
   const STK = {};
   W.stack = (el, D, sz, o) => {
-    const items = (o.items || []).filter(x => CAT[x.t] && x.t !== 'stack'); if (!items.length){ el.innerHTML = '<p class="w-empty">Pilha vazia. Use ⋯ para adicionar widgets.</p>'; return; }
+    const items = (o.items || []).filter(x => CAT[x.t] && x.t !== 'stack'); if (!items.length){ el.closest('.wgi')?.classList.add('vazio'); el.innerHTML = '<p class="w-empty">Pilha vazia. Use ⋯ para adicionar widgets.</p>'; return; }
+    el.closest('.wgi')?.classList.remove('vazio');
     const id = el.dataset.id; let i = (STK[id]?.i || 0) % items.length;
     if (!el.querySelector('.stk')){
       el.innerHTML = `<div class="stk"><div class="stk-v"></div><div class="stk-d"></div></div>`;
@@ -427,7 +428,9 @@
   const ROWS = '.uf-r,.fd-r,.cr-r,.att-r,.tp-r';
   function fit(body){
     body.classList.remove('fit1', 'fit2', 'fit3');
-    if (body.closest('.wgi.plain')) return;
+    if (body.closest('.wgi.plain')){ /* bloco comum: só não deixa a última linha da lista cortada no meio */
+      const l = [...body.querySelectorAll(ROWS)]; l.forEach(x => { x.style.display = ''; }); const lim = body.getBoundingClientRect().bottom - 12;
+      for (let i = l.length - 1; i > 0 && l[i].getBoundingClientRect().bottom > lim; i--) l[i].style.display = 'none'; return; }
     const over = () => body.clientHeight > 0 && (body.scrollHeight > body.clientHeight + 6 || body.scrollWidth > body.clientWidth + 6);
     if (!over()) return;
     /* grupos: reorganiza colunas antes de esconder conteúdo (1 linha se couber; senão 2×2) */

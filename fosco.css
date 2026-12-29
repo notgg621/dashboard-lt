@@ -127,3 +127,19 @@ html.th-graf .pr-g i{background:rgba(134,227,174,.8)}
 html.th-graf body:not(.wg-editing) .wg-bar-ed{box-shadow:none!important;visibility:hidden}
 html.th-graf .seg button.on{background:#ececef!important;box-shadow:none!important}
 html.th-graf body .grid-stack .wgi.card{padding:0!important}
+/* funil: a taxa fica ao lado do nome, assim cabe tudo com o rodapé */
+html.th-graf .wgi .fn{gap:13px}
+html.th-graf .wgi .fn-r{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:7px 8px}
+html.th-graf .wgi .fn-t{display:contents}
+html.th-graf .wgi .fn-r small{grid-column:2;grid-row:1;font-size:11.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.th-graf .wgi .fn-t b{grid-column:3;grid-row:1}
+html.th-graf .wgi .fn-bar{grid-column:1/-1;grid-row:2;margin:0}
+html.th-graf .wgi .gp{gap:10px 20px}
+/* pilha sem nada dentro só aparece quando ele está arrumando a tela */
+html.th-graf body:not(.wg-editing) .grid-stack .wgi.vazio{background:none!important}html.th-graf body:not(.wg-editing) .wgi.vazio .w-empty{display:none}
+/* avisos: mesma camada fosca, sem contorno */
+html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack .nt{background:var(--fo-up)!important;border:0!important;outline:0!important;box-shadow:0 14px 40px rgba(0,0,0,.26)!important}
+html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack.many .nt{background:rgba(38,39,45,.96)!important}
+html.th-graf body #ntPanel#ntPanel .ntp-l .nt{background:var(--fo2)!important;border:0!important}
+/* Pulso da Operação: a frase fica no alto, sem ícone por cima */
+html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!important;right:0!important;bottom:auto!important;transform:none!important;text-align:left!important;font-size:12px;color:var(--tx2)}
