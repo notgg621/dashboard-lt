@@ -314,3 +314,10 @@ html.th-graf body.wg-editing .fe,html.th-graf body.wg-editing #perBar{opacity:.2
 body.is-priv .fe b,body.is-priv .fe td{filter:blur(7px)}
 /* ofertas na mesma altura em todas as telas: trocar de tela não mexe o topo */
 html.th-graf body #tabs.wrap{padding-top:8px!important}
+/* sombra larga e sem borda atrás do feed: a foto clara apagava o texto. Não é card, some dos dois lados */
+.fe{position:relative}
+.fe::before{content:"";position:absolute;z-index:-1;inset:-150px -36px -130px;pointer-events:none;background:rgba(9,9,11,.5);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);-webkit-mask:linear-gradient(90deg,transparent,#000 13%,#000 87%,transparent);mask:linear-gradient(90deg,transparent,#000 13%,#000 87%,transparent)}
+html.th-graf .fe{--tx2:#b9bac1}
+/* "Fechar todas" fica ao lado do Lucro este mês, não em cima */
+body[data-screen="sec-resumo"]:not(:has(#ntPanel.on)) #ntAll{right:264px;top:16px}
+

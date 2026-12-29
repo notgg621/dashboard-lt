@@ -31,7 +31,10 @@
   const NOFEED = it => it.t === 'chart' || it.t === 'semana' || it.t === 'criativos' || it.t === 'placar' || (it.t === 'group' && it.o?.p === 'resultado');
   const paraLados = velho => {
     const o = {l:[], r:[]}, sob = [], alt = L => L.reduce((a, x) => a + x.w * x.h, 0), ord = x => x.t === 'group' ? 0 : x.t === 'metric' ? 1 : x.w === 3 ? 2 : 3;
-    [...velho].sort((a, b) => (a.y || 0) - (b.y || 0)).forEach(it => { if (!RZ().CAT[it.t] || NOFEED(it)) return; const n = optsOf(it).ms?.length || 4, [w, h] = it.t === 'group' ? (n > 2 ? [6, 3] : [3, 3]) : tam(it)[0], q = {...it, w, h, x:undefined, y:undefined, st:'plain'};
+    /* pilha com uma coisa só vira a própria widget; o que não existe mais sai. "Melhor Dia" já está no feed: no lugar entra o custo por lead */
+    const solto = it => { if (it.t !== 'stack' || !it.o?.items) return it; const q = it.o.items.filter(s => RZ().CAT[s.t]); return q.length === 1 ? {...it, t:q[0].t, o:q[0].o || {}} : q.length ? {...it, o:{...it.o, items:q}} : {...it, t:''}; };
+    const semRep = it => it.t === 'group' && it.o?.ms?.includes('melhor') && !it.o.ms.includes('cpl') ? {...it, o:{...it.o, ms:it.o.ms.map(k => k === 'melhor' ? 'cpl' : k)}} : it;
+    [...velho].map(solto).map(semRep).sort((a, b) => (a.y || 0) - (b.y || 0)).forEach(it => { if (!RZ().CAT[it.t] || NOFEED(it)) return; const n = optsOf(it).ms?.length || 4, [w, h] = it.t === 'group' ? (n > 2 ? [6, 3] : [3, 3]) : tam(it)[0], q = {...it, w, h, x:undefined, y:undefined, st:'plain'};
       (it.x || 0) < 3 ? o.l.push(q) : it.x >= 9 ? o.r.push(q) : sob.push(q); });
     sob.forEach(q => (alt(o.l) <= alt(o.r) ? o.l : o.r).push(q));
     for (const k in o) o[k].sort((a, b) => ord(a) - ord(b)); return o;
