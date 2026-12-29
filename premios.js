@@ -1,6 +1,5 @@
 /* Lucro este mês (28/12): uma barra só no topo, à direita e só no Resumo (pedido dele, 28/12), no estilo das metas que ele gostou. De todas as ofertas, do dia 1 até agora.
-   A barra anda até a meta do mês: por padrão, bater o mês passado; ele troca no balão (S.ui.metaMes, 0 = automática).
-   Desenho (29/12, "ta feio ainda, refaça"): cada número com o nome em cima, lucro à esquerda igual aos números grandes da tela, meta à direita. Não juntar os dois na mesma linha de novo.
+   Desenho escolhido por ele entre 6 opções (29/12): nome, valor e a curva do lucro somado dia a dia. A meta fica no balão (padrão: bater o mês passado; S.ui.metaMes, 0 = automática) e clicar aqui abre a troca dela.
    Passar o mouse abre o balão comum (dica.js, tipo "mes"), que some ao tirar o mouse; a janela própria travava aberta (29/12). Só a troca da meta abre #prPop.
    Não recriar a barra de Faturamento nem o total de sempre: ele não gostou (28/12).
    Ao vivo: vendas a cada minuto e gasto a cada 2, por CR.vivoLe(); o resto da tela segue mudando só no Atualizar.
@@ -24,14 +23,19 @@
     o.med = dia > 1 ? (o.lu - o.hl) / (dia - 1) : o.hl; o.proj = o.lu - o.hl + Math.max(o.hl, o.med) + o.med * (dim - dia);
     return o;
   };
+  /* lucro somado dia a dia, em caixa de 100 x 100. A curva passa por todos os pontos sem inventar subida nem queda entre eles */
+  const curva = dias => { let s = 0; const v = [0, ...dias.map(x => s += x.l)], n = v.length - 1, mx = Math.max(...v), mn = Math.min(...v), rg = mx - mn || 1, y = v.map(q => 96 - (q - mn) / rg * 88), px = 100 / n;
+    const d = y.slice(1).map((q, i) => (q - y[i]) / px), t = y.map((_, i) => i === 0 ? d[0] : i === n ? d[n - 1] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i])), f = q => +q.toFixed(2);
+    let c = `M0 ${f(y[0])}`; for (let i = 1; i <= n; i++) c += `C${f((i - 2 / 3) * px)} ${f(y[i - 1] + t[i - 1] * px / 3)} ${f((i - 1 / 3) * px)} ${f(y[i] - t[i] * px / 3)} ${f(i * px)} ${f(y[i])}`;
+    return {c, y:f(y[n])}; };
   const meta = (m, t) => m >= MIN && m <= MAX ? {v:m, auto:false} : !t.faltaAnt && t.ant >= MIN ? {v:Math.round(t.ant), auto:true} : {v:1e4, auto:true, fixa:true};
-  g.PR = {cheio, leMeta, mes, soma, meta};
+  g.PR = {cheio, leMeta, mes, soma, meta, curva};
   if (typeof document === 'undefined') return;
 
   const cor = v => v < 0 ? 'neg' : v > 0 ? 'pos' : '';
   const nomeMes = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}), SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], sem = d => SEMANA[new Date(d + 'T12:00:00').getDay()], dm = d => d.slice(8) + '/' + d.slice(5, 7);
   const bar = document.createElement('button'); bar.id = 'prBar'; bar.type = 'button'; bar.hidden = true; bar.dataset.dc = 'mes'; bar.setAttribute('aria-haspopup', 'dialog'); bar.setAttribute('aria-expanded', 'false');
-  bar.innerHTML = '<span class="pr-t">Lucro este mês</span><span class="pr-t pr-m2">Meta</span><b></b><em class="pr-m2"></em><span class="pr-l"><i></i></span>';
+  bar.innerHTML = '<span class="pr-t">Lucro este mês</span><b></b><span class="pr-l"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="prA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity=".3"/><stop offset="1" stop-opacity="0"/></linearGradient><linearGradient id="prB" gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0"><stop offset="0" stop-opacity=".22"/><stop offset=".6"/></linearGradient></defs><path fill="url(#prA)"/><path fill="none" stroke="url(#prB)" vector-effect="non-scaling-stroke"/></svg><u></u></span>';
   const pop = document.createElement('aside'); pop.id = 'prPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Meta do mês');
   const hdr = document.querySelector('.hdr'), of = document.querySelector('#offers'); hdr.append(bar); document.body.append(pop);
   let T = null, ab = false, tem = null, anda = 0;
@@ -39,18 +43,18 @@
   /* a barra tem a largura da coluna de baixo; com muitas ofertas ela encolhe e, sem espaço, desce para a linha de baixo */
   const noResumo = () => document.body.dataset.screen === 'sec-resumo';
   const cabe = () => { const z = parseFloat(document.documentElement.style.zoom) || 1, s = document.querySelector('#ntBell')?.getBoundingClientRect(), r = Math.max(3, s?.width ? (hdr.getBoundingClientRect().right - s.left) / z + 22 : 3) /* janela estreita: desvia do sino */;
-    const H = hdr.getBoundingClientRect(), dt = document.querySelector('#greetSub')?.getBoundingClientRect(), l = Math.min(hdr.clientWidth - of.offsetLeft - of.offsetWidth, dt?.width ? (H.right - dt.right) / z : 1e4) /* são duas linhas de altura: desvia das ofertas e da data */ - 37 - r, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden && noResumo()); bar.style.setProperty('--pr-r', r + 'px'); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(346, l)) + 'px'); if (ab) lugar(); };
-  const M = () => meta(+S.ui.metaMes || 0, T), pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
+    const H = hdr.getBoundingClientRect(), dt = document.querySelector('#greetSub')?.getBoundingClientRect(), l = Math.min(hdr.clientWidth - of.offsetLeft - of.offsetWidth, dt?.width ? (H.right - dt.right) / z : 1e4) /* desvia das ofertas e da data */ - 37 - r, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden && noResumo()); bar.style.setProperty('--pr-r', r + 'px'); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(346, l)) + 'px'); if (ab) lugar(); };
+  const M = () => meta(+S.ui.metaMes || 0, T);
 
   function grafico(){
     const {dim} = PR.mes(T.dias[T.dias.length - 1].d), mx = Math.max(1, ...T.dias.map(x => x.l)), mn = Math.min(0, ...T.dias.map(x => x.l)), rg = mx - mn, z = -mn / rg * 100;
     return `<div class="pr-g" style="--z:${z.toFixed(1)}%">${Array.from({length:dim}, (_, k) => { const x = T.dias[k]; if (!x) return '<span class="o"><i></i></span>'; const h = Math.max(3, Math.abs(x.l) / rg * 100);
       return `<span class="${k === T.dias.length - 1 ? 'h' : ''}"><i class="${x.l < 0 ? 'n' : ''}" style="height:${h.toFixed(1)}%;bottom:${(x.l >= 0 ? z : Math.max(0, z - h)).toFixed(1)}%"></i></span>`; }).join('')}</div>`;
   }
-  /* o que já está na barra (lucro e meta) não se repete aqui */
+  /* o lucro já está na tela e não se repete aqui */
   g.DC?.on('mes', () => { if (!T || ab) return '';
     const {dia, dim, ant} = PR.mes(T.dias[T.dias.length - 1].d), b = T.dias.reduce((a, x) => x.l > a.l ? x : a), q = T.antAte ? Math.round((T.lu - T.antAte) / Math.abs(T.antAte) * 100) : 0, M1 = s => s[0].toUpperCase() + s.slice(1);
-    return DC.card({t:M1(nomeMes(T.ini)), s:`dia ${dia} de ${dim}`, g:grafico(), r:[T.lu > 0 && ['Da Meta', `${Math.floor(T.lu / M().v * 100)}% · ritmo pede ${Math.round(dia / dim * 100)}%`], ['Faturamento', cheio(T.fat)], ['Anúncios', cheio(T.inv)], ['ROI', T.inv ? (T.fat / T.inv).toFixed(2).replace('.', ',') + 'x' : ''], ['Média por Dia', cheio(T.med), cor(T.med)], b.l > 0 && ['Melhor Dia', `${cheio(b.l)} · ${sem(b.d).toLowerCase()} ${dm(b.d)}`],
+    return DC.card({t:M1(nomeMes(T.ini)), s:`dia ${dia} de ${dim}`, g:grafico(), r:[['Meta', `${cheio(M().v)}${T.lu > 0 ? ` · ${Math.floor(T.lu / M().v * 100)}%` : ''}`], ['Faturamento', cheio(T.fat)], ['Anúncios', cheio(T.inv)], ['ROI', T.inv ? (T.fat / T.inv).toFixed(2).replace('.', ',') + 'x' : ''], ['Média por Dia', cheio(T.med), cor(T.med)], b.l > 0 && ['Melhor Dia', `${cheio(b.l)} · ${sem(b.d).toLowerCase()} ${dm(b.d)}`],
       !T.faltaAnt && T.antAte && [`${M1(nomeMes(ant))} até Dia ${dia}`, `${cheio(T.antAte)}${q ? ` · ${q > 0 ? '↑' : '↓'} ${Math.abs(q)}%` : ''}`], [dim > dia ? 'Deve Fechar em' : 'Mês Fecha em', cheio(T.proj), cor(T.proj)]], n:T.falta ? `${T.falta === 1 ? 'Falta 1 dia' : `Faltam ${T.falta} dias`} de gasto para ler.` : ''}); });
   const abre = () => { if (!T || ab) return; ab = true; g.DC?.some();
     pop.innerHTML = '<div class="dc-c"><form class="pr-m" autocomplete="off"><label for="prM">Meta do mês</label><span class="pr-in">R$<input id="prM" inputmode="numeric" maxlength="16"></span><button type="submit">Salvar</button></form></div>';
@@ -59,8 +63,7 @@
 
   /* número corre até o valor novo; entrou dinheiro, a barra acende por um instante */
   const parado = matchMedia('(prefers-reduced-motion:reduce)');
-  /* mesmo desenho dos números grandes: R$ pequeno e apagado, valor em destaque (29/12) */
-  const poe = (el, v) => { el.innerHTML = `<s>${v < 0 ? '−' : ''}R$</s>${cheio(Math.abs(v)).slice(3)}`; };
+  const poe = (el, v) => { el.textContent = cheio(v); };
   function conta(v){
     const el = bar.querySelector('b'), de = tem; tem = v; if (de === v) return; cancelAnimationFrame(anda);
     if (de != null && v - de >= 1){ bar.classList.add('sobe'); clearTimeout(bar.t); bar.t = setTimeout(() => bar.classList.remove('sobe'), 1800); }
@@ -71,13 +74,13 @@
     const t = g.CR?.totais?.(); if (t) T = t; if (!T) return;
     /* dia do mês sem gasto lido mostraria lucro maior que o real: espera ler */
     if (T.falta && bar.hidden) return;
-    const m = M(); bar.classList.toggle('neg', T.lu < 0); conta(T.lu); bar.querySelector('em').textContent = cheio(m.v); bar.querySelector('.pr-l i').style.width = pct(T.lu, m.v) + '%';
+    const m = M(); bar.classList.toggle('neg', T.lu < 0); conta(T.lu); const k = curva(T.dias), [a, l] = bar.querySelectorAll('path'); l.setAttribute('d', k.c); a.setAttribute('d', k.c + 'V100H0Z'); bar.querySelector('u').style.top = k.y + '%';
     bar.setAttribute('aria-label', `Lucro este mês ${cheio(T.lu)}, meta ${cheio(m.v)}`);
     if (bar.hidden){ bar.hidden = false; bar.offsetWidth; bar.classList.add('ok'); } cabe();
   }
   g.PR.pinta = pinta;
-  /* clicar no valor da meta abre a troca dela (Enter no teclado também); no resto da barra o clique não prende nada */
-  bar.addEventListener('click', e => { if (e.target.closest('.pr-m2') || !e.detail) ab ? fecha() : abre(); });
+  /* clicar abre a troca da meta; passar o mouse só mostra o balão */
+  bar.addEventListener('click', () => ab ? fecha() : abre());
   pop.addEventListener('input', () => pop.querySelector('form')?.classList.remove('er'));
   pop.addEventListener('submit', e => { e.preventDefault(); const t = pop.querySelector('#prM').value.trim(), v = leMeta(t); if (t && !v){ pop.querySelector('form').classList.add('er'); return; } S.ui.metaMes = v; save(); fecha(); pinta(); }); /* vazio = volta para a automática */
   document.addEventListener('pointerdown', e => { if (ab && !pop.contains(e.target) && !bar.contains(e.target)) fecha(); }, true);
