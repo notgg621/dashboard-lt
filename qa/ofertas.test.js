@@ -77,7 +77,7 @@ assert.ok(!/sameOffer\([^)]*C\.offer\.panelName\)/.test(s), 'principal só pelo 
 /* oferta ligada só por campanha: o dinheiro dela aparece, e a soma fecha */
 {
   const b = {id:'b', name:'B'};
-  const f = new Function('S', 'C', 'DATA', 'SALES', 'PEND', 'accSetOf', 'isMain', 'iofF', 'rateFor', 'rowMine', 'saleMine', fn('liveDaysOf') + '\nreturn liveDaysOf;')({offers:[b]}, {excludedProducts:[]}, {rows:[{d:'1', sp:2, cur:'BRL', of:'b'}]}, {x:{d:'1', v:30, of:'b'}}, {id:'__pend'}, () => new Set(), () => false, () => 1, () => 1, (x, o) => x.of === o.id, (x, o) => x.of === o.id);
+  const f = new Function('S', 'C', 'DATA', 'SALES', 'PEND', 'accSetOf', 'isMain', 'iofF', 'rateFor', 'rowMine', 'saleMine', s.match(/^const medDe = .*$/m)[0] + '\n' + fn('liveDaysOf') + '\nreturn liveDaysOf;')({offers:[b]}, {excludedProducts:[]}, {rows:[{d:'1', sp:2, cur:'BRL', of:'b'}]}, {x:{d:'1', v:30, of:'b'}}, {id:'__pend'}, () => new Set(), () => false, () => 1, () => 1, (x, o) => x.of === o.id, (x, o) => x.of === o.id);
   assert.deepEqual(f('b'), {1:{inv:2, fat:30, rows:1}});
 }
 /* 7) cópia automática: nunca leva as chaves */

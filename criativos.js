@@ -1375,6 +1375,7 @@ function compute(){
   // totais "reais" do período: planilha nos dias lançados, Meta/Leona nos dias sem lançamento
   let realInv = 0, realFat = 0, daysPlan = 0, daysAuto = 0;
   const fatD = {}; (r.start >= fr.start && r.end <= fr.end ? allSales : salesIn(r.start, r.end)).forEach(s => { fatD[s.d] = (fatD[s.d] || 0) + s.v; }); /* uma passada só: antes relia todas as vendas a cada dia do período */
+  for (const m of medDe(r.start, r.end, off0?.id)) fatD[m.d] = (fatD[m.d] || 0) - m.v;
   for (let d = r.start; d <= r.end; d = addDays(d, 1)){
     /* cada lançamento troca só a parte automática da oferta dele */
     let inv = spD[d] || 0, fat = fatD[d] || 0; const E = ent.filter(e => e.date === d);
@@ -3890,6 +3891,7 @@ async function autoFor(date, offerId){
     if (s.d !== date || C.excludedProducts.includes(s.pr)) continue;
     if (saleMine(s, off, offAccs, isPanel)){ fat += s.v; n++; }
   }
+  for (const m of medDe(date, date, off.id)) fat -= m.v;
   return {inv: Math.round(inv*100)/100, fat: Math.round(fat*100)/100, n, accs: accs.map(a => a.label), metaOk, leonaOk, errs, partial: date === tToday()};
 }
 
@@ -3934,6 +3936,7 @@ async function hourly(date, offerId){
     if (sl.d !== date || C.excludedProducts.includes(sl.pr)) continue;
     if (isAll || saleMine(sl, off, accIds, isPanel)){ fat[sl.h] += sl.v; n[sl.h]++; }
   }
+  for (const m of medDe(date, date, off?.id)) fat[m.h] -= m.v;
   return {inv, fat, n, im, cl, cv, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
 
@@ -4284,6 +4287,8 @@ function isPartial(e){
 /* desempenho: liveDay é chamado ~1000x por clique (dia × oferta). Calcula todos os dias de uma oferta
    numa passada só e guarda até o fim da tarefa atual (ou até mudar dados/vendas/vínculos) — mesmos números. */
 let LDC = null;
+/* dinheiro que o banco devolveu (MED, 29/12): sai do faturamento e do lucro da oferta no dia, e não mexe em venda, ticket, CPA nem criativo */
+const medDe = (a, b, of) => (S.med || []).filter(m => m.d >= a && m.d <= b && (!of || m.of === of));
 /* o que não é de nenhuma oferta: entra em "Todas", para o total nunca ficar menor que a Meta e as vendas */
 function liveSem(){
   const own = new Set(S.offers.flatMap(o => [...accSetOf(o)])), iof = iofF(), by = {}, day = d => by[d] ||= {inv:0, fat:0, rows:0};
@@ -4302,6 +4307,7 @@ function liveDaysOf(offerId){
     if (C.excludedProducts.includes(sl.pr)) continue;
     if (saleMine(sl, off, accs, isPanel)) day(sl.d).fat += sl.v;
   }
+  for (const m of medDe('', '~', off.id)) day(m.d).fat -= m.v;
   return accs.size || Object.keys(by).length ? by : null; /* oferta ligada só por campanha ou página também soma: antes dava zero e o dinheiro sumia de Todas */
 }
 function liveDay(offerId, d){
@@ -4366,6 +4372,7 @@ function totais(){
   for (const l of Object.values(L).flat()){ l.accs = accSetOf(l.off); l.main = isMain(l.off); }
   for (const x of gastos){ const v = valor(x); G[x.d] = (G[x.d] || 0) + v; for (const l of L[x.d] || []) if (rowMine(x, l.off, l.accs)) l.g += v; }
   for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
+  for (const m of medDe('', '~')){ F[m.d] = (F[m.d] || 0) - m.v; for (const l of L[m.d] || []) if (l.off.id === m.of) l.f -= m.v; }
   for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
   const o = PR.soma(G, F, t), falta = TH.falta.filter(d => d >= o.ini).length;
   return {...o, falta, faltaAnt:TH.falta.length - falta, em:Math.max(V.vt, V.gt)};
@@ -4695,6 +4702,7 @@ window.CR = {
       const sm = sl.m != null ? sl.h * 60 + sl.m : (sl.at ? (() => { const p = tzParts(new Date(sl.at)); return p.hour * 60 + p.min; })() : sl.h * 60);
       if (sm <= nowMin){ fat += sl.v; sv++; if (!isDisparo(sl)){ fatA += sl.v; na++; } }
     }
+    for (const m of medDe(prev, prev, off?.id)) if (m.h * 60 + m.m <= nowMin) fat -= m.v;
     let L = 0;
     for (const l of leadsFor(prev, prev, off)){
       if (l.m != null){ if (l.h * 60 + l.m <= nowMin) L++; }
@@ -4748,6 +4756,14 @@ window.CR = {
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
   ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
   ganRefaz(){ renderAnalise(); },
+  /* devolução do banco (MED): CR.addMed(30, '2026-12-29', '09:00', '84gv1oe7', 'nome') */
+  medList(a, b, of){ return medDe(a, b, of && of !== 'all' ? of : ''); },
+  addMed(v, d, h, of, nm){
+    if (!(v > 0) || !/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d\d:\d\d$/.test(h) || !S.offers.some(o => o.id === of)) return null;
+    const m = {id:'med-' + d + '-' + Date.now().toString(36), d, h:+h.slice(0, 2), m:+h.slice(3), v:+v, of, nm:nm || ''};
+    (S.med ||= []).push(m); LDC = null; save(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return m;
+  },
+  delMed(id){ const n = (S.med || []).length; S.med = (S.med || []).filter(m => m.id !== id); if (S.med.length === n) return false; LDC = null; save(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* criativo para o aviso de venda: sempre diz um. Provado (vínculo, anúncio da venda ou do contato) sai limpo; pelo horário sai "provável" */
   async criativoDaVenda(id){

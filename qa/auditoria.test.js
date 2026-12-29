@@ -39,7 +39,7 @@ const compute = (ativa, rows, SALES) => new Function('D', `const {DATA, SALES, S
   const PEND = {id:'__pend', name:'sem oferta'}, accSetOf = () => new Set(), rowOffer = x => S.offers.find(o => o.id === x.of);
   const offerForSale = s => S.offers.find(o => o.id === s.of), adIdOf = s => s.sid, salesIn = (a, b) => Object.values(SALES).filter(s => s.d >= a && s.d <= b);
   const LEADS = {}, importado = () => false;
-  ${[linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), linha('provavel'), fn('attrib'), linha('OFK'), linha('baseK'), fn('linkAd'), linha('linkOf'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
+  ${[linha('medDe'), linha('DISPARO'), linha('DISP0'), linha('dispNovo'), linha('isDisparo'), linha('provavel'), fn('attrib'), linha('OFK'), linha('baseK'), fn('linkAd'), linha('linkOf'), fn('attribAd'), fn('ckey'), linha('STOPW'), fn('finishC'), fn('compute')].join('\n')}
   let TK; const tickets = () => null;
   return compute();`)({DATA:{r:{start:'2026-12-14', end:'2026-12-14'}, fr:{start:'2026-12-10', end:'2026-12-14'}, rows, reach:{}}, SALES, zero, activeOffer:() => ativa,
   S:{offers:[{id:'A', name:'Crochê'}, {id:'B', name:'Almoços'}], entries:[]}, C:{links:{sale:{}, source:{}}}, ADS:{11:{k:'ctv 1', l:'ctv 1', a:'x'}, 22:{k:'ctv 1', l:'ctv 1', a:'x'}, 33:{k:'ctv 41', l:'ctv 41', a:'x'}}});

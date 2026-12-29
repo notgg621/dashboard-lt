@@ -12,8 +12,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css" integrity="sha384-3466xzONp5jWI9wRY4i5C4LQqPF7wQiNl2TPqqWNEKMxqleN1p3y+uCjs5rObTFv" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" integrity="sha384-nK6N0YlXqSXYT4GJKLD6y4mPJ9w1v9DtgfsQHqltu+OHCjpKMRZ2koek3LRIcbCK" crossorigin="anonymous" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797906000">
-<link rel="stylesheet" href="mtm.css?v=1797906000">
+<link rel="stylesheet" href="criativos.css?v=1797907000">
+<link rel="stylesheet" href="mtm.css?v=1797907000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -918,9 +918,13 @@ function renderVendas(r){
     const q = vdQ.trim().toLowerCase();
     list = list.filter(x => (x.nm + ' ' + x.cr + ' ' + x.pr).toLowerCase().includes(q));
   }
-  const tot = list.reduce((s, x) => s + x.v, 0);
-  if (sum) sum.innerHTML = `${list.length} venda${list.length===1?'':'s'} · <b>${money(tot)}</b>`;
+  /* devolução do banco (MED): linha própria, desconta do total e não conta como venda */
+  const med = (vdSrc === 'auto' ? [] : window.CR?.medList?.(r.start, r.end, S.ui.offer) || []).filter(m => !vdQ.trim() || ('med devolução ' + m.nm).toLowerCase().includes(vdQ.trim().toLowerCase()));
+  const nV = list.length, tot = list.reduce((s, x) => s + x.v, 0) - med.reduce((s, m) => s + m.v, 0);
+  if (sum) sum.innerHTML = `${nV} venda${nV===1?'':'s'}${med.length ? ` · ${med.length} ${med.length === 1 ? 'devolução' : 'devoluções'}` : ''} · <b>${money(tot)}</b>`;
+  if (med.length) list = [...list, ...med.map(m => ({...m, med:1}))].sort((a, b) => (b.d + String(b.h).padStart(2,'0') + String(b.m||0).padStart(2,'0')).localeCompare(a.d + String(a.h).padStart(2,'0') + String(a.m||0).padStart(2,'0')));
   tb.innerHTML = list.length ? list.map(x => {
+    if (x.med) return `<tr><td>${brShort(x.d)} ${String(x.h).padStart(2,'0')}:${String(x.m||0).padStart(2,'0')}</td><td>${esc(x.nm || 'Devolução do banco')}</td><td><span class="vd-bdg">MED</span></td><td><span class="ter">Devolvido pelo banco</span></td><td class="vd-v neg">−${money(x.v)}</td><td><button type="button" class="vd-del" data-vdmed="${esc(x.id)}" title="Remover">×</button></td></tr>`;
     const dt = `${brShort(x.d)} ${String(x.h).padStart(2,'0')}:${String(x.m||0).padStart(2,'0')}`;
     const info = [x.cr, x.pr].filter(Boolean).map(esc).join(' · ') || '<span class="ter">—</span>';
     return `<tr><td>${dt}</td><td>${esc(x.nm)}</td><td><span class="vd-bdg ${x.manual?'man':''}">${x.manual?'Manual':'Meta / Leona'}</span></td><td>${info}</td><td class="vd-v">${money(x.v)}</td><td>${x.manual?`<button type="button" class="vd-del" data-vddel="${esc(x.id)}" title="Remover">×</button>`:''}</td></tr>`;
@@ -935,6 +939,7 @@ document.getElementById('vdSrc')?.addEventListener('click', e => {
 document.getElementById('vdQ')?.addEventListener('input', e => { vdQ = e.target.value; renderVendas(); });
 document.getElementById('vdAdd')?.addEventListener('click', () => window.CR?.quickSale?.());
 document.getElementById('vdRows')?.addEventListener('click', e => {
+  const md = e.target.closest('[data-vdmed]'); if (md){ if (window.CR?.delMed?.(md.dataset.vdmed)) toast('Devolução removida'); return; }
   const b = e.target.closest('[data-vddel]'); if (!b) return;
   if (window.CR?.delManual?.(b.dataset.vddel)) toast('Venda manual removida');
 });
@@ -1527,22 +1532,22 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797906000"></script>
+<script src="dica.js?v=1797907000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797906000"></script>
-<script src="idade.js?v=1797906000"></script>
-<script src="prova.js?v=1797906000"></script>
-<script src="criativos.js?v=1797906000"></script>
-<script src="ganchos.js?v=1797906000"></script>
-<script src="clientes.js?v=1797906000"></script>
-<script src="resumo.js?v=1797906000"></script>
-<script src="wg.js?v=1797906000"></script>
+<script src="versao.js?v=1797907000"></script>
+<script src="idade.js?v=1797907000"></script>
+<script src="prova.js?v=1797907000"></script>
+<script src="criativos.js?v=1797907000"></script>
+<script src="ganchos.js?v=1797907000"></script>
+<script src="clientes.js?v=1797907000"></script>
+<script src="resumo.js?v=1797907000"></script>
+<script src="wg.js?v=1797907000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797906000"></script>
-<script src="notif.js?v=1797906000"></script>
-<script src="premios.js?v=1797906000"></script>
+<script src="periodo.js?v=1797907000"></script>
+<script src="notif.js?v=1797907000"></script>
+<script src="premios.js?v=1797907000"></script>
 <script src="hero.js?v=1796268800"></script>
-<script src="bg.js?v=1797906000"></script>
+<script src="bg.js?v=1797907000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
