@@ -13,9 +13,6 @@
   --tx:#eeeef1;--tx2:#a2a3ab;
 }
 /* o fundo já sai desfocado daqui: os painéis parados não precisam desfocar de novo (fica leve) */
-#bgLayer[data-mode] .bg-img{filter:none!important;transform:none!important} /* o desfoque já vem na foto (bg.js) */
-#bgLayer[data-mode="grad"] .bg-scrim{background:rgba(12,12,15,calc(.44 + var(--bg-dim,.64) * .5))!important} /* um tom só na tela toda: sem faixa atrás do feed nem parte clara apagando número */
-#bgLayer[data-mode="liquid"] .bg-scrim::after{display:none}
 html.th-graf body .wg-l .wgi{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 
 /* ---------- blocos do Resumo ---------- */
@@ -321,8 +318,8 @@ body[data-screen="sec-resumo"]:not(:has(#ntPanel.on)) #ntAll{right:264px;top:16p
 
 /* o Pulso cabe inteiro na altura da widget: o núcleo saía cortado embaixo */
 html.th-graf .wg-l .wg-body .pl{min-height:0}
-html.th-graf body[data-bg-mode="grad"] .grid-stack .wgi.plain{background:rgba(255,255,255,.065)!important}
-html.th-graf body[data-bg-mode="grad"] .wg-l{--tx2:#b9bac1}
+html.th-graf body[data-bg-mode] .grid-stack .wgi.plain{background:rgba(255,255,255,.065)!important}
+html.th-graf body[data-bg-mode] .wg-l{--tx2:#b9bac1}
 /* nada anima parado: cada quadro refazia o desfoque das widgets */
 .pl-n,.pl-core span{animation:none!important}
 .vd-mais td{text-align:center!important;padding:14px!important}.vd-mais button{height:34px;padding:0 18px;border:0;border-radius:99px;background:var(--fo3);color:var(--tx);font:inherit;font-size:13px;cursor:pointer}.vd-mais button:hover{background:rgba(255,255,255,.15)}

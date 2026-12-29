@@ -237,13 +237,6 @@ html.th-graf body #crDetailBox .d-box{padding:8px 0!important;min-height:0!impor
 /* janela que abre já com o cursor no campo: contorno leve */
 html.th-graf body :is(.modal,.qs,#vConfig,#tgPop,.wg-lib) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):focus{box-shadow:0 0 0 1px rgba(255,255,255,.2)!important}
 html.th-graf body .qs .qs-v:focus-within{box-shadow:0 0 0 1px rgba(255,255,255,.2)!important}
-/* fundos: janela larga, sem moldura em volta de cada cor */
-html.th-graf body .modal.bg-box{width:min(720px,94vw)!important;max-width:720px!important}
-html.th-graf body .bg-box .bg-sec{font-size:12.5px!important;font-weight:400!important;letter-spacing:0!important;color:var(--tx2)!important}
-html.th-graf body .bg-box .bg-ctrls{border:0!important}
-html.th-graf body .bg-box .bg-sw{border:0!important;background:none!important;font-weight:400}html.th-graf body .bg-box .bg-sw:is(:hover,.on){background:var(--in)!important}
-html.th-graf body .bg-box .bg-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
-html.th-graf body .bg-box .bg-ph span{font-weight:400!important}
 html.th-graf body #sec-lanc #cliTela{margin:0 0 14px!important}
 /* períodos na mesma altura em todas as telas, Resumo incluído */
 html.th-graf body[data-screen="sec-resumo"] #tabs #perBar{margin:0 auto 26px!important}
@@ -267,3 +260,25 @@ html.th-graf body #ntPanel#ntPanel .ntp-l .nt.un::after{top:50%!important;bottom
 /* Conferência: os blocos começam na mesma linha do primeiro */
 html.th-graf body #vConf .cx-more>summary{padding-left:0!important;padding-right:0!important}
 html.th-graf body #vConf .cx-more>*:not(summary){margin-left:0!important;margin-right:0!important}
+
+/* ---------- Fundos: a janela não escurece a tela, para ele ver o fundo mudar atrás ---------- */
+html.th-graf body #bgModal.ov{background:rgba(5,5,6,.12)!important}
+html.th-graf body .modal.bg-box{width:min(860px,94vw)!important;max-width:860px!important}
+.bg-ctrls{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;transition:opacity var(--m1)}
+.bg-ctrls.off{opacity:.35;pointer-events:none}
+.bg-dim{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--tx2)}
+.bg-dim input{width:150px}.bg-dim em{min-width:44px;font-style:normal;color:var(--tx);font-variant-numeric:tabular-nums}
+.bg-sec{margin:20px 0 9px;font-size:12.5px;color:var(--tx2)}
+.bg-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.bg-solids{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+html.th-graf body :is(.bg-ph,.bg-sw i){position:relative;display:block;width:100%;padding:0;border:0;border-radius:var(--rc);overflow:hidden;cursor:pointer}
+.bg-ph{aspect-ratio:16/9}.bg-ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform var(--m3) var(--me)}
+.bg-ph:hover img{transform:scale(1.05)}
+.bg-ph span{position:absolute;inset:auto 0 0;padding:20px 10px 8px;background:linear-gradient(transparent,rgba(5,5,6,.72));color:#fff;font-size:12px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bg-sw{padding:0;border:0;background:none;color:var(--tx2);font:inherit;font-size:12px;text-align:center;cursor:pointer}.bg-sw i{height:42px;margin-bottom:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+/* escolhido: um anel claro por dentro, sem mudar o tamanho de nada */
+.bg-ph::after,.bg-sw i::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #fff;opacity:0;transition:opacity var(--m1)}
+.bg-ph.on::after,.bg-sw.on i::after{opacity:1}.bg-sw:is(.on,:hover){color:#fff}
+/* sobre foto, o texto apoiado direto no fundo fica mais claro */
+html.th-graf body.has-bg-photo{--tx2:#c3c4cb;--tx3:rgba(255,255,255,.56)}
+html.th-graf body.has-bg-photo .fe,html.th-graf body.has-bg-photo .wg-l{--tx2:#c9cad1}

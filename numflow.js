@@ -88,7 +88,7 @@
       {id:'go-conf', t:'Ir para Conferência', k:'Tela', fn:() => window.showScreen?.('sec-conf')},
       {id:'go-cfg', t:'Ir para Configurações', k:'Tela', fn:() => window.showScreen?.('sec-config')},
       {id:'act-sale', t:'Registrar Venda rápida', k:'Ação', fn:() => window.CR?.quickSale?.()},
-      {id:'act-bg', t:'Abrir Backgrounds & Tema', k:'Ação', fn:() => window.BG?.open?.()},
+      {id:'act-bg', t:'Trocar o Fundo', k:'Ação', fn:() => window.BG?.open?.()},
       {id:'act-ref', t:'Atualizar dados (Meta + Leona)', k:'Ação', fn:() => document.getElementById('gRef')?.click()},
       {id:'act-priv', t:'Alternar Modo Privacidade (ocultar R$)', k:'Ação', fn:() => togglePrivacy()},
       {id:'act-csv', t:'Exportar tabela atual em CSV', k:'Ação', fn:() => window.CR?.exportCSV?.()},

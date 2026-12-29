@@ -1,122 +1,147 @@
-/* Seletor de Backgrounds 4K (Paisagens estilo macOS + Sólidos Grafite)
- * Leve: thumbs lazy-load só ao abrir o seletor; 4K carrega apenas a imagem ativa. */
+/* Fundos da Dashboard (refeito em 29/12): 20 fotos em alta + 8 cores, 4 efeitos.
+ * m e p = brilho médio e das partes claras de cada foto (medidos). Com eles o escurecimento sai certo sozinho:
+ * foto clara escurece mais, foto escura quase nada, e o número branco lê bem em todas.
+ * Leve: miniatura só ao abrir a janela; grande, só a escolhida; o desfoque já vem pronto do servidor. */
 (() => {
-  const KEY = 'painel-bg-v1';
-  const SOLIDS = [
-    { id:'grafite', name:'Grafite Puro', css:'#050506' },
-    { id:'obsidiana', name:'Obsidiana', css:'radial-gradient(ellipse 80% 60% at 50% 0%, #17171c, #050506)' },
-    { id:'carvao', name:'Carvão Fosco', css:'linear-gradient(160deg, #141418 0%, #050506 75%)' },
-    { id:'ardosia', name:'Ardósia', css:'radial-gradient(ellipse 90% 70% at 20% 10%, #1c1e24, #050506)' },
-    { id:'meianoite', name:'Meia-Noite', css:'radial-gradient(ellipse 85% 65% at 80% 0%, #0e1726, #050506)' },
-  ];
-  const PHOTOS = [
-    ['sonoma', 'Sonoma · Colinas', 'photo-1506744038136-46273834b3fb'],
-    ['sequoia', 'Sequoia · Floresta', 'photo-1448375240586-882707db888b'],
-    ['yosemite', 'Yosemite · Vale', 'photo-1426604966848-d7adac402bff'],
-    ['tahoe', 'Tahoe · Lago', 'photo-1439066615861-d1af74d74000'],
-    ['bigsur', 'Big Sur · Costa', 'photo-1507525428034-b723cf961d3e'],
-    ['monterey', 'Monterey · Picos', 'photo-1464822759023-fed622ff2c3b'],
-    ['ventura', 'Ventura · Dunas', 'photo-1509316975850-ff9c5deb0cd9'],
-    ['mojave', 'Mojave · Noite', 'photo-1519681393784-d120267933ba'],
-    ['catalina', 'Catalina · Oceano', 'photo-1505118380757-91f5f5632de0'],
-    ['sierra', 'Sierra · Neve', 'photo-1454496522488-7a8e488e8606'],
-    ['elcap', 'El Capitan · Amanhecer', 'photo-1469474968028-56623f02e42e'],
-    ['aurora', 'Aurora · Islândia', 'photo-1531366936337-7c912a4589a7'],
-    ['alpes', 'Alpes · Neblina', 'photo-1470071459604-3b5ec3a7fe05'],
-    ['fiordes', 'Fiordes · Noruega', 'photo-1501785888041-af3ef285b470'],
-    ['horizonte', 'Horizonte · Pôr do Sol', 'photo-1472214103451-9374bd1c798e'],
-  ].map(([id, name, slug]) => ({
-    id, name,
-    thumb: `https://images.unsplash.com/${slug}?w=420&q=75&auto=format&fit=crop`,
-    /* a foto já vem desfocada do servidor (29/12): antes o navegador desfocava 2.560 px, e cada widget de novo, a cada quadro */
-    full: m => `https://images.unsplash.com/${slug}?w=1600&q=70&auto=format&fit=crop&blur=${m === 'grad' ? 90 : 220}`
-  }));
+  const FOTOS = [
+    /* clássicas */
+    ['elcapitan', 'El Capitan',        'photo-1634144286188-abdb3655d6e3', .35, .83, '#65564f', 'c'],
+    ['yosemite',  'Yosemite',          'photo-1597792788830-a239d80ee5d6', .40, .85, '#62695d', 'c'],
+    ['sierra2',   'Sierra Nevada',     'photo-1507315991476-aece7be22af9', .31, .69, '#544b5a', 'c'],
+    ['bigsur2',   'Big Sur',           'photo-1465700679083-8d390e5af3b0', .38, .88, '#58655d', 'c'],
+    ['mojave2',   'Dunas do Mojave',   'photo-1708748513828-2227f6d39c04', .24, .54, '#5b3624', 'c'],
+    ['serra',     'Serra Azul',        'photo-1552845108-5f775a2ccb9b',    .27, .63, '#1a4c7c', 'c'],
+    ['fuji',      'Monte Fuji',        'photo-1635861105962-ff85ca1ce355', .26, .79, '#224a64', 'c'],
+    ['lago',      'Lago ao Anoitecer', 'photo-1598971003065-77168a673f02', .24, .72, '#393e46', 'c'],
+    ['terra',     'Terra à Noite',     'photo-1451187580459-43490279c0fa', .10, .28, '#161a23', 'c'],
+    ['aurora2',   'Aurora Boreal',     'photo-1604608672516-f1b9b1d37076', .23, .56, '#134641', 'c'],
+    /* variadas */
+    ['pico',      'Pico Nevado',       'photo-1554176259-aa961fc32671',    .18, .33, '#25303a', 'v'],
+    ['himalaia',  'Himalaia',          'photo-1485470733090-0aae1788d5af', .23, .49, '#224249', 'v'],
+    ['alpes2',    'Alpes Rosados',     'photo-1797170254948-b6485d2d92c8', .45, .71, '#786d98', 'v'],
+    ['violeta',   'Ilha Violeta',      'photo-1760507388388-5aa97a025267', .26, .71, '#523b6a', 'v'],
+    ['nuvens',    'Nuvens Douradas',   'photo-1500835176302-48dbd01f6437', .29, .78, '#544836', 'v'],
+    ['mar',       'Mar Profundo',      'photo-1484387436194-cf7cb70800ce', .10, .31, '#0a1c24', 'v'],
+    ['floresta',  'Floresta na Névoa', 'photo-1506452305024-9d3f02d1c9b5', .27, .64, '#424641', 'v'],
+    ['duna',      'Duna Negra',        'photo-1655815226187-113f3b3d7510', .21, .40, '#353535', 'v'],
+    ['seda',      'Seda Grafite',      'photo-1635151227785-429f420c6b9d', .22, .65, '#35383f', 'v'],
+    ['ondas',     'Ondas Verdes',      'photo-1655841439659-0afc60676b70', .11, .38, '#0c1f1e', 'v'],
+  ].map(([id, nome, foto, m, p, cor, g]) => ({id, nome, foto, m, p, cor, g}));
+  const CORES = [
+    ['preto', 'Preto', '#060607'],
+    ['grafite', 'Grafite', '#161618'],
+    ['carvao', 'Carvão', 'linear-gradient(165deg,#34343a,#111113 75%)'],
+    ['ardosia', 'Ardósia', 'linear-gradient(165deg,#2b3846,#0d1116 75%)'],
+    ['petroleo', 'Petróleo', 'linear-gradient(165deg,#16414d,#081216 75%)'],
+    ['mata', 'Mata', 'linear-gradient(165deg,#1f4236,#09120e 75%)'],
+    ['ameixa', 'Ameixa', 'linear-gradient(165deg,#3d2a51,#100b16 75%)'],
+    ['vinho', 'Vinho', 'linear-gradient(165deg,#4c2433,#140a0e 75%)'],
+  ].map(([id, nome, css]) => ({id, nome, css}));
+  const EFEITOS = {
+    nitido:   ['Nítido',      'w=2560&q=85'],
+    suave:    ['Suave',       'w=1920&q=80&blur=45'],
+    embacado: ['Embaçado',    'w=1200&q=75&blur=260'],
+    cores:    ['Só as cores', 'w=800&q=75&blur=1200&sat=30'],
+  };
+  const url = (f, ef) => `https://images.unsplash.com/${f.foto}?${EFEITOS[ef][1]}&auto=format&fit=crop`;
+  const mini = f => `https://images.unsplash.com/${f.foto}?w=480&h=270&q=80&auto=format&fit=crop`;
+  /* quanto escurecer: 50 na régua = o ponto certo daquela foto; para os lados, mais claro ou mais escuro */
+  const veu = (f, ef, regua) => {
+    const certo = Math.min(.84, Math.max(.3, 1 - (ef === 'nitido' ? .105 : .13) / f.m, ef === 'nitido' ? 1 - .24 / f.p : 0));
+    return +Math.min(.94, Math.max(.1, certo + (regua - 50) / 50 * .35)).toFixed(3);
+  };
+  /* quem já tinha um fundo antigo cai no parecido, em foco */
+  const ANTIGO = {sonoma:'elcapitan', sequoia:'floresta', yosemite:'yosemite', tahoe:'lago', bigsur:'bigsur2', monterey:'himalaia', ventura:'duna', mojave:'aurora2', catalina:'mar', sierra:'pico', elcap:'nuvens', aurora:'aurora2', alpes:'floresta', fiordes:'serra', horizonte:'nuvens', obsidiana:'grafite', meianoite:'ardosia'};
+  const arruma = s => {
+    const st = {id:'pico', ef:'nitido', regua:50};
+    if (!s || typeof s !== 'object') return st;
+    if (s.v === 2){ st.ef = EFEITOS[s.ef] ? s.ef : st.ef; st.regua = Number.isFinite(+s.regua) ? Math.min(100, Math.max(0, +s.regua)) : 50; }
+    const id = s.v === 2 ? s.id : ANTIGO[s.id] || s.id;
+    if (FOTOS.some(f => f.id === id) || CORES.some(c => c.id === id)) st.id = id;
+    return st;
+  };
+  globalThis.FUNDO = {FOTOS, CORES, EFEITOS, url, veu, arruma};
+  if (typeof document === 'undefined') return; /* teste em qa/fundo.test.js */
 
-  let st = { id:'grafite', mode:'liquid', dim:64 };
-  try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(_) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(_) {} };
+  const KEY = 'painel-bg-v1';
+  let salvo = null; try { salvo = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(_) {}
+  const st = arruma(salvo);
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({v:2, ...st})); } catch(_) {} };
 
   const layer = document.createElement('div');
   layer.id = 'bgLayer';
-  layer.innerHTML = '<div class="bg-solid"></div><div class="bg-img"></div><div class="bg-scrim"></div>';
+  layer.innerHTML = '<div class="bg-solid"></div><div class="bg-img"></div><div class="bg-img"></div><div class="bg-scrim"></div>';
   document.body.prepend(layer);
-  const solidEl = layer.querySelector('.bg-solid');
-  const imgEl = layer.querySelector('.bg-img');
-  const scrimEl = layer.querySelector('.bg-scrim');
+  const solidEl = layer.querySelector('.bg-solid'), scrimEl = layer.querySelector('.bg-scrim');
+  let [cima, baixo] = layer.querySelectorAll('.bg-img'), noAr = '', vez = 0;
 
-  let loadedUrl = '';
   function apply(){
-    const s = SOLIDS.find(x => x.id === st.id);
-    const p = PHOTOS.find(x => x.id === st.id);
-    const mode = st.mode || 'liquid';
-    layer.dataset.mode = mode;
-    document.body.dataset.bgMode = mode;
-    scrimEl.style.setProperty('--bg-dim', (Math.max(20, Math.min(96, +st.dim || 64)) / 100).toFixed(2));
-    if (s || !p){
-      solidEl.style.background = (s || SOLIDS[0]).css;
-      imgEl.classList.remove('on');
-      imgEl.style.backgroundImage = '';
-      loadedUrl = '';
-      document.body.classList.remove('has-bg-photo');
+    const f = FOTOS.find(x => x.id === st.id), n = ++vez; /* só a última escolha vale, mesmo que uma foto antiga demore a chegar */
+    document.body.dataset.bgMode = f ? st.ef : 'cor';
+    document.body.classList.toggle('has-bg-photo', !!f);
+    scrimEl.style.opacity = f ? veu(f, st.ef, st.regua) : 0;
+    if (!f){
+      solidEl.style.background = CORES.find(c => c.id === st.id).css;
+      cima.classList.remove('on'); baixo.classList.remove('on'); noAr = '';
       return;
     }
-    document.body.classList.add('has-bg-photo');
-    solidEl.style.background = '#050506';
-    const url = p.full(mode); if (loadedUrl === url){ imgEl.classList.add('on'); return; }
-    if (!loadedUrl) imgEl.classList.remove('on');
+    const u = url(f, st.ef); if (noAr === u) return;
+    if (!noAr) solidEl.style.background = f.cor; /* a cor da foto enquanto ela chega: sem tela preta */
     const pre = new Image();
-    pre.onload = () => {
-      if (st.id !== p.id || st.mode && st.mode !== mode) return;
-      loadedUrl = url;
-      imgEl.style.backgroundImage = `url("${url}")`;
-      requestAnimationFrame(() => imgEl.classList.add('on'));
+    pre.onload = async () => {
+      try { await pre.decode(); } catch(_) {}
+      if (n !== vez) return;
+      noAr = u; [cima, baixo] = [baixo, cima];
+      /* a nova aparece por cima e a antiga só sai depois: sem piscada escura no meio */
+      cima.classList.remove('on'); cima.style.transition = 'none'; cima.style.zIndex = 1; baixo.style.zIndex = 0;
+      cima.style.backgroundImage = `url("${u}")`; void cima.offsetWidth; cima.style.transition = '';
+      cima.classList.add('on');
+      setTimeout(() => { if (n === vez) baixo.classList.remove('on'); }, 700);
     };
-    pre.src = url;
+    pre.onerror = () => { if (n !== vez) return; solidEl.style.background = f.cor; cima.classList.remove('on'); baixo.classList.remove('on'); noAr = ''; }; /* foto fora do ar: fica a cor dela */
+    pre.src = u;
   }
   apply();
+  if (salvo && salvo.v !== 2) save();
 
   let modal = null;
-  function renderGrid(){
+  function marca(){
     if (!modal) return;
-    modal.querySelectorAll('[data-bgm]').forEach(b => b.classList.toggle('on', b.dataset.bgm === st.mode));
-    modal.querySelectorAll('[data-bgid]').forEach(b => b.classList.toggle('on', b.dataset.bgid === st.id));
-    const em = modal.querySelector('#bgDimV'); if (em) em.textContent = st.dim + '%';
+    const foto = FOTOS.some(f => f.id === st.id);
+    modal.querySelectorAll('[data-bgm]').forEach(b => { b.classList.toggle('on', foto && b.dataset.bgm === st.ef); b.disabled = !foto; });
+    modal.querySelectorAll('[data-bgid]').forEach(b => { const on = b.dataset.bgid === st.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    modal.querySelector('.bg-ctrls').classList.toggle('off', !foto);
+    const r = modal.querySelector('#bgDim'); r.disabled = !foto; r.value = st.regua;
+    modal.querySelector('#bgDimV').textContent = st.regua === 50 ? 'Ideal' : (st.regua > 50 ? '+' : '−') + Math.abs(st.regua - 50) * 2 + '%';
   }
+  const grade = g => `<div class="bg-grid">${FOTOS.filter(f => f.g === g).map(f => `<button type="button" class="bg-ph" data-bgid="${f.id}" style="background:${f.cor}"><img src="${mini(f)}" alt=""><span>${f.nome}</span></button>`).join('')}</div>`;
   function openBg(){
     if (!modal){
       modal = document.createElement('div');
       modal.id = 'bgModal';
       modal.className = 'ov';
-      modal.innerHTML = `<div class="card modal bg-box" role="dialog" aria-modal="true" aria-label="Backgrounds">
-        <div class="m-head"><div><h3>Backgrounds</h3><small class="cfg-sub">Escolha a foto ou a cor do fundo</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
+      modal.innerHTML = `<div class="card modal bg-box" role="dialog" aria-modal="true" aria-label="Fundos">
+        <div class="m-head"><div><h3>Fundos</h3><small class="cfg-sub">Clique e veja na hora, atrás desta janela</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
         <div class="bg-ctrls">
-          <div class="bg-modes">
-            <span>Efeito</span>
-            <div class="seg">
-              <button type="button" data-bgm="grad">Degradê</button>
-              <button type="button" data-bgm="blur">Embaçado</button>
-              <button type="button" data-bgm="liquid">Liquid (iPhone)</button>
-            </div>
-          </div>
-          <label class="bg-dim"><span>Escurecer</span><input type="range" id="bgDim" min="20" max="96" step="2" value="${st.dim}"><em id="bgDimV">${st.dim}%</em></label>
+          <div class="seg" role="group" aria-label="Efeito da foto">${Object.entries(EFEITOS).map(([k, [nome]]) => `<button type="button" data-bgm="${k}">${nome}</button>`).join('')}</div>
+          <label class="bg-dim"><span>Escurecer</span><input type="range" id="bgDim" min="0" max="100" step="5"><em id="bgDimV"></em></label>
         </div>
-        <div class="bg-sec">Sólidos</div>
-        <div class="bg-solids">${SOLIDS.map(s => `<button type="button" class="bg-sw" data-bgid="${s.id}" title="${s.name}"><i style="background:${s.css}"></i><span>${s.name}</span></button>`).join('')}</div>
-        <div class="bg-sec">Paisagens</div>
-        <div class="bg-grid">${PHOTOS.map(p => `<button type="button" class="bg-ph" data-bgid="${p.id}"><img src="${p.thumb}" alt="${p.name}" loading="lazy"><span>${p.name}</span></button>`).join('')}</div>
+        <div class="bg-sec">Clássicos</div>${grade('c')}
+        <div class="bg-sec">Variados</div>${grade('v')}
+        <div class="bg-sec">Cores</div>
+        <div class="bg-solids">${CORES.map(c => `<button type="button" class="bg-sw" data-bgid="${c.id}"><i style="background:${c.css}"></i><span>${c.nome}</span></button>`).join('')}</div>
       </div>`;
       document.body.appendChild(modal);
       modal.addEventListener('mousedown', e => { if (e.target === modal) modal.classList.remove('on'); });
       modal.addEventListener('click', e => {
         if (e.target.closest('[data-close]')){ modal.classList.remove('on'); return; }
-        const m = e.target.closest('[data-bgm]'); if (m){ st.mode = m.dataset.bgm; save(); apply(); renderGrid(); return; }
-        const g = e.target.closest('[data-bgid]'); if (g){ st.id = g.dataset.bgid; save(); apply(); renderGrid(); return; }
+        const m = e.target.closest('[data-bgm]'), g = e.target.closest('[data-bgid]');
+        if (m) st.ef = m.dataset.bgm; else if (g) st.id = g.dataset.bgid; else return;
+        save(); apply(); marca();
       });
-      modal.querySelector('#bgDim').addEventListener('input', e => {
-        st.dim = +e.target.value || 58; save(); apply(); renderGrid();
-      });
+      modal.querySelector('#bgDim').addEventListener('input', e => { st.regua = +e.target.value; save(); apply(); marca(); });
     }
-    renderGrid();
+    marca();
     modal.classList.add('on');
   }
 

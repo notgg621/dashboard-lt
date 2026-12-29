@@ -19,7 +19,7 @@ Regras para Claude e Antigravity. O bloco "DESIGN SYSTEM" no fim do `mtm.css` é
 
 ## Estilo fosco (29/12, pedido do Rhuan: "tirar o estilo vidro e deixar mais sólido, transparente e com desfoque")
 Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega por último e manda em fundo, borda e raio.
-- Painel parado: `--fo` (branco a 5%), raio 22, sem borda, sem sombra, sem degradê. O desfoque vem do fundo da página, não de cada painel (mais leve).
+- Painel parado: `--fo` (branco a 5%), raio 22, sem borda, sem sombra, sem degradê. O desfoque nunca é de cada painel (mais leve). Foto nova em `bg.js` precisa de brilho medido (`m` média, `p` parte clara), senão o texto some em foto clara.
 - O que flutua (barra de baixo, avisos, janelas, balões): `--fo-up` + desfoque de 40.
 - Camada dentro do painel: `--fo2`; ligada ou com o mouse: `--fo3`.
 - Barras de cor cheia, ponta redonda. Números com peso 500. Título e números dos blocos centralizados (ele pediu; não alinhar à esquerda).
@@ -37,7 +37,7 @@ Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega
 - Fonte Geist, Title Case nos rótulos, R$ em todo valor monetário.
 
 ## Ícones do dock
-- Cada item tem um ícone próprio. Não repetir: Campanhas = megafone, Análise = gráfico de barras, Backgrounds = paleta.
+- Cada item tem um ícone próprio. Não repetir: Campanhas = megafone, Análise = gráfico de barras, Fundos = paleta.
 
 ## Checklist antes de publicar uma mudança visual
 1. Conferir topo e fim da página: as duas margens iguais (`--pg-y`).
