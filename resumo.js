@@ -30,7 +30,7 @@
   };
   const ic = (k, s = 14) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
   /* anterior zerado existe, só não dá para calcular a variação */
-  const semAnt = p => `<span class="dl">${p === 0 ? 'Antes Era Zero' : 'Sem Período Anterior'}</span>`;
+  const semAnt = p => `<span class="dl">${p === 0 ? 'Antes Era Zero' : 'Sem Comparação'}</span>`;
   const dl = (a, b, good = 'up') => {
     if (a == null || b == null || !isFinite(a) || !isFinite(b) || !b) return '';
     const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
@@ -128,6 +128,7 @@
   const W = {};
 
   W.metric = (el, D, sz, o) => {
+    if (sz !== 'G') return W.group(el, D, sz, {ms:[o.m in M ? o.m : 'lucro']}); /* número sozinho sai igual aos dos grupos (29/12) */
     const m = M[o.m] || M.lucro, v = m.v(D), p = m.p?.(D), cls = m.cls?.(D) || '';
     const val = m.txt ? m.txt(D) : big(v, m.f, o.m + el.dataset.id);
     const rows = (m.tip?.(D) || []).filter(Boolean);
@@ -252,8 +253,8 @@
     const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
     const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + '<small class="rs">R$</small>' + s; };
     const cell = (d, f) => bd[d] ? f(bd[d]) : '<span class="mut">—</span>';
-    const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}" ${bd[d] ? `data-dc="dia:${d}"` : ''}>${cell(d, f)}</td>`).join('')}<td class="tot">${tot}</td></tr>`;
-    el.innerHTML = head('Placar', `${cols.length} Dias`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${D.per}</td></tr>
+    const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}" ${bd[d] ? `data-dc="dia:${d}"` : ''}>${cell(d, f)}</td>`).join('')}${short ? '' : `<td class="tot">${tot}</td>`}</tr>`; /* num dia só, o total repetia a coluna do dia */
+    el.innerHTML = head('Placar', `${cols.length} Dias`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}${short ? '' : `<td class="tot">${D.per}</td>`}</tr>
       ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}${row('Lucro', v => `<b class="${sg(v.l)}">${n(v.l)}</b>`, `<b class="${sg(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fX(v.roi), fX(a.roi))}</table></div>`;
   };
 

@@ -28,7 +28,8 @@
   ].map(([id, name, slug]) => ({
     id, name,
     thumb: `https://images.unsplash.com/${slug}?w=420&q=75&auto=format&fit=crop`,
-    full: `https://images.unsplash.com/${slug}?w=2560&q=85&auto=format&fit=crop`
+    /* a foto já vem desfocada do servidor (29/12): antes o navegador desfocava 2.560 px, e cada widget de novo, a cada quadro */
+    full: m => `https://images.unsplash.com/${slug}?w=1600&q=70&auto=format&fit=crop&blur=${m === 'grad' ? 90 : 220}`
   }));
 
   let st = { id:'grafite', mode:'liquid', dim:64 };
@@ -61,16 +62,16 @@
     }
     document.body.classList.add('has-bg-photo');
     solidEl.style.background = '#050506';
-    if (loadedUrl === p.full){ imgEl.classList.add('on'); return; }
-    imgEl.classList.remove('on');
+    const url = p.full(mode); if (loadedUrl === url){ imgEl.classList.add('on'); return; }
+    if (!loadedUrl) imgEl.classList.remove('on');
     const pre = new Image();
     pre.onload = () => {
-      if (st.id !== p.id) return;
-      loadedUrl = p.full;
-      imgEl.style.backgroundImage = `url("${p.full}")`;
+      if (st.id !== p.id || st.mode && st.mode !== mode) return;
+      loadedUrl = url;
+      imgEl.style.backgroundImage = `url("${url}")`;
       requestAnimationFrame(() => imgEl.classList.add('on'));
     };
-    pre.src = p.full;
+    pre.src = url;
   }
   apply();
 
