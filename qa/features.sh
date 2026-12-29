@@ -192,6 +192,10 @@ LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra
 criativoDaVenda|criativos.js|Aviso de venda sempre com o criativo
+W.calendario|resumo.js|Widget Calendário de Lucro
+W.calor|resumo.js|Widget Mapa de Calor
+W.mapa|resumo.js|Widget Mapa dos Criativos
+W.trafego|resumo.js|Widget Tráfego (não tirar)
 gs-abrindo|wg.js|F5 sem tremer: grade aparece pronta
 const importado|criativos.js|Contato importado por nós conta como disparo
 async function varreVendas|criativos.js|Releitura de 45 dias depois do clique, nunca na frente dele

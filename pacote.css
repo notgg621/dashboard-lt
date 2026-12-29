@@ -102,10 +102,44 @@ html.th-graf .wl-l h4{display:flex;justify-content:space-between;margin:6px 2px 
 .wl-t{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.wl-t b{display:block;font-size:14px;font-weight:500;color:#fff}.wl-t small{display:block;margin-top:2px;font-size:12.5px;line-height:17px;color:var(--tx2)}
 .wl-t i{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);font-style:normal;font-size:18px;font-weight:300;line-height:27px;text-align:center;color:#fff}.wl-c:hover .wl-t i{background:#f4f4f5;color:#111}
 .wl-p{position:relative;width:297px;margin:0 auto;pointer-events:none}.wl-p .wgi{position:absolute;inset:0}.wl-p.wl-g{width:100%;overflow:hidden}.wl-p.wl-g .wgi{width:600px;right:auto;transform:scale(.53);transform-origin:0 0}.wl-p.wl-g{height:auto!important;aspect-ratio:600/262}
-.wl-g:has([data-pv="funil"]),.wl-g:has([data-pv="gancho"]){aspect-ratio:600/336}.wl-g:has([data-pv="funil"]) .wgi,.wl-g:has([data-pv="gancho"]) .wgi{height:322px}.wl-g .wgi{height:238px}
+.wl-g:has([data-pv="funil"]),.wl-g:has([data-pv="gancho"]),.wl-g:has([data-pv="mapa"]){aspect-ratio:600/336}.wl-g:has([data-pv="funil"]) .wgi,.wl-g:has([data-pv="gancho"]) .wgi,.wl-g:has([data-pv="mapa"]) .wgi{height:322px}.wl-g .wgi{height:238px}
 .wl-j{display:grid;grid-template-columns:1fr auto;align-items:center;height:42px;border-top:1px solid var(--fo-li)}.wl-j button{height:32px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--tx);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}.wl-j button:first-child{padding-left:2px}.wl-j button:last-child{color:var(--tx2);font-size:12.5px}.wl-j button:hover{color:#fff}.wl-j button:last-child:hover{background:rgba(255,255,255,.08)}
 .wl-n{margin:0 2px 8px;font-size:13px;color:var(--tx2)}.wp-q{margin:-2px 0 14px;font-size:12.5px;line-height:17px;color:var(--tx2)}
 body.is-priv .pk b,body.is-priv .pk td{filter:blur(7px)}
 /* ⋯ no canto, par do −: não cobre número nem título */
 html.th-graf body.wg-editing .wg-menu{right:0;top:0;width:26px;height:26px;padding:0 0 7px;border-radius:50%;background:#4b4b52;font-size:14px}html.th-graf body.wg-editing .wg-menu:hover{background:#68686f}
 .pk-2 .pk-c span{white-space:nowrap}.pk-w>.pk-2{flex-basis:44%}
+
+/* ---------- quatro números com a linha dos 14 dias ---------- */
+.pk-4{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:14px 18px}.pk-4w{grid-template-columns:repeat(4,1fr);gap:0 26px}
+.pk-4>div{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;text-align:center}
+.pk-4 span{max-width:100%;font-size:12.5px;line-height:16px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-4 b{margin:4px 0 2px;font-size:23px;line-height:27px;font-weight:500;letter-spacing:-.03em;color:#fff;white-space:nowrap}.pk-4 b i{font-style:normal;font-size:.62em;font-weight:400}
+.pk-4 .dl{font-size:11.5px;line-height:15px;font-weight:400;white-space:nowrap}
+.pk-sp{flex:1;min-height:0;width:100%;margin-top:6px;overflow:visible}.pk-sp path{fill:none;stroke:rgba(255,255,255,.62);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+
+/* relógio */
+.pk-r{flex:1;min-height:0;width:100%;margin:-4px 0;overflow:visible}.pk-r .z{fill:transparent;stroke:none}.pk-r g:hover .z{fill:rgba(255,255,255,.06)}
+.pk-r path{stroke:rgba(255,255,255,.14);stroke-width:6;stroke-linecap:round}.pk-r .on{stroke:rgba(255,255,255,.4)}.pk-r .tp{stroke:#fff}
+.pk-r text{font-size:8.5px;text-anchor:middle;fill:var(--tx2)}.pk-r .n{font-size:27px;font-weight:500;letter-spacing:-.03em;fill:#fff}
+
+/* calendário */
+.pk-cl{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:16px repeat(5,minmax(0,1fr));gap:4px}
+.pk-cl span{font-size:11px;line-height:14px;text-align:center;color:var(--tx2)}.pk-cl i{display:grid;place-items:center;border-radius:7px;background:rgba(255,255,255,.045);font-style:normal;font-size:11px;color:rgba(255,255,255,.62);transition:box-shadow .14s}
+.pk-cl .ps{background:color-mix(in srgb,var(--pos) var(--f),rgba(255,255,255,.05));color:rgba(255,255,255,.92)}.pk-cl .ng{background:color-mix(in srgb,var(--neg) var(--f),rgba(255,255,255,.05));color:rgba(255,255,255,.92)}
+.pk-cl .ft{background:none;color:rgba(255,255,255,.26)}.pk-cl .dh,.pk-cl [data-dc]:hover{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}
+
+/* arco */
+.pk-a{position:relative;align-items:center;justify-content:center;gap:0}.pk-a svg{flex:1;min-height:0;width:100%;max-width:280px;overflow:visible}.pk-a path{fill:none;stroke-width:9;stroke-linecap:round}.pk-a .b{stroke:rgba(255,255,255,.09)}
+.pk-a .f{stroke:#f4f4f5}.pk-a .f.pos{stroke:var(--pos)}.pk-a .f.at{stroke:var(--at)}.pk-a .f.neg{stroke:var(--neg)}
+.pk-a .pk-c{flex:none;margin-top:-68px}.pk-a .pk-c b{font-size:28px;margin:3px 0 12px}
+
+/* mapa dos criativos */
+.pk-mp{position:relative;flex:1;min-height:0;margin:12px 16px 14px 12px}.pk-mp s{position:absolute;left:-12px;right:-16px;border-top:1px dashed rgba(255,255,255,.24)}
+.pk-mp button{position:absolute;padding:0;border:0;border-radius:50%;transform:translate(-50%,50%);cursor:pointer;transition:box-shadow .14s}.pk-mp .ps{background:color-mix(in srgb,var(--pos) 62%,transparent)}.pk-mp .ng{background:color-mix(in srgb,var(--neg) 58%,transparent)}.pk-mp button:hover{z-index:2;box-shadow:0 0 0 3px rgba(255,255,255,.7)}
+.pk-mp em{position:absolute;margin:0 0 0 18px;transform:translateY(50%);font-style:normal;font-size:12px;color:#fff;white-space:nowrap;pointer-events:none}.pk-mp em.e{margin:0 18px 0 0;transform:translate(calc(-100% - 18px),50%)}
+
+/* mapa de calor */
+.pk-ca{flex:1;min-height:0;display:grid;grid-template-columns:30px repeat(24,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:3px;align-items:stretch}
+.pk-ca span{align-self:center;font-size:11px;line-height:12px;color:var(--tx2)}.pk-ca i{border-radius:4px;background:rgb(255 255 255/var(--f));transition:box-shadow .14s}.pk-ca i:hover{box-shadow:0 0 0 1.5px #fff}.pk-ca .tp{background:#fff}.pk-xc{padding-left:33px}
+@container (max-width:340px){.pk-ca{gap:2px;grid-template-columns:26px repeat(24,minmax(0,1fr))}.pk-ca i{border-radius:2px}.pk-xc{padding-left:28px}}
+body.is-priv .pk-mp em{filter:none}
