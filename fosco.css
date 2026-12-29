@@ -318,7 +318,6 @@ body[data-screen="sec-resumo"]:not(:has(#ntPanel.on)) #ntAll{right:264px;top:16p
 
 /* o Pulso cabe inteiro na altura da widget: o núcleo saía cortado embaixo */
 html.th-graf .wg-l .wg-body .pl{min-height:0}
-html.th-graf body[data-bg-mode] .grid-stack .wgi.plain{background:rgba(255,255,255,.065)!important}
 html.th-graf body[data-bg-mode] .wg-l{--tx2:#b9bac1}
 /* nada anima parado: cada quadro refazia o desfoque das widgets */
 .pl-n,.pl-core span{animation:none!important}

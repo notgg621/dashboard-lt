@@ -282,5 +282,7 @@ html.th-graf body :is(.bg-ph,.bg-sw i){position:relative;display:block;width:100
 /* sobre foto, o texto apoiado direto no fundo fica mais claro */
 html.th-graf body.has-bg-photo{--ter:rgba(245,245,245,.56);--mut:rgba(245,245,245,.74);--tx2:#c3c4cb;--tx3:rgba(255,255,255,.56)}
 html.th-graf body.has-bg-photo .fe,html.th-graf body.has-bg-photo .wg-l{--tx2:#c9cad1}
-html.th-graf body.has-bg-photo .grid-stack :is(.wgi,.wgi.plain,.wgi.card){background:rgba(36,38,46,.55)!important}
 html.th-graf body.has-bg-photo .wgi small{color:rgba(245,245,245,.62)}
+/* cards do Resumo: cor (--fo) e desfoque vêm da janela de Fundos, escolha dele */
+html.th-graf body.has-bg-photo.card-b .wg-l .wgi{-webkit-backdrop-filter:blur(var(--card-b))!important;backdrop-filter:blur(var(--card-b))!important}
+.bg-cards{margin-top:14px}

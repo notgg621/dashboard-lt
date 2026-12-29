@@ -53,14 +53,18 @@
   /* quem já tinha um fundo antigo cai no parecido, em foco */
   const ANTIGO = {sonoma:'elcapitan', sequoia:'floresta', yosemite:'yosemite', tahoe:'lago', bigsur:'bigsur2', monterey:'himalaia', ventura:'duna', mojave:'aurora2', catalina:'mar', sierra:'pico', elcap:'nuvens', aurora:'aurora2', alpes:'floresta', fiordes:'serra', horizonte:'nuvens', obsidiana:'grafite', meianoite:'ardosia'};
   const arruma = s => {
-    const st = {id:'pico', ef:'nitido', regua:50};
+    const st = {id:'pico', ef:'nitido', regua:50, cards:true, cardE:0, cardB:14}; /* cardE: escurecer os cards em %; cardB: desfoque deles em px */
     if (!s || typeof s !== 'object') return st;
+    for (const [k, max] of [['cardE', 100], ['cardB', 40]]) if (s[k] != null && Number.isFinite(+s[k])) st[k] = Math.min(max, Math.max(0, +s[k]));
+    if (s.cards === false) st.cards = false;
     if (s.v === 2){ st.ef = EFEITOS[s.ef] ? s.ef : st.ef; st.regua = Number.isFinite(+s.regua) ? Math.min(100, Math.max(0, +s.regua)) : 50; }
     const id = s.v === 2 ? s.id : ANTIGO[s.id] || s.id;
     if (FOTOS.some(f => f.id === id) || CORES.some(c => c.id === id)) st.id = id;
     return st;
   };
-  globalThis.FUNDO = {FOTOS, CORES, EFEITOS, url, veu, arruma};
+  /* cor do card: branco a 5% por cima de um escuro de 0 a 80% */
+  const card = e => { const a = e / 100 * .8, t = .05 + a * .95, c = Math.round((.05 * 255 + a * .95 * 14) / t); return `rgba(${c},${c},${c},${+t.toFixed(3)})`; };
+  globalThis.FUNDO = {FOTOS, CORES, EFEITOS, url, veu, arruma, card};
   if (typeof document === 'undefined') return; /* teste em qa/fundo.test.js */
 
   const KEY = 'painel-bg-v1';
@@ -76,6 +80,10 @@
   let [cima, baixo] = layer.querySelectorAll('.bg-img'), noAr = '', vez = 0;
 
   function apply(){
+    const raiz = document.documentElement.style;
+    raiz.setProperty('--fo', st.cards ? card(st.cardE) : 'transparent'); raiz.setProperty('--card-b', st.cardB + 'px');
+    document.body.classList.toggle('card-b', st.cards && st.cardB > 0);
+    document.body.classList.toggle('sem-card', !st.cards);
     const f = FOTOS.find(x => x.id === st.id), n = ++vez; /* só a última escolha vale, mesmo que uma foto antiga demore a chegar */
     document.body.dataset.bgMode = f ? st.ef : 'cor';
     document.body.classList.toggle('has-bg-photo', !!f);
@@ -117,6 +125,8 @@
     modal.querySelectorAll('[data-bgm]').forEach(b => { b.classList.toggle('on', foto && b.dataset.bgm === st.ef); b.disabled = !foto; });
     modal.querySelectorAll('[data-bgid]').forEach(b => { const on = b.dataset.bgid === st.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     modal.querySelector('.bg-ctrls').classList.toggle('off', !foto);
+    modal.querySelector('#bgCardE').value = st.cardE; modal.querySelector('#bgCardEV').textContent = st.cardE ? st.cardE + '%' : 'Não';
+    modal.querySelector('#bgCardB').value = st.cardB; modal.querySelector('#bgCardBV').textContent = st.cardB ? Math.round(st.cardB / 40 * 100) + '%' : 'Não';
     const r = modal.querySelector('#bgDim'); r.disabled = !foto; r.value = st.regua;
     modal.querySelector('#bgDimV').textContent = st.regua === 50 ? 'Ideal' : (st.regua > 50 ? '+' : '−') + Math.abs(st.regua - 50) * 2 + '%';
   }
@@ -130,7 +140,11 @@
         <div class="m-head"><div><h3>Fundos</h3><small class="cfg-sub">Clique e veja na hora, atrás desta janela</small></div><button class="m-x" data-close aria-label="Fechar">×</button></div>
         <div class="bg-ctrls">
           <div class="seg" role="group" aria-label="Efeito da foto">${Object.entries(EFEITOS).map(([k, [nome]]) => `<button type="button" data-bgm="${k}">${nome}</button>`).join('')}</div>
-          <label class="bg-dim"><span>Escurecer</span><input type="range" id="bgDim" min="0" max="100" step="5"><em id="bgDimV"></em></label>
+          <label class="bg-dim"><span>Escurecer o Fundo</span><input type="range" id="bgDim" min="0" max="100" step="5"><em id="bgDimV"></em></label>
+        </div>
+        <div class="bg-ctrls bg-cards">
+          <label class="bg-dim"><span>Escurecer os Cards</span><input type="range" id="bgCardE" min="0" max="100" step="5"><em id="bgCardEV"></em></label>
+          <label class="bg-dim"><span>Desfocar os Cards</span><input type="range" id="bgCardB" min="0" max="40" step="2"><em id="bgCardBV"></em></label>
         </div>
         <div class="bg-sec">Clássicos</div>${grade('c')}
         <div class="bg-sec">Variados</div>${grade('v')}
@@ -145,11 +159,12 @@
         if (m) st.ef = m.dataset.bgm; else if (g) st.id = g.dataset.bgid; else return;
         save(); apply(); marca();
       });
-      modal.querySelector('#bgDim').addEventListener('input', e => { st.regua = +e.target.value; save(); apply(); marca(); });
+      const REGUA = {bgDim:'regua', bgCardE:'cardE', bgCardB:'cardB'};
+      modal.addEventListener('input', e => { const k = REGUA[e.target.id]; if (!k) return; st[k] = +e.target.value; if (k !== 'regua') st.cards = true; /* mexeu no card = quer ver o card */ save(); apply(); marca(); });
     }
     marca();
     modal.classList.add('on');
   }
 
-  window.BG = { open: openBg, apply };
+  window.BG = {cards:() => { st.cards = !st.cards; save(); apply(); marca(); },  open: openBg, apply };
 })();

@@ -1,5 +1,5 @@
 /* node qa/fundo.test.js — fundos: todos em alta, texto sempre legível, escolha antiga não quebra. */
-const assert = require('assert'); require('../bg.js'); const {FOTOS, CORES, EFEITOS, url, veu, arruma} = globalThis.FUNDO;
+const assert = require('assert'); require('../bg.js'); const {FOTOS, CORES, EFEITOS, url, veu, arruma, card} = globalThis.FUNDO;
 const ids = [...FOTOS, ...CORES].map(x => x.id); assert.equal(new Set(ids).size, ids.length, 'nome repetido'); assert.equal(FOTOS.length, 20);
 assert(FOTOS.every(f => /^photo-[\w-]+$/.test(f.foto)), 'foto sem endereço'); assert.equal(new Set(FOTOS.map(f => f.foto)).size, 20, 'foto repetida');
 for (const f of FOTOS){
@@ -9,6 +9,7 @@ for (const f of FOTOS){
 }
 assert.equal(new Set(Object.keys(EFEITOS).map(e => url(FOTOS[0], e))).size, 4, 'cada efeito é diferente');
 for (const id of ['sonoma','sequoia','yosemite','tahoe','bigsur','monterey','ventura','mojave','catalina','sierra','elcap','aurora','alpes','fiordes','horizonte','grafite','obsidiana','carvao','ardosia','meianoite']) assert(ids.includes(arruma({id, mode:'liquid', dim:64}).id), id);
-assert.equal(arruma({id:'sierra', mode:'blur', dim:36}).id, 'pico'); assert.deepEqual(arruma(null), {id:'pico', ef:'nitido', regua:50});
-assert.deepEqual(arruma({v:2, id:'fuji', ef:'suave', regua:30}), {id:'fuji', ef:'suave', regua:30}); assert.deepEqual(arruma({v:2, id:'nada', ef:'x', regua:'y'}), {id:'pico', ef:'nitido', regua:50});
+assert.equal(arruma({id:'sierra', mode:'blur', dim:36}).id, 'pico'); assert.deepEqual(arruma(null), {id:'pico', ef:'nitido', regua:50, cards:true, cardE:0, cardB:14});
+assert.deepEqual(arruma({v:2, id:'fuji', ef:'suave', regua:30, cards:false, cardE:40, cardB:0}), {id:'fuji', ef:'suave', regua:30, cards:false, cardE:40, cardB:0}); assert.deepEqual(arruma({v:2, id:'nada', ef:'x', regua:'y'}), {id:'pico', ef:'nitido', regua:50, cards:true, cardE:0, cardB:14});
+assert.equal(card(0), 'rgba(255,255,255,0.05)', 'sem escurecer = card de sempre'); assert(/^rgba\(\d+,\d+,\d+,0\.8/.test(card(100)));
 console.log('ok: fundos');
