@@ -22,7 +22,7 @@ Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega
 - Painel parado: `--fo` (branco a 5%), raio 22, sem borda, sem sombra, sem degradê. O desfoque vem do fundo da página, não de cada painel (mais leve).
 - O que flutua (barra de baixo, avisos, janelas, balões): `--fo-up` + desfoque de 40.
 - Camada dentro do painel: `--fo2`; ligada ou com o mouse: `--fo3`.
-- Barras de cor cheia, ponta redonda. Números com peso 500. Título e números começam na esquerda.
+- Barras de cor cheia, ponta redonda. Números com peso 500. Título e números dos blocos centralizados (ele pediu; não alinhar à esquerda).
 - Nunca: fio de luz, brilho em volta do texto, borda clara, botão metálico, rótulo todo em maiúsculas.
 
 ## Alinhamento
@@ -44,3 +44,5 @@ Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega
 2. Conferir uma linha da tabela: checkbox, chave e nome no mesmo eixo.
 3. Nenhum botão coberto por outro elemento (testar o clique).
 4. Rodar `bash qa/features.sh`.
+
+O que abre por cima (menu, notificações, janelas, calendário, balões) usa o MESMO translúcido dos blocos (`--fo-up` + `--fo-bl`), nunca cor sólida.

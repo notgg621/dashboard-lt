@@ -4,11 +4,11 @@
    Carrega por último: é a fonte da verdade de fundo, borda e raio. */
 :root{
   --fo:rgba(255,255,255,.05);       /* painel parado, direto sobre o fundo */
-  --fo-up:rgba(30,31,37,.72);       /* o que flutua por cima da tela: barra de baixo, avisos, janelas */
+  --fo-up:rgba(255,255,255,.07);    /* o que flutua por cima da tela: barra de baixo, avisos, janelas */
   --fo2:rgba(255,255,255,.05);      /* camada dentro do painel */
   --fo3:rgba(255,255,255,.09);      /* a mesma, com o mouse em cima ou ligada */
   --fo-li:rgba(255,255,255,.06);    /* linha que separa */
-  --fo-bl:blur(40px);
+  --fo-bl:blur(40px) saturate(1.2);
   --fo-r:22px;--fo-r2:14px;
   --tx:#eeeef1;--tx2:#a2a3ab;
 }
@@ -24,16 +24,16 @@ html.th-graf .wgi.card::before{display:none}
 html.th-graf body.wg-editing .wgi{background:var(--fo)!important;border:1px dashed rgba(255,255,255,.22)!important}
 html.th-graf .wgi.plain .wg-body,html.th-graf .wgi.card .wg-body{padding:16px 20px}
 html.th-graf body.wg-editing .wgi .wg-body{padding-top:36px}
-html.th-graf .wgi .w-h{justify-content:flex-start;align-items:baseline;gap:8px;margin-bottom:12px}
+html.th-graf .wgi .w-h{justify-content:center;align-items:baseline;gap:8px;margin-bottom:12px}
 html.th-graf .wgi .w-h h3{font-size:14px!important;font-weight:600!important;color:var(--tx);letter-spacing:-.005em}
 html.th-graf .wgi .w-h small{font-size:12px;color:var(--tx2)}
-/* números: finos e alinhados à esquerda, sem linha entre eles */
-html.th-graf .wgi .gp{gap:14px 20px}
-html.th-graf .wgi .gp-m,html.th-graf .wgi .gp-m:first-child{text-align:left;padding:0!important;border:0!important;background:none;border-radius:0}
-html.th-graf .wgi .gp-l{justify-content:flex-start;font-size:12.5px;color:var(--tx2);gap:6px}
+/* números: finos e centralizados, com a linha entre as colunas (pedido do Rhuan, 29/12: não alinhar à esquerda) */
+html.th-graf .wgi .gp-m,html.th-graf .wgi .gp-m:first-child{text-align:center;padding:0 8px!important;border:0!important;background:none;border-radius:0}
+html.th-graf .wgi .gp-m+.gp-m{border-left:1px solid var(--fo-li)!important}
+html.th-graf .wgi .gp-l{justify-content:center;font-size:12.5px;color:var(--tx2);gap:6px}
 html.th-graf .wgi .gp-l .ic{width:14px;height:14px;color:var(--tx2)}
-html.th-graf .wgi .gp-m>b{justify-content:flex-start;font-weight:500;letter-spacing:-.03em;font-size:clamp(24px,1.95vw,34px);margin:8px 0 6px}
-html.th-graf .wgi .gp-m .spk{margin-left:0;margin-right:0}
+html.th-graf .wgi .gp-m>b{justify-content:center;font-weight:500;letter-spacing:-.03em;font-size:clamp(24px,1.95vw,34px);margin:8px 0 6px}
+html.th-graf .wgi .gp-m .spk{margin-left:auto;margin-right:auto}
 html.th-graf .wgi .gp-d .dl{font-size:12px;font-weight:500}
 html.th-graf .wgi .mt-v{font-weight:500}
 html.th-graf .wgi .w-foot{border-color:var(--fo-li)}
@@ -65,7 +65,7 @@ html.th-graf .dk-i.on{background:rgba(255,255,255,.14)!important}
 html.th-graf .dk-l{background:var(--fo-up)!important;border:0!important;box-shadow:none!important}
 
 /* ---------- Melhores Dias da Semana ---------- */
-.sm-t{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
+.sm-t{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px;text-align:center}
 .sm-d{min-width:0}.sm-d b{display:block;font-size:20px;font-weight:500;letter-spacing:-.025em;line-height:1.15;color:#fff}
 .sm-d span{display:block;margin-top:3px;font-size:12px;color:var(--tx2);white-space:nowrap}
 .sm-d+.sm-d b{color:var(--tx2)}
@@ -88,7 +88,7 @@ html.th-graf body #vCriativos .ut-box:not(.is-cre) .ut-tool{border-bottom:0!impo
 html.th-graf body #sec-lanc .card,html.th-graf body #sec-conf #vConf>.card{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;padding:18px 24px!important}
 html.th-graf body #sec-conf .card .card{background:var(--fo2)!important;border:0!important;border-radius:var(--fo-r2)!important;padding:14px 16px!important}
 html.th-graf body #vAnalise .an-spot{border:0;gap:12px;max-width:none}
-html.th-graf body #vAnalise .an-sp{background:var(--fo);border:0;border-radius:var(--fo-r);align-items:flex-start;text-align:left;padding:18px 20px}
+html.th-graf body #vAnalise .an-sp{background:var(--fo);border:0;border-radius:var(--fo-r);padding:18px 20px}
 html.th-graf body #vAnalise .an-sp:hover{background:var(--fo3)}
 html.th-graf body #vAnalise .cg-c{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;box-shadow:none!important;overflow:hidden}
 html.th-graf body #vAnalise .cg-c:hover{background:rgba(255,255,255,.07)!important}
@@ -134,15 +134,14 @@ html.th-graf .wgi .fn-t{display:contents}
 html.th-graf .wgi .fn-r small{grid-column:2;grid-row:1;font-size:11.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 html.th-graf .wgi .fn-t b{grid-column:3;grid-row:1}
 html.th-graf .wgi .fn-bar{grid-column:1/-1;grid-row:2;margin:0}
-html.th-graf .wgi .gp{gap:10px 20px}
+html.th-graf .wgi .gp{gap:10px 0}
 /* pilha sem nada dentro só aparece quando ele está arrumando a tela */
 html.th-graf body:not(.wg-editing) .grid-stack .wgi.vazio{background:none!important}html.th-graf body:not(.wg-editing) .wgi.vazio .w-empty{display:none}
 /* avisos: mesma camada fosca, sem contorno */
 html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack .nt{background:var(--fo-up)!important;border:0!important;outline:0!important;box-shadow:0 14px 40px rgba(0,0,0,.26)!important}
-html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack.many .nt{background:rgba(38,39,45,.96)!important}
 html.th-graf body #ntPanel#ntPanel .ntp-l .nt{background:var(--fo2)!important;border:0!important}
 /* Pulso da Operação: a frase fica no alto, sem ícone por cima */
-html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!important;right:0!important;bottom:auto!important;transform:none!important;text-align:left!important;font-size:12px;color:var(--tx2)}
+html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!important;right:0!important;bottom:auto!important;transform:none!important;text-align:center!important;font-size:12px;color:var(--tx2)}
 /* 2 linhas de números num bloco baixo: respiro igual em cima e embaixo */
 html.th-graf .wgi .w-h{margin-bottom:9px}
 html.th-graf .wgi .gp-m>b{margin:6px 0 4px}
@@ -151,3 +150,27 @@ html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:-8px!important}
 /* gráfico de lucro: barra de cor cheia */
 #mtmBar stop{stop-color:#e9e9ec!important;stop-opacity:.9!important}
 #mtmBarN stop{stop-color:#e58f8f!important;stop-opacity:.9!important}
+/* em bloco estreito os números ficam 2 por linha: sem linha antes do primeiro de cada fileira */
+@container (max-width:480px){html.th-graf body .wgi .gp-m:nth-child(2n+1){border-left:0!important}}
+html.th-graf .wg-ba button,html.th-graf .wg-ba .wg-copy{border:0;background:var(--fo3)}
+html.th-graf .wg-ba button.pri{background:#ececef;color:#131316;font-weight:500}
+html.th-graf .wg-bt i{box-shadow:none}
+html.th-graf .wl-l h4,html.th-graf .wg-pop h4{text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px}
+html.th-graf .wl-i,html.th-graf .wp-sz button,html.th-graf .wp-st button,html.th-graf .wp-ac button{border-color:transparent}
+/* TUDO que abre por cima é translúcido, igual aos blocos: só o desfoque separa do fundo (pedido do Rhuan, 29/12: "o site inteiro") */
+html.th-graf body .cal,html.th-graf body .qs,html.th-graf body .modal,html.th-graf body #crColsBox#crColsBox,html.th-graf body #crCfgBox#crCfgBox,html.th-graf body #crDetailBox#crDetailBox,html.th-graf body .cr-bulk.on.on.on,html.th-graf body #vCriativos .cr-load,html.th-graf body .cg-cmpbar,html.th-graf body .toast,html.th-graf body #ntAll,html.th-graf body .nt-cf{background:var(--fo-up)!important;border:0!important;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;-webkit-backdrop-filter:var(--fo-bl)!important;backdrop-filter:var(--fo-bl)!important}
+html.th-graf body .ov,html.th-graf body .qs-ov{background:rgba(5,5,6,.34)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.th-graf body .modal .mh,html.th-graf body .modal>.hd,html.th-graf body #crDetailBox>.dh{background:none!important}
+/* menu de baixo: o desfoque fica numa camada própria, senão o nome do botão não consegue desfocar o que está atrás dele */
+html.th-graf body[data-bg-mode] #dock .dk-p{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.th-graf #dock .dk-p::before{content:""!important;display:block!important;position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--fo-up)!important;-webkit-backdrop-filter:var(--fo-bl);backdrop-filter:var(--fo-bl);opacity:1!important}
+html.th-graf .dk-l{-webkit-backdrop-filter:var(--fo-bl)!important;backdrop-filter:var(--fo-bl)!important}
+/* mexendo nos widgets: tarja de cada bloco translúcida, título uma vez só, e as ofertas saem de trás da barra */
+html.th-graf body.wg-editing .wg-tl{background:var(--fo2);border-bottom:0;border-radius:var(--fo-r) var(--fo-r) 0 0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.th-graf body.wg-editing .wgi .wg-body>.w-h{display:none}
+html.th-graf body.wg-editing #offers{visibility:hidden}
+/* animação de entrada não pode ficar "presa" no fim (fill both): isso isola a tela e quebra o desfoque do calendário e das colunas */
+html.th-graf body .sec-b.on,html.th-graf body .cfg-s,html.th-graf body .cal,html.th-graf body #vCriativos .cols-box.on{animation-fill-mode:none!important}
+html.th-graf body #vCriativos .ut{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* cabeçalho que fica parado enquanto a janela rola: desfoca o texto que passa por baixo */
+html.th-graf body .modal .mh,html.th-graf body .modal>.hd,html.th-graf body #crDetailBox>.dh{-webkit-backdrop-filter:blur(24px)!important;backdrop-filter:blur(24px)!important}

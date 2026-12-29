@@ -99,7 +99,7 @@
 
   /* ---------- barra de edição + biblioteca ---------- */
   const bar = document.createElement('div'); bar.className = 'wg-bar-ed';
-  bar.innerHTML = `<span class="wg-bt"><i></i>Editando o Resumo · <b class="wg-dev"></b></span><div class="wg-ba">
+  bar.innerHTML = `<span class="wg-bt"><i></i>Mexendo nos Widgets</span><div class="wg-ba">
     <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button>
     <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button><select class="wg-copy" title="Copia as widgets de outra oferta para esta (dá para desfazer)"></select>
     <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Salvar</button></div>`;
@@ -186,16 +186,20 @@
     editing = on; document.body.classList.toggle('wg-editing', on);
     window.applyZoom?.(); /* a grade arrasta/redimensiona errado com zoom de CSS: edita em 100% */
     grid.setStatic(!on);
-    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); bar.querySelector('.wg-dev').textContent = dev() === 'mobile' ? 'Celular' : 'Computador'; fillCopy(); }
+    if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); fillCopy(); }
     else { drawer.classList.remove('on'); closeMenu(); }
     renderAll();
   }
+  const salva = () => { store(items()); setEdit(false); window.toast?.('Resumo salvo'); };
+  /* botão do menu: abre a edição; clicar de novo (ou ir para outra tela) guarda e fecha */
+  const toggle = () => { if (!grid) return; editing ? salva() : setEdit(true); };
+  new MutationObserver(() => { if (editing && document.body.dataset.screen !== 'sec-resumo') salva(); }).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
   bar.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'undo') goHist(-1); if (a === 'redo') goHist(1); if (a === 'lib') openLib();
     if (a === 'reset'){ build(RZ().DEFAULT.map(it => ({...it, id:uid()}))); pushHist(); }
     if (a === 'cancel'){ build(JSON.parse(snap)); setEdit(false); }
-    if (a === 'save'){ store(items()); setEdit(false); window.toast?.('Resumo salvo'); }
+    if (a === 'save') salva();
   });
   host.addEventListener('click', e => { const b = e.target.closest('.wg-menu'); if (b) openMenu(b.closest('.grid-stack-item'), b); });
   addEventListener('keydown', e => {
@@ -246,7 +250,7 @@
     };
   }
   let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => renderAll(), 250); });
-  window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true)};
+  window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true), toggle};
 
   if (window.GridStack) init();
   else if (document.querySelector('script[src*="gridstack-all"]') && document.readyState === 'loading') addEventListener('DOMContentLoaded', () => window.GridStack ? init() : carrega()); /* a grade já vem na página: espera, sem baixar de novo */
