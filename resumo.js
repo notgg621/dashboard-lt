@@ -429,6 +429,7 @@
   function fit(body){
     body.classList.remove('fit1', 'fit2', 'fit3');
     if (body.closest('.wgi.plain')){ /* bloco comum: só não deixa a última linha da lista cortada no meio */
+      if (!body.__ro && window.ResizeObserver) (body.__ro = new ResizeObserver(() => fit(body))).observe(body); /* aberto por outra aba: mede de novo quando o Resumo aparece */
       const l = [...body.querySelectorAll(ROWS)]; l.forEach(x => { x.style.display = ''; }); if (!body.clientHeight) return; /* tela fechada não tem medida */ const lim = body.getBoundingClientRect().bottom - 12;
       for (let i = l.length - 1; i > 0 && l[i].getBoundingClientRect().bottom > lim; i--) l[i].style.display = 'none'; return; }
     const over = () => body.clientHeight > 0 && (body.scrollHeight > body.clientHeight + 6 || body.scrollWidth > body.clientWidth + 6);
