@@ -13,8 +13,8 @@
   /* enxuto, como o Rhuan prefere (28/12): sem número grande, barrinha nem ícone repetido. t título · s canto direito · r linhas [nome, valor, cor] · n explicação.
      "ctv 41 · R$ 30": a resposta (antes do ponto) fica clara e o complemento, apagado */
   const valor = x => { const p = String(x).split(' · '); return p[0] + (p.length > 1 ? `<i>${p.slice(1).join(' · ')}</i>` : ''); };
-  const card = ({t = '', s = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
-    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}"><span>${k}</span><b>${valor(x)}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
+  const card = ({t = '', s = '', g = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
+    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${g}${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}"><span>${k}</span><b>${valor(x)}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
   const H = {}, on = (k, f) => { H[k] = f; };
   /* onde o balão cabe: a = retângulo do item, w/h = balão, W/H = tela. Ao lado para coluna de gráfico, embaixo (ou em cima) para o resto */
   const lugar = (a, w, h, W, Hh, lado, mx) => { const F = 12, G = 10, lim = (v, m) => Math.max(F, Math.min(v, m - F));
