@@ -2325,7 +2325,7 @@ const nz = f => v => ok(v) ? f(v) : NA;
 /* ---------- balões do mouse da tabela, da Análise e do Resumo (dica.js) ----------
    Dias de cada linha: soma dos dias de cada anúncio dela (VIEW.AD), a mesma base da tabela. */
 let LCRE = [];
-const diaBal = p => ({t:p.tt, v:M(p.m.lu), c:sgn(p.m.lu), d:'<span class="dc-d">Lucro</span>', r:[['Gasto', M(p.m.sp)], ['Faturamento', M(p.m.sv)], ['Vendas', I(p.m.sn)], ['ROI', p.m.sp ? X(p.m.roi) : ''], ['Custo por Venda', p.m.sn && p.m.sp ? M(p.m.cpv) : '']]});
+const diaBal = p => ({t:p.tt, r:[['Lucro', M(p.m.lu), sgn(p.m.lu)], ['Gasto', M(p.m.sp)], ['Faturamento', M(p.m.sv)], ['Vendas', I(p.m.sn)], ['ROI', p.m.sp ? X(p.m.roi) : ''], ['Custo por Venda', p.m.sn && p.m.sp ? M(p.m.cpv) : '']]});
 function somaBal(ids, a, b){ const t = zero(); for (const id of ids){ const D = VIEW.AD[id]; if (D) for (const d in D) if (d >= a && d <= b) addT(t, D[d]); } return met(t); }
 /* de qual linha é este pedaço da tela: campanha, conjunto, anúncio, criativo ou o total embaixo. dias(a, b) = métricas dela entre dois dias */
 function linhaBal(el){
@@ -2337,33 +2337,38 @@ function linhaBal(el){
   return {nm:um ? L[0].name : tr.textContent.match(/\d+ (?:campanhas?|conjuntos?|anúncios?|criativos?)/i)?.[0] || 'Total', m:met(t), r:um ? L[0] : null, tot:!um, ids, bud:L.reduce((a, r) => a + (r.bud?.v || 0), 0), dias:(a, b) => somaBal(ids, a, b)};
 }
 const curtoNm = n => String(n).match(/ctv\s*\d+/i)?.[0] || (n.length > 26 ? n.slice(0, 25) + '…' : n);
-const BXC = new Set(['cpv', 'cpcl', 'cplpv', 'cpl', 'cpic', 'cpc', 'cpm']), SOMA = new Set(['sp', 'sn', 'sv', 'lu', 'cl', 'clt', 'ob', 'lpv', 'ld', 'ic', 'cv', 'im']);
+const BXC = new Set(['cpv', 'cpcl', 'cplpv', 'cpl', 'cpic', 'cpc', 'cpm']), OA = new Set(['sp', 'sn', 'sv', 'lu', 'roi', 'cpv']);
 const valBal = (k, v) => !ok(v) ? '' : k === 'cl' ? I(v) : k === 'roi' ? X(v) : COLS.find(c => c.k === k)?.f?.(v) ?? '';
 const temDia = x => x.sp > 0 || x.sn > 0 || x.im > 0;
-/* 14 dias (ou o período, até 31) terminando no último dia da tela, só até onde há dado carregado */
-function barrasBal(q, k){ if (C.product && q.ids && !q.c) return ''; /* os dias não separam por produto */ const {r, fr} = DATA, n = Math.max(14, Math.min(31, daysBetween(r.start, r.end) + 1)), L = []; for (let i = n - 1; i >= 0; i--){ const d = addDays(r.end, -i); if (d < fr.start) continue; const x = q.dias(d, d); L.push({d, on:d >= r.start, v:temDia(x) ? x[k] : null}); }
-  return L.length ? DC.barras(L, [brShort(L[0].d), r.end === tToday() ? 'hoje' : brShort(r.end)]) : ''; }
+/* ontem até este minuto, só do que está na linha: gasto por hora da campanha + vendas com horário. Só vale se a linha tem a campanha inteira */
+function ontemAgora(q){ if (C.product || !q.ids?.length || q.at !== undefined) return q.at || null; q.at = null; const t = tToday(), y = addDays(t, -1); if (DATA.r.end !== t) return null; const st = CR.sameTimePrev(S.ui.offer); if (!st || st.loading) return null;
+  const ids = new Set(q.ids), cid = new Set(q.ids.map(i => ADS[i]?.cid).filter(Boolean)); if (!cid.size || q.ids.some(i => VIEW.AD[i]?.[y] && !ADS[i]?.cid)) return null; for (const i in VIEW.AD) if (!ids.has(i) && VIEW.AD[i][y] && cid.has(ADS[i]?.cid)) return null;
+  const n = tzParts(new Date()), ag = n.hour * 60 + n.min, x = zero(), rt = rateFor(y) * iofF(); let leu = 0;
+  for (const a of C.accounts){ const H = MEM[hrKey(a, y)]; if (!H) continue; for (const h of H.rows) if (cid.has(h.cid)){ leu = 1; if (h.h <= n.hour) x.sp += (h.cur === 'BRL' ? h.sp : h.sp * rt) * (h.h < n.hour ? 1 : (n.min + 1) / 60); } }
+  if (!leu && q.ids.some(i => VIEW.AD[i]?.[y]?.sp > 0)) return null;
+  for (const s of Object.values(SALES)) if (s.d === y && !C.excludedProducts.includes(s.pr) && ids.has(attrib(s)?.ad) && s.h * 60 + (s.m ?? 0) <= ag){ x.sn++; x.sv += s.v; }
+  return q.at = {l:st.label, m:met(x)}; }
 /* os mesmos números em Hoje, Ontem, 3 e 7 dias: mostra se está melhorando, sem trocar o período da tela */
-function janelasBal(q, k){ if (C.product && q.ids && !q.c) return []; const t = tToday(), {fr} = DATA; if (fr.end < t) return []; const {r} = DATA, f = (a, b) => a < fr.start || a === r.start && b === r.end /* já é o número grande */ ? '' : valBal(k, q.dias(a, b)[k]), y = addDays(t, -1);
-  return [['Hoje', f(t, t)], ['Ontem', f(y, y)], ['Últimos 3 Dias', f(addDays(t, -2), t)], ['Últimos 7 Dias', f(addDays(t, -6), t)]]; }
+function janelasBal(q, k){ if (C.product && q.ids && !q.c) return []; const t = tToday(), {fr} = DATA; if (fr.end < t) return []; const {r} = DATA, f = (a, b) => a < fr.start || a === r.start && b === r.end /* já é o número da tela */ ? '' : valBal(k, q.dias(a, b)[k]), y = addDays(t, -1), o = OA.has(k) ? ontemAgora(q) : null;
+  return [['Hoje', f(t, t)], o && [o.l, valBal(k, o.m[k]) || (k === 'cpv' ? 'Sem Venda' : '')], [o ? 'Ontem, Dia Todo' : 'Ontem', f(y, y)], ['Últimos 3 Dias', f(addDays(t, -2), t)], ['Últimos 7 Dias', f(addDays(t, -6), t)]]; }
 DC.on('col', k => { const c = COLS.find(x => x.k === k), l = C.limits || {}, r = k === 'roi' ? [['Verde', `${X((l.roi || [1.5])[0])} ou mais`, 'pos'], ['Vermelho', `abaixo de ${X((l.roi || [0, 1])[1])}`, 'neg']] : k === 'cpv' ? [['Bom', `até ${M((l.cpv || [0, 30])[1])}`]] : []; return DC.card({t:c.t, r, n:EXP[k]}); });
 DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el), col = COLS.find(c => c.k === k); if (!q || !col) return ''; const nm = esc(curtoNm(q.nm)), m = q.m;
-  if (k === 'bud'){ if (!q.bud) return ''; const g = q.dias(tToday(), tToday()).sp, v = toBRL(q.bud), dia = !q.r || q.r.bud?.kind === 'Diário'; return DC.card({t:'Orçamento', s:nm, v:M(v), d:q.r?.bud?.kind ? `<span class="dc-d">${q.r.bud.kind}</span>` : '', r:dia ? [['Gastou Hoje', M(g)], ['Usado', v ? P(g / v, 0) : ''], g < v ? ['Ainda Pode Gastar', M(v - g)] : null] : [], n:el.dataset.wbud ? 'Clique para mudar.' : ''}); }
+  if (k === 'bud'){ if (!q.bud) return ''; const g = q.dias(tToday(), tToday()).sp, v = toBRL(q.bud), dia = !q.r || q.r.bud?.kind === 'Diário'; return DC.card({t:'Orçamento', s:nm, r:dia ? [['Gastou Hoje', M(g)], ['Usado', v ? P(g / v, 0) : ''], g < v ? ['Ainda Pode Gastar', M(v - g)] : null] : [], n:el.dataset.wbud ? 'Clique para mudar.' : ''}); }
   if (k === 'accs') return q.r?.accs ? DC.card({t:'Conta', s:nm, n:esc(q.r.accs)}) : '';
   if (k === 'r25') return ok(m.r25) ? DC.card({t:'Retenção', s:nm, r:[['25% do Vídeo', P(m.r25)], ['50%', P(m.r50)], ['75%', P(m.r75)], ['Até o Fim', P(m.r100)], ['Tempo Médio', ok(m.avgT) ? SECS(m.avgT) : '']], n:'De quem passou dos 3 segundos.'}) : '';
-  if (k === 'rc' || k === 'freq') return ok(m[k]) ? DC.card({t:col.t, s:nm, v:valBal(k, m[k]), n:EXP[k]}) : ''; /* alcance não se soma por dia */
+  if (k === 'rc' || k === 'freq') return ok(m[k]) ? DC.card({t:col.t, s:nm, n:EXP[k]}) : ''; /* alcance não se soma por dia */
   const v = m[k], mostra = ok(v) && !(k === 'cpv' && !(m.sp > 0)); if (!mostra && !m.sp) return '';
-  const r = janelasBal(q, k).filter(x => x[1]); if (k === 'lu') r.unshift(['Gasto', M(m.sp)], ['Faturamento', M(m.sv)]); if (k === 'sn' && m.sg) r.push(['Só Prováveis', I(m.sg)]);
-  return DC.card({t:col.t, s:nm, v:mostra ? valBal(k, v) : k === 'cpv' ? 'Sem Venda' : 'Sem Dados', c:k === 'lu' ? sgn(v) : '', b:barrasBal(q, k), r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); });
+  const r = janelasBal(q, k).filter(x => x?.[1]); if (k === 'lu') r.unshift(['Gasto', M(m.sp)], ['Faturamento', M(m.sv)]); if (k === 'sn' && m.sg) r.push(['Só Prováveis', I(m.sg)]);
+  return DC.card({t:col.t, s:nm, r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); });
 /* resumo do criativo ou da campanha: passar o mouse no nome */
-function resumoBal(q, titulo){ const m = q.m, t = tToday(), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), s7 = DATA.fr.end >= t && addDays(t, -6) >= DATA.fr.start ? q.dias(addDays(t, -6), t) : null;
-  return DC.card({t:esc(titulo || q.nm), v:M(m.lu), c:sgn(m.lu), d:'<span class="dc-d">Lucro no período</span>', b:barrasBal(q, 'lu'), r:[['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : ''], s7 && s7.sp && !(DATA.r.end === t && DATA.r.start === addDays(t, -6)) ? ['ROI em 7 Dias', X(s7.roi), s7.roi >= 1 ? 'pos' : 'neg'] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
+function resumoBal(q, titulo){ const m = q.m, t = tToday(), oa = ontemAgora(q), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), s7 = DATA.fr.end >= t && addDays(t, -6) >= DATA.fr.start ? q.dias(addDays(t, -6), t) : null;
+  return DC.card({t:esc(titulo || q.nm), r:[['Lucro', M(m.lu), sgn(m.lu)], DATA.r.start === t && oa ? ['Lucro ' + oa.l, M(oa.m.lu), sgn(oa.m.lu)] : null, ['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : ''], s7 && s7.sp && !(DATA.r.end === t && DATA.r.start === addDays(t, -6)) ? ['ROI em 7 Dias', X(s7.roi), s7.roi >= 1 ? 'pos' : 'neg'] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
 DC.on('lin', (_, el) => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q) : ''; });
 DC.on('cre', k => { const c = VIEW?.list.find(x => x.key === k); return c ? resumoBal({nm:c.label, m:met(c.t), c, ids:Object.keys(c.ads), dias:(a, b) => met(sumDays(c, a, b))}) : ''; });
 /* uma venda: de onde veio, quanto demorou e se a cliente já tinha comprado */
 DC.on('venda', id => { const s = SALES[id]; if (!s) return ''; const at = attrib(s), L = LEADS[s.ln], of = offerForSale(s)?.id, ant = s.ln ? Object.values(SALES).filter(x => x.ln === s.ln && x.id !== s.id && (x.at || x.d) < (s.at || s.d) && offerForSale(x)?.id === of) : [];
   const h = L?.c && s.at ? (new Date(s.at) - new Date(L.c)) / 36e5 : null, levou = h == null || h < 0 ? '' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} dias`;
-  return DC.card({t:esc(String(s.nm || '').trim().split(/\s+/)[0] || 'Cliente'), s:`${brShort(s.d)} às ${String(s.h).padStart(2, '0')}:${String(s.m ?? 0).padStart(2, '0')}`, v:M(s.v), r:[['Criativo', at ? esc(at.l) + (provavel(s) ? ' (provável)' : '') : isDisparo(s) ? 'Disparo' : 'Sem criativo'], ['Estado', ufOf(s.ln) || ''], ['Do Primeiro Contato à Venda', levou], ant.length ? ['Já Tinha Comprado', `${ant.length}x · ${M(ant.reduce((a, x) => a + x.v, 0))}`] : null, s.pr ? ['Produto', esc(s.pr.length > 30 ? s.pr.slice(0, 29) + '…' : s.pr)] : null], n:s.o === 'manual' ? 'Registrada à mão.' : ''}); });
+  return DC.card({t:esc(String(s.nm || '').trim().split(/\s+/)[0] || 'Cliente'), s:`${brShort(s.d)} às ${String(s.h).padStart(2, '0')}:${String(s.m ?? 0).padStart(2, '0')}`, r:[['Criativo', at ? esc(at.l) + (provavel(s) ? ' (provável)' : '') : isDisparo(s) ? 'Disparo' : 'Sem criativo'], ['Estado', ufOf(s.ln) || ''], ['Do Primeiro Contato à Venda', levou], ant.length ? ['Já Tinha Comprado', `${ant.length}x · ${M(ant.reduce((a, x) => a + x.v, 0))}`] : null, s.pr ? ['Produto', esc(s.pr.length > 30 ? s.pr.slice(0, 29) + '…' : s.pr)] : null], n:s.o === 'manual' ? 'Registrada à mão.' : ''}); });
 const roiCls = v => { const [hi, lo] = C.limits?.roi || [1.5, 1]; return v >= hi ? 'roi-opt' : v >= lo ? 'roi-ok' : 'roi-bad'; };
 const cpaCls = v => { const [, lo] = C.limits?.cpv || [20, 30]; return v <= lo ? 'cpa-ok' : 'cpa-bad'; };
 const COLS = [
@@ -2902,7 +2907,7 @@ function diagCreative(c){
 /* de cada ponto do vídeo: quantos chegaram e quantos saíram desde o ponto anterior */
 function retBal(L, i, m){
   const [lb, v] = L[i], a = i ? L[i - 1][1] : null; if (!ok(v)) return DC.card({t:lb, n:'Sem dado de vídeo neste período.'});
-  return DC.card({t:i ? `Chegaram a ${lb} do vídeo` : 'Passaram dos 3 segundos', v:P(v), r:[['Vezes', m.im ? I(v * m.im) : ''], i && ok(a) && a > 0 ? ['Saíram Desde ' + (i > 1 ? L[i - 1][0] : '3s'), P(1 - v / a, 0)] : null, ok(m.avgT) ? ['Tempo Médio Assistido', SECS(m.avgT)] : null], n:`De cada 100 vezes que o vídeo apareceu, ${v * 100 < 1 ? 'menos de 1 chegou' : Math.round(v * 100) === 1 ? '1 chegou' : Math.round(v * 100) + ' chegaram'} aqui.`});
+  return DC.card({t:i ? `Chegaram a ${lb} do vídeo` : 'Passaram dos 3 segundos', r:[['% das Vezes', P(v)], ['Vezes', m.im ? I(v * m.im) : ''], i && ok(a) && a > 0 ? ['Saíram Desde ' + (i > 1 ? L[i - 1][0] : '3s'), P(1 - v / a, 0)] : null, ok(m.avgT) ? ['Tempo Médio Assistido', SECS(m.avgT)] : null]});
 }
 function creSummaryBar(L){
   LCRE = L; const T = zero(); L.forEach(r => addT(T, r.c.t));
@@ -3119,7 +3124,7 @@ function renderTable(){
   levelTabs();
   /* vendas que contam no total e não cabem em nenhuma linha: chips discretos embaixo da barra, o detalhe aparece ao passar o mouse */
   const so = l => M(l.reduce((a, x) => a + x.v, 0)), qual = l => [...new Set(l.map(s => attrib(s)?.l))].filter(Boolean).join(', '), pl = (n, a, b) => n > 1 ? b : a;
-  const bal = (t, v, n) => DC.card({t, v, n});
+  const bal = (t, v, n) => DC.card({t, r:[['Valor', v]], n});
   const chip = (ic, n, txt, v, fp, cls = '') => `<span class="cn on ${cls}" data-fp="${esc(fp)}">${CN_IC[ic]}<b>${n}</b>${txt}${v ? `<i>${v}</i>` : ''}</span>`;
   const un = VIEW.un.length, bd = $c('#crUnBadge');
   bd.innerHTML = un ? `${CN_IC.alerta}<b>${un}</b>${pl(un, 'sem criativo', 'sem criativo')}<i>${so(VIEW.un)}</i><span class="cn-a">Conferir</span>` : ''; bd.classList.toggle('on', !!un);
@@ -3265,7 +3270,7 @@ function renderHeat(){
     h += `<span class="d">${WDN[w]}</span>`;
     for (let i=0; i<24; i++){
       const n = g[w][i], a = n ? .12 + .88*(n/max) : 0;
-      h += `<span class="c" style="${n?`background:rgba(74,222,128,${a.toFixed(3)})`:''}" data-fp="${n ? esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, v:`${n} ${n === 1 ? 'venda' : 'vendas'}`, r:[['Faturamento', M(gv[w][i])], n > 1 ? ['Ticket Médio', M(gv[w][i] / n)] : null, ['Das Vendas do Período', P(n / list.length, n / list.length < .1 ? 1 : 0)]]})) : esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, n:'Nenhuma venda neste horário.'}))}"></span>`;
+      h += `<span class="c" style="${n?`background:rgba(74,222,128,${a.toFixed(3)})`:''}" data-fp="${n ? esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, r:[['Vendas', n], ['Faturamento', M(gv[w][i])], n > 1 ? ['Ticket Médio', M(gv[w][i] / n)] : null, ['Das Vendas do Período', P(n / list.length, n / list.length < .1 ? 1 : 0)]]})) : esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, n:'Nenhuma venda neste horário.'}))}"></span>`;
     }
   });
   $c('#crHeat').innerHTML = `<div class="ch-head"><h3>Vendas por dia da semana × hora</h3><span class="ter" style="font-size:14px">${list.length} vendas no período · fuso de São Paulo</span></div>
@@ -3450,10 +3455,10 @@ function openDetail(key, keep){
   if (!keep) $c('#crDetail').classList.add('on');
   setTimeout(() => {
     chartBars($c('#dBars'), pts, [{k:'sp', c:'#d4d4d8'}, {k:'sv', c:'#16a34a'}], {tip:diaBal});
-    chartLine($c('#dRoi'), pts, 'roi', '#a1a1aa', {ref:1, refLabel:'1,0x', fmtAxis:v=>v.toFixed(1).replace('.',',')+'x', tip:p => ({t:p.tt, v:ok(p.v.roi) ? X(p.v.roi) : 'Sem Gasto', d:'<span class="dc-d">ROI</span>', r:[['Gasto', M(p.m.sp)], ['Faturamento', M(p.m.sv)], ['Lucro', M(p.m.lu), sgn(p.m.lu)]]})});
+    chartLine($c('#dRoi'), pts, 'roi', '#a1a1aa', {ref:1, refLabel:'1,0x', fmtAxis:v=>v.toFixed(1).replace('.',',')+'x', tip:p => ({t:p.tt, r:[['ROI', ok(p.v.roi) ? X(p.v.roi) : 'Sem Gasto'], ['Gasto', M(p.m.sp)], ['Faturamento', M(p.m.sv)], ['Lucro', M(p.m.lu), sgn(p.m.lu)]]})});
     [['hook',P,'#e4e4e7'],['hold',P,'#e4e4e7'],['ctr',v=>P(v,2),'#e4e4e7'],['cpm',M,'#e4e4e7']].forEach(([k,f,col]) =>
-      chartLine($c('#dm-'+k), pts, k, col, {noX:false, fmtAxis:k==='cpm'?shortN:v=>(v*100).toFixed(v<.1?1:0).replace('.',',')+'%', tip:p => ({t:p.tt, v:ok(p.v[k]) ? f(p.v[k]) : 'Sem Dados', d:`<span class="dc-d">${{hook:'Hook', hold:'Hold', ctr:'CTR', cpm:'CPM'}[k]}</span>`, r:[['Impressões', I(p.m.im)], k === 'ctr' ? ['Cliques no Link', I(p.m.cl)] : ['Gasto', M(p.m.sp)]]})}));
-    chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#16a34a'}], {tip:p => ({t:`${p.i}h às ${(p.i + 1) % 24}h`, v:p.v.n ? `${p.v.n} ${p.v.n === 1 ? 'venda' : 'vendas'}` : 'Nenhuma venda', r:[p.v.n && c.sales.length ? ['Das Vendas do Período', P(p.v.n / c.sales.length, 0)] : null]})});
+      chartLine($c('#dm-'+k), pts, k, col, {noX:false, fmtAxis:k==='cpm'?shortN:v=>(v*100).toFixed(v<.1?1:0).replace('.',',')+'%', tip:p => ({t:p.tt, r:[[{hook:'Hook', hold:'Hold', ctr:'CTR', cpm:'CPM'}[k], ok(p.v[k]) ? f(p.v[k]) : 'Sem Dados'], ['Impressões', I(p.m.im)], k === 'ctr' ? ['Cliques no Link', I(p.m.cl)] : ['Gasto', M(p.m.sp)]]})}));
+    chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#16a34a'}], {tip:p => ({t:`${p.i}h às ${(p.i + 1) % 24}h`, r:[['Vendas', p.v.n || 'Nenhuma'], p.v.n && c.sales.length ? ['Das Vendas do Período', P(p.v.n / c.sales.length, 0)] : null]})});
   });
 }
 function leadStats(sales){

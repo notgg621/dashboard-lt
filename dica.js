@@ -10,21 +10,19 @@
   const varia = (a, b, bom = 'up', txt = '') => { if (nulo(a) || nulo(b) || !b) return ''; const d = (a - b) / Math.abs(b), p = Math.abs(d) * 100;
     if (p < .5) return `<span class="dc-d">Igual${txt ? ' a ' + txt : ''}</span>`; const c = !bom ? '' : (d > 0) === (bom === 'up') ? 'pos' : 'neg';
     return `<span class="dc-d ${c}">${d > 0 ? '↑' : '↓'} ${p >= 1000 ? 'mais de 10x' : p.toFixed(p < 10 ? 1 : 0).replace('.', ',') + '%'}${txt ? `<i>${txt}</i>` : ''}</span>`; };
-  /* barrinhas: vals = [{v, on}] do mais antigo para o mais novo; null = dia sem dado (fica um pontinho). on = faz parte do período da tela */
-  const barras = (vals, pe = []) => { const L = vals.filter(x => !nulo(x.v)); if (L.length < 3) return '';
-    const mx = Math.max(0, ...L.map(x => x.v)), mn = Math.min(0, ...L.map(x => x.v)), rg = mx - mn || 1, z = -mn / rg * 100;
-    return `<div class="dc-b" style="--z:${z.toFixed(1)}%">${vals.map(x => { if (nulo(x.v)) return '<i class="o"></i>'; const h = Math.max(3, Math.abs(x.v) / rg * 100), b = x.v >= 0 ? z : Math.max(0, z - h);
-      return `<i class="${x.v < 0 ? 'n' : ''}${x.on ? ' on' : ''}" style="height:${h.toFixed(1)}%;bottom:${b.toFixed(1)}%"></i>`; }).map(h => `<span>${h}</span>`).join('')}</div>${pe.length ? `<div class="dc-p">${pe.map(p => `<span>${p}</span>`).join('')}</div>` : ''}`; };
-  /* t título · s canto direito · v número grande (c = pos/neg) · d variação · b barrinhas · r linhas [nome, valor, cor] · n explicação */
-  const card = ({t = '', s = '', v = '', c = '', d = '', b = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
-    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${v !== '' ? `<div class="dc-v"><b class="${c}">${v}</b>${d}</div>` : ''}${b}${r.length ? `<dl>${r.map(([k, x, q]) => `<div><dt>${k}</dt><dd class="${q || ''}">${x}</dd></div>`).join('')}</dl>` : ''}${n ? `<p>${n}</p>` : ''}</div>`; };
+  /* ícone da linha pelo nome dela (os desenhos vêm do resumo.js) */
+  const ICS = [[/^(Lucro )?(Ontem|Hoje|Dia Anterior|Período Anterior|Últimos|Nos 7|Média|Por Dia|Tempo|Do Primeiro|Somado)/, 'clock'], [/%|Margem|Conversão|Do Faturamento|De Cada|Viraram|Virar|Connect|Saíram|Usado|Até o Fim/, 'pct'], [/Empat|Máximo|Meta|Falta|Pode|Verde|Vermelho|Bom/, 'target'], [/^Leads?$|Tinha Comprado/, 'user'], [/Faturamento|^Vendas/, 'cart'], [/Ticket|Venda$|Comum/, 'ticket'], [/ROI|Volta/, 'bolt'], [/Impress|Vezes|Viram|Páginas|Passaram/, 'eye'], [/Cliques/, 'click'], [/Conversas|Disparo/, 'chat'], [/^Dias|No Lucro/, 'check'], [/Prejuízo/, 'warn'], [/Estado/, 'map'], [/Criativo|Produto/, 'layers']];
+  const icone = k => { const q = g.DC.IC?.[(ICS.find(([re]) => re.test(k)) || [0, 'coin'])[1]]; return q ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${q}</svg>` : '<i></i>'; };
+  /* enxuto, como o Rhuan prefere (28/12): sem número grande nem barrinhas. t título · s canto direito · r linhas [nome, valor, cor] · n explicação */
+  const card = ({t = '', s = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
+    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}">${icone(k)}<span>${k}</span><b>${x}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
   const H = {}, on = (k, f) => { H[k] = f; };
   /* onde o balão cabe: a = retângulo do item, w/h = balão, W/H = tela. Ao lado para coluna de gráfico, embaixo (ou em cima) para o resto */
   const lugar = (a, w, h, W, Hh, lado, mx) => { const F = 12, G = 10, lim = (v, m) => Math.max(F, Math.min(v, m - F));
     if (lado){ let x = a.r + G + 4; if (x + w > W - F) x = a.l - w - G - 4; if (x < F) x = lim(a.r + G, W - w); return {x, y:lim((a.t + a.b) / 2 - h / 2, Hh - h)}; }
     const cx = a.r - a.l > 420 && mx != null ? mx : (a.l + a.r) / 2, x = lim(cx - w / 2, W - w), emb = a.b + G, cima = a.t - h - G;
     return {x, y:emb + h <= Hh - F ? emb : cima >= F ? cima : lim(emb, Hh - h)}; };
-  g.DC = {card, barras, varia, esc, on, lugar, mostra(){}, some(){}};
+  g.DC = {card, varia, esc, on, lugar, mostra(){}, some(){}};
   if (typeof document === 'undefined') return;
 
   const el = document.createElement('div'); el.id = 'dc'; el.setAttribute('role', 'tooltip'); document.body.append(el);
