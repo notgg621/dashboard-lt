@@ -14,7 +14,7 @@
      "ctv 41 · R$ 30": a resposta (antes do ponto) fica clara e o complemento, apagado */
   const valor = x => { const p = String(x).split(' · '); return p[0] + (p.length > 1 ? `<i>${p.slice(1).join(' · ')}</i>` : ''); };
   const card = ({t = '', s = '', g = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
-    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${g}${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}"><span>${k}</span><b>${valor(x)}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
+    return `<div class="dc-c${g ? ' cg' : ''}"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${g}${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}"><span>${k}</span><b>${valor(x)}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
   const H = {}, on = (k, f) => { H[k] = f; };
   /* onde o balão cabe: a = retângulo do item, w/h = balão, W/H = tela. Ao lado para coluna de gráfico, embaixo (ou em cima) para o resto */
   const lugar = (a, w, h, W, Hh, lado, mx) => { const F = 12, G = 10, lim = (v, m) => Math.max(F, Math.min(v, m - F));
@@ -32,7 +32,7 @@
   const texto = t => { const v = t.getAttribute('title'); if (v != null){ t.removeAttribute('title'); if (v){ t.dataset.dcT = v; if (!t.getAttribute('aria-label') && !t.textContent.trim()) t.setAttribute('aria-label', v); } } return t.dataset.dcT || ''; };
   const monta = t => { if (t.dataset.dc){ const i = t.dataset.dc.indexOf(':'), k = i < 0 ? t.dataset.dc : t.dataset.dc.slice(0, i); try { return [H[k]?.(i < 0 ? '' : t.dataset.dc.slice(i + 1), t) || '', 0]; } catch(e){ console.warn('balão', k, e.message); return ['', 0]; } }
     if (t.dataset.fp?.trim()) return [/dc-c/.test(t.dataset.fp) ? t.dataset.fp : `<div class="dc-c tx">${t.dataset.fp}</div>`, 0]; const s = texto(t) || t.dataset.tip || ''; return [s ? `<div class="dc-s">${esc(s)}</div>` : '', 1]; };
-  function poe(html, a, lado){ const z = zoom(); if (el.dcH !== html){ el.innerHTML = html; el.dcH = html; }
+  function poe(html, a, lado){ const z = zoom(); if (el.dcH !== html){ el.classList.toggle('sm', html.startsWith('<div class="dc-s')); el.innerHTML = html; el.dcH = html; }
     const p = lugar({l:a.left / z, r:a.right / z, t:a.top / z, b:a.bottom / z}, el.offsetWidth, el.offsetHeight, document.documentElement.clientWidth / z, innerHeight / z, lado, mx / z);
     el.style.left = p.x.toFixed(1) + 'px'; el.style.top = p.y.toFixed(1) + 'px'; el.classList.add('on'); vis = true; }
   function some(){ clearTimeout(tm); if (vis) saiu = Date.now(); cur = null; vis = solto = false; el.classList.remove('on'); }

@@ -2067,7 +2067,7 @@ function provaTela1(){
 }
 const provaTxt = e => [e.t, e.nm, e.n ? `${Math.abs(e.n)} venda${Math.abs(e.n) > 1 ? 's' : ''} a ${e.n < 0 ? 'menos' : 'mais'}` : '', e.d ? `${M(Math.abs(e.d))} a ${e.d < 0 ? 'menos' : 'mais'}` : ''].filter(Boolean).join(', ').replace(/^./, x => x.toUpperCase());
 function avisoProva(){ const el = document.getElementById('crProva'); if (!el) return; const t = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? provaTxt(PRV.er[0]) : '';
-  el.innerHTML = t ? `${CN_IC.alerta}<b>A tabela não fecha</b><i>${esc(t)}</i>` : ''; el.classList.toggle('on', !!t); }
+  el.innerHTML = t ? `${CN_IC.alerta}<b>A tabela não fecha</b><i>${esc(t)}</i>` : ''; el.classList.toggle('on', !!t); const cx = document.getElementById('crNotas'); cx?.classList.toggle('tem', !!cx.querySelector('.cn.on')); }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
 /* faixa de avisos: o X fecha aquele aviso e ele não volta. Só reaparece se for outro problema:
    WhatsApp que caiu de novo (a chave leva a hora da queda), conta que liberou e travou outra vez, ou erro que ficou 3 dias sem acontecer */
@@ -3026,7 +3026,7 @@ function renderAnalise(){
     <div class="cx-sp"></div>
     <label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Filtrar por nome" autocomplete="off"></label>
     <label class="ut-f in"><span>Status</span><select id="anStaSel">${optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status)}</select></label>
-    <label class="ut-f in"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>
+    <label class="ut-f in an-pr"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>
     <label class="ut-f in"><span>Ordenar</span><select id="crCreSort">${optHTML(CRE_SORTS, curSort.k)}</select></label><button type="button" class="an-dir" id="crCreDir" title="Inverter ordem" aria-label="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button>
   </div>`;
   const activeEl = document.activeElement?.id === 'anQ';

@@ -581,7 +581,7 @@ html.th-graf .hdr{padding-top:22px!important;margin-bottom:0!important}
 .rz-hero .greet-sub b{font-weight:500;color:rgba(255,255,255,.88)}
 .hs-sep{width:1px!important;height:12px!important;border-radius:0!important;background:rgba(255,255,255,.14)!important}
 #sec-resumo .perbar{margin:22px 0 40px!important}
-body:has(#ntPanel.on) #ntStack{right:366px!important;transition:right .38s var(--e)}
+html.tem-nt:not(#_) #ntStack{right:366px!important;transition:right .38s var(--e)}
 
 /* =================== Criativos: tabela profissional =================== */
 #sec-criativos .sec-h{display:flex;align-items:baseline;gap:12px;margin:0 0 18px!important}
@@ -718,13 +718,13 @@ html.th-graf .cr-pre button.on{background:rgba(255,255,255,.1)!important;color:#
 }
 #vCriativos .mgr-tw{max-height:none!important;height:auto!important;overflow-x:auto!important;overflow-y:visible!important}
 .cr-table td.nm{max-width:260px}
-body:has(.ov.on) #dock{opacity:0!important;pointer-events:none!important;transform:translate(-50%,20px)!important}
+html.tem-ov.tem-ov #dock{opacity:0!important;pointer-events:none!important;transform:translate(-50%,20px)!important}
 #dock{transition:opacity .3s var(--e),transform .3s var(--e)}
 .cfg-s .acc-row .f{min-width:0}
 .cfg-s .tokw button.paste{height:38px!important;padding:0 12px!important;font-size:12px!important;border-radius:10px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;font-weight:500!important}
 
 /* grupos estreitos (3 colunas da grade) viram 2×2, igual Tráfego Meta */
-:has(>.gp){container-type:inline-size}
+#feN{container-type:inline-size}
 @container (max-width:480px){
   .gp{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:18px!important}
   .gp-m:nth-child(2n+1){border-left:0!important}
@@ -1243,7 +1243,7 @@ html.th-graf #crColsBox,html.th-graf #tgPop{padding:10px!important;border-radius
 #tgPop .tgp-i{font-size:13px!important;padding:6px 8px!important}
 .cg-c{content-visibility:auto;contain-intrinsic-size:330px 420px}
 .ov,.cfg-b,.cfg-nav,.ntp-l,.wl-l,.wc-l{overscroll-behavior:contain}
-html.th-graf:has(.ov.on),html.th-graf:has(.ov.on) body{overflow:hidden!important}
+html.th-graf.tem-ov,html.th-graf.tem-ov body{overflow:hidden!important}
 .sec-b:not(#sec-resumo)>.sec-h{padding-top:18px!important;margin-bottom:18px!important}
 
 /* formulários e checkboxes sem distorção */
@@ -1563,9 +1563,9 @@ html body #vCriativos .ut,html body #vCriativos>:last-child{margin-bottom:0!impo
 #ntAll:hover{color:#fff;background:rgba(62,62,68,.78)}
 #ntAll:active{transform:scale(.96)}
 #ntAll:focus-visible{outline:2px solid rgba(255,255,255,.55);outline-offset:2px}
-body:has(#ntPanel.on) #ntAll{right:376px}
+html.tem-nt:not(#_) #ntAll{right:376px}
 @media (max-width:1280px){#ntAll{background:#26262a}}
-@media (max-width:600px){#ntAll{height:34px;top:18px;right:60px;padding:0 14px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.4)}body:has(#ntPanel.on) #ntAll{display:none}}
+@media (max-width:600px){#ntAll{height:34px;top:18px;right:60px;padding:0 14px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.4)}html.tem-nt:not(#_) #ntAll{display:none}}
 @media (prefers-reduced-motion:reduce){#ntAll,#ntAll.on{transform:none;transition:none}}
 
 /* ---------- Calendário da barra de períodos (16/12): um dia ou um intervalo ---------- */
@@ -1673,7 +1673,7 @@ html.th-graf body[data-screen="sec-criativos"] #vCriativos .cr-legend{padding:8p
 /* vidro: quase só desfoque; o escurecido do fundo segura a leitura em cima dos números. A borda é um fio de luz que nasce em cima e some embaixo */
 #dc,#prPop{border:0;border-radius:16px;background:linear-gradient(168deg,rgba(255,255,255,.075),rgba(255,255,255,.018) 46%,rgba(255,255,255,.03)),rgba(15,16,20,.26);backdrop-filter:blur(30px) saturate(165%) brightness(.62);-webkit-backdrop-filter:blur(30px) saturate(165%) brightness(.62);box-shadow:0 28px 56px -24px rgba(0,0,0,.62),0 6px 18px -8px rgba(0,0,0,.3)}
 #dc::before,#prPop::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:.8px;background:linear-gradient(172deg,rgba(255,255,255,.34),rgba(255,255,255,.09) 34%,rgba(255,255,255,.045) 68%,rgba(255,255,255,.13));-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
-#dc:has(>.dc-s){border-radius:10px;max-width:290px}.dc-s{padding:7px 12px;font-size:12px;line-height:17px;color:rgba(248,248,252,.94);text-wrap:pretty}
+#dc.sm{border-radius:10px;max-width:290px}.dc-s{padding:7px 12px;font-size:12px;line-height:17px;color:rgba(248,248,252,.94);text-wrap:pretty}
 .dc-c{min-width:224px;padding:13px 16px 12px;font-size:12.5px;line-height:18px;color:rgba(240,240,248,.86)}.dc-c.tx{min-width:0}.dc-c b{font-weight:500}
 .dc-h{display:flex;justify-content:space-between;align-items:baseline;gap:20px}.dc-h span{font-size:13px;font-weight:500;letter-spacing:-.01em;color:#fff}.dc-h small{font-size:11px;color:rgba(238,238,246,.56);white-space:nowrap}
 .dc-r{display:flex;justify-content:space-between;align-items:baseline;gap:26px;padding:4px 0}.dc-h+.dc-r{position:relative;margin-top:9px;padding-top:10px}.dc-h+.dc-r::before{content:"";position:absolute;left:0;right:0;top:0;height:.6px;background:linear-gradient(90deg,rgba(255,255,255,.2),rgba(255,255,255,.03))}
@@ -1704,7 +1704,7 @@ body:not([data-screen="sec-resumo"]) #prBar{display:none}
 html body #tabs>.hdr.pr-b{padding-bottom:62px!important}.hdr.pr-b #prBar{top:auto;bottom:4px;transform:none}
 #prPop{position:absolute;z-index:503;width:268px;opacity:0;visibility:hidden;transform:translateY(-5px);transition:opacity .14s linear,transform .2s var(--e),visibility 0s .2s}
 #prPop.on{opacity:1;visibility:visible;transform:none;transition:opacity .16s linear,transform .24s var(--e),visibility 0s}
-#prPop .dc-c{min-width:0;padding:10px 11px}.dc-c:has(.pr-g) .dc-r{padding:2.5px 0}.pr-g+.dc-r{margin-top:7px}
+#prPop .dc-c{min-width:0;padding:10px 11px}.dc-c.cg .dc-r{padding:2.5px 0}.pr-g+.dc-r{margin-top:7px}
 .pr-m{display:flex;align-items:center;gap:9px;margin:0}.pr-m label{color:rgba(235,235,245,.7);white-space:nowrap}
 .pr-in{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.055);color:rgba(235,235,245,.5)}.pr-in:focus-within{border-color:#86e3ae}.er .pr-in{border-color:#f19a9a}
 #prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}

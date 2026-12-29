@@ -52,6 +52,8 @@ Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O 
 ## Resumo em 3 partes (29/12, desenho do Rhuan)
 
 - **Meio é feed, sem card nenhum**: seções separadas só por linha fina, números centralizados. Card existe só nas widgets das laterais.
+- Partes do feed: título à esquerda, detalhe à direita, desenho sem moldura; frase, destaques, criativos, bater, mês e semana cabem lado a lado. Controles (alça e +) só aparecem com o mouse por perto.
+- CSS sem `:has()`: estado do que está aberto vem por classe no html (estados.js).
 - Widget só na lateral: metade (3) ou inteira (6). Nada do feed se repete nelas, e cada widget existe uma vez só.
 - Anatomia única da widget (`.pk`): pergunta pequena, resposta grande, detalhe pequeno e o desenho embaixo (na larga, ao lado). Cada uma responde a uma pergunta; se não responde, não entra.
 - Mexer é igual ao iPhone: segurar 1,5 s, arrastar, − tira, clicar fora guarda.

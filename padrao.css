@@ -37,7 +37,7 @@ html.th-graf body #ntPanel.on{transform:none!important;opacity:1;visibility:visi
 html.th-graf body :is(button,a,select,input,textarea,summary,.chip,.nt,.cp-i,.og-r,.cg-c,.an-sp,.wsw i,.dk-i,tr,td):not(#ntStack .nt){transition-duration:var(--m1)}
 html.th-graf body :is(.btn,.pri,.qs-ok,.cal-ok,.t,.dk-i,.ut-ib,.m-x,.cd-x):active{transform:scale(.96)}
 html.th-graf body #dock{transition:opacity var(--m2) linear,transform var(--m2) var(--me)!important}
-body:has(.qs-ov) #dock{opacity:0!important;pointer-events:none!important;transform:translate(-50%,20px)!important}
+html.tem-qs.tem-qs #dock{opacity:0!important;pointer-events:none!important;transform:translate(-50%,20px)!important}
 html.th-graf #ntBell.has svg{animation:none!important}
 html.th-graf #ntBell:hover{transform:none}
 @media (prefers-reduced-motion:reduce){html.th-graf body *{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -92,15 +92,15 @@ html.th-graf body :is(.modal,.qs,#vConfig,#tgPop,.wg-lib) :is(input:not([type=ch
 html.th-graf body :is(input,textarea)::placeholder{color:var(--tx3)!important}
 html.th-graf body select option{background:#1c1c20;color:#eeeef1}
 /* valor grande de Registrar Venda e outros campos com moldura por fora: a moldura é o campo */
-html.th-graf body .qs label:has(>input),html.th-graf body .qs .qs-v{border:0!important;border-radius:var(--rc)!important;background:var(--in)!important;box-shadow:none!important}
-html.th-graf body .qs label:has(>input:focus),html.th-graf body .qs .qs-v:focus-within{background:var(--in-h)!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.34)!important}
+html.th-graf body .qs label:not(.x),html.th-graf body .qs .qs-v{border:0!important;border-radius:var(--rc)!important;background:var(--in)!important;box-shadow:none!important}
+html.th-graf body .qs label:not(.x):focus-within,html.th-graf body .qs .qs-v:focus-within{background:var(--in-h)!important;box-shadow:0 0 0 1.5px rgba(255,255,255,.34)!important}
 html.th-graf body .qs :is(label,.qs-v)>input,html.th-graf body .qs :is(label,.qs-v)>input:is(:hover,:focus){background:none!important;box-shadow:none!important}
 /* filtro com nome do lado */
 html.th-graf body .ut-f.in{height:34px!important;padding:0 14px!important;border:0!important;border-radius:99px!important;background:var(--in)!important;box-shadow:none!important}
 html.th-graf body .ut-f.in:is(:hover,:focus-within){background:var(--in-h)!important}
 html.th-graf body .ut-f.in>span{font-size:12.5px!important;font-weight:400!important;color:var(--tx3)!important}
 html.th-graf body .ut-f.in :is(input,select),html.th-graf body .ut-f.in :is(input,select):is(:hover,:focus){background:none!important;box-shadow:none!important;border:0!important;font-size:13px!important}
-html.th-graf body #vAnalise .ut-f.in:has(#anProdSel){flex:0 1 200px!important}
+html.th-graf body #vAnalise .ut-f.in.an-pr{flex:0 1 200px!important}
 /* botão: claro = a ação principal; translúcido = o resto. Todos em cápsula */
 html.th-graf body :is(.btn,.qs-ok,.cal-ok,button.pri){border:0!important;border-radius:99px!important;font-weight:500!important;letter-spacing:-.005em}
 html.th-graf body :is(.btn.ghost,.t,.paste,.cfg-s .tokw button.paste,.cg-sort button,.ut-ib,.ico-b,.cg-qab,.cp-bind,.wg-ba button:not(.pri)){border:0!important;border-radius:99px!important;background:var(--in)!important;box-shadow:none!important;color:var(--tx)!important;font-weight:400!important}

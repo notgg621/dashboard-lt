@@ -21,7 +21,9 @@ wPing|criativos.js|Edição na Meta: teste de conexão
 wBudgetAsk|criativos.js|Edição na Meta: orçamento
 wStatus(|criativos.js|Edição na Meta: liga/pausa
 toUSDc|criativos.js|Conversão R$→US$ no orçamento
-function fit(body)|resumo.js|Widgets: encaixe por tamanho
+g.FE = |partes.js|Feed que ele monta
+tem-nt|estados.js|Marcas no html no lugar de :has()
+function fitAll(L)|resumo.js|Widgets: encaixe por tamanho
 status(id, title|notif.js|Avisos de sistema como notificação
 sSale|notif.js|Escolha do som de venda
 safeEq|api/meta.js|api/meta: chave do painel (constant-time)

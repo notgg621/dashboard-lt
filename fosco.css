@@ -186,7 +186,6 @@ html.th-graf .wgi .w-empty{margin:auto;text-align:center}
 /* duas fileiras com respiro igual em cima e embaixo: nome e variação com altura fixa */
 html.th-graf .wgi .gp-m .gp-l,html.th-graf .wgi .gp-m .gp-d.gp-d{line-height:17px;height:17px;min-height:17px}
 html.th-graf .wgi .gp-m .gp-d .dl{line-height:17px}
-html.th-graf body .wgi .wg-body.wg-body:has(>.gp){padding-top:14px;padding-bottom:14px}
 
 /* ===== Topo (29/12): só texto, sem cápsula. Ofertas numa linha, períodos noutra, com o escolhido em branco e um risco fino embaixo ===== */
 html.th-graf #offers{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0!important;gap:4px!important;max-width:100%}
@@ -290,7 +289,7 @@ body.is-priv .fe b,body.is-priv .fe td{filter:blur(7px)}
 html.th-graf body #tabs.wrap{padding-top:8px!important}
 html.th-graf .fe{--tx2:#b9bac1}
 /* "Fechar todas" fica ao lado do Lucro este mês, não em cima */
-body[data-screen="sec-resumo"]:not(:has(#ntPanel.on)) #ntAll{right:264px;top:16px}
+html:not(.tem-nt):not(#_) body[data-screen="sec-resumo"] #ntAll{right:264px;top:16px}
 
 /* o Pulso cabe inteiro na altura da widget: o núcleo saía cortado embaixo */
 html.th-graf .wg-l .wg-body .pl{min-height:0}
@@ -302,11 +301,9 @@ html.th-graf body[data-bg-mode] .wg-l{--tx2:#b9bac1}
 html.th-graf .gp-m>b em{font-style:normal;font-size:.62em;font-weight:400;margin-right:2px;align-self:center}
 html.th-graf .wgi .pc td{border-top-color:var(--fo-li)}
 /* widget estreita: número sozinho no meio; nome comprido encurta em vez de encostar no vizinho */
-html.th-graf .wgi .gp:has(>.gp-m:only-child){grid-template-columns:minmax(0,1fr)!important}
 html.th-graf .gp-m .gp-l,html.th-graf .gp-m .gp-d{max-width:100%;white-space:nowrap}
 html.th-graf .wgi .gp-m .gp-l{display:block;overflow:hidden;text-overflow:ellipsis;text-align:center}
 html.th-graf .wgi .gp-m .gp-l .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
 html.th-graf .wgi .gp-m .gp-d .dl{white-space:nowrap}
-@container (max-width:300px){html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-l{font-size:12px;letter-spacing:-.01em}html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-m.gp-m{padding:0 3px!important}html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-l .ic{display:none}html.th-graf body .wgi .gp{row-gap:0!important}}
 /* tabela dos dias ocupa a widget inteira */
 html.th-graf .wgi .pc table{height:100%}

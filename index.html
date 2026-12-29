@@ -10,11 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1797941000">
-<link rel="stylesheet" href="mtm.css?v=1797941000">
-<link rel="stylesheet" href="fosco.css?v=1797941000">
-<link rel="stylesheet" href="padrao.css?v=1797941000">
-<link rel="stylesheet" href="pacote.css?v=1797941000">
+<link rel="stylesheet" href="criativos.css?v=1797942000">
+<link rel="stylesheet" href="mtm.css?v=1797942000">
+<link rel="stylesheet" href="fosco.css?v=1797942000">
+<link rel="stylesheet" href="padrao.css?v=1797942000">
+<link rel="stylesheet" href="pacote.css?v=1797942000">
+<link rel="stylesheet" href="partes.css?v=1797942000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -1450,6 +1451,7 @@ render();
     bg:'<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="7.5" r="1"/>',
     cards:'<rect x="3" y="7" width="13" height="13" rx="3"/><path d="M8 4h9a3 3 0 0 1 3 3v9"/>',
     priv:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+    fee:'<path d="M4 6h16M4 12h9M4 18h9"/><path d="M18 12v7M14.5 15.5h7"/>',
     wid:'<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
     paste:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
     exp:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/>',
@@ -1467,6 +1469,7 @@ render();
     },
     exp: () => window.CR?.exportCSV?.(),
     venda: () => window.CR?.quickSale?.(),
+    fee: () => { if (document.body.dataset.screen !== 'sec-resumo'){ history.replaceState(null, '', '#sec-resumo'); window.showScreen?.('sec-resumo'); } window.FE?.abre?.(); },
     wid: () => { if (document.body.dataset.screen !== 'sec-resumo'){ history.replaceState(null, '', '#sec-resumo'); window.showScreen?.('sec-resumo'); } window.WG?.toggle?.(); },
   };
   const items = [
@@ -1476,6 +1479,7 @@ render();
     {k:'sec-config', i:'cfg', t:'Configurações'},
     {fn:'venda', i:'venda', t:'Registrar Venda (V)'},
     {fn:'wid', i:'wid', t:'Mexer nas Widgets'},
+    {fn:'fee', i:'fee', t:'Montar o Feed'},
     {fn:'cmd', i:'cmd', t:'Comandos (Ctrl+K)'},
     {fn:'bg', i:'bg', t:'Fundos'},
     {fn:'cards', i:'cards', t:'Cards ou Sem Fundo'},
@@ -1496,6 +1500,7 @@ render();
   const sync = () => btns.forEach(b => {
     if (b.dataset.scr) b.classList.toggle('on', b.dataset.scr === document.body.dataset.screen);
     else if (b.dataset.fn === 'cards') b.classList.toggle('on', !document.body.classList.contains('sem-card'));
+    else if (b.dataset.fn === 'fee') b.classList.toggle('on', document.body.classList.contains('fe-mont'));
     else if (b.dataset.fn === 'wid') b.classList.toggle('on', document.body.classList.contains('wg-editing'));
     else if (b.dataset.fn === 'priv') b.classList.toggle('on', document.body.classList.contains('is-priv'));
   });
@@ -1562,26 +1567,28 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797941000"></script>
+<script src="dica.js?v=1797942000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797941000"></script>
-<script src="idade.js?v=1797941000"></script>
-<script src="prova.js?v=1797941000"></script>
-<script src="criativos.js?v=1797941000"></script>
-<script src="ganchos.js?v=1797941000"></script>
-<script src="clientes.js?v=1797941000"></script>
-<script src="feed.js?v=1797941000"></script>
-<script src="resumo.js?v=1797941000"></script>
-<script src="grade.js?v=1797941000"></script>
-<script src="wg.js?v=1797941000"></script>
+<script src="versao.js?v=1797942000"></script>
+<script src="idade.js?v=1797942000"></script>
+<script src="prova.js?v=1797942000"></script>
+<script src="criativos.js?v=1797942000"></script>
+<script src="ganchos.js?v=1797942000"></script>
+<script src="clientes.js?v=1797942000"></script>
+<script src="feed.js?v=1797942000"></script>
+<script src="partes.js?v=1797942000"></script>
+<script src="resumo.js?v=1797942000"></script>
+<script src="grade.js?v=1797942000"></script>
+<script src="wg.js?v=1797942000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797941000"></script>
-<script src="notif.js?v=1797941000"></script>
-<script src="semana.js?v=1797941000"></script>
-<script src="premios.js?v=1797941000"></script>
-<script src="hero.js?v=1797941000"></script>
-<script src="bg.js?v=1797941000"></script>
+<script src="periodo.js?v=1797942000"></script>
+<script src="notif.js?v=1797942000"></script>
+<script src="semana.js?v=1797942000"></script>
+<script src="premios.js?v=1797942000"></script>
+<script src="hero.js?v=1797942000"></script>
+<script src="bg.js?v=1797942000"></script>
 <script src="numflow.js?v=1796268800"></script>
+<script src="estados.js?v=1797942000"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>

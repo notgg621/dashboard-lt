@@ -32,9 +32,12 @@
   function build(q){ P = limpa(q); poe(); renderAll(lastD); }
 
   /* ---------- desenhar ---------- */
-  function renderOne(el, D = lastD){ const it = de(el); if (!D || !it) return; const C = CAT()[it.t], b = el.querySelector('.wg-body'); b.__D = D;
-    try { C.render(b, D, {w:it.w, h:it.h}); } catch(e){ console.warn('widget', it.t, e); b.innerHTML = '<p class="w-empty">Não Deu para Montar</p>'; } try { RZ().fit(b); } catch(_){} }
-  function renderAll(D){ if (D) lastD = D; if (!lastD || !pronto) return; if (oferta !== curOffer()){ oferta = curOffer(); P = layoutOf(oferta); poe(); } sobe(); todos().forEach(i => EL[i.id] && renderOne(EL[i.id])); iguala(); if (lastD.ck) mostra(); }
+  /* monta fora da tela e só troca o que mudou: widget igual não custa nada. Devolve o corpo que trocou */
+  function monta(el, D){ const it = de(el); if (!D || !it) return null; const b = el.querySelector('.wg-body'), f = document.createElement('div'); f.dataset.id = it.id;
+    try { CAT()[it.t].render(f, D, {w:it.w, h:it.h}); } catch(e){ console.warn('widget', it.t, e); f.innerHTML = '<p class="w-empty">Não Deu para Montar</p>'; } f.__D = D; for (const k of Object.keys(f)) b[k] = f[k]; const h = it.w + 'x' + it.h + f.innerHTML; if (b.__h === h) return null; b.__h = h; b.replaceChildren(...f.childNodes); return b; }
+  const mede = L => { try { RZ().fitAll(L.filter(Boolean)); } catch(e){ console.warn('encaixe', e); } };
+  function renderOne(el, D = lastD){ mede([monta(el, D)]); }
+  function renderAll(D){ if (D) lastD = D; if (!lastD || !pronto) return; if (oferta !== curOffer()){ oferta = curOffer(); P = layoutOf(oferta); poe(); } sobe(); const L = todos().map(i => EL[i.id] && monta(EL[i.id], lastD)); mede(L); iguala(); if (lastD.ck) mostra(); }
   /* números do feed no mesmo tamanho: o maior que cabe em todos os blocos ao mesmo tempo */
   function iguala(){
     if (!rz.clientWidth) return; rz.style.removeProperty('--gpn');
@@ -69,7 +72,7 @@
     drawer.innerHTML = `<div class="wl-h"><h3>Widgets</h3><button type="button" data-a="close" title="Fechar" aria-label="Fechar">✕</button></div><div class="wl-l">
       <h4>Para Adicionar<span>${fora.length}</span></h4>${fora.length ? fora.map(t => `<div class="wl-c" data-add="${t}" role="button" tabindex="0" aria-label="Adicionar ${esc(C[t].n)}"><div class="wl-t"><div><b>${esc(C[t].n)}</b><small>${esc(C[t].q)}</small></div><i>+</i></div><div class="wl-p" style="height:${tam(t)[0][1] * LIN - 14}px"><div class="wgi" data-t="${t}"><div class="wg-body" data-pv="${t}"></div></div></div></div>`).join('') : '<p class="wl-n">Todas já estão na tela.</p>'}
       <h4>Já na Tela<span>${na.length}</span></h4>${na.map(t => `<div class="wl-j"><button type="button" data-ver="${t}" title="Mostrar onde está">${esc(C[t].n)}</button><button type="button" data-tira="${t}">Tirar</button></div>`).join('')}</div>`;
-    drawer.querySelectorAll('[data-pv]').forEach(b => { const s = tam(b.dataset.pv)[0]; b.__D = lastD; if (s[0] === COL) b.closest('.wl-p').classList.add('wl-g'); try { lastD && C[b.dataset.pv].render(b, lastD, {w:s[0], h:s[1]}); RZ().fit(b); } catch(e){ console.warn('prévia', e); } });
+    drawer.querySelectorAll('[data-pv]').forEach(b => { const s = tam(b.dataset.pv)[0]; b.__D = lastD; if (s[0] === COL) { b.closest('.wl-p').classList.add('wl-g'); if (s[1] === 4) b.closest('.wl-p').classList.add('wl-4'); } try { lastD && C[b.dataset.pv].render(b, lastD, {w:s[0], h:s[1]}); RZ().fit(b); } catch(e){ console.warn('prévia', e); } });
     drawer.querySelector('.wl-l').scrollTop = rol; }
   const openLib = () => { closeMenu(); lista(); drawer.classList.add('on'); };
   const pisca = el => { el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('wg-new'); setTimeout(() => el.classList.remove('wg-new'), 1200); };
@@ -79,7 +82,7 @@
   drawer.addEventListener('click', e => { if (e.target.closest('[data-a="close"]')) return drawer.classList.remove('on'); const v = e.target.closest('[data-ver]'), x = e.target.closest('[data-tira]'); if (v) return pisca(EL[tem(v.dataset.ver).id]); if (x) return remove(tem(x.dataset.tira).id); });
   drawer.addEventListener('keydown', e => { const c = e.target.closest('[data-add]'); if (c && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); adiciona(c.dataset.add); } });
 
-  const nomeT = ([w, h], L) => { const q = L.filter(s => s[0] === w).sort((a, b) => a[1] - b[1]), i = q.findIndex(s => s[1] === h); return (w === COL ? 'Larga' : 'Metade') + (q.length > 1 ? [' Baixa', ' Alta', ' Bem Alta'][i] || '' : ''); };
+  const nomeT = ([w, h], L) => { const q = L.filter(s => s[0] === w).sort((a, b) => a[1] - b[1]), i = q.findIndex(s => s[1] === h); return (w === COL ? 'Larga' : 'Metade') + ({2:[' Baixa', ' Alta'], 3:[' Baixa', ' Média', ' Alta'], 4:[' Baixa', ' Média', ' Alta', ' Bem Alta']}[q.length]?.[i] || ''); };
   let menuId = null; const closeMenu = () => { menu.classList.remove('on'); menuId = null; };
   function openMenu(el){ const it = de(el), L = tam(it.t), r = el.querySelector('.wg-menu').getBoundingClientRect(), z = zoom(); menuId = it.id;
     menu.innerHTML = `<h4>${esc(CAT()[it.t].n)}</h4><p class="wp-q">${esc(CAT()[it.t].q)}</p><div class="wp-sz">${L.map(s => `<button type="button" data-sz="${s}" class="${s[0] === it.w && s[1] === it.h ? 'on' : ''}"><i style="--w:${s[0]};--h:${s[1]}"></i>${nomeT(s, L)}</button>`).join('')}</div><div class="wp-ac"><button type="button" data-x="del" class="neg">Tirar da Tela</button></div>`;
@@ -114,7 +117,7 @@
     P = GRADE.move(a.base, d, a.it); poe(); document.querySelectorAll('.wi.wg-alvo').forEach(e => e.classList.remove('wg-alvo')); EL[a.id]?.classList.add('wg-alvo'); }
   /* perto da borda de cima ou de baixo, a página rola sozinha */
   function passo(){ const a = ar; if (!a) return; const b = 90, v = a.y < b ? (a.y - b) / 6 : a.y > innerHeight - b ? (a.y - innerHeight + b) / 6 : 0; if (v){ const s = scrollY; scrollBy(0, v); if (scrollY !== s) a.rs ? puxa() : anda(); } a.f = requestAnimationFrame(passo); }
-  function fim(volta){ const a = ar; if (!a) return; ar = null; cancelAnimationFrame(a.f); document.body.classList.remove('wg-pegou'); const el = EL[a.id]; el?.classList.remove('wg-alvo', 'wg-pux');
+  function fim(volta){ const a = ar; if (!a) return; ar = null; cancelAnimationFrame(a.f); document.body.classList.remove('wg-pegou', 'wg-puxa'); const el = EL[a.id]; el?.classList.remove('wg-alvo', 'wg-pux');
     if (volta){ P = a.base; poe(); a.g?.remove(); return; }
     if (a.g){ const r = EL[a.id]?.querySelector('.wgi').getBoundingClientRect(), z = zoom(); if (r && !matchMedia('(prefers-reduced-motion:reduce)').matches){ el.classList.add('wg-alvo'); a.g.classList.add('wg-cai'); a.g.style.transform = `translate(${r.left / z}px,${r.top / z}px)`; setTimeout(() => { el.classList.remove('wg-alvo'); a.g.remove(); }, 190); } else a.g.remove(); }
     pushHist(); }
@@ -123,7 +126,7 @@
 
   for (const k of K2){ const H = LADO[k];
     H.addEventListener('pointerdown', e => { if (e.button || !pronto || ar || e.target.closest('.wg-x,.wg-menu')) return; solta(); const el = e.target.closest('.wi'), x = e.clientX, y = e.clientY;
-      if (editing && el && e.target.closest('.wg-rs')){ e.preventDefault(); const r = el.getBoundingClientRect(); ar = {rs:1, id:el.dataset.id, base:JSON.parse(JSON.stringify(nu(P))), lado:k, dx:x - r.right, dy:y - r.bottom, x, y, k:''}; el.classList.add('wg-pux'); document.body.classList.add('wg-pegou'); closeMenu(); passo(); return; }
+      if (editing && el && e.target.closest('.wg-rs')){ e.preventDefault(); const r = el.getBoundingClientRect(); ar = {rs:1, id:el.dataset.id, base:JSON.parse(JSON.stringify(nu(P))), lado:k, dx:x - r.right, dy:y - r.bottom, x, y, k:''}; el.classList.add('wg-pux'); document.body.classList.add('wg-pegou', 'wg-puxa'); closeMenu(); passo(); return; }
       sg = {el, x, y}; if (editing) return;
       sg.t = setTimeout(() => { const q = sg; solta(); if (!q || !pode()) return; eat = true; setEdit(true); if (q.el) pega(de(q.el), q.x, q.y, q.el.querySelector('.wgi').getBoundingClientRect(), q.el.querySelector('.wgi')); }, SEGURA); el?.classList.add('wg-seg'); });
     H.addEventListener('click', e => { if (!editing || eat) return; const x = e.target.closest('.wg-x'), m = e.target.closest('.wg-menu'); if (x) remove(x.closest('.wi').dataset.id); if (m) menuId === m.closest('.wi').dataset.id ? closeMenu() : openMenu(m.closest('.wi')); });

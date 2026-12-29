@@ -24,7 +24,7 @@ html.th-graf body .wgi .wg-body.wg-body{flex:1;min-height:0;display:flex;flex-di
 /* linha: nome, barra, valor */
 .pk-l{display:grid;grid-template-columns:auto minmax(0,1fr) 38px;align-items:center;gap:12px;min-height:22px;font-size:13px}
 .pk-l span{min-width:52px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pk-l b{font-weight:500;text-align:right;white-space:nowrap}
-.pk-v:has(>[data-dc^="tc:"]) .pk-l span{width:88px}.pk-v:has(>[data-dc^="vt:"]) .pk-l{grid-template-columns:auto minmax(0,1fr) 62px}.pk-v:has(>[data-dc^="vt:"]) .pk-l span{width:98px}
+.pk-v.v-tc .pk-l span{width:88px}.pk-v.v-vt .pk-l{grid-template-columns:auto minmax(0,1fr) 62px}.pk-v.v-vt .pk-l span{width:98px}
 .pk-l em,.pk-h em{display:block;height:4px;border-radius:9px;background:var(--fo2);overflow:hidden}.pk-l em i,.pk-h em i{display:block;height:100%;border-radius:9px;background:#e9e9ec}.pk-h em i.neg{background:var(--neg)}
 .pk-l:first-child em i{background:#fff}.pk-o span,.pk-o b{color:var(--tx2)}.pk-o em i{background:rgba(255,255,255,.32)}
 
@@ -91,7 +91,7 @@ body.wg-editing .wg-rs{display:block;position:absolute;right:7px;bottom:7px;z-in
 .wg-gh{position:fixed;left:0;top:0;z-index:430;pointer-events:none;will-change:transform}
 html.th-graf body .wg-gh>.wgi{position:absolute;inset:0;animation:none!important;background:rgba(74,74,80,.6);-webkit-backdrop-filter:var(--fo-bl);backdrop-filter:var(--fo-bl);box-shadow:0 24px 60px rgba(0,0,0,.4);transform:scale(1.02)}
 .wg-cai{transition:transform .18s cubic-bezier(.22,1,.36,1)}html.th-graf body .wg-cai>.wgi{transform:none}
-body.wg-pegou,body.wg-pegou *{cursor:grabbing!important;user-select:none}body.wg-pegou:has(.wg-pux) *{cursor:nwse-resize!important}
+body.wg-pegou,body.wg-pegou *{cursor:grabbing!important;user-select:none}body.wg-pegou.wg-puxa *{cursor:nwse-resize!important}
 .wi.wg-new>.wgi{animation:wgNew 1.2s var(--e)!important}
 .wg-ba [data-a="lib"] i{display:inline-block;min-width:18px;margin-left:5px;padding:0 5px;border-radius:99px;background:rgba(255,255,255,.14);font-style:normal;font-size:11.5px;line-height:18px;text-align:center}
 
@@ -102,13 +102,16 @@ html.th-graf .wl-l h4{display:flex;justify-content:space-between;margin:6px 2px 
 .wl-t{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.wl-t b{display:block;font-size:14px;font-weight:500;color:#fff}.wl-t small{display:block;margin-top:2px;font-size:12.5px;line-height:17px;color:var(--tx2)}
 .wl-t i{flex:none;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);font-style:normal;font-size:18px;font-weight:300;line-height:27px;text-align:center;color:#fff}.wl-c:hover .wl-t i{background:#f4f4f5;color:#111}
 .wl-p{position:relative;width:297px;margin:0 auto;pointer-events:none}.wl-p .wgi{position:absolute;inset:0}.wl-p.wl-g{width:100%;overflow:hidden}.wl-p.wl-g .wgi{width:600px;right:auto;transform:scale(.53);transform-origin:0 0}.wl-p.wl-g{height:auto!important;aspect-ratio:600/262}
-.wl-g:has([data-pv="funil"]),.wl-g:has([data-pv="gancho"]),.wl-g:has([data-pv="mapa"]){aspect-ratio:600/336}.wl-g:has([data-pv="funil"]) .wgi,.wl-g:has([data-pv="gancho"]) .wgi,.wl-g:has([data-pv="mapa"]) .wgi{height:322px}.wl-g .wgi{height:238px}
+.wl-g.wl-4{aspect-ratio:600/336}.wl-g .wgi{height:238px}.wl-g.wl-4 .wgi{height:322px}
 .wl-j{display:grid;grid-template-columns:1fr auto;align-items:center;height:42px;border-top:1px solid var(--fo-li)}.wl-j button{height:32px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--tx);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}.wl-j button:first-child{padding-left:2px}.wl-j button:last-child{color:var(--tx2);font-size:12.5px}.wl-j button:hover{color:#fff}.wl-j button:last-child:hover{background:rgba(255,255,255,.08)}
 .wl-n{margin:0 2px 8px;font-size:13px;color:var(--tx2)}.wp-q{margin:-2px 0 14px;font-size:12.5px;line-height:17px;color:var(--tx2)}
 body.is-priv .pk b,body.is-priv .pk td{filter:blur(7px)}
 /* ⋯ no canto, par do −: não cobre número nem título */
 html.th-graf body.wg-editing .wg-menu{right:0;top:0;width:26px;height:26px;padding:0 0 7px;border-radius:50%;background:#4b4b52;font-size:14px}html.th-graf body.wg-editing .wg-menu:hover{background:#68686f}
 .pk-2 .pk-c span{white-space:nowrap}.pk-w>.pk-2{flex-basis:44%}
+
+/* cada widget é um mundo à parte: mudar uma não faz o navegador remedir o resto */
+.wgi{contain:layout style}
 
 /* ---------- quatro números com a linha dos 14 dias ---------- */
 .pk-4{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:14px 18px}.pk-4w{grid-template-columns:repeat(4,1fr);gap:0 26px}
