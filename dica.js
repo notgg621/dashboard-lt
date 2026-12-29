@@ -27,7 +27,7 @@
 
   const el = document.createElement('div'); el.id = 'dc'; el.setAttribute('role', 'tooltip'); document.body.append(el);
   const SEL = '[data-dc],[data-fp],[data-tip],[data-dc-t],[title]:not(iframe):not(html)';
-  let dono = null, cur = null, mx = 0, my = 0, tm = 0, vis = false, solto = false, saiu = 0;
+  let dono = null, cur = null, mx = 0, my = 0, tm = 0, vis = false, solto = false, saiu = 0, quieto = null;
   const zoom = () => parseFloat(document.documentElement.style.zoom) || 1;
   /* title do navegador vira texto do balão (e continua lido por leitor de tela) */
   const texto = t => { const v = t.getAttribute('title'); if (v != null){ t.removeAttribute('title'); if (v){ t.dataset.dcT = v; if (!t.getAttribute('aria-label') && !t.textContent.trim()) t.setAttribute('aria-label', v); } } return t.dataset.dcT || ''; };
@@ -42,13 +42,14 @@
     clearTimeout(tm); solto = false; cur = t; for (let p = t; p; p = p.parentElement) if (p.hasAttribute('title')) texto(p); /* tira o do navegador antes que ele apareça */
     const quente = vis || Date.now() - saiu < 250, espera = quente ? 0 : t.dataset.dc || t.dataset.fp ? +(t.dataset.dcEspera || 90) : 380;
     if (espera) tm = setTimeout(() => cur === t && abre(t), espera); else abre(t); }
-  document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; troca(e.target.closest?.(SEL)); }, {passive:true});
-  document.addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; }, {passive:true});
+  document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; mx = e.clientX; my = e.clientY; const t = e.target.closest?.(SEL); if (t !== quieto) quieto = null; troca(t); }, {passive:true});
+  /* rolou, voltou para a janela ou a tela redesenhou: mexeu o mouse no item, o balão volta (menos no que ele acabou de clicar) */
+  document.addEventListener('pointermove', e => { mx = e.clientX; my = e.clientY; if (cur || solto || e.buttons || e.pointerType === 'touch') return; const t = e.target.closest?.(SEL); if (t && t !== quieto) troca(t); }, {passive:true});
   document.documentElement.addEventListener('pointerleave', some);
-  document.addEventListener('scroll', some, {passive:true, capture:true}); addEventListener('blur', some); document.addEventListener('pointerdown', some, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') some(); }); document.addEventListener('focusin', e => { const t = e.target.closest?.(SEL); if (t && e.target.matches(':focus-visible') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) troca(t); });
+  document.addEventListener('scroll', some, {passive:true, capture:true}); addEventListener('blur', some); document.addEventListener('pointerdown', e => { quieto = e.target.closest?.(SEL) || null; some(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ quieto = cur; some(); } }); document.addEventListener('focusin', e => { const t = e.target.closest?.(SEL); if (t && e.target.matches(':focus-visible') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) troca(t); });
   /* a tela redesenhou embaixo do mouse: o balão se refaz com o número novo, em vez de ficar preso no antigo */
-  setInterval(() => { if (solto ? !dono?.getClientRects().length : vis && cur?.isConnected && !cur.getClientRects().length) some(); if (cur && !cur.isConnected){ const a = document.elementFromPoint(mx, my)?.closest?.(SEL); if (a){ const v = vis; cur = a; if (v) abre(a); } else some(); } }, 200);
+  setInterval(() => { if (solto ? !dono?.getClientRects().length : vis && cur?.isConnected && !cur.getClientRects().length) some(); if (cur && !cur.isConnected){ const a = document.elementFromPoint(mx, my)?.closest?.(SEL); if (a){ clearTimeout(tm); cur = a; abre(a); } else some(); } }, 200);
   setInterval(() => { if (vis && cur?.isConnected && cur.dataset.dc && !document.hidden) abre(cur); }, 1200); /* número trocado no lugar, sem redesenhar o item */
   g.DC.mostra = (html, alvo, lado = true) => { if (!html) return some(); clearTimeout(tm); cur = null; solto = true; dono = alvo; poe(html, alvo.getBoundingClientRect(), lado); };
   g.DC.some = some;
