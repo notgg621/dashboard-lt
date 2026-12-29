@@ -193,3 +193,36 @@ html.th-graf body #vConfig .cfg-s .f label{font-weight:400;font-size:12.5px!impo
 html.th-graf body #vConfig .cfg-s .acc-row,html.th-graf body #vConfig .cfg-card{border:0!important;border-radius:var(--fo-r)!important;background:var(--fo)!important;padding:18px 20px!important;margin:0 0 12px!important}
 html.th-graf body #vConfig .cfg-s .acc-row *{border-color:transparent}
 html.th-graf body .cfg-add{border-style:none!important}
+
+/* ---------- acertos por peça ---------- */
+/* campo dentro de moldura: só a moldura aparece (o #_ só dá prioridade à regra) */
+html.th-graf body :is(#_,.ut-f.in,.qs-v):is(#_,*) :is(input,select):is(#_,*){height:100%!important;padding-left:0;border:0!important;border-radius:0!important;background-color:transparent!important;box-shadow:none!important}
+html.th-graf body :is(#_,.ut-f.in):is(#_,*){height:34px!important;padding:0 14px!important;border:0!important;border-radius:99px!important}
+html.th-graf body :is(#_,.ut-f.in) select{padding-right:4px!important}
+html.th-graf body .qs{gap:12px!important}
+html.th-graf body .qs :is(.qs-o,.qs-c,.qs-who) button{border:0!important;background:var(--in)!important;font-weight:400!important;box-shadow:none!important}
+html.th-graf body .qs :is(.qs-c,.qs-who) button{border-radius:var(--rc)!important}
+html.th-graf body .qs :is(.qs-o,.qs-c,.qs-who) button:hover{background:var(--in-h)!important}
+html.th-graf body .qs .qs-o button[aria-checked="true"]{background:rgba(255,255,255,.18)!important;color:#fff}
+html.th-graf body .qs .qs-l{border:0!important;padding-top:2px}
+html.th-graf body .qs .qs-l *{font-style:normal!important}
+html.th-graf body .qs .qs-hint{border:0;border-radius:var(--rc)}
+html.th-graf body .modal>h3{margin:0 0 18px!important}
+html.th-graf body .modal .f label{font-weight:400!important;font-size:12.5px!important;color:var(--tx2)!important}
+html.th-graf body .modal .f :is(small,.ter){font-weight:400!important;color:var(--tx3)!important}
+html.th-graf body .modal .mo-auto{border:0!important;border-radius:var(--rc)!important;background:var(--in)!important;padding:12px 14px!important}
+html.th-graf body .modal .mo-auto span{color:var(--tx)}
+/* Campanhas: o "i" de cada coluna só aparece com o mouse no título dela */
+html.th-graf body #crPreset:empty{display:none!important}
+html.th-graf body .cr-table th .ut-i{opacity:0;transition:opacity var(--m1)}html.th-graf body .cr-table th:hover .ut-i{opacity:.8}
+/* Análise: tudo de filtrar e ordenar numa linha só */
+html.th-graf body #vAnalise .an-tool{flex-wrap:nowrap!important;gap:8px!important;padding:14px 0!important}
+html.th-graf body #vAnalise .an-dir{flex:none;width:34px;height:34px;border:0;border-radius:50%;background:var(--in);color:var(--tx);font-size:13px;cursor:pointer}html.th-graf body #vAnalise .an-dir:hover{background:var(--in-h)}
+html.th-graf body #vAnalise .cg-st{height:22px;padding:0 9px!important;border:0!important;border-radius:99px;background:var(--in)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;font-size:12px!important;font-weight:400!important;color:var(--tx)}
+/* Vendas e Análise começam na mesma altura */
+html.th-graf body :is(#sec-lanc,#sec-analise) .vd-seg:first-of-type{margin-top:0}
+html.th-graf body #sec-conf .sd-d.sd-ok{background:var(--pos)}html.th-graf body #sec-conf .sd-d{width:7px;height:7px}
+html.th-graf body #sec-conf .sd-h b{font-size:16px;font-weight:500}
+html.th-graf body #vConfig #cfgOnbBtn{width:auto!important;padding:0 16px!important;white-space:nowrap;font-size:13px!important}
+html.th-graf body #vConfig .cfg-s .t{font-size:13px!important}
+html.th-graf body #ntPanel .ntp-h+*{margin-top:0}
