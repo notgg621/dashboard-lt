@@ -4685,7 +4685,7 @@ window.CR = {
     let verba = null; if (b === t){ const G = {}, gasto = {}; for (const id in ADS){ const x = ADS[id]; if (!isOn(x) || x.miss) continue; if (off && !((adOffer(id) || (accSetOf(off).has(x.a) && isMain(off) ? off : null))?.id === off.id)) continue; const k = x.cb ? x.cid : x.ab ? x.sid2 : ''; if (k) G[k] = toBRL(x.cb || x.ab); }
       for (const id in VIEW.AD){ const x = ADS[id], q = VIEW.AD[id][t]; if (x && q) gasto[x.cb ? x.cid : x.sid2] = (gasto[x.cb ? x.cid : x.sid2] || 0) + q.sp; }
       const k = Object.keys(G); if (k.length) verba = {n:k.length, v:k.reduce((s, i) => s + G[i], 0), sobra:k.reduce((s, i) => s + Math.max(0, G[i] - (gasto[i] || 0)), 0)}; }
-    return {vendas, leads, semCompra:LD.filter(l => !quem.has(fim8(l.p))).length, cre, horas, verba}; }); },
+    return {vendas, leads, semCompra:LD.filter(l => !quem.has(fim8(l.p))).length, cre, espera:!(a === DATA.r.start && b === DATA.r.end), horas, verba}; }); },
   /* criativo que mais deu lucro num dia */
   creDia(d){ if (!VIEW) return null; const L = VIEW.list.map(c => ({l:curtoNm(c.label), q:c.days[d]})).filter(x => x.q?.sn).map(x => ({l:x.l, n:x.q.sn, lu:x.q.sv - x.q.sp})).sort((a, b) => b.lu - a.lu); return L[0] || null; },
   x1For(a, b){
