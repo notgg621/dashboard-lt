@@ -292,7 +292,7 @@
       CAT[it.t].render(v, s.D, s.sz, {...(it.o || {})});
       el.querySelector('.stk-d').innerHTML = s.items.map((_, k) => `<button data-si="${k}" class="${k === s.i ? 'on' : ''}" aria-label="Item ${k + 1}"></button>`).join(''); };
     s.draw(false);
-    clearInterval(s.t); s.t = setInterval(() => { if (!s.hov && !document.body.classList.contains('wg-editing') && document.body.contains(el)) { s.i = (s.i + 1) % s.n; s.draw(true); } else if (!document.body.contains(el)) clearInterval(s.t); }, 8000);
+    clearInterval(s.t); if (s.n > 1) s.t = setInterval(() => { if (!s.hov && !document.body.classList.contains('wg-editing') && document.body.contains(el)) { s.i = (s.i + 1) % s.n; s.draw(true); } else if (!document.body.contains(el)) clearInterval(s.t); }, 8000);
   };
 
   /* ---------- balões do mouse (dica.js): calculados só quando ele passa o mouse, com o mesmo D do bloco ---------- */

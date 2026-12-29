@@ -174,3 +174,8 @@ html.th-graf body .sec-b.on,html.th-graf body .cfg-s,html.th-graf body .cal,html
 html.th-graf body #vCriativos .ut{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 /* cabeçalho que fica parado enquanto a janela rola: desfoca o texto que passa por baixo */
 html.th-graf body .modal .mh,html.th-graf body .modal>.hd,html.th-graf body #crDetailBox>.dh{-webkit-backdrop-filter:blur(24px)!important;backdrop-filter:blur(24px)!important}
+/* faixa de avisos: um X por aviso */
+.cr-av{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:28px}
+.cr-av+.cr-av{border-top:1px solid var(--fo-li);margin-top:5px;padding-top:5px}
+.cr-avx{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:99px;background:none;color:var(--tx2);cursor:pointer}
+.cr-avx:hover{background:var(--fo3);color:#fff}

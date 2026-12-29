@@ -945,7 +945,7 @@ function avisaSitu(acc){
 const cobranca = a => { const id = encodeURIComponent(actId(a).replace(/^act_/, '')); return `https://business.facebook.com/billing_hub/accounts/details?asset_id=${id}&payment_account_id=${id}`; };
 const gerenciador = a => 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + encodeURIComponent(actId(a).replace(/^act_/, ''));
 const faixaSitu = () => C.accounts.filter(a => accInOffer(a.id) && Object.values(ADS).some(A => A && A.a === a.id && isOn(A))).map(a => [a, situ(C.sit?.[a.id])]).filter(x => x[1])
-  .map(([a, q]) => `<div class="cr-trava"><b>${esc(a.label)} ${q.t}.</b> ${q.m} <a href="${q.pag ? cobranca(a) : gerenciador(a)}" target="_blank" rel="noopener">${q.pag ? 'Abrir a cobrança' : 'Abrir o Gerenciador'}</a></div>`).join('');
+  .map(([a, q]) => ({k:'sit|' + a.id + '|' + q.k, h:`<b>${esc(a.label)} ${q.t}.</b> ${q.m} <a href="${q.pag ? cobranca(a) : gerenciador(a)}" target="_blank" rel="noopener">${q.pag ? 'Abrir a cobrança' : 'Abrir o Gerenciador'}</a>`}));
 /* Leitura leve, a cada clique: a lista de campanhas (1 pedido) e, por dentro, só as de paraLer (2 pedidos a cada 40). Reler a conta inteira toda vez era o que a Meta recusava. */
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
@@ -2066,6 +2066,20 @@ const provaTxt = e => [e.t, e.nm, e.n ? `${Math.abs(e.n)} venda${Math.abs(e.n) >
 function avisoProva(){ const el = document.getElementById('crProva'); if (!el) return; const t = PRV?.er.length && DATA && PRV.de === DATA.r.start && PRV.ate === DATA.r.end ? provaTxt(PRV.er[0]) : '';
   el.innerHTML = t ? `${CN_IC.alerta}<b>A tabela não fecha</b><i>${esc(t)}</i>` : ''; el.classList.toggle('on', !!t); }
 const isUnconfigured = () => !C.accounts.some(a => actId(a) && SEC.tokens[a.id]) && !SEC.leona && !SEC.panelKey && !SEC.checkoutToken;
+/* faixa de avisos: o X fecha aquele aviso e ele não volta. Só reaparece se for outro problema:
+   WhatsApp que caiu de novo (a chave leva a hora da queda), conta que liberou e travou outra vez, ou erro que ficou 3 dias sem acontecer */
+const FXK = 'painel-faixa-v1';
+const fxChave = (tipo, txt) => tipo + '|' + String(txt).replace(/(?<!\w)\d+/g, '#');
+function fxFiltra(l, sit = {}, now = Date.now(), F = jget(FXK) || {}){
+  let mudou = false; const out = [];
+  for (const k in F) if (k.startsWith('sit|') && sit[k.split('|')[1]]?.s === 1){ delete F[k]; mudou = true; }
+  for (const a of l){
+    const v = F[a.k]; if (!v || a.k.startsWith('err|') && now - v > 3 * 864e5){ if (v){ delete F[a.k]; mudou = true; } out.push(a); continue; }
+    if (now - v > 36e5){ F[a.k] = now; mudou = true; }
+  }
+  return {out, F, mudou};
+}
+function fxFecha(k){ const F = jget(FXK) || {}; F[k] = Date.now(); const ks = Object.keys(F).sort((a, b) => F[b] - F[a]); ks.slice(80).forEach(x => delete F[x]); jset(FXK, F); renderAlert(); }
 function renderAlert(){
   if (JUNTO) return; /* o aviso de cima também só muda no fim */
   const el = $c('#crAlert'); if (!el) return;
@@ -2073,10 +2087,11 @@ function renderAlert(){
     el.innerHTML = `<div class="onb-bar"><span><b>Painel pronto para configurar:</b> conecte suas contas do Meta Ads e sua fonte de vendas (Leona, Hotmart, Cakto ou outro checkout) para ver seus resultados.</span><div class="onb-acts"><button class="t" type="button" data-onb="cfg">Configurar contas</button><button class="t" type="button" data-onb="guide">Primeiros passos & Prompt Claude</button></div></div>`;
     el.className = 'cr-alert on';
   } else {
-    const e = errs.map(([t,m]) => `<div><b>${esc(t)}:</b> ${esc(m)}</div>`).join('');
-    const w = [...new Set(warns)].map(m => `<div>${esc(m)}</div>`).join('');
-    const tv = faixaNum() + faixaSitu();
-    el.innerHTML = tv + e + w; el.className = 'cr-alert' + (tv||e||w ? ' on' : '') + (e ? ' err' : '');
+    const todos = [...faixaNum(), ...faixaSitu(), ...errs.map(([t,m]) => ({k:fxChave('err', t + m), h:`<b>${esc(t)}:</b> ${esc(m)}`})), ...[...new Set(warns)].map(m => ({k:fxChave('av', m), h:esc(m)}))];
+    const {out, F, mudou} = fxFiltra(todos, C.sit || {}); if (mudou) jset(FXK, F);
+    el.innerHTML = out.map(a => `<div class="cr-av${/^(num|sit)/.test(a.k) ? ' cr-trava' : ''}"><span>${a.h}</span><button type="button" class="cr-avx" data-fx="${esc(a.k)}" aria-label="Fechar e não mostrar de novo" data-tip="Fechar e Não Mostrar de Novo"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('');
+    el.className = 'cr-alert' + (out.length ? ' on' : '') + (out.some(a => a.k.startsWith('err|')) ? ' err' : '');
+    el.onclick = ev => { const b = ev.target.closest('[data-fx]'); if (b) fxFecha(b.dataset.fx); };
   }
   const rz = document.getElementById('sec-resumo');
   if (rz){
@@ -4129,7 +4144,7 @@ async function olhaNumeros(){
   const b = numLe(), av = vereNumeros(r.cx, b.n); for (const id in b.n) if (!r.cx.some(x => x.id === id)) delete b.n[id];
   jset(NUMK, {at:Date.now(), n:b.n}); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
 }
-const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return `<div class="cr-trava"><b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a></div>`; }).join('');
+const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return {k:'num|' + n.nm + '|' + n.off, h:`<b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a>`}; });
 const numDesde = x => { const at = NL.cxAt?.[x.id], rec = at ? addDays(tzParts(new Date(at)).date, -1) : ''; return rec > x.de ? rec : x.de; }; /* desde a última leitura: dias sem abrir a Dashboard não deixam buraco */
 async function leNumeros(){
   let n = 0;
