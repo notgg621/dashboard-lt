@@ -1831,7 +1831,7 @@ html.th-graf body[data-bg-mode="liquid"] #dc,html.th-graf body[data-bg-mode="liq
 .pr-g{position:relative;display:flex;gap:3px;height:44px;margin:11px 0 0}.pr-g::before{content:"";position:absolute;left:0;right:0;bottom:var(--z);height:.5px;background:rgba(255,255,255,.16)}
 .pr-g span{position:relative;flex:1;min-width:0}.pr-g i{position:absolute;left:0;right:0;border-radius:2.5px;background:rgba(255,255,255,.24)}
 .dc-p{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;line-height:14px;color:rgba(235,235,245,.46);font-variant-numeric:tabular-nums}
-body.is-priv #dc .dc-r b,body.is-priv #prPop .dc-v b,body.is-priv #prPop dd,body.is-priv #prPop .pr-c,body.is-priv #prPop .pr-m b,body.is-priv #prPop .pr-m p,body.is-priv #prBar .pr-v{filter:blur(7px)}
+body.is-priv #dc .dc-r b,body.is-priv #prPop .dc-v b,body.is-priv #prPop dd,body.is-priv #prPop .pr-c,body.is-priv #prBar .pr-v{filter:blur(7px)}
 .hg .hx{fill:transparent}.hg .hb{pointer-events:none}.hg:hover .hb{fill:#fff}
 
 /* ===== Lucro este mês (28/12): uma barra no topo, à direita, só no Resumo, com a largura da coluna de baixo ===== */
@@ -1854,7 +1854,7 @@ html body #tabs>.hdr.pr-b{padding-bottom:62px!important}.hdr.pr-b #prBar{top:aut
 .pr-g span[data-k]:hover i{background:#fff}.pr-g span[data-k]:hover::before{content:"";position:absolute;inset:-4px 0;border-radius:5px;background:rgba(255,255,255,.07)}
 .pr-c{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:18px;margin-top:8px;font-size:11.5px;color:rgba(235,235,245,.62);font-variant-numeric:tabular-nums;white-space:nowrap}.pr-c i{margin-left:8px;font-style:normal;color:rgba(235,235,245,.46)}
 .dc-c dl.pr-d{display:grid;grid-template-columns:1fr 1fr;column-gap:26px;margin-top:11px;border-top:.5px solid rgba(255,255,255,.09);padding-top:5px}.dc-c dl.pr-d>div{gap:10px;border-top:0}.dc-c dl.pr-d>div:nth-child(n+3){border-top:.5px solid rgba(255,255,255,.07)}
-.pr-m{margin-top:13px}.pr-mt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:10px;color:rgba(235,235,245,.7)}.pr-mt b{color:#fff}.pr-mt button{padding:0;border:0;background:none;font:inherit;color:rgba(235,235,245,.6);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.25);text-underline-offset:3px}.pr-mt button:hover{color:#fff}#prPop .pr-m p{margin-top:2px}
+.pr-m{margin-top:13px}#prBar em{cursor:pointer}#prBar em:hover{color:#fff}
 .pr-m form{display:flex;align-items:center;gap:10px;margin-top:11px}.pr-m label{color:rgba(235,235,245,.7);white-space:nowrap}
 .pr-in{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.055);color:rgba(235,235,245,.5)}.pr-in:focus-within{border-color:#86e3ae}.er .pr-in{border-color:#f19a9a}
 #prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}

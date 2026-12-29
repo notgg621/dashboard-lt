@@ -299,7 +299,7 @@
   DC.on('rm', (k, el) => { const m = M[k], D = dDe(el); if (!m || !D) return '';
     if (m.dia){ const d = m.dia(D); return d ? cardDia(d, D, m.l) : DC.card({t:m.l, n:'Aparece quando o período tem 2 dias ou mais.'}); }
     const r = (m.tip?.(D) || []).filter(Boolean), um = D.r.start === D.r.end, p = m.p?.(D);
-    if (p != null && isFinite(p)) r.unshift([um && D.prevLabel === 'Período Anterior' ? 'Dia Anterior' : (k === 'lucro' && /^Ontem/.test(D.prevLabel) ? 'Lucro ' : '') + D.prevLabel, num(m, p)]); /* hoje: ontem até este minuto, sempre primeiro */
+    if (p != null && isFinite(p) && (p || m.tot)) /* custo ou taxa zerada antes é falta de dado */ r.unshift([um && D.prevLabel === 'Período Anterior' ? 'Dia Anterior' : (k === 'lucro' && /^Ontem/.test(D.prevLabel) ? 'Lucro ' : '') + D.prevLabel, num(m, p)]); /* hoje: ontem até este minuto, sempre primeiro */
     if (um && !m.sem && !m.fixed){ const e = D.r.end, q = m.v(junto(() => mini(D, addDays(e, -7), addDays(e, -1)))); if (q != null) r.push([m.tot ? 'Média por Dia, 7 Dias Antes' : 'Nos 7 Dias Antes', num(m, m.tot ? q / 7 : q)]); }
     return DC.card({t:m.l, s:m.fixed || D.per, r, n:m.note || ''}); });
   /* um dia inteiro: gráfico de lucro, placar, melhor e pior dia */

@@ -50,15 +50,12 @@
   const legenda = k => { if (k == null){ const b = T.dias.reduce((a, x) => x.l > a.l ? x : a); return b.l > 0 ? `<span>Melhor dia: ${sem(b.d)}, ${dm(b.d)}</span><b class="pos">${real(b.l)}</b>` : '<span>Passe o mouse em um dia</span>'; }
     const x = T.dias[k]; return `<span>${k === T.dias.length - 1 ? 'Hoje' : sem(x.d)}, ${dm(x.d)}<i>vendeu ${cheio(x.f)}, gastou ${cheio(x.i)}</i></span><b class="${cor(x.l)}">${real(x.l)}</b>`; };
   function desenha(){
-    const m = M(), {dia, dim, ant} = PR.mes(T.dias[T.dias.length - 1].d), resta = dim - dia, falta = m.v - T.lu, nAnt = nomeMes(ant), lin = (t, v, c = '') => v === '' ? '' : `<div><dt>${t}</dt><dd class="${c}">${v}</dd></div>`;
+    const m = M(), {dia, dim, ant} = PR.mes(T.dias[T.dias.length - 1].d), resta = dim - dia, nAnt = nomeMes(ant), lin = (t, v, c = '') => v === '' ? '' : `<div><dt>${t}</dt><dd class="${c}">${v}</dd></div>`;
     pop.innerHTML = `<div class="dc-c"><div class="dc-h"><span>Lucro de ${nomeMes(T.ini)}</span><small>dia ${dia} de ${dim}</small></div>
       <div class="dc-v"><b class="${cor(T.lu)}">${real(T.lu)}</b>${T.faltaAnt ? '' : DC.varia(T.lu, T.antAte, 'up', `${nAnt} até o dia ${dia}`)}</div>
       ${grafico()}<div class="pr-c">${legenda()}</div>
       <dl class="pr-d">${lin('Faturamento', real(T.fat))}${lin('Anúncios', real(T.inv))}${lin('ROI', T.inv ? (T.fat / T.inv).toFixed(2).replace('.', ',') + 'x' : '')}${lin('Hoje', real(T.hl), cor(T.hl))}${lin('Média por Dia', real(T.med), cor(T.med))}${lin(resta ? 'Deve Fechar em' : 'Mês Fecha em', cheio(T.proj), cor(T.proj))}</dl>
-      <div class="pr-m"><div class="pr-l"><i style="width:${pct(T.lu, m.v)}%"></i></div>
-        ${edita ? '<form autocomplete="off"><label for="prM">Meta do mês</label><span class="pr-in">R$<input id="prM" inputmode="numeric" maxlength="16"></span><button type="submit">Salvar</button></form>'
-          : `<div class="pr-mt"><span>${Math.max(0, Math.floor(T.lu / m.v * 100))}% da meta de <b>${cheio(m.v)}</b>${m.auto && !m.fixa ? ` (lucro de ${nAnt})` : ''}</span><button type="button" data-ed>Mudar</button></div><p>${falta <= 0 ? `Meta batida, passou ${cheio(-falta)}.` : resta ? `Faltam ${cheio(falta)}: ${cheio(falta / resta)} ${resta === 1 ? 'no último dia' : `por dia nos próximos ${resta} dias`}.` : `Faltam ${cheio(falta)} hoje.`}</p>`}</div>
-      <p>Todas as ofertas.${T.falta ? ` ${T.falta === 1 ? 'Falta 1 dia' : `Faltam ${T.falta} dias`} de gasto para ler.` : ''}${T.em ? ` Ao vivo, lido às ${new Date(T.em).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'})}.` : ''}</p></div>`;
+      ${edita ? '<div class="pr-m"><form autocomplete="off"><label for="prM">Meta do mês</label><span class="pr-in">R$<input id="prM" inputmode="numeric" maxlength="16"></span><button type="submit">Salvar</button></form></div>' : ''}${T.falta ? `<p>${T.falta === 1 ? 'Falta 1 dia' : `Faltam ${T.falta} dias`} de gasto para ler.</p>` : ''}</div>`;
     if (edita){ const i = pop.querySelector('#prM'); i.value = m.v.toLocaleString('pt-BR'); i.focus(); i.select(); }
   }
   const abre = () => { clearTimeout(tm); if (!T || ab) return; ab = true; g.DC?.some(); desenha(); lugar(); pop.classList.add('on'); bar.classList.add('on'); bar.setAttribute('aria-expanded', 'true'); };
@@ -84,10 +81,10 @@
   }
   g.PR.pinta = pinta;
   bar.addEventListener('pointerenter', () => { clearTimeout(tm); tm = setTimeout(abre, 90); }); bar.addEventListener('pointerleave', sai); pop.addEventListener('pointerenter', () => clearTimeout(tm)); pop.addEventListener('pointerleave', sai);
-  bar.addEventListener('click', () => { if (ab && preso) fecha(); else { abre(); preso = true; } });
+  /* clicar no valor da meta, na barra, abre a troca dela (o rodapé do cartão saiu a pedido dele, 28/12) */
+  bar.addEventListener('click', e => { if (e.target.closest('em')){ abre(); if (!ab) return; preso = edita = true; desenha(); lugar(); return; } if (ab && preso) fecha(); else { abre(); preso = true; } });
   bar.addEventListener('focus', () => { if (bar.matches(':focus-visible')) abre(); });
   pop.addEventListener('pointerover', e => { const c = pop.querySelector('.pr-c'), k = e.target.closest('[data-k]')?.dataset.k; if (c) c.innerHTML = legenda(k == null ? null : +k); });
-  pop.addEventListener('click', e => { if (e.target.closest('[data-ed]')){ edita = true; desenha(); } });
   pop.addEventListener('input', () => pop.querySelector('form')?.classList.remove('er'));
   pop.addEventListener('submit', e => { e.preventDefault(); const t = pop.querySelector('#prM').value.trim(), v = leMeta(t); if (t && !v){ pop.querySelector('form').classList.add('er'); return; } S.ui.metaMes = v; save(); edita = false; preso = true; desenha(); pinta(); }); /* vazio = volta para a automática */
   document.addEventListener('pointerdown', e => { if (ab && !pop.contains(e.target) && !bar.contains(e.target)) fecha(); }, true);
