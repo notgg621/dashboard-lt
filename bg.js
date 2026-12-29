@@ -70,9 +70,9 @@
 
   const layer = document.createElement('div');
   layer.id = 'bgLayer';
-  layer.innerHTML = '<div class="bg-solid"></div><div class="bg-img"></div><div class="bg-img"></div><div class="bg-scrim"></div>';
+  layer.innerHTML = '<div class="bg-solid"></div><div class="bg-img"></div><div class="bg-img"></div><div class="bg-calma"></div><div class="bg-scrim"></div>';
   document.body.prepend(layer);
-  const solidEl = layer.querySelector('.bg-solid'), scrimEl = layer.querySelector('.bg-scrim');
+  const solidEl = layer.querySelector('.bg-solid'), scrimEl = layer.querySelector('.bg-scrim'), calmaEl = layer.querySelector('.bg-calma');
   let [cima, baixo] = layer.querySelectorAll('.bg-img'), noAr = '', vez = 0;
 
   function apply(){
@@ -80,6 +80,8 @@
     document.body.dataset.bgMode = f ? st.ef : 'cor';
     document.body.classList.toggle('has-bg-photo', !!f);
     scrimEl.style.opacity = f ? veu(f, st.ef, st.regua) : 0;
+    /* fora do Resumo só tem tabela: a mesma foto entra desfocada por cima, para nada brigar com os números */
+    calmaEl.style.backgroundImage = f && st.ef !== 'cores' ? `url("${url(f, 'embacado')}")` : '';
     if (!f){
       solidEl.style.background = CORES.find(c => c.id === st.id).css;
       cima.classList.remove('on'); baixo.classList.remove('on'); noAr = '';
@@ -101,6 +103,10 @@
     pre.onerror = () => { if (n !== vez) return; solidEl.style.background = f.cor; cima.classList.remove('on'); baixo.classList.remove('on'); noAr = ''; }; /* foto fora do ar: fica a cor dela */
     pre.src = u;
   }
+  const resumo = document.getElementById('sec-resumo');
+  const tela = () => { layer.dataset.tela = !resumo || resumo.classList.contains('on') ? 'resumo' : 'tabela'; };
+  if (resumo) new MutationObserver(tela).observe(resumo, {attributes:true, attributeFilter:['class']});
+  tela();
   apply();
   if (salvo && salvo.v !== 2) save();
 

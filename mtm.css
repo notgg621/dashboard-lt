@@ -1295,6 +1295,8 @@ body.is-priv .kpi .v,body.is-priv .stat .v,body.is-priv .gp-m>b,body.is-priv .mt
 #bgLayer .bg-solid,#bgLayer .bg-img,#bgLayer .bg-scrim{position:absolute;inset:0}
 #bgLayer .bg-img{background-size:cover;background-position:center;opacity:0;transition:opacity .5s linear}
 #bgLayer .bg-img.on{opacity:1}
+#bgLayer .bg-calma{position:absolute;inset:0;z-index:1;background-size:cover;background-position:center;opacity:0;transition:opacity .3s linear}
+#bgLayer[data-tela="tabela"] .bg-calma{opacity:1}
 #bgLayer .bg-scrim{z-index:2;background:#0a0a0d;transition:opacity .2s linear}
 body.has-bg-photo #ambient{opacity:.2}
 

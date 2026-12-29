@@ -280,5 +280,7 @@ html.th-graf body :is(.bg-ph,.bg-sw i){position:relative;display:block;width:100
 .bg-ph::after,.bg-sw i::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px #fff;opacity:0;transition:opacity var(--m1)}
 .bg-ph.on::after,.bg-sw.on i::after{opacity:1}.bg-sw:is(.on,:hover){color:#fff}
 /* sobre foto, o texto apoiado direto no fundo fica mais claro */
-html.th-graf body.has-bg-photo{--tx2:#c3c4cb;--tx3:rgba(255,255,255,.56)}
+html.th-graf body.has-bg-photo{--ter:rgba(245,245,245,.56);--mut:rgba(245,245,245,.74);--tx2:#c3c4cb;--tx3:rgba(255,255,255,.56)}
 html.th-graf body.has-bg-photo .fe,html.th-graf body.has-bg-photo .wg-l{--tx2:#c9cad1}
+html.th-graf body.has-bg-photo .grid-stack :is(.wgi,.wgi.plain,.wgi.card){background:rgba(36,38,46,.55)!important}
+html.th-graf body.has-bg-photo .wgi small{color:rgba(245,245,245,.62)}
