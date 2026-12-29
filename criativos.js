@@ -4025,7 +4025,7 @@ function isolamento(){
   const two = V.filter(s => sets.filter(([o, a, p]) => saleMine(s, o, a, p)).length > 1); if (two.length){ bad++; L.push(`${nv(two.length)} em duas ofertas ao mesmo tempo`); }
   if (DATA?.rows?.length){
     const iof = iofF(), tot = DATA.rows.reduce((a, x) => a + (x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof), 0), dias = [...S.offers.map(o => o.id), PEND.id].flatMap(id => Object.values(liveDaysOf(id) || {}));
-    const soma = dias.reduce((a, d) => a + d.inv, 0), fat = dias.reduce((a, d) => a + d.fat, 0) - V.reduce((a, s) => a + s.v, 0);
+    const soma = dias.reduce((a, d) => a + d.inv, 0), fat = dias.reduce((a, d) => a + d.fat, 0) - V.reduce((a, s) => a + s.v, 0) + medDe('', '~').reduce((a, m) => a + (offerOf(m.of) ? m.v : 0), 0); /* devolução do banco não é venda perdida */
     if (Math.abs(fat) > .05){ bad++; L.push('a soma das vendas por oferta difere do total em ' + M(Math.abs(r2(fat)))); }
     if (Math.abs(tot - soma) > .05){ bad++; L.push('a soma das ofertas difere do total em ' + M(Math.abs(r2(tot - soma)))); }
   }
@@ -4761,9 +4761,9 @@ window.CR = {
   addMed(v, d, h, of, nm){
     if (!(v > 0) || !/^\d{4}-\d\d-\d\d$/.test(d) || !/^\d\d:\d\d$/.test(h) || !S.offers.some(o => o.id === of)) return null;
     const m = {id:'med-' + d + '-' + Date.now().toString(36), d, h:+h.slice(0, 2), m:+h.slice(3), v:+v, of, nm:nm || ''};
-    (S.med ||= []).push(m); LDC = null; save(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return m;
+    (S.med ||= []).push(m); LDC = null; save(); VIEW && render(); try { window.renderMain?.(); window.autoFillRun?.(); } catch(_){} return m;
   },
-  delMed(id){ const n = (S.med || []).length; S.med = (S.med || []).filter(m => m.id !== id); if (S.med.length === n) return false; LDC = null; save(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
+  delMed(id){ const n = (S.med || []).length; S.med = (S.med || []).filter(m => m.id !== id); if (S.med.length === n) return false; LDC = null; save(); VIEW && render(); try { window.renderMain?.(); window.autoFillRun?.(); } catch(_){} return true; },
   delManual(id){ if (!SALES[id] || SALES[id].o !== 'manual') return false; manDel(id); delete SALES[id]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} return true; },
   /* criativo para o aviso de venda: sempre diz um. Provado (vínculo, anúncio da venda ou do contato) sai limpo; pelo horário sai "provável" */
   async criativoDaVenda(id){

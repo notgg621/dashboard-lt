@@ -11,5 +11,5 @@ const by = new Function('medDe', `const S = {offers:[{id:'a'}]}, PEND = {id:'x'}
 ${corpo}
 return liveDaysOf('a');`)(medDe);
 assert.equal(by['2026-12-29'].fat, 75);
-for (const f of ['liveDaysOf', 'compute', 'totais', 'hourly']){ const m = s.match(new RegExp('^(?:async )?function ' + f + '\\([\\s\\S]*?\\n\\}', 'm')); assert.ok(m && m[0].includes('medDe('), f + ' desconta a devolução'); }
+for (const f of ['liveDaysOf', 'compute', 'totais', 'hourly', 'isolamento']){ const m = s.match(new RegExp('^(?:async )?function ' + f + '\\([\\s\\S]*?\\n\\}', 'm')); assert.ok(m && m[0].includes('medDe('), f + ' desconta a devolução'); }
 console.log('ok: devolução desconta o dinheiro e não conta como venda');
