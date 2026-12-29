@@ -10,6 +10,8 @@
   /* venda de hoje nunca sai do sino: o limite de 30 vale só para o resto (28/12: leads e cliques empurravam venda para fora) */
   const poda = l => { const h = new Date().setHours(0, 0, 0, 0); let n = 0; return l.filter(x => (x.k === 'sale' && (x.ts >= h || x.at >= h)) || ++n <= MAX); };
   st.list = poda(st.list);
+  /* dois volumes (29/12): venda e aviso separados; o da venda começa igual ao geral que ele já usava */
+  const volDe = k => { const v = k === 'sale' ? st.vSale ?? st.vol : st.vol; return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : .85; };
   let optsOpen = false;
   const save = () => {
     st.list = poda(st.list);
@@ -101,7 +103,7 @@
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
     const nTot = st.list.length, nV = st.list.filter(n => n.k === 'sale' && n.ts >= +t0).length;
-    const volPct = Math.round((st.vol ?? 0.85) * 100);
+    const volRow = (k, nome) => { const p = Math.round(volDe(k) * 100); return `<div class="snd-vol ${st.sound ? '' : 'off'}"><span>${nome}</span><input type="range" min="0" max="100" step="1" value="${p}" data-vol="${k}" aria-label="${nome}"><em>${p}%</em></div>`; };
     panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? [nV && `${nV} venda${nV > 1 ? 's' : ''} hoje`, nTot > nV && `${nTot - nV} aviso${nTot - nV > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'Tudo em dia'}</small></div><div class="ntp-act">
         ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
         <button data-a="mute" class="${!st.sound ? 'on' : ''}" data-tip="${st.sound ? 'Silenciar sons' : 'Ativar sons'}">${st.sound ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'}</button>
@@ -110,8 +112,9 @@
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
         <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
+        ${volRow('sale', 'Volume das vendas')}
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
-        <div class="snd-vol ${st.sound ? '' : 'off'}"><span>Volume</span><input type="range" min="10" max="100" step="5" value="${volPct}" data-vol><em>${volPct}%</em></div>
+        ${volRow('other', 'Volume dos avisos')}
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
       </div></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n, false)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes ficam registrados aqui.</p>'}</div>`;
@@ -151,12 +154,12 @@
   });
   panel.addEventListener('input', e => {
     if (!e.target.hasAttribute('data-vol')) return;
-    const v = Math.max(10, Math.min(100, +e.target.value || 85));
-    st.vol = v / 100; save();
+    const v = Math.max(0, Math.min(100, +e.target.value || 0));
+    if (e.target.dataset.vol === 'sale') st.vSale = v / 100; else { st.vSale = volDe('sale'); st.vol = v / 100; } save();
     const em = e.target.parentElement?.querySelector('em'); if (em) em.textContent = v + '%';
   });
   panel.addEventListener('change', async e => {
-    if (e.target.hasAttribute('data-vol')){ play('other', st.sOther); return; }
+    if (e.target.hasAttribute('data-vol')){ const k = e.target.dataset.vol; play(k, k === 'sale' ? st.sSale : st.sOther); return; }
     const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
@@ -201,7 +204,7 @@
   }
   const out = (vol = .7, wet = true) => {
     const b = masterBus(), c = b.ctx, g = c.createGain();
-    g.gain.value = vol * (st.vol ?? 0.85);
+    g.gain.value = vol * volDe('other');
     g.connect(wet ? b.in : b.dry);
     return g;
   };
@@ -295,7 +298,7 @@
   async function playSale(id = st.sSale){
     const entry = SALE_FILES[id] || SALE_FILES.s2, url = entry[1];
     if (!url) return;
-    const vol = Math.max(0, Math.min(1, st.vol ?? 0.85));
+    const vol = volDe('sale');
     try {
       const c = AC();
       if (c.state === 'suspended') await c.resume().catch(() => {});
