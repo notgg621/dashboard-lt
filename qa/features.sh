@@ -46,7 +46,8 @@ function fitTable()|criativos.js|Tabela de campanhas termina --pg-y acima do doc
 DESIGN SYSTEM|mtm.css|Tokens de espaçamento únicos (ver DESIGN.md)
 --dock-space|index.html|Margem do fim da página até o dock medida em tempo real
 --nmpre|criativos.js|Nomes alinhados: coluna de tags com a largura da maior
-let mv = null;|wg.js|Mover métricas dentro do grupo arrastando no modo Personalizar
+SEGURA = 1500|wg.js|Segurar 1,5 s numa widget entra no modo de mexer (iPhone)
+poe('feP'|resumo.js|Feed: hoje, semana e mês lado a lado
 const tagMini = t => `<span class="tg t-|criativos.js|Tags escritas e coloridas antes do nome (Testando azul, Religar amarelo)
 ut-box.bulk>.ut-tool{visibility:hidden}|mtm.css|Barra de seleção cobre a linha de ferramentas (sem sobreposição)
 const CAT_TTL = 60e3|criativos.js|Status ligado/pausado relido a cada sync (bate com o Gerenciador)

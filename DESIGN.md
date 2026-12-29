@@ -48,3 +48,11 @@ Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega
 O que abre por cima (menu, notificações, janelas, calendário, balões) usa o MESMO translúcido dos blocos (`--fo-up` + `--fo-bl`), nunca cor sólida.
 
 Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O conteúdo ocupa o bloco inteiro: fileiras de altura igual e o mesmo respiro em cima e embaixo. Todos os números dos blocos têm o MESMO tamanho (`iguala()` em wg.js acha o maior que cabe em todos).
+
+## Resumo em 3 partes (29/12, desenho do Rhuan)
+
+- **Meio é feed, sem card nenhum**: seções separadas só por linha fina, números centralizados. Card existe só nas widgets das laterais.
+- Widget só na lateral: metade (3) ou inteira (6). Nada do feed se repete nelas.
+- Mexer é igual ao iPhone: segurar 1,5 s, arrastar, − tira, clicar fora guarda.
+- Topo é texto: ofertas e períodos sem cápsula, o ativo em branco com risco fino embaixo.
+- O que flutua dentro de lista que rola não leva sombra: a lista corta e aparece um retângulo.

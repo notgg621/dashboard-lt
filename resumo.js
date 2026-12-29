@@ -69,7 +69,7 @@
       if (st){ X = {...X, B: st.loading ? null : st.B, Tb: st.loading ? null : st.Tb}; }
       else { const pb = r.prev.start >= cov.leads ? CRx.x1For(r.prev.start, r.prev.end) : null; X = {...X, B:pb ? pb.A : null, Tb:r.prev.start >= cov.meta && pb ? pb.Ta : null}; }
     }
-    const m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+    const m0 = t.slice(0, 8) + '01', hd = per ? null : CRx?.dias?.(S.ui.offer), md = hd && !hd.falta.some(d => d >= m0) ? Array.from({length:+t.slice(8)}, (_, i) => { const date = m0.slice(0, 8) + String(i + 1).padStart(2, '0'); return {date, l:(hd.F[date] || 0) - (hd.G[date] || 0)}; }) : byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
     /* mês até agora + média dos dias fechados no que falta. O dia de hoje, ainda pela metade, não entra na média */
     const dd = +t.slice(8), fech = md.filter(d => d.date !== t), hj = md.find(d => d.date === t)?.l || 0, ate = md.reduce((q, d) => q + d.l, 0), med = dd > 1 && fech.length ? fech.reduce((q, d) => q + d.l, 0) / (dd - 1) : hj;
     const pj = md.length ? {ate, med, falta:dim - dd, v:ate - hj + Math.max(hj, med) + med * (dim - dd)} : null;
@@ -143,7 +143,7 @@
   W.group = (el, D, sz, o) => {
     const ms = (o.ms || []).filter(k => M[k]);
     const pf = D.A?.partialFrom && ms.some(k => ['leads', 'cpl', 'conv', 'convMin', 'leadsVenda'].includes(k)) ? ` · Leads desde ${brShort(D.A.partialFrom)}` : '';
-    el.innerHTML = (o.t ? head(o.t, D.per + pf) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
+    el.innerHTML = (o.t ? head(o.t, D.per + pf) : '') + `<div class="gp" style="--gc:${o.alt >= 3 && ms.length > 2 ? Math.ceil(ms.length / 2) : ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
       return `<div class="gp-m" data-k="${k}" data-dc="rm:${k}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? semAnt(p) : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
   };
 
@@ -381,23 +381,22 @@
   /* gráfico de lucro (index.html) */
   window.diaCard = (d, mais) => { const D = dDe(document.getElementById('chart')); return D ? cardDia(d, D, '', mais) : ''; };
 
-  /* ---------- catálogo (tipos, tamanhos permitidos em células 12 col × linha 84px) ---------- */
+  /* ---------- catálogo das laterais: cada lateral tem 6 colunas (3 = metade, 6 = a lateral inteira) e linha de 84px. O gráfico de lucro mora no feed ---------- */
   const CAT = {
     metric:{n:'Métrica', sizes:[[3, 2], [6, 2], [3, 4], [6, 4]], render:W.metric},
-    group:{n:'Grupo de Métricas', sizes:[[6, 2], [9, 2], [12, 2], [3, 3], [3, 4], [6, 3]], render:W.group},
-    chart:{n:'Gráfico de Lucro', ic:'chart', g:'Gráficos', sizes:[[6, 5], [6, 4], [9, 5], [12, 5], [12, 4]], render:W.chart, uniq:true},
-    pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 5], [4, 5], [6, 5]], render:W.pulso, uniq:true},
+    group:{n:'Grupo de Métricas', sizes:[[6, 2], [6, 3], [3, 3], [3, 4]], render:W.group},
+    pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 5]], render:W.pulso, uniq:true},
     horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
     semana:{n:'Melhores Dias da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
-    funil:{n:'Funil X1', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
-    funilDirect:{n:'Funil Direct (Latam)', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 6], [6, 4]], render:W.funilDirect},
+    funil:{n:'Funil X1', ic:'funnel', g:'Gráficos', sizes:[[6, 4], [3, 5], [3, 4]], render:W.funil},
+    funilDirect:{n:'Funil Direct (Latam)', ic:'funnel', g:'Gráficos', sizes:[[6, 4], [3, 5], [3, 6]], render:W.funilDirect},
     estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
     paises:{n:'Países (Latam)', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.paises},
     dinheiro:{n:'Para Onde Foi o Dinheiro', ic:'layers', g:'Gráficos', sizes:[[3, 2], [6, 2], [3, 3]], render:W.dinheiro},
     hoje:{n:'Hoje ao Vivo', ic:'clock', g:'Resultado', sizes:[[3, 4], [3, 5], [6, 3]], render:W.hoje},
     criativos:{n:'Ranking de Criativos', ic:'list', g:'Criativos', sizes:[[3, 5], [3, 6], [6, 5], [6, 6]], render:W.criativos},
-    vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 4], [3, 6], [6, 4]], render:W.vendas},
-    placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4], [9, 4], [12, 4]], render:W.placar},
+    vendas:{n:'Últimas Vendas', ic:'cart', g:'Operação', sizes:[[3, 5], [3, 4], [3, 6], [6, 4]], render:W.vendas},
+    placar:{n:'Placar Dia a Dia', ic:'cal', g:'Operação', sizes:[[6, 4]], render:W.placar},
     stack:{n:'Pilha', ic:'layers', sizes:[[3, 2], [3, 3], [3, 4], [6, 2], [6, 4]], render:W.stack},
   };
   const PACKS = {
@@ -414,14 +413,10 @@
     x1:{n:'Pilha · X1', items:[{t:'metric', o:{m:'leads'}}, {t:'metric', o:{m:'conv'}}, {t:'metric', o:{m:'cpa'}}, {t:'metric', o:{m:'ticket'}}]},
     graficos:{n:'Pilha · Gráficos', items:[{t:'horas'}, {t:'semana'}, {t:'funil'}], w:3, h:4},
   };
-  const DEFAULT = [
-    {t:'hoje', x:0, y:0, w:3, h:4}, {t:'funil', x:0, y:4, w:3, h:5}, {t:'estados', x:0, y:9, w:3, h:5},
-    {t:'group', x:3, y:0, w:6, h:2, st:'plain', o:{p:'resultado'}},
-    {t:'group', x:3, y:2, w:6, h:2, st:'plain', o:{p:'x1'}},
-    {t:'chart', x:3, y:4, w:6, h:5, st:'plain'},
-    {t:'placar', x:3, y:9, w:6, h:4, st:'plain'},
-    {t:'criativos', x:9, y:0, w:3, h:6}, {t:'group', x:9, y:6, w:3, h:4, o:{p:'trafego'}}, {t:'horas', x:9, y:10, w:3, h:5},
-  ];
+  const DEFAULT = {
+    l:[{t:'group', w:6, h:3, o:{p:'trafego'}}, {t:'horas', w:3, h:4}, {t:'pulso', w:3, h:4}, {t:'funil', w:6, h:4}],
+    r:[{t:'group', w:6, h:3, o:{p:'vendasX1'}}, {t:'group', w:6, h:3, o:{p:'x1'}}, {t:'estados', w:3, h:5}, {t:'vendas', w:3, h:5}],
+  };
   const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
 
   /* encaixe: o conteúdo se adapta ao tamanho do widget (nunca transborda) */
@@ -449,14 +444,73 @@
     for (const c of ['fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
     while (rows.length > 1 && over()){ rows.pop().remove(); }
   }
-  window.RZ = {semana:() => document.querySelectorAll('[data-sem]').forEach(e => { if (!e.__sem) W.semana(e, e.__D); }), fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
+  /* ---------- feed do meio (29/12): números, gráfico e relatórios, sem nenhum card. Card é só das laterais (wg.js) ---------- */
+  let Q = null; const PAR = {}; /* Q: dias da oferta aberta, contas em feed.js */
+  const poe = (id, h) => { const e = document.getElementById(id); if (e && PAR[id] !== h){ PAR[id] = h; e.innerHTML = h; } };
+  const fT = (t, s = '') => `<div class="fe-h"><h3>${t}</h3>${s ? `<span>${s}</span>` : ''}</div>`;
+  const v0 = (v, sin) => v == null || !isFinite(v) ? '—' : (v < 0 ? '−' : sin && v > 0 ? '+' : '') + 'R$ ' + Math.round(Math.abs(v)).toLocaleString('pt-BR');
+  const valor = v => v == null ? '<b>—</b>' : `<b class="${sg(v)}">${fM(v)}</b>`;
+  function feed(D){
+    const host = document.getElementById('feed'); if (!host) return; host.__D = D;
+    if (!host.firstChild) host.innerHTML = '<div id="feN"></div><div id="feG"></div><section id="feD"></section><section id="feC"></section><section id="feP"></section><section id="feM"></section><section id="feU"></section><section id="feS"></section>';
+    W.group(document.getElementById('feN'), D, 'M', {ms:['lucro', 'fat', 'inv', 'roi']}); W.chart(document.getElementById('feG'), D);
+    destaques(D); criativosF(D); dias();
+  }
+  /* o que aconteceu no período escolhido: só fato, com o criativo e o horário certos */
+  function destaques(D){
+    const x = D.ck && fatos(D), hj = D.r.start === today() && D.r.end === today(); if (!x){ poe('feD', fT('Destaques', D.per) + '<p class="fe-w">Carregando…</p>'); return; }
+    const L = x.cre.filter(c => c.sp > 0 || c.sn), O = [...L].sort((a, b) => b.lu - a.lu), top = O[0], pes = O[O.length - 1], sv = L.filter(c => c.sp > 0 && !c.sn), u = hj && x.vendas.length ? x.vendas.reduce((a, q) => q.m > a.m ? q : a) : null, vt = x.vendas.filter(q => q.volta), h1 = hj ? ate60(x.vendas) : [], dif = D.pa ? D.a.l - D.pa.l : null;
+    const l = [dif != null && [hj ? 'Contra Ontem Nesta Hora' : 'Contra o Período Anterior', fM(dif), sg(dif), 'rm:lucro'], u && ['Última Venda', `${(t => t ? `há ${tempo(t / 60)}` : 'agora')(Math.max(0, agoraMin() - u.m))}${u.cr ? ` · ${esc(u.cr)}` : ''}`],
+      hj && ['Vendido na Última Hora', fM(soma(h1, q => q.v))], !hj && D.nd > 1 && ['Dias no Lucro', `${D.pos} de ${D.nd}`], !hj && D.nd > 1 && ['Melhor Dia', `${brShort(D.best.date)} · ${fM(D.best.l)}`, sg(D.best.l)], !hj && D.nd > 1 && ['Pior Dia', `${brShort(D.worst.date)} · ${fM(D.worst.l)}`, sg(D.worst.l)],
+      top && top.lu > 0 && ['Criativo que Mais Lucrou', `${esc(top.l)} · ${fM(top.lu)}`, 'pos'], pes && pes.lu < 0 && ['Criativo que Mais Perdeu', `${esc(pes.l)} · ${fM(pes.lu)}`, 'neg'],
+      sv.length && ['Gasto em Criativo sem Venda', `${fM(soma(sv, c => c.sp))} · ${pl(sv.length, 'criativo', 'criativos')}`], vt.length && ['De Quem Já Tinha Comprado', `${fM(soma(vt, q => q.v))} · ${pl(vt.length, 'venda', 'vendas')}`],
+      hj && x.verba && ['Verba Ligada Hoje', `${fM(x.verba.v)} · ${pl(x.verba.n, 'campanha', 'campanhas')}`], hj && x.verba && ['Ainda Pode Gastar', fM(x.verba.sobra)]].filter(Boolean);
+    poe('feD', fT('Destaques', D.per) + (l.length ? `<div class="fe-f">${l.map(([a, b, c, dc]) => `<div${dc ? ` data-dc="${dc}"` : ''}><span>${a}</span><b class="${c || ''}">${b}</b></div>`).join('')}</div>` : '<p class="fe-w">Nada no Período</p>'));
+  }
+  function criativosF(D){
+    const x = D.ck && fatos(D); if (!x){ poe('feC', ''); return; }
+    const L = x.cre.filter(c => c.sp > 0 || c.sn), bom = L.filter(c => c.lu > 0).sort((a, b) => b.lu - a.lu), ruim = L.filter(c => c.lu < 0).sort((a, b) => a.lu - b.lu), mx = Math.max(1, ...L.map(c => Math.abs(c.lu)));
+    const col = (t, q, c) => `<div><h4>${t}<span>${q.length}</span></h4>${q.slice(0, 6).map(k => `<button type="button" class="fe-c" data-rsgo="${esc(k.key)}" data-dc="cre:${esc(k.key)}"><span>${esc(k.l)}</span><i><u class="${c}" style="width:${Math.max(3, Math.abs(k.lu) / mx * 100).toFixed(1)}%"></u></i><b class="${c}">${fM(k.lu)}</b></button>`).join('') || '<p class="fe-w">Nenhum</p>'}</div>`;
+    poe('feC', L.length ? fT('Criativos', D.per) + `<div class="fe-2">${col('No Lucro', bom, 'pos')}${col('No Prejuízo', ruim, 'neg')}</div>` : '');
+  }
+  /* partes que não seguem o filtro de período: vêm do histórico de dias */
+  function dias(){
+    if (!document.getElementById('feP') || !window.FEED) return;
+    const q = window.CR?.dias?.(S.ui.offer), t = today(), st = q && window.CR?.sameTimePrev?.(S.ui.offer); Q = q ? FEED.conta(q, t, st && !st.loading ? st.pa?.l ?? null : null) : null;
+    if (!Q){ poe('feP', fT('Hoje, Semana e Mês') + '<p class="fe-w">Carregando…</p>'); ['feM', 'feU', 'feS'].forEach(i => poe(i, '')); return; }
+    const C3 = [Q.hoje, Q.sem, Q.mes], ln = (r, f, k = '') => `<tr class="${k}"><th>${r}</th>${C3.map((c, i) => `<td>${f(c, i)}</td>`).join('')}</tr>`, MES = d => { const s = parseISO(d).toLocaleDateString('pt-BR', {month:'long'}); return s[0].toUpperCase() + s.slice(1); };
+    poe('feP', fT('Hoje, Semana e Mês') + `<table class="fe-t"><thead><tr><th></th><th>Hoje<small>${brShort(t)}</small></th><th>Esta Semana<small>desde ${brShort(Q.sem.de)}</small></th><th>${MES(t)}<small>dia ${+t.slice(8)} de ${Q.mes.dim}</small></th></tr></thead><tbody>
+      ${ln('Lucro', c => valor(c.l), 'fe-l')}${ln('Faturamento', c => fM(c.f))}${ln('Investido', c => fM(c.i))}${ln('ROI', c => c.roi == null ? '—' : fX(c.roi))}${ln('Vendas', c => fN(c.n))}
+      ${ln('Deve Fechar em', c => valor(c.proj), 'fe-p')}${ln('O Anterior Fechou em', (c, i) => `${valor(c.ant)}<small>${['ontem', 'semana passada', MES(Q.antes[0].d).toLowerCase()][i]}</small>`)}</tbody></table>
+      <p class="fe-n">Hoje: se o resto do dia repetir ontem. Semana e mês: a média por dia no que falta.${Q.mes.falta ? ` ${Q.mes.falta === 1 ? 'Falta 1 dia' : `Faltam ${Q.mes.falta} dias`} de gasto para ler.` : ''}</p>`);
+    mesG(MES);
+    poe('feU', fT('Últimos 7 Dias') + `<table class="fe-t fe-u"><thead><tr><th>Dia</th><th>Investido</th><th>Faturamento</th><th>Lucro</th><th>ROI</th><th>Vendas</th></tr></thead><tbody>${Q.ult.map(d => `<tr data-dc="fd:${d.d}"><th>${d.d === t ? 'Hoje' : Dc[parseISO(d.d).getDay()]}<small>${brShort(d.d)}</small></th>${d.falta ? '<td colspan="5">Ainda não lido</td>' : `<td>${fM(d.i)}</td><td>${fM(d.f)}</td><td>${valor(d.l)}</td><td>${d.roi == null ? '—' : fX(d.roi)}</td><td>${fN(d.n)}</td>`}</tr>`).join('')}</tbody></table>`);
+    const s = document.getElementById('feS'); if (!s.querySelector('.fe-sm')){ s.innerHTML = fT('Melhores Dias da Semana', 'Lucro de um Dia Comum') + '<div class="fe-sm"></div>'; delete PAR.feS; } W.semana(s.querySelector('.fe-sm'), {});
+  }
+  /* mês somado dia a dia, com o caminho até o fim e o mês passado de fundo */
+  function mesG(MES){
+    const el = document.getElementById('feM'); if (!el || !Q) return; const m = Q.mes, w = Math.round(document.getElementById('feed').clientWidth), t = today(); if (!w) return; /* tela fechada não tem medida; ao abrir o Resumo desenha de novo */
+    const H = 210, l = 64, r = 8, top = 12, b = 26, n = Math.max(m.dim, Q.antes.length), a = Q.mes.ant == null ? [] : Q.antes, fim = m.proj, k = Q.cur.length, vs = [0, ...Q.cur.map(q => q.ac), ...a.map(q => q.ac), ...(fim == null ? [] : [fim])], mx = Math.max(...vs), mn = Math.min(...vs), rg = mx - mn || 1;
+    const X = d => +(l + (d - 1) / (n - 1) * (w - l - r)).toFixed(1), Y = v => +(top + (mx - v) / rg * (H - top - b)).toFixed(1), ln = L => L.map((q, i) => (i ? 'L' : 'M') + X(i + 1) + ' ' + Y(q.ac)).join('');
+    const ult = Q.cur[k - 1], dl0 = [1, 5, 10, 15, 20, 25, m.dim], lg = (w - l - r) / (n - 1);
+    poe('feM', fT(`${MES(t)} Somado Dia a Dia`, `<i class="fe-k"></i>${MES(t)}${fim != null && k < m.dim ? '<i class="fe-k fe-kp"></i>Projeção' : ''}${a.length ? `<i class="fe-k fe-ka"></i>${MES(a[0].d)}` : ''}`) + `<svg class="fe-g" width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">
+      ${[mx, (mx + mn) / 2, mn].map(v => `<line x1="${l}" x2="${w - r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l - 12}" y="${Y(v) + 4}" text-anchor="end">${v0(v)}</text>`).join('')}
+      ${dl0.map(d => `<text x="${X(d)}" y="${H - 5}" text-anchor="middle">${d}</text>`).join('')}
+      ${a.length ? `<path class="fe-pa" d="${ln(a)}"/>` : ''}<path class="fe-pc" d="${ln(Q.cur)}"/>${fim != null && k < m.dim ? `<path class="fe-pp" d="M${X(k)} ${Y(ult.ac)}L${X(m.dim)} ${Y(fim)}"/><circle class="fe-po" cx="${X(m.dim)}" cy="${Y(fim)}" r="3.5"/>` : ''}<circle class="fe-pd" cx="${X(k)}" cy="${Y(ult.ac)}" r="3.5"/>
+      ${Q.cur.map((q, i) => `<rect data-dc="fd:${q.d}" x="${(X(i + 1) - lg / 2).toFixed(1)}" y="0" width="${lg.toFixed(1)}" height="${H - b}"/>`).join('')}</svg>`);
+  }
+  let fzT; addEventListener('resize', () => { clearTimeout(fzT); fzT = setTimeout(() => { if (Q) dias(); }, 200); });
+  DC.on('fd', d => { const q = Q && [...Q.cur, ...Q.ult].find(x => x.d === d); if (!q) return ''; const c = window.CR?.creDia?.(d), ac = Q.cur.find(x => x.d === d);
+    return DC.card({t:d === today() ? 'Hoje' : brShort(d), s:sem(d), r:q.falta ? [] : [['Lucro', fM(q.l), sg(q.l)], ['Faturamento', fM(q.f)], ['Investido', fM(q.i)], ['ROI', q.roi == null ? '' : fX(q.roi)], ['Vendas', fN(q.n)], ac && ['Somado no Mês', fM(ac.ac), sg(ac.ac)], c && ['Criativo que Puxou', `${esc(c.l)} · ${pl(c.n, 'venda', 'vendas')}`]], n:q.falta ? 'O gasto deste dia ainda não foi lido.' : d === today() ? 'Dia em andamento.' : ''}); });
+
+  window.RZ = {semana:() => { document.querySelectorAll('[data-sem]').forEach(e => { if (!e.__sem) W.semana(e, e.__D); }); dias(); }, dias, fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
   const render = () => window.CR?.lendo ? CR.lendo(render1) : render1();
   function render1(){
     const D = buildD();
     const tag = document.getElementById('rzTag');
     if (tag) tag.innerHTML = `<i style="background:${D.offColor};box-shadow:0 0 8px ${D.offColor}"></i>${esc(D.offName)} · ${D.per}`;
-    window.WG?.renderAll?.(D);
+    feed(D); window.WG?.renderAll?.(D);
     try { window.NT?.check(D); } catch(_){}
   }
   /* desempenho: vários pedidos no mesmo clique (antes 5x) viram 1 redesenho antes do próximo quadro */

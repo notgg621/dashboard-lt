@@ -1,12 +1,14 @@
-/* Grade de widgets do Resumo (GridStack): arrastar, redimensionar com encaixe em tamanhos (estilo iPhone),
-   biblioteca de widgets, grupos/pacotes, menu por widget, desfazer/refazer, salvar/cancelar.
-   Guarda só a preferência de layout (painel-grid-v1). Não toca em dados. */
+/* Widgets do Resumo (GridStack), só nas duas laterais da tela; o meio é o feed (resumo.js). Pedido do Rhuan, 29/12, igual ao iPhone:
+   segurar 1,5 s numa widget entra no modo de mexer; arrasta por qualquer parte, inclusive de um lado para o outro; − remove; clicar abre as opções; clicar fora guarda.
+   Guarda só a preferência de layout (painel-grid-v1, em "lados::oferta" = {l, r}). O desenho antigo de 12 colunas fica guardado e vira laterais na primeira vez. Não toca em dados. */
 (() => {
   const KEY = 'painel-grid-v1', CDN = 'https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/';
-  const host = document.getElementById('gs'); if (!host) return;
+  const rz = document.getElementById('rzG'), LADO = {l:document.getElementById('wgL'), r:document.getElementById('wgR')}; if (!rz || !LADO.l || !LADO.r) return;
+  const COL = 6, SEGURA = 1500;
   const RZ = () => window.RZ;
-  let grid = null, lastD = null, perCache = {}, editing = false, snap = null, hist = [], hi = -1, seq = 0;
+  let G = null, lastD = null, perCache = {}, editing = false, snap = null, hist = [], hi = -1, seq = 0;
 
+  const gd = el => el.gridstackNode?.grid, todos = () => G ? [...G.l.getGridItems(), ...G.r.getGridItems()] : [];
   const dev = () => innerWidth < 820 ? 'mobile' : 'desktop';
   const readAll = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.items)) return {desktop:v.items}; return v || {}; } catch(_){ return {}; } };
   const curOffer = () => { try { return JSON.parse(localStorage.getItem('painel-lt-v1') || '{}')?.ui?.offer || 'all'; } catch(_){ return 'all'; } };
@@ -23,12 +25,23 @@
     if (Array.isArray(n.o?.items)) n.o = { ...n.o, items:n.o.items.map(sub => ({ ...sub, ...(mapT[sub.t] ? {t:mapT[sub.t]} : {}), ...(sub.o?.p && mapP[sub.o.p] ? {o:{...sub.o, p:mapP[sub.o.p]}} : {}) })) };
     return n;
   });
-  const slot = () => `${dev()}::${curOffer()}`;
-  const layoutOf = id => { const v = readAll(); const raw = v[`${dev()}::${id}`] || v[dev()] || v.desktop || null; return isDirectOffer(id) ? directify(raw || RZ().DEFAULT) : raw; };
+  /* laterais: metade (3) ou a lateral inteira (6). Só entram tamanhos que cabem */
+  const tam = it => { const s = (RZ().CAT[it.t]?.sizes || [[3, 2]]).filter(q => q[0] <= COL); return s.length ? s : [[3, 2]]; };
+  /* desenho antigo → laterais: o que agora é do feed sai, e cada widget fica do lado em que já estava */
+  const NOFEED = it => it.t === 'chart' || it.t === 'semana' || it.t === 'criativos' || it.t === 'placar' || (it.t === 'group' && it.o?.p === 'resultado');
+  const paraLados = velho => {
+    const o = {l:[], r:[]}, sob = [], alt = L => L.reduce((a, x) => a + x.w * x.h, 0), ord = x => x.t === 'group' ? 0 : x.t === 'metric' ? 1 : x.w === 3 ? 2 : 3;
+    [...velho].sort((a, b) => (a.y || 0) - (b.y || 0)).forEach(it => { if (!RZ().CAT[it.t] || NOFEED(it)) return; const n = optsOf(it).ms?.length || 4, [w, h] = it.t === 'group' ? (n > 2 ? [6, 3] : [3, 3]) : tam(it)[0], q = {...it, w, h, x:undefined, y:undefined, st:'plain'};
+      (it.x || 0) < 3 ? o.l.push(q) : it.x >= 9 ? o.r.push(q) : sob.push(q); });
+    sob.forEach(q => (alt(o.l) <= alt(o.r) ? o.l : o.r).push(q));
+    for (const k in o) o[k].sort((a, b) => ord(a) - ord(b)); return o;
+  };
+  const layoutOf = id => { const v = readAll(), d = isDirectOffer(id) ? directify : x => x, novo = v['lados::' + id]; if (novo?.l && novo?.r) return {l:d(novo.l), r:d(novo.r)};
+    const velho = v[`desktop::${id}`] || v.desktop; const q = velho?.length ? paraLados(velho) : RZ().DEFAULT; return {l:d(q.l), r:d(q.r)}; };
   const load = () => layoutOf(curOffer());
-  const store = items => { try { const v = readAll(); v[slot()] = items; v.v = 2; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
+  const store = q => { try { const v = readAll(); v['lados::' + curOffer()] = q; v.v = 3; localStorage.setItem(KEY, JSON.stringify(v)); } catch(_){} };
   const sig = x => { const o = x.o || {}; return x.t + '|' + (o.m || o.p || (o.items ? o.items.map(i => i.t + ':' + (i.o?.m || '')).join(',') : '') || (o.ms ? o.ms.join(',') : '')); };
-  const has = x => grid && grid.getGridItems().some(el => sig(el._it) === sig(x));
+  const has = x => todos().some(el => sig(el._it) === sig(x));
   const uid = () => 'w' + Date.now().toString(36) + (seq++).toString(36);
 
   /* opções resolvidas (pacote → métricas) */
@@ -41,32 +54,32 @@
     el.className = 'grid-stack-item';
     el.setAttribute('gs-id', it.id);
     ['x', 'y', 'w', 'h'].forEach(k => it[k] != null && el.setAttribute('gs-' + k, it[k]));
-    if (it.auto) el.setAttribute('gs-auto-position', 'true');
-    const C = RZ().CAT[it.t] || {}, s = C.sizes || [[3, 2]];
+    if (it.auto || it.x == null) el.setAttribute('gs-auto-position', 'true');
+    const s = tam(it);
     el.setAttribute('gs-min-w', Math.min(...s.map(q => q[0]))); el.setAttribute('gs-min-h', Math.min(...s.map(q => q[1])));
     el.setAttribute('gs-max-w', Math.max(...s.map(q => q[0]))); el.setAttribute('gs-max-h', Math.max(...s.map(q => q[1])));
-    el.innerHTML = `<div class="grid-stack-item-content wgi ${it.st === 'plain' ? 'plain' : 'card'}" data-t="${it.t}">
-      <div class="wg-tl"><span class="wg-drag" title="Arrastar">${RZ().ic('grid', 13)}<b>${RZ().esc(titleOf(it))}</b></span><button class="wg-menu" title="Opções">⋯</button></div>
-      <div class="wg-body" data-id="${it.id}"></div></div>`;
+    el.innerHTML = `<div class="grid-stack-item-content wgi plain" data-t="${it.t}"><div class="wg-tl"><b>${RZ().esc(titleOf(it))}</b></div><div class="wg-body" data-id="${it.id}"></div></div>
+      <button type="button" class="wg-x" title="Tirar" aria-label="Tirar ${RZ().esc(titleOf(it))}"></button><button type="button" class="wg-menu" title="Opções" aria-label="Opções de ${RZ().esc(titleOf(it))}">⋯</button>`;
     el._it = it;
     return el;
   }
-  const items = () => grid ? grid.getGridItems().map(el => { const n = el.gridstackNode, it = el._it; return {...it, x:n.x, y:n.y, w:n.w, h:n.h, auto:undefined}; }) : [];
+  const items = () => { const f = g => g.getGridItems().map(el => { const n = el.gridstackNode; return {...el._it, x:n.x, y:n.y, w:n.w, h:n.h, auto:undefined}; }).sort((a, b) => a.y - b.y || a.x - b.x); return G ? {l:f(G.l), r:f(G.r)} : {l:[], r:[]}; };
 
-  function build(list){ list = (list || []).filter(it => RZ().CAT[it.t]); /* widget que saiu do catálogo não volta do quadro salvo */
-    grid.removeAll(true);
-    grid.batchUpdate();
-    const seen = new Set(); list = list.filter(it => { const k = sig(it); if (seen.has(k)) return false; seen.add(k); return true; });
-    list.forEach(it => { const el = itemEl({...it, id:it.id || uid()}); host.appendChild(el); grid.makeWidget(el); });
-    grid.batchUpdate(false);
+  function build(q){
+    const seen = new Set();
+    for (const k of ['l', 'r']){ const g = G[k]; g.removeAll(true); g.batchUpdate();
+      (q?.[k] || []).filter(it => RZ().CAT[it.t] && it.t !== 'chart').forEach(it => { const s = sig(it); if (seen.has(s)) return; seen.add(s); /* nada repetido entre as laterais */
+        const el = itemEl({...it, id:it.id || uid()}); LADO[k].appendChild(el); g.makeWidget(el); });
+      g.batchUpdate(false); }
     renderAll(lastD);
   }
+  const novos = q => { const f = L => L.map(it => ({...JSON.parse(JSON.stringify(it)), id:uid()})); return {l:f(q.l), r:f(q.r)}; };
 
   /* ---------- render ---------- */
   function renderOne(el, D){
     if (!D) return;
     const it = el._it, n = el.gridstackNode, C = RZ().CAT[it.t]; if (!C) return;
-    const body = el.querySelector('.wg-body'), sz = RZ().sizeName(n?.w || it.w, n?.h || it.h), o = optsOf(it);
+    const body = el.querySelector('.wg-body'), sz = RZ().sizeName(n?.w || it.w, n?.h || it.h), o = {...optsOf(it), alt:n?.h || it.h};
     const prevHtml = body.innerHTML, prevCls = body.className;
     body.className = 'wg-body sz-' + sz;
     const DD = o.per && o.per !== S.ui.period ? (perCache[o.per] ||= RZ().buildD(o.per)) : D;
@@ -76,30 +89,35 @@
     if (body.innerHTML === prevHtml && body.className === prevCls) return;
   }
   function renderAll(D){
-    if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
-    grid.getGridItems().forEach(el => renderOne(el, lastD)); iguala();
+    if (D){ lastD = D; perCache = {}; } if (!G || !lastD) return;
+    sobe(); todos().forEach(el => renderOne(el, lastD)); iguala();
     if (lastD.ck) mostra();
   }
   /* todos os números do Resumo no mesmo tamanho: o maior que cabe em todos os blocos ao mesmo tempo */
   function iguala(){
-    if (!host?.clientWidth) return; host.style.removeProperty('--gpn');
+    if (!rz.clientWidth) return; rz.style.removeProperty('--gpn');
     let k = 1; const r = document.createRange();
-    host.querySelectorAll('.gp-m>b').forEach(b => { const c = b.parentElement.clientWidth - 12; if (c <= 0 || !b.firstChild) return;
+    rz.querySelectorAll('.gp-m>b').forEach(b => { const c = b.parentElement.clientWidth - 12; if (c <= 0 || !b.firstChild) return;
       const f = [...b.childNodes].filter(x => !x.classList?.contains('nf-chip')); r.setStartBefore(f[0]); r.setEndAfter(f[f.length - 1]);
       const z = b.parentElement.getBoundingClientRect().width / b.parentElement.offsetWidth || 1, w = r.getBoundingClientRect().width / z; if (w > c) k = Math.min(k, c / w); });
-    if (k < 1) host.style.setProperty('--gpn', Math.max(.55, k * .98).toFixed(3));
+    if (k < 1) rz.style.setProperty('--gpn', Math.max(.55, k * .98).toFixed(3));
+  }
+  /* as laterais começam lá em cima, ao lado das ofertas; o feed começa depois dos períodos */
+  function sobe(){
+    const h = document.querySelector('.hdr'); if (!h || !rz.clientWidth) return; const z = parseFloat(document.documentElement.style.zoom) || 1;
+    rz.style.setProperty('--rz-up', Math.max(0, Math.round((rz.getBoundingClientRect().top - h.getBoundingClientRect().top) / z - 52)) + 'px');
   }
   /* F5 sem tremer: a grade nasce escondida e aparece uma vez só, já no tamanho certo e com os números (até 3 s, se os dados demorarem) */
   function mostra(){
-    if (!host.classList.contains('gs-abrindo') || mostra.ia) return; mostra.ia = 1;
-    requestAnimationFrame(() => requestAnimationFrame(() => { host.classList.remove('gs-abrindo'); setTimeout(() => grid?.setAnimation?.(true), 400); }));
+    if (!rz.classList.contains('gs-abrindo') || mostra.ia) return; mostra.ia = 1;
+    requestAnimationFrame(() => requestAnimationFrame(() => { rz.classList.remove('gs-abrindo'); setTimeout(() => { G?.l.setAnimation(true); G?.r.setAnimation(true); }, 400); }));
   }
 
   /* ---------- tamanho com encaixe (estilo iPhone) ---------- */
   function snapSize(el){
-    const it = el._it, n = el.gridstackNode, s = RZ().CAT[it.t]?.sizes || [[n.w, n.h]];
+    const it = el._it, n = el.gridstackNode, s = tam(it);
     const best = s.reduce((b, q) => { const d = Math.abs(q[0] - n.w) * 1.4 + Math.abs(q[1] - n.h); return d < b.d ? {q, d} : b; }, {q:s[0], d:1e9}).q;
-    if (best[0] !== n.w || best[1] !== n.h) grid.update(el, {w:best[0], h:best[1]});
+    if (best[0] !== n.w || best[1] !== n.h) gd(el).update(el, {w:best[0], h:best[1]});
   }
 
   /* ---------- histórico ---------- */
@@ -108,10 +126,10 @@
 
   /* ---------- barra de edição + biblioteca ---------- */
   const bar = document.createElement('div'); bar.className = 'wg-bar-ed';
-  bar.innerHTML = `<span class="wg-bt"><i></i>Mexendo nos Widgets</span><div class="wg-ba">
+  bar.innerHTML = `<span class="wg-bt"><i></i>Mexendo nas Widgets</span><div class="wg-ba">
     <button data-a="undo" title="Desfazer">↶</button><button data-a="redo" title="Refazer">↷</button>
-    <button data-a="lib">+ Adicionar Widget</button><button data-a="reset">Restaurar Padrão</button><select class="wg-copy" title="Copia as widgets de outra oferta para esta (dá para desfazer)"></select>
-    <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Salvar</button></div>`;
+    <button data-a="lib">+ Widget</button><button data-a="reset">Voltar ao Padrão</button><select class="wg-copy" title="Copia as widgets de outra oferta para esta (dá para desfazer)"></select>
+    <button data-a="cancel">Cancelar</button><button data-a="save" class="pri">Pronto</button></div>`;
   const drawer = document.createElement('aside'); drawer.className = 'wg-lib';
   const menu = document.createElement('div'); menu.className = 'wg-pop';
   document.body.append(bar, drawer, menu);
@@ -120,21 +138,22 @@
   bar.addEventListener('change', e => {
     const sel = e.target.closest('.wg-copy'); if (!sel || !sel.value) return;
     const name = sel.selectedOptions[0].textContent, src = layoutOf(sel.value); sel.value = '';
-    build(JSON.parse(JSON.stringify(src || RZ().DEFAULT)).map(it => ({...it, id:uid()}))); pushHist();
-    window.toast?.(`Widgets de ${name} copiadas · Salvar para manter`);
+    build(novos(src)); pushHist();
+    window.toast?.(`Widgets de ${name} copiadas · Pronto para manter`);
   });
   const syncBar = () => { bar.querySelector('[data-a="undo"]').disabled = hi <= 0; bar.querySelector('[data-a="redo"]').disabled = hi >= hist.length - 1; };
 
+  const nomeT = (w, h) => w <= 3 ? (['', '', 'Pequena', 'Média', 'Alta'][h] || 'Comprida') : (['', '', 'Faixa', 'Larga', 'Grande'][h] || 'Enorme');
   function libHTML(q = ''){
     const {M, CAT, PACKS, ic, esc} = RZ(), ql = q.trim().toLowerCase(), ok = s => !ql || s.toLowerCase().includes(ql);
     const groups = {};
     for (const k in M) if (ok(M[k].l)) (groups[M[k].g] ||= []).push({t:'metric', o:{m:k}, n:M[k].l, ic:M[k].ic, d:'Métrica'});
     for (const k in PACKS) if (ok(PACKS[k].n)) (groups['Grupos Prontos'] ||= []).push({t:'group', o:{p:k}, n:PACKS[k].n, ic:'layers', d:PACKS[k].ms.map(m => M[m]?.l).join(' · '), st:PACKS[k].st, w:PACKS[k].w, h:PACKS[k].h});
     for (const k in (RZ().STACKS || {})){ const P = RZ().STACKS[k]; if (ok(P.n)) (groups['Pilhas'] ||= []).push({t:'stack', o:{items:P.items}, n:P.n, ic:'layers', d:P.items.map(x => x.t === 'metric' ? M[x.o.m]?.l : CAT[x.t]?.n).join(' · '), w:P.w || 3, h:P.h || 2}); }
-    for (const k in CAT) if (CAT[k].g && ok(CAT[k].n)) (groups[CAT[k].g] ||= []).push({t:k, n:CAT[k].n, ic:CAT[k].ic, d:CAT[k].sizes.map(s => s.join('×')).join(' · ')});
+    for (const k in CAT) if (CAT[k].g && ok(CAT[k].n)) (groups[CAT[k].g] ||= []).push({t:k, n:CAT[k].n, ic:CAT[k].ic, d:tam({t:k}).map(([w, h]) => nomeT(w, h)).filter((q, i, a) => a.indexOf(q) === i).join(', ')});
     const order = ['Grupos Prontos', 'Pilhas', 'Resultado', 'X1 WhatsApp', 'Tráfego Meta', 'Gráficos', 'Criativos', 'Operação'];
     return `<div class="wl-h"><h3>Widgets</h3><button data-a="close" title="Fechar">✕</button></div><input class="wl-q" placeholder="Buscar métrica ou widget" value="${esc(q)}">
-      <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => { const on = has(x) || (CAT[x.t]?.uniq && grid.getGridItems().some(el => el._it.t === x.t)); return `<button class="wl-i ${on ? 'in' : ''}" ${on ? 'disabled' : ''} data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${on ? 'Já Está no Resumo' : esc(x.d)}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('')}`).join('')}</div>`;
+      <div class="wl-l">${order.filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(x => { const on = has(x) || (CAT[x.t]?.uniq && todos().some(el => el._it.t === x.t)); return `<button class="wl-i ${on ? 'in' : ''}" ${on ? 'disabled' : ''} data-add='${esc(JSON.stringify(x))}'>${ic(x.ic || 'grid', 15)}<span><b>${esc(x.n)}</b><small>${on ? 'Já Está no Resumo' : esc(x.d)}</small></span><i>${on ? '✓' : '+'}</i></button>`; }).join('')}`).join('')}</div>`;
   }
   const openLib = () => { drawer.innerHTML = libHTML(); drawer.classList.add('on'); drawer.querySelector('.wl-q').focus(); };
   drawer.addEventListener('input', e => { if (!e.target.classList.contains('wl-q')) return; const q = e.target.value, pos = e.target.selectionStart; drawer.innerHTML = libHTML(q); const i = drawer.querySelector('.wl-q'); i.focus(); i.setSelectionRange(pos, pos); });
@@ -142,10 +161,10 @@
     if (e.target.closest('[data-a="close"]')) return drawer.classList.remove('on');
     const b = e.target.closest('[data-add]'); if (!b) return;
     const x = JSON.parse(b.dataset.add), C = RZ().CAT[x.t];
-    if (has(x) || (C.uniq && grid.getGridItems().some(el => el._it.t === x.t))){ window.toast?.('Esse widget já está no Resumo'); return; }
-    const [w, h] = x.w ? [x.w, x.h] : C.sizes[0];
-    const el = itemEl({id:uid(), t:x.t, o:x.o, st:x.st || 'card', w, h, auto:true});
-    host.appendChild(el); grid.makeWidget(el); renderOne(el, lastD); pushHist();
+    if (has(x) || (C.uniq && todos().some(el => el._it.t === x.t))){ window.toast?.('Esse widget já está no Resumo'); return; }
+    const [w, h] = x.w && x.w <= COL ? [x.w, x.h] : tam(x)[0], k = G.l.getRow() <= G.r.getRow() ? 'l' : 'r'; /* vai para a lateral mais curta */
+    const el = itemEl({id:uid(), t:x.t, o:x.o, st:'plain', w, h, auto:true});
+    LADO[k].appendChild(el); G[k].makeWidget(el); renderOne(el, lastD); pushHist();
     { const q = drawer.querySelector('.wl-q')?.value || '', sc = drawer.querySelector('.wl-l')?.scrollTop || 0; drawer.innerHTML = libHTML(q); drawer.querySelector('.wl-l').scrollTop = sc; }
     el.scrollIntoView({behavior:'smooth', block:'center'}); el.classList.add('wg-new'); setTimeout(() => el.classList.remove('wg-new'), 1200);
   });
@@ -154,15 +173,15 @@
   let menuEl = null;
   function openMenu(el, btn){
     menuEl = el; const it = el._it, {CAT, M, esc} = RZ(), C = CAT[it.t], n = el.gridstackNode, o = optsOf(it);
-    const SN = {P:'Pequeno', M:'Médio', G:'Grande', XG:'Faixa'};
-    let h = `<h4>Tamanho</h4><div class="wp-sz">${C.sizes.map(([w, hh]) => `<button data-sz="${w},${hh}" class="${n.w === w && n.h === hh ? 'on' : ''}"><i style="--w:${w};--h:${hh}"></i>${SN[RZ().sizeName(w, hh)]} <small>${w}×${hh}</small></button>`).join('')}</div>
-      <h4>Estilo</h4><div class="wp-st"><button data-st="card" class="${it.st !== 'plain' ? 'on' : ''}">Card</button><button data-st="plain" class="${it.st === 'plain' ? 'on' : ''}">Sem Moldura</button></div>`;
+    let h = `<h4>Tamanho</h4><div class="wp-sz">${tam(it).map(([w, hh]) => `<button data-sz="${w},${hh}" class="${n.w === w && n.h === hh ? 'on' : ''}"><i style="--w:${w};--h:${hh}"></i>${nomeT(w, hh)}</button>`).join('')}</div>
+      `;
     const PERS = [['', 'Seguir o Filtro'], ['today', 'Hoje'], ['yesterday', 'Ontem'], ['7', '7 Dias'], ['30', '30 Dias']];
     if (['metric', 'group', 'stack'].includes(it.t)) h += `<h4>Período</h4><div class="wp-pe">${PERS.map(([v, l]) => `<button data-pe="${v}" class="${(o.per || '') === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     if (it.t === 'stack'){ const nm = x => x.t === 'metric' ? M[x.o?.m]?.l : CAT[x.t]?.n;
       h += `<h4>Itens da Pilha</h4><div class="wp-si">${(o.items || []).map((x, k) => `<div><span>${esc(nm(x) || x.t)}</span><button data-sx="${k}" title="Tirar da pilha">✕</button></div>`).join('')}</div>
         <select class="wp-sa"><option value="">+ Adicionar à Pilha…</option>${Object.entries(M).map(([k, m]) => `<option value="m:${k}">${esc(m.l)}</option>`).join('')}${Object.entries(CAT).filter(([k, C2]) => C2.g && !C2.uniq).map(([k, C2]) => `<option value="t:${k}">${esc(C2.n)}</option>`).join('')}</select>`; }
     if (it.t === 'metric') h += `<h4>Métrica</h4><select class="wp-m">${Object.entries(M).map(([k, m]) => `<option value="${k}" ${o.m === k ? 'selected' : ''}>${m.g} · ${esc(m.l)}</option>`).join('')}</select>`;
+    if (it.t === 'group' && o.ms?.length > 1) h += `<h4>Ordem</h4><div class="wp-si wp-or">${o.ms.map((k, i) => `<div><span>${esc(M[k]?.l || k)}</span>${i ? `<button data-up="${i}" title="Subir" aria-label="Subir ${esc(M[k]?.l || k)}">↑</button>` : ''}</div>`).join('')}</div>`;
     if (it.t === 'group') h += `<h4>Métricas do Grupo <small>(até 6)</small></h4><div class="wp-ms">${Object.entries(M).map(([k, m]) => `<label><input type="checkbox" value="${k}" ${o.ms?.includes(k) ? 'checked' : ''}>${esc(m.l)}</label>`).join('')}</div>`;
     h += `<div class="wp-ac">${it.t !== 'stack' && !C.uniq && it.t !== 'group' ? '<button data-x="stk">Transformar em Pilha</button>' : ''}<button data-x="del" class="neg">Remover</button></div>`;
     menu.innerHTML = h; menu.classList.add('on');
@@ -170,17 +189,17 @@
     let x = r.right / z - 280, y = r.bottom / z + 6; x = Math.max(8, Math.min(x, innerWidth / z - 290)); if (y + menu.offsetHeight > innerHeight / z - 84) y = Math.max(8, r.top / z - menu.offsetHeight - 6);
     menu.style.left = x + 'px'; menu.style.top = y + 'px';
   }
+  const tira = el => { gd(el).removeWidget(el); closeMenu(); pushHist(); };
   const closeMenu = () => { menu.classList.remove('on'); menuEl = null; };
   menu.addEventListener('click', e => {
     const el = menuEl; if (!el) return; const it = el._it;
-    const sz = e.target.closest('[data-sz]'); if (sz){ const [w, h] = sz.dataset.sz.split(',').map(Number); grid.update(el, {w, h}); renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
-    const st = e.target.closest('[data-st]'); if (st){ it.st = st.dataset.st; const c = el.querySelector('.wgi'); c.classList.toggle('plain', it.st === 'plain'); c.classList.toggle('card', it.st !== 'plain'); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const sz = e.target.closest('[data-sz]'); if (sz){ const [w, h] = sz.dataset.sz.split(',').map(Number); gd(el).update(el, {w, h}); renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    const up = e.target.closest('[data-up]'); if (up){ const ms = [...(optsOf(it).ms || [])], i = +up.dataset.up; [ms[i - 1], ms[i]] = [ms[i], ms[i - 1]]; it.o = {...it.o, ms}; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     const pe = e.target.closest('[data-pe]'); if (pe){ it.o = {...(it.o || {}), per:pe.dataset.pe || undefined}; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     const sx = e.target.closest('[data-sx]'); if (sx){ const items = [...(optsOf(it).items || [])]; items.splice(+sx.dataset.sx, 1); it.o = {...it.o, items}; el.querySelector('.wg-body').innerHTML = ''; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
     const x = e.target.closest('[data-x]'); if (!x) return;
-    if (x.dataset.x === 'stk'){ const self = {t:it.t, o:JSON.parse(JSON.stringify(it.o || {}))}; it.t = 'stack'; it.o = {items:[self]}; el.querySelector('.wgi').dataset.t = 'stack'; el.querySelector('.wg-tl b').textContent = 'Pilha'; const n = el.gridstackNode, sz2 = RZ().CAT.stack.sizes; if (!sz2.some(q => q[0] === n.w && q[1] === n.h)) grid.update(el, {w:3, h:2}); el.querySelector('.wg-body').innerHTML = ''; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
-    if (x.dataset.x === 'del'){ grid.removeWidget(el); closeMenu(); pushHist(); }
-    if (x.dataset.x === 'dup'){ if (RZ().CAT[it.t].uniq) return window.toast?.('Esse widget só pode aparecer uma vez'); const n = el.gridstackNode, c = itemEl({...it, id:uid(), o:JSON.parse(JSON.stringify(it.o || {})), w:n.w, h:n.h, auto:true}); host.appendChild(c); grid.makeWidget(c); renderOne(c, lastD); closeMenu(); pushHist(); }
+    if (x.dataset.x === 'stk'){ const self = {t:it.t, o:JSON.parse(JSON.stringify(it.o || {}))}; it.t = 'stack'; it.o = {items:[self]}; el.querySelector('.wgi').dataset.t = 'stack'; el.querySelector('.wg-tl b').textContent = 'Pilha'; const n = el.gridstackNode, sz2 = tam({t:'stack'}); if (!sz2.some(q => q[0] === n.w && q[1] === n.h)) gd(el).update(el, {w:3, h:2}); el.querySelector('.wg-body').innerHTML = ''; renderOne(el, lastD); pushHist(); return openMenu(el, el.querySelector('.wg-menu')); }
+    if (x.dataset.x === 'del') tira(el);
   });
   menu.addEventListener('change', e => {
     const el = menuEl; if (!el) return; const it = el._it;
@@ -193,80 +212,79 @@
   /* ---------- modo edição ---------- */
   function setEdit(on){
     editing = on; document.body.classList.toggle('wg-editing', on);
-    window.applyZoom?.(); /* a grade arrasta/redimensiona errado com zoom de CSS: edita em 100% */
-    grid.setStatic(!on);
+    G.l.setStatic(!on); G.r.setStatic(!on);
     if (on){ snap = JSON.stringify(items()); hist = [snap]; hi = 0; syncBar(); fillCopy(); }
-    else { drawer.classList.remove('on'); closeMenu(); }
-    renderAll();
+    else { drawer.classList.remove('on'); closeMenu(); renderAll(); }
   }
-  const salva = () => { store(items()); setEdit(false); window.toast?.('Resumo salvo'); };
+  const salva = () => { store(items()); setEdit(false); window.toast?.('Widgets salvas'); };
   /* botão do menu: abre a edição; clicar de novo (ou ir para outra tela) guarda e fecha */
-  const toggle = () => { if (!grid) return; editing ? salva() : setEdit(true); };
+  const pode = () => { if (G && G.l.getColumn() === COL) return true; window.toast?.('Aumente a janela para mexer nas widgets'); return false; };
+  const toggle = () => { if (!G) return; editing ? salva() : pode() && setEdit(true); };
   new MutationObserver(() => { if (editing && document.body.dataset.screen !== 'sec-resumo') salva(); }).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
   bar.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'undo') goHist(-1); if (a === 'redo') goHist(1); if (a === 'lib') openLib();
-    if (a === 'reset'){ build(RZ().DEFAULT.map(it => ({...it, id:uid()}))); pushHist(); }
+    if (a === 'reset'){ build(novos(isDirectOffer() ? {l:directify(RZ().DEFAULT.l), r:directify(RZ().DEFAULT.r)} : RZ().DEFAULT)); pushHist(); }
     if (a === 'cancel'){ build(JSON.parse(snap)); setEdit(false); }
     if (a === 'save') salva();
   });
-  host.addEventListener('click', e => { const b = e.target.closest('.wg-menu'); if (b) openMenu(b.closest('.grid-stack-item'), b); });
+  /* ---------- igual ao iPhone: segurar 1,5 s numa widget entra no modo; dali já dá para arrastar sem soltar ---------- */
+  let sg = null, eat = false, ax = 0, ay = 0;
+  const solta = () => { if (!sg) return; clearTimeout(sg.t); sg.el?.classList.remove('wg-seg'); sg = null; };
+  for (const k in LADO){ const H = LADO[k];
+    H.addEventListener('pointerdown', e => { ax = e.clientX; ay = e.clientY; if (editing || e.button || !G) return; solta(); const el = e.target.closest('.grid-stack-item');
+      sg = {el, x:e.clientX, y:e.clientY, t:setTimeout(() => { const q = sg; solta(); if (!q || !pode()) return; eat = true; setEdit(true);
+        /* a mesma segurada continua como arrasto */
+        el?.querySelector('.wgi').dispatchEvent(new MouseEvent('mousedown', {bubbles:true, cancelable:true, button:0, buttons:1, clientX:q.x, clientY:q.y, view:window})); }, SEGURA)};
+      el?.classList.add('wg-seg'); });
+    H.addEventListener('click', e => { if (!editing) return; const el = e.target.closest('.grid-stack-item'); if (!el) return salva();
+      if (e.target.closest('.wg-x')) return tira(el); if (Math.hypot(e.clientX - ax, e.clientY - ay) < 6) openMenu(el, el.querySelector('.wg-menu')); });
+    H.addEventListener('dragstart', e => e.preventDefault());
+  }
+  addEventListener('pointermove', e => { if (sg && Math.hypot(e.clientX - sg.x, e.clientY - sg.y) > 8) solta(); });
+  ['pointerup', 'pointercancel', 'blur', 'wheel'].forEach(n => addEventListener(n, () => { solta(); if (eat) setTimeout(() => { eat = false; }, 60); }, {passive:true}));
+  addEventListener('click', e => { if (eat){ eat = false; e.stopPropagation(); e.preventDefault(); } }, true); /* soltar depois de segurar não abre nada */
+  /* clicar no feed ou no vazio guarda e sai */
+  document.addEventListener('pointerdown', e => { if (editing && !e.target.closest('.wg-l,.wg-bar-ed,.wg-lib,.wg-pop,#dock,.toast') && !menu.classList.contains('on')) salva(); });
   addEventListener('keydown', e => {
     if (!editing) return;
-    if (e.key === 'Escape'){ if (menu.classList.contains('on')) return closeMenu(); if (drawer.classList.contains('on')) return drawer.classList.remove('on'); }
+    if (e.key === 'Escape'){ if (menu.classList.contains('on')) return closeMenu(); if (drawer.classList.contains('on')) return drawer.classList.remove('on'); return salva(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); goHist(e.shiftKey ? 1 : -1); }
   });
 
-  /* ---------- reordenar métricas dentro do grupo (modo Personalizar): arraste uma métrica sobre outra e elas trocam de lugar ---------- */
-  let mv = null;
-  const mvTo = e => { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.gp-m[data-k]'); return t && mv && mv.el.contains(t) && t !== mv.src ? t : null; };
-  const mvEnd = () => { if (!mv) return; mv.src.classList.remove('mv-src'); mv.el.querySelectorAll('.mv-to').forEach(x => x.classList.remove('mv-to')); document.body.classList.remove('mv-on'); mv = null; };
-  document.addEventListener('pointerdown', e => {
-    if (!editing || e.button) return; const m = e.target.closest('.wg-body .gp-m[data-k]'); if (!m) return;
-    const el = m.closest('.grid-stack-item'); if (!el || el._it?.t !== 'group') return;
-    e.preventDefault(); e.stopPropagation(); mv = {el, k:m.dataset.k, src:m}; m.classList.add('mv-src'); document.body.classList.add('mv-on');
-  }, true);
-  document.addEventListener('pointermove', e => { if (!mv) return; mv.el.querySelectorAll('.mv-to').forEach(x => x.classList.remove('mv-to')); mvTo(e)?.classList.add('mv-to'); });
-  document.addEventListener('pointerup', e => {
-    if (!mv) return; const {el, k} = mv, t = mvTo(e); mvEnd(); if (!t) return;
-    const it = el._it, ms = [...(optsOf(it).ms || [])], a = ms.indexOf(k), b = ms.indexOf(t.dataset.k); if (a < 0 || b < 0) return;
-    [ms[a], ms[b]] = [ms[b], ms[a]]; it.o = {...it.o, ms}; renderOne(el, lastD); pushHist();
-  });
-  document.addEventListener('pointercancel', mvEnd);
-
   /* ---------- iniciar ---------- */
   function init(){
-    grid = GridStack.init({column:12, cellHeight:84, margin:8, float:false, animate:false, staticGrid:true, /* animação só depois de aparecer (para arrastar), senão os cartões "esticam" no F5 */
-      draggable:{handle:'.wg-drag'}, resizable:{handles:'se,e,s'}, alwaysShowResizeHandle:true,
-      columnOpts:{breakpointForWindow:true, breakpoints:[{w:820, c:1}]}}, host);
-    grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
-    grid.on('dragstop', () => pushHist());
-    grid.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
-    if (window.ResizeObserver) new ResizeObserver(iguala).observe(host); document.fonts?.ready?.then(iguala);
+    const op = {column:COL, cellHeight:84, margin:7, float:false, animate:false, staticGrid:true, acceptWidgets:true, minRow:2, /* animação só depois de aparecer, senão as widgets "esticam" no F5 */
+      draggable:{handle:'.wgi', appendTo:'body', scroll:true}, resizable:{handles:'se'}, alwaysShowResizeHandle:true, columnOpts:{columnMax:COL, breakpoints:[{w:380, c:1}]}};
+    G = {l:GridStack.init(op, LADO.l), r:GridStack.init(op, LADO.r)};
+    for (const g of [G.l, G.r]){
+      g.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
+      g.on('dragstop', () => setTimeout(pushHist, 0)); g.on('dropped', (e, a, n) => { if (n?.el) renderOne(n.el, lastD); iguala(); pushHist(); });
+      g.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
+    }
+    if (window.ResizeObserver){ const ro = new ResizeObserver(() => { sobe(); iguala(); }); ro.observe(rz); ro.observe(document.querySelector('.hdr')); } document.fonts?.ready?.then(iguala);
     let builtOffer = curOffer();
-    const saved = load();
     lastD = lastD || RZ()?.buildD?.();
-    build((saved || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
+    build(load());
     setTimeout(mostra, 3000);
-    const b = document.getElementById('wgEditBtn'); if (b) b.addEventListener('click', () => setEdit(!editing));
     window.WG.renderAll = D => {
-      if (grid && builtOffer !== curOffer()){
+      if (G && builtOffer !== curOffer()){
         builtOffer = curOffer();
         lastD = D || lastD || RZ()?.buildD?.();
-        build((load() || RZ().DEFAULT).map(it => ({...it, id:it.id || uid()})));
+        build(load());
         return;
       }
       return renderAll(D);
     };
   }
   let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => renderAll(), 250); });
-  window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => grid, edit:() => setEdit(true), toggle};
+  window.WG = {renderAll, renderOne:el => renderOne(el, lastD), grid:() => G, items, edit:() => setEdit(true), toggle};
 
   if (window.GridStack) init();
   else if (document.querySelector('script[src*="gridstack-all"]') && document.readyState === 'loading') addEventListener('DOMContentLoaded', () => window.GridStack ? init() : carrega()); /* a grade já vem na página: espera, sem baixar de novo */
   else carrega();
   function carrega(){
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = CDN + 'gridstack.min.css'; document.head.appendChild(css);
-    const s = document.createElement('script'); s.src = CDN + 'gridstack-all.js'; s.onload = init; s.onerror = () => { host.innerHTML = '<p class="w-empty">Não consegui carregar a grade. Atualize a página.</p>'; }; document.head.appendChild(s);
+    const s = document.createElement('script'); s.src = CDN + 'gridstack-all.js'; s.onload = init; s.onerror = () => { rz.classList.remove('gs-abrindo'); window.toast?.('Não consegui carregar as widgets. Atualize a página.'); }; document.head.appendChild(s);
   }
 })();

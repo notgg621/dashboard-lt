@@ -4400,8 +4400,13 @@ function totais(){
 
 /* Melhores Dias: gasto, faturamento e vendas de cada dia das últimas 8 semanas, da oferta aberta (ou de todas). Mesmas regras do Resumo: linha e venda da oferta, devolução do banco e dia lançado à mão */
 function semana(oid){
-  if (!window.DSEM || !temTot()) return null;
-  const fr = DATA.fr, t = tToday(), de = addDays(t, -56), iof = iofF(), rt = {}, G = {}, F = {}, N = {}, dentro = d => d >= fr.start && d <= fr.end, vale = d => d >= de && d < t;
+  if (!window.DSEM) return null; const t = tToday(), q = diario(oid, addDays(t, -56), addDays(t, -1));
+  return q && DSEM.calc({...q, falta:TH.falta}, t);
+}
+/* gasto, faturamento e vendas de cada dia, da oferta aberta ou de todas: Melhores Dias e o feed do Resumo leem daqui */
+function diario(oid, de, ate){
+  if (!temTot()) return null;
+  const fr = DATA.fr, iof = iofF(), rt = {}, G = {}, F = {}, N = {}, dentro = d => d >= fr.start && d <= fr.end, vale = d => d >= de && d <= ate;
   const offs = oid && oid !== 'all' ? S.offers.filter(o => o.id === oid) : null; if (offs && !offs.length) return null;
   const rows = DATA.rows.filter(x => dentro(x.d)).concat(TH.rows.filter(x => !dentro(x.d))).filter(x => vale(x.d)), vs = Object.values(SALES).filter(s => vale(s.d) && !C.excludedProducts.includes(s.pr));
   const val = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, mais = (o, d, v) => { o[d] = (o[d] || 0) + v; };
@@ -4414,7 +4419,7 @@ function semana(oid){
   const tot = conta(offs?.[0]); Object.assign(G, tot.g); Object.assign(F, tot.f);
   const por = {}; for (const e of S.entries){ if (!vale(e.date) || (offs && e.offerId !== oid)) continue; const off = S.offers.find(o => o.id === e.offerId); if (!off) continue;
     if (!offs) por[off.id] ||= conta(off); const b = offs ? {g:tot.g, f:tot.f} : por[off.id], [dg, df] = troca(b.g[e.date] || 0, b.f[e.date] || 0, e); mais(G, e.date, dg); mais(F, e.date, df); }
-  return DSEM.calc({G, F, N, falta:TH.falta}, t);
+  return {G, F, N};
 }
 /* ---------- backup (chamado pelo index.html) ---------- */
 
@@ -4620,6 +4625,7 @@ window.CR = {
   liveToday(offerId){ return liveDay(offerId, tToday()); },
   totais(){ return totais(); },
   semana(o){ return lendo(() => semana(o)); },
+  dias(o){ if (!window.PR) return null; /* premios.js ainda não carregou */ return lendo(() => { const q = diario(o, totDe(), tToday()); return q && {...q, falta:TH.falta}; }); },
   /* para o painel de ofertas: tem dado ligado a ela (então não pode ser excluída)? tem campanha no ar? */
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
@@ -4668,7 +4674,7 @@ window.CR = {
     const S0 = salesIn(a, b), vendas = S0.map(s => { const L = LEADS[s.ln], p = fim8(s.ln), h = L?.c && s.at ? (new Date(s.at) - new Date(L.c)) / 36e5 : null, q = s.at || s.d;
       return {d:s.d, h:s.h, m:s.h * 60 + (s.m ?? 0), v:s.v, disp:isDisparo(s), cr:attrib(s)?.l || '', levou:h != null && h >= 0 ? h : null, volta:(ant[p] || []).some(x => x < q)}; });
     const quem = new Set(S0.map(s => fim8(s.ln)).filter(p => p.length === 8)), LD = leadsIn(a, b), leads = LD.map(l => ({d:l.d, h:l.h, m:l.h * 60 + (l.m ?? 0)}));
-    const cre = a === DATA.r.start && b === DATA.r.end ? VIEW.list.map(c => ({...met(c.t), l:curtoNm(c.label)})) : [];
+    const cre = a === DATA.r.start && b === DATA.r.end ? VIEW.list.map(c => ({...met(c.t), l:curtoNm(c.label), key:c.key})) : [];
     let horas = null; if (a === b){ const accs = (off ? accsForOffer(off) : C.accounts).filter(x => actId(x) && SEC.tokens[x.id]), ids = off && accSetOf(off);
       if (accs.length && accs.every(x => MEM[hrKey(x, a)])){ horas = Array.from({length:24}, () => ({sp:0, im:0, cl:0, cv:0})); const rt = rateFor(a) * iofF();
         for (const x of accs) for (const r of MEM[hrKey(x, a)].rows){ if (off && !rowMine({...r, acc:x.id}, off, ids)) continue; const o = horas[r.h]; o.sp += r.cur === 'BRL' ? r.sp : r.sp * rt; o.im += r.im || 0; o.cl += r.cl || 0; o.cv += r.cv || 0; } } }

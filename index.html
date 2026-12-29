@@ -12,9 +12,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css" integrity="sha384-3466xzONp5jWI9wRY4i5C4LQqPF7wQiNl2TPqqWNEKMxqleN1p3y+uCjs5rObTFv" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" integrity="sha384-nK6N0YlXqSXYT4GJKLD6y4mPJ9w1v9DtgfsQHqltu+OHCjpKMRZ2koek3LRIcbCK" crossorigin="anonymous" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797922000">
-<link rel="stylesheet" href="mtm.css?v=1797922000">
-<link rel="stylesheet" href="fosco.css?v=1797922000">
+<link rel="stylesheet" href="criativos.css?v=1797923000">
+<link rel="stylesheet" href="mtm.css?v=1797923000">
+<link rel="stylesheet" href="fosco.css?v=1797923000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -353,7 +353,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
 </style>
 <script>
 /* escala automática para telas grandes (sem zoom do navegador). O 100% de hoje é o antigo 90%, que era como ele usava (23/12) */
-(function(){ const f = () => { const z = document.body && document.body.classList.contains('wg-editing') ? 1 : Math.min(1.17, Math.max(1, innerWidth / 1640 * .9)); document.documentElement.style.zoom = z === 1 ? '' : z.toFixed(3); document.documentElement.style.setProperty('--z', z.toFixed(3)); }; window.applyZoom = f;
+(function(){ const f = () => { const z = Math.min(1.17, Math.max(1, innerWidth / 1640 * .9)); document.documentElement.style.zoom = z === 1 ? '' : z.toFixed(3); document.documentElement.style.setProperty('--z', z.toFixed(3)); }; window.applyZoom = f;
   f(); addEventListener('resize', f); })();
 </script>
 </head>
@@ -381,6 +381,7 @@ body.has-dock .wrap{padding-bottom:130px!important}
   <main class="wrap" id="tabs">
     <div class="perbar" id="perBar"><div class="seg" id="periods"></div><button class="gref" id="gRef" title="Buscar dados novos na Meta e na Leona"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="ld"><i></i><i></i><i></i><b></b></span><span class="bars"><i></i><i></i><i></i></span><span id="gRefT">Atualizar</span></button></div>
     <header class="hdr">
+      <p class="greet-sub" id="greetSub"></p>
       <div class="chips" id="offers"></div>
       <div id="pxPend"></div>
     </header>
@@ -389,9 +390,12 @@ body.has-dock .wrap{padding-bottom:130px!important}
       <div class="sec-h rz-hero">
         <span class="rz-tag" id="rzTag"></span>
         <h2 class="greet" id="greet">Resumo</h2>
-        <p class="greet-sub" id="greetSub"></p>
       </div>
-      <div id="gs" class="grid-stack gs-abrindo"></div>
+      <div id="rzG" class="rz-g gs-abrindo">
+        <aside id="wgL" class="grid-stack wg-l" aria-label="Widgets da esquerda"></aside>
+        <div id="feed" class="fe"></div>
+        <aside id="wgR" class="grid-stack wg-l" aria-label="Widgets da direita"></aside>
+      </div>
       <div id="legacy" hidden>
   <div class="card ck" id="ckHoje"></div>
   <div class="card ck" id="ckPeriodo"></div>
@@ -674,7 +678,7 @@ function renderTop(){
       `<button class="chip" data-o="all" style="--oc:#f4f4f5">Todas</button>` +
       visOffers().map(f=>`<button class="chip" data-o="${f.id}" style="--oc:${f.color}"><span class="dot" style="background:${f.color}"></span><span class="cname">${esc(f.name)}</span><span class="ed" data-edit="${f.id}" title="Editar oferta">✎</span></button>`).join('') +
       `<span class="off-sep" aria-hidden="true"></span>` +
-      `<button class="chip add" data-new>+ Oferta</button>` +
+      `<button class="chip add" data-new title="Nova oferta" aria-label="Nova oferta"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>` +
       `<button class="chip add org" data-org title="Organizar ofertas: mostrar e ocultar" aria-label="Organizar ofertas${nHide ? ', ' + nHide + ' ocultas' : ''}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.2"/><circle cx="8.5" cy="17" r="2.2"/></svg>${nHide ? `<small>${nHide}</small>` : ''}</button>`;
     o.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === S.ui.offer));
     try { window.CR?.onOfferChange?.(); } catch(_) {}
@@ -757,7 +761,7 @@ function moveOffer(id, to){
     if (moveOffer(b.dataset.o, visOffers().findIndex(f => f.id === b.dataset.o) + (e.key === 'ArrowLeft' ? -1 : 1))){ posOfferInd(false); b.focus(); } });
 })();
 function renderPeriods(){ $('#periods').innerHTML = PERIODS.map(([k,l])=>`<button class="${S.ui.period===k?'on':''}" data-p="${k}">${l}</button>`).join('') + calBtn(); }
-function calBtn(){ const n = perName(S.ui.period); return `<button type="button" class="cal-b ${n?'on':''}" data-cal aria-haspopup="dialog" aria-expanded="false" title="Escolher um dia ou um período"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>${n || 'Escolher data'}</button>`; }
+function calBtn(){ const n = perName(S.ui.period); return `<button type="button" class="cal-b ${n?'on':''}" data-cal aria-haspopup="dialog" aria-expanded="false" title="Escolher um dia ou um período" aria-label="Escolher um dia ou um período"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 2.8V6.5M16 2.8V6.5"/></svg>${n || ''}</button>`; }
 function setPer(p){ S.ui.period = p; save(); kpiFrom0 = true; renderPeriods(); window.CR?.setPeriod?.(p); renderMain(); }
 window.addEventListener('resize', () => posOfferInd(true));
 
@@ -1453,7 +1457,7 @@ render();
     {k:'sec-lanc', i:'lan', t:'Vendas'}, {k:'sec-conf', i:'conf', t:'Conferência'},
     {k:'sec-config', i:'cfg', t:'Configurações'},
     {fn:'venda', i:'venda', t:'Registrar Venda (V)'},
-    {fn:'wid', i:'wid', t:'Mexer nos Widgets'},
+    {fn:'wid', i:'wid', t:'Mexer nas Widgets'},
     {fn:'cmd', i:'cmd', t:'Comandos (Ctrl+K)'},
     {fn:'bg', i:'bg', t:'Backgrounds & Tema'},
     {fn:'priv', i:'priv', t:'Privacidade (Ocultar R$)'},
@@ -1537,23 +1541,24 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797922000"></script>
+<script src="dica.js?v=1797923000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797922000"></script>
-<script src="idade.js?v=1797922000"></script>
-<script src="prova.js?v=1797922000"></script>
-<script src="criativos.js?v=1797922000"></script>
-<script src="ganchos.js?v=1797922000"></script>
-<script src="clientes.js?v=1797922000"></script>
-<script src="resumo.js?v=1797922000"></script>
-<script src="wg.js?v=1797922000"></script>
+<script src="versao.js?v=1797923000"></script>
+<script src="idade.js?v=1797923000"></script>
+<script src="prova.js?v=1797923000"></script>
+<script src="criativos.js?v=1797923000"></script>
+<script src="ganchos.js?v=1797923000"></script>
+<script src="clientes.js?v=1797923000"></script>
+<script src="feed.js?v=1797923000"></script>
+<script src="resumo.js?v=1797923000"></script>
+<script src="wg.js?v=1797923000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797922000"></script>
-<script src="notif.js?v=1797922000"></script>
-<script src="semana.js?v=1797922000"></script>
-<script src="premios.js?v=1797922000"></script>
-<script src="hero.js?v=1796268800"></script>
-<script src="bg.js?v=1797922000"></script>
+<script src="periodo.js?v=1797923000"></script>
+<script src="notif.js?v=1797923000"></script>
+<script src="semana.js?v=1797923000"></script>
+<script src="premios.js?v=1797923000"></script>
+<script src="hero.js?v=1797923000"></script>
+<script src="bg.js?v=1797923000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
