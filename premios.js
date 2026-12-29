@@ -64,17 +64,19 @@
 
   /* número corre até o valor novo; entrou dinheiro, a barra acende por um instante */
   const parado = matchMedia('(prefers-reduced-motion:reduce)');
+  /* mesmo desenho dos números grandes: R$ pequeno e apagado, valor em destaque (29/12) */
+  const poe = (el, v) => { el.innerHTML = `<s>${v < 0 ? '−' : ''}R$</s>${cheio(Math.abs(v)).slice(3)}`; };
   function conta(v){
     const el = bar.querySelector('b'), de = tem; tem = v; if (de === v) return; cancelAnimationFrame(anda);
     if (de != null && v - de >= 1){ bar.classList.add('sobe'); clearTimeout(bar.t); bar.t = setTimeout(() => bar.classList.remove('sobe'), 1800); }
-    if (de == null || document.hidden || parado.matches){ el.textContent = cheio(v); return; }
-    const t0 = performance.now(), passo = t => { const q = Math.min(1, Math.max(0, (t - t0) / 700)); el.textContent = cheio(q < 1 ? de + (v - de) * (1 - (1 - q) ** 3) : v); if (q < 1) anda = requestAnimationFrame(passo); }; anda = requestAnimationFrame(passo);
+    if (de == null || document.hidden || parado.matches){ poe(el, v); return; }
+    const t0 = performance.now(), passo = t => { const q = Math.min(1, Math.max(0, (t - t0) / 700)); poe(el, q < 1 ? de + (v - de) * (1 - (1 - q) ** 3) : v); if (q < 1) anda = requestAnimationFrame(passo); }; anda = requestAnimationFrame(passo);
   }
   function pinta(){
     const t = g.CR?.totais?.(); if (t) T = t; if (!T) return;
     /* dia do mês sem gasto lido mostraria lucro maior que o real: espera ler */
     if (T.falta && bar.hidden) return;
-    const m = M(), {dia, dim} = PR.mes(T.dias[T.dias.length - 1].d); bar.classList.toggle('neg', T.lu < 0); conta(T.lu); bar.querySelector('em').textContent = '/ ' + curto(m.v); bar.querySelector('.pr-l i').style.width = pct(T.lu, m.v) + '%'; bar.querySelector('.pr-l u').style.left = dia / dim * 100 + '%'; bar.querySelector('.pr-l u').hidden = dia === dim;
+    const m = M(), {dia, dim} = PR.mes(T.dias[T.dias.length - 1].d); bar.classList.toggle('neg', T.lu < 0); conta(T.lu); bar.querySelector('em').textContent = 'meta ' + curto(m.v).slice(3); bar.querySelector('.pr-l i').style.width = pct(T.lu, m.v) + '%'; bar.querySelector('.pr-l u').style.left = dia / dim * 100 + '%'; bar.querySelector('.pr-l u').hidden = dia === dim;
     bar.setAttribute('aria-label', `Lucro este mês ${real(T.lu)}, meta ${cheio(m.v)}`);
     if (bar.hidden){ bar.hidden = false; bar.offsetWidth; bar.classList.add('ok'); } cabe();
     if (ab && !edita && !pop.querySelector('.pr-g span:hover')) desenha();
