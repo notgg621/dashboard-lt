@@ -226,3 +226,22 @@ html.th-graf body #sec-conf .sd-h b{font-size:16px;font-weight:500}
 html.th-graf body #vConfig #cfgOnbBtn{width:auto!important;padding:0 16px!important;white-space:nowrap;font-size:13px!important}
 html.th-graf body #vConfig .cfg-s .t{font-size:13px!important}
 html.th-graf body #ntPanel .ntp-h+*{margin-top:0}
+/* detalhe do criativo: números no meio, blocos juntos, sem buraco entre eles */
+html.th-graf body #crDetailBox :is(.d-pil,.cr-kpis .stat){text-align:center!important}
+html.th-graf body #crDetailBox .d-pil:first-child{padding-left:16px}
+html.th-graf body #crDetailBox .cr-kpis{gap:0!important;margin-bottom:8px}
+html.th-graf body #crDetailBox .cr-kpis .stat{height:auto!important;min-height:0!important;padding:10px 8px 14px!important;background:none!important;border:0!important}
+html.th-graf body #crDetailBox .cr-kpis .stat :is(.k,.v,small){justify-content:center}
+html.th-graf body #crDetailBox .d-grid{gap:20px 36px!important;align-items:start}
+html.th-graf body #crDetailBox .d-box{padding:8px 0!important;min-height:0!important}
+/* janela que abre já com o cursor no campo: contorno leve */
+html.th-graf body :is(.modal,.qs,#vConfig,#tgPop,.wg-lib) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):focus{box-shadow:0 0 0 1px rgba(255,255,255,.2)!important}
+html.th-graf body .qs .qs-v:focus-within{box-shadow:0 0 0 1px rgba(255,255,255,.2)!important}
+/* fundos: janela larga, sem moldura em volta de cada cor */
+html.th-graf body .modal.bg-box{width:min(720px,94vw)!important;max-width:720px!important}
+html.th-graf body .bg-box .bg-sec{font-size:12.5px!important;font-weight:400!important;letter-spacing:0!important;color:var(--tx2)!important}
+html.th-graf body .bg-box .bg-ctrls{border:0!important}
+html.th-graf body .bg-box .bg-sw{border:0!important;background:none!important;font-weight:400}html.th-graf body .bg-box .bg-sw:is(:hover,.on){background:var(--in)!important}
+html.th-graf body .bg-box .bg-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html.th-graf body .bg-box .bg-ph span{font-weight:400!important}
+html.th-graf body #sec-lanc #cliTela{margin:0 0 14px!important}
