@@ -43,7 +43,7 @@
   /* a barra tem a largura da coluna de baixo; com muitas ofertas ela encolhe e, sem espaço, desce para a linha de baixo */
   const noResumo = () => document.body.dataset.screen === 'sec-resumo';
   const cabe = () => { const z = parseFloat(document.documentElement.style.zoom) || 1, s = document.querySelector('#ntBell')?.getBoundingClientRect(), r = Math.max(3, s?.width ? (hdr.getBoundingClientRect().right - s.left) / z + 22 : 3) /* janela estreita: desvia do sino */;
-    const H = hdr.getBoundingClientRect(), dt = document.querySelector('#greetSub')?.getBoundingClientRect(), l = Math.min(hdr.clientWidth - of.offsetLeft - of.offsetWidth, dt?.width ? (H.right - dt.right) / z : 1e4) /* desvia das ofertas e da data */ - 37 - r, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden && noResumo()); bar.style.setProperty('--pr-r', r + 'px'); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(346, l)) + 'px'); if (ab) lugar(); };
+    const H = hdr.getBoundingClientRect(), dt = document.querySelector('#greetSub')?.getBoundingClientRect(), l = Math.min(hdr.clientWidth - of.offsetLeft - of.offsetWidth, dt?.width ? (H.right - dt.right) / z : 1e4) /* desvia das ofertas e da data */ - 37 - r, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden && noResumo()); bar.style.setProperty('--pr-r', r + 'px'); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(264, l)) + 'px'); if (ab) lugar(); };
   const M = () => meta(+S.ui.metaMes || 0, T);
 
   function grafico(){
