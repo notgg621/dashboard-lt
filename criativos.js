@@ -2348,9 +2348,12 @@ function ontemAgora(q){ if (C.product || !q.ids?.length || q.at !== undefined) r
   if (!leu && q.ids.some(i => VIEW.AD[i]?.[y]?.sp > 0)) return null;
   for (const s of Object.values(SALES)) if (s.d === y && !C.excludedProducts.includes(s.pr) && ids.has(attrib(s)?.ad) && s.h * 60 + (s.m ?? 0) <= ag){ x.sn++; x.sv += s.v; }
   return q.at = {l:st.label, m:met(x)}; }
-/* os mesmos números em Hoje, Ontem, 3 e 7 dias: mostra se está melhorando, sem trocar o período da tela */
+/* os mesmos números hoje e ontem: mostra se está melhorando, sem trocar o período da tela */
 function janelasBal(q, k){ if (C.product && q.ids && !q.c) return []; const t = tToday(), {fr} = DATA; if (fr.end < t) return []; const {r} = DATA, f = (a, b) => a < fr.start || a === r.start && b === r.end /* já é o número da tela */ ? '' : valBal(k, q.dias(a, b)[k]), y = addDays(t, -1), o = OA.has(k) ? ontemAgora(q) : null;
-  return [['Hoje', f(t, t)], o && [o.l, valBal(k, o.m[k]) || (k === 'cpv' ? 'Sem Venda' : '')], [o ? 'Ontem, Dia Todo' : 'Ontem', f(y, y)], ['Últimos 3 Dias', f(addDays(t, -2), t)], ['Últimos 7 Dias', f(addDays(t, -6), t)]]; }
+  return [['Hoje', f(t, t)], o && [o.l, valBal(k, o.m[k]) || (k === 'cpv' ? 'Sem Venda' : '')], [o ? 'Ontem, Dia Todo' : 'Ontem', f(y, y)], ...ontemBal(q, k)]; }
+/* lucro e ROI de ontem em todo número da tabela (pedido dele, 28/12); os últimos 3 e 7 dias saíram: "isso nao precisa" */
+function ontemBal(q, k){ const y = addDays(tToday(), -1); if (y < DATA.fr.start || C.product && q.ids && !q.c) return []; const m = q.dias(y, y); return m.sp > 0 || m.sn ? [k === 'lu' ? null : ['Lucro de Ontem', M(m.lu), sgn(m.lu)], k === 'roi' || !(m.sp > 0) ? null : ['ROI de Ontem', X(m.roi), m.roi >= 1 ? 'pos' : 'neg']] : []; }
+
 DC.on('col', k => { const c = COLS.find(x => x.k === k), l = C.limits || {}, r = k === 'roi' ? [['Verde', `${X((l.roi || [1.5])[0])} ou mais`, 'pos'], ['Vermelho', `abaixo de ${X((l.roi || [0, 1])[1])}`, 'neg']] : k === 'cpv' ? [['Bom', `até ${M((l.cpv || [0, 30])[1])}`]] : []; return DC.card({t:c.t, r, n:EXP[k]}); });
 DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el), col = COLS.find(c => c.k === k); if (!q || !col) return ''; const nm = esc(curtoNm(q.nm)), m = q.m;
   if (k === 'bud'){ if (!q.bud) return ''; const g = q.dias(tToday(), tToday()).sp, v = toBRL(q.bud), dia = !q.r || q.r.bud?.kind === 'Diário'; return DC.card({t:'Orçamento', s:nm, r:dia ? [['Gastou Hoje', M(g)], ['Usado', v ? P(g / v, 0) : ''], g < v ? ['Ainda Pode Gastar', M(v - g)] : null] : [], n:el.dataset.wbud ? 'Clique para mudar.' : ''}); }
@@ -2358,17 +2361,23 @@ DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el),
   if (k === 'r25') return ok(m.r25) ? DC.card({t:'Retenção', s:nm, r:[['25% do Vídeo', P(m.r25)], ['50%', P(m.r50)], ['75%', P(m.r75)], ['Até o Fim', P(m.r100)], ['Tempo Médio', ok(m.avgT) ? SECS(m.avgT) : '']], n:'De quem passou dos 3 segundos.'}) : '';
   if (k === 'rc' || k === 'freq') return ok(m[k]) ? DC.card({t:col.t, s:nm, n:EXP[k]}) : ''; /* alcance não se soma por dia */
   const v = m[k], mostra = ok(v) && !(k === 'cpv' && !(m.sp > 0)); if (!mostra && !m.sp) return '';
-  const r = janelasBal(q, k).filter(x => x?.[1]); if (k === 'lu') r.unshift(['Gasto', M(m.sp)], ['Faturamento', M(m.sv)]); if (k === 'sn' && m.sg) r.push(['Só Prováveis', I(m.sg)]);
+  const r = janelasBal(q, k).filter(x => x?.[1]); if (!q.tot && MEDC.has(k)){ const T = met(LASTL.reduce((a, x) => addT(a, x.kind === 'cre' ? x.c.t : x.t), zero())); if (LASTL.length > 1 && ok(T[k])) r.push(['Média de Todas', valBal(k, T[k])]); }
+  if (k === 'sn'){ const u = ultVenda(q); if (u) r.push(['Última Venda', u]); } if (k === 'lu' && m.sn) r.push(['Lucro por Venda', M(m.lu / m.sn), sgn(m.lu)]); if (k === 'sn' && m.sg) r.push(['Só Prováveis', I(m.sg)]);
   return DC.card({t:col.t, s:nm, r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); });
+const MEDC = new Set(['roi', 'cpv', 'tk', 'ctr', 'ctrAll', 'cpcl', 'cpm', 'cpc', 'c2s', 'hook', 'hold', 'cplpv', 'c2lpv', 'cpl', 'cpic', 'avgT']);
+const haTempo = m => m < 1 ? 'agora' : m < 60 ? `há ${Math.round(m)} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'dia' : 'dias'}`;
+const vendasDe = q => { const ids = new Set(q.ids || []); return salesIn(addDays(tToday(), -29), tToday()).filter(s => { const a = attrib(s); return a && (a.ad ? ids.has(a.ad) : q.c && a.k === baseK(q.c.key)); }); };
+function ultVenda(q){ if (q.tot || !q.ids) return ''; const u = vendasDe(q).reduce((a, s) => !a || (s.at || '') > (a.at || '') ? s : a, null); return u?.at ? haTempo((Date.now() - new Date(u.at)) / 6e4) : ''; }
 /* resumo do criativo ou da campanha: passar o mouse no nome */
-function resumoBal(q, titulo){ const m = q.m, t = tToday(), oa = ontemAgora(q), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), s7 = DATA.fr.end >= t && addDays(t, -6) >= DATA.fr.start ? q.dias(addDays(t, -6), t) : null;
-  return DC.card({t:esc(titulo || q.nm), r:[['Lucro', M(m.lu), sgn(m.lu)], DATA.r.start === t && oa ? ['Lucro ' + oa.l, M(oa.m.lu), sgn(oa.m.lu)] : null, ['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : ''], s7 && s7.sp && !(DATA.r.end === t && DATA.r.start === addDays(t, -6)) ? ['ROI em 7 Dias', X(s7.roi), s7.roi >= 1 ? 'pos' : 'neg'] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
-DC.on('lin', (_, el) => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q) : ''; });
+function resumoBal(q, naTabela){ const m = q.m, t = tToday(), oa = ontemAgora(q), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), {r} = DATA, V = q.tot ? [] : vendasDe(q);
+  const H = Array(24).fill(0); V.forEach(s => H[s.h]++); const pk = H.indexOf(Math.max(...H));
+  return DC.card({t:esc(q.nm), r:[r.start === t && oa ? ['Lucro ' + oa.l, M(oa.m.lu), sgn(oa.m.lu)] : null, ...(naTabela ? [] : [['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : '']]), ...ontemBal(q), ['Última Venda', ultVenda(q)], V.length >= 8 ? ['Hora que Mais Vende', `${pk}h · ${H[pk]} em 30 dias`] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
+DC.on('lin', (_, el) => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q, 1) : ''; });
 DC.on('cre', k => { const c = VIEW?.list.find(x => x.key === k); return c ? resumoBal({nm:c.label, m:met(c.t), c, ids:Object.keys(c.ads), dias:(a, b) => met(sumDays(c, a, b))}) : ''; });
 /* uma venda: de onde veio, quanto demorou e se a cliente já tinha comprado */
 DC.on('venda', id => { const s = SALES[id]; if (!s) return ''; const at = attrib(s), L = LEADS[s.ln], of = offerForSale(s)?.id, ant = s.ln ? Object.values(SALES).filter(x => x.ln === s.ln && x.id !== s.id && (x.at || x.d) < (s.at || s.d) && offerForSale(x)?.id === of) : [];
   const h = L?.c && s.at ? (new Date(s.at) - new Date(L.c)) / 36e5 : null, levou = h == null || h < 0 ? '' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} dias`;
-  return DC.card({t:esc(String(s.nm || '').trim().split(/\s+/)[0] || 'Cliente'), s:`${brShort(s.d)} às ${String(s.h).padStart(2, '0')}:${String(s.m ?? 0).padStart(2, '0')}`, r:[['Criativo', at ? esc(at.l) + (provavel(s) ? ' (provável)' : '') : isDisparo(s) ? 'Disparo' : 'Sem criativo'], ['Estado', ufOf(s.ln) || ''], ['Do Primeiro Contato à Venda', levou], ant.length ? ['Já Tinha Comprado', `${ant.length}x · ${M(ant.reduce((a, x) => a + x.v, 0))}`] : null, s.pr ? ['Produto', esc(s.pr.length > 30 ? s.pr.slice(0, 29) + '…' : s.pr)] : null], n:s.o === 'manual' ? 'Registrada à mão.' : ''}); });
+  return DC.card({t:esc(String(s.nm || '').trim().split(/\s+/)[0] || 'Cliente'), s:`${brShort(s.d)} às ${String(s.h).padStart(2, '0')}:${String(s.m ?? 0).padStart(2, '0')}`, r:[at && provavel(s) ? ['Criativo', esc(at.l) + ' (provável)'] : null, L?.c ? ['Contato Chegou', (p => `${brShort(p.date)} às ${String(p.hour).padStart(2, '0')}:${String(p.min).padStart(2, '0')}`)(tzParts(new Date(L.c)))] : null, ['Estado', ufOf(s.ln) || ''], ['Do Contato à Compra', levou], ant.length ? ['Já Tinha Comprado', `${ant.length}x · ${M(ant.reduce((a, x) => a + x.v, 0))}`] : null, s.pr ? ['Produto', esc(s.pr.length > 30 ? s.pr.slice(0, 29) + '…' : s.pr)] : null], n:s.o === 'manual' ? 'Registrada à mão.' : ''}); });
 const roiCls = v => { const [hi, lo] = C.limits?.roi || [1.5, 1]; return v >= hi ? 'roi-opt' : v >= lo ? 'roi-ok' : 'roi-bad'; };
 const cpaCls = v => { const [, lo] = C.limits?.cpv || [20, 30]; return v <= lo ? 'cpa-ok' : 'cpa-bad'; };
 const COLS = [
@@ -4607,6 +4616,24 @@ window.CR = {
       .map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
     return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none, l:mixL}, top, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
+  /* o que não está escrito na tela, para os balões do Resumo (só leitura, com o que já foi baixado): criativo a criativo, venda a venda, hora a hora e verba */
+  fatos(a, b){ return lendo(() => {
+    if (!DATA || !VIEW) return null; const off = activeOffer(), t = tToday(), fim8 = p => String(p || '').replace(/\D/g, '').slice(-8), ant = {};
+    for (const s of salesIn('', '~')){ const p = fim8(s.ln), q = s.at || s.d; if (p.length === 8) (ant[p] ||= []).push(q); }
+    const S0 = salesIn(a, b), vendas = S0.map(s => { const L = LEADS[s.ln], p = fim8(s.ln), h = L?.c && s.at ? (new Date(s.at) - new Date(L.c)) / 36e5 : null, q = s.at || s.d;
+      return {d:s.d, h:s.h, m:s.h * 60 + (s.m ?? 0), v:s.v, disp:isDisparo(s), cr:attrib(s)?.l || '', levou:h != null && h >= 0 ? h : null, volta:(ant[p] || []).some(x => x < q)}; });
+    const quem = new Set(S0.map(s => fim8(s.ln)).filter(p => p.length === 8)), LD = leadsIn(a, b), leads = LD.map(l => ({d:l.d, h:l.h, m:l.h * 60 + (l.m ?? 0)}));
+    const cre = a === DATA.r.start && b === DATA.r.end ? VIEW.list.map(c => ({...met(c.t), l:curtoNm(c.label)})) : [];
+    let horas = null; if (a === b){ const accs = (off ? accsForOffer(off) : C.accounts).filter(x => actId(x) && SEC.tokens[x.id]), ids = off && accSetOf(off);
+      if (accs.length && accs.every(x => MEM[hrKey(x, a)])){ horas = Array.from({length:24}, () => ({sp:0, im:0, cl:0, cv:0})); const rt = rateFor(a) * iofF();
+        for (const x of accs) for (const r of MEM[hrKey(x, a)].rows){ if (off && !rowMine({...r, acc:x.id}, off, ids)) continue; const o = horas[r.h]; o.sp += r.cur === 'BRL' ? r.sp : r.sp * rt; o.im += r.im || 0; o.cl += r.cl || 0; o.cv += r.cv || 0; } } }
+    /* verba do dia só das ligadas agora; o que cada uma ainda pode gastar é dela, sobra de uma não cobre outra */
+    let verba = null; if (b === t){ const G = {}, gasto = {}; for (const id in ADS){ const x = ADS[id]; if (!isOn(x) || x.miss) continue; if (off && !((adOffer(id) || (accSetOf(off).has(x.a) && isMain(off) ? off : null))?.id === off.id)) continue; const k = x.cb ? x.cid : x.ab ? x.sid2 : ''; if (k) G[k] = toBRL(x.cb || x.ab); }
+      for (const id in VIEW.AD){ const x = ADS[id], q = VIEW.AD[id][t]; if (x && q) gasto[x.cb ? x.cid : x.sid2] = (gasto[x.cb ? x.cid : x.sid2] || 0) + q.sp; }
+      const k = Object.keys(G); if (k.length) verba = {n:k.length, v:k.reduce((s, i) => s + G[i], 0), sobra:k.reduce((s, i) => s + Math.max(0, G[i] - (gasto[i] || 0)), 0)}; }
+    return {vendas, leads, semCompra:LD.filter(l => !quem.has(fim8(l.p))).length, cre, horas, verba}; }); },
+  /* criativo que mais deu lucro num dia */
+  creDia(d){ if (!VIEW) return null; const L = VIEW.list.map(c => ({l:curtoNm(c.label), q:c.days[d]})).filter(x => x.q?.sn).map(x => ({l:x.l, n:x.q.sn, lu:x.q.sv - x.q.sp})).sort((a, b) => b.lu - a.lu); return L[0] || null; },
   x1For(a, b){
     if (!DATA) return null;
     const off = activeOffer(), iof = iofF(), f0 = DATA.fr.start; let sp = 0;

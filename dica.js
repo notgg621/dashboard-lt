@@ -10,12 +10,11 @@
   const varia = (a, b, bom = 'up', txt = '') => { if (nulo(a) || nulo(b) || !b) return ''; const d = (a - b) / Math.abs(b), p = Math.abs(d) * 100;
     if (p < .5) return `<span class="dc-d">Igual${txt ? ' a ' + txt : ''}</span>`; const c = !bom ? '' : (d > 0) === (bom === 'up') ? 'pos' : 'neg';
     return `<span class="dc-d ${c}">${d > 0 ? '↑' : '↓'} ${p >= 1000 ? 'mais de 10x' : p.toFixed(p < 10 ? 1 : 0).replace('.', ',') + '%'}${txt ? `<i>${txt}</i>` : ''}</span>`; };
-  /* ícone da linha pelo nome dela (os desenhos vêm do resumo.js) */
-  const ICS = [[/^(Lucro )?(Ontem|Hoje|Dia Anterior|Período Anterior|Últimos|Nos 7|Média|Por Dia|Tempo|Do Primeiro|Somado)/, 'clock'], [/%|Margem|Conversão|Do Faturamento|De Cada|Viraram|Virar|Connect|Saíram|Usado|Até o Fim/, 'pct'], [/Empat|Máximo|Meta|Falta|Pode|Verde|Vermelho|Bom/, 'target'], [/^Leads?$|Tinha Comprado/, 'user'], [/Faturamento|^Vendas/, 'cart'], [/Ticket|Venda$|Comum/, 'ticket'], [/ROI|Volta/, 'bolt'], [/Impress|Vezes|Viram|Páginas|Passaram/, 'eye'], [/Cliques/, 'click'], [/Conversas|Disparo/, 'chat'], [/^Dias|No Lucro/, 'check'], [/Prejuízo/, 'warn'], [/Estado/, 'map'], [/Criativo|Produto/, 'layers']];
-  const icone = k => { const q = g.DC.IC?.[(ICS.find(([re]) => re.test(k)) || [0, 'coin'])[1]]; return q ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${q}</svg>` : '<i></i>'; };
-  /* enxuto, como o Rhuan prefere (28/12): sem número grande nem barrinhas. t título · s canto direito · r linhas [nome, valor, cor] · n explicação */
+  /* enxuto, como o Rhuan prefere (28/12): sem número grande, barrinha nem ícone repetido. t título · s canto direito · r linhas [nome, valor, cor] · n explicação.
+     "ctv 41 · R$ 30": a resposta (antes do ponto) fica clara e o complemento, apagado */
+  const valor = x => { const p = String(x).split(' · '); return p[0] + (p.length > 1 ? `<i>${p.slice(1).join(' · ')}</i>` : ''); };
   const card = ({t = '', s = '', r = [], n = ''}) => { r = r.filter(x => x && x[1] != null && x[1] !== '' && x[1] !== '—');
-    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}">${icone(k)}<span>${k}</span><b>${x}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
+    return `<div class="dc-c"><div class="dc-h"><span>${t}</span>${s ? `<small>${s}</small>` : ''}</div>${r.map(([k, x, q]) => `<div class="dc-r ${q || ''}"><span>${k}</span><b>${valor(x)}</b></div>`).join('')}${n ? `<p>${n}</p>` : ''}</div>`; };
   const H = {}, on = (k, f) => { H[k] = f; };
   /* onde o balão cabe: a = retângulo do item, w/h = balão, W/H = tela. Ao lado para coluna de gráfico, embaixo (ou em cima) para o resto */
   const lugar = (a, w, h, W, Hh, lado, mx) => { const F = 12, G = 10, lim = (v, m) => Math.max(F, Math.min(v, m - F));
