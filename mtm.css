@@ -1857,5 +1857,7 @@ html body #tabs>.hdr.pr-b{padding-bottom:84px!important}.hdr.pr-b #prBar{top:aut
 .pr-in{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.055);color:rgba(235,235,245,.5)}.pr-in:focus-within{border-color:#86e3ae}.er .pr-in{border-color:#f19a9a}
 #prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}
 .pr-m button{height:32px;padding:0 14px;border:0;border-radius:10px;background:#f4f4f5;color:#111113;font:inherit;font-size:12px;font-weight:500;cursor:pointer}.pr-m button:hover{background:#fff}
+/* no Resumo os avisos descem para não cobrir a ponta da linha */
+@media (min-width:1101px){body[data-screen="sec-resumo"]:has(#prBar.ok) #ntStack#ntStack#ntStack{top:88px!important;max-height:calc(100dvh / var(--z,1) - 88px - var(--dock-space,92px))}}
 @media (max-width:1100px){#prBar,#prPop{display:none}}
 @media (prefers-reduced-motion:reduce){#prBar,#prBar *,#prPop,#prPop *{transition-duration:.01ms!important}}
