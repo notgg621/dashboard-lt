@@ -47,4 +47,4 @@ Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega
 
 O que abre por cima (menu, notificações, janelas, calendário, balões) usa o MESMO translúcido dos blocos (`--fo-up` + `--fo-bl`), nunca cor sólida.
 
-Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O conteúdo ocupa o bloco inteiro: fileiras de altura igual e o mesmo respiro em cima e embaixo.
+Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O conteúdo ocupa o bloco inteiro: fileiras de altura igual e o mesmo respiro em cima e embaixo. Todos os números dos blocos têm o MESMO tamanho (`iguala()` em wg.js acha o maior que cabe em todos).

@@ -77,8 +77,17 @@
   }
   function renderAll(D){
     if (D){ lastD = D; perCache = {}; } if (!grid || !lastD) return;
-    grid.getGridItems().forEach(el => renderOne(el, lastD));
+    grid.getGridItems().forEach(el => renderOne(el, lastD)); iguala();
     if (lastD.ck) mostra();
+  }
+  /* todos os números do Resumo no mesmo tamanho: o maior que cabe em todos os blocos ao mesmo tempo */
+  function iguala(){
+    if (!host?.clientWidth) return; host.style.removeProperty('--gpn');
+    let k = 1; const r = document.createRange();
+    host.querySelectorAll('.gp-m>b').forEach(b => { const c = b.parentElement.clientWidth - 12; if (c <= 0 || !b.firstChild) return;
+      const f = [...b.childNodes].filter(x => !x.classList?.contains('nf-chip')); r.setStartBefore(f[0]); r.setEndAfter(f[f.length - 1]);
+      const z = b.parentElement.getBoundingClientRect().width / b.parentElement.offsetWidth || 1, w = r.getBoundingClientRect().width / z; if (w > c) k = Math.min(k, c / w); });
+    if (k < 1) host.style.setProperty('--gpn', Math.max(.55, k * .98).toFixed(3));
   }
   /* F5 sem tremer: a grade nasce escondida e aparece uma vez só, já no tamanho certo e com os números (até 3 s, se os dados demorarem) */
   function mostra(){
@@ -233,6 +242,7 @@
     grid.on('resizestop', (e, el) => { snapSize(el); renderOne(el, lastD); pushHist(); });
     grid.on('dragstop', () => pushHist());
     grid.on('resize', (e, el) => { const n = el.gridstackNode; el.querySelector('.wg-body').className = 'wg-body sz-' + RZ().sizeName(n.w, n.h); });
+    if (window.ResizeObserver) new ResizeObserver(iguala).observe(host); document.fonts?.ready?.then(iguala);
     let builtOffer = curOffer();
     const saved = load();
     lastD = lastD || RZ()?.buildD?.();

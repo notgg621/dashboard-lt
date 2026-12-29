@@ -30,9 +30,9 @@ html.th-graf .wgi .w-h small{font-size:12px;color:var(--tx2)}
 /* números: finos e centralizados, com a linha entre as colunas (pedido do Rhuan, 29/12: não alinhar à esquerda) */
 html.th-graf .wgi .gp-m,html.th-graf .wgi .gp-m:first-child{text-align:center;padding:0 8px!important;border:0!important;background:none;border-radius:0}
 html.th-graf .wgi .gp-m+.gp-m{border-left:1px solid var(--fo-li)!important}
-html.th-graf .wgi .gp-l{justify-content:center;font-size:12.5px;color:var(--tx2);gap:6px}
+html.th-graf .wgi .gp-l{justify-content:center;font-size:13.5px;color:var(--tx2);gap:6px}
 html.th-graf .wgi .gp-l .ic{width:14px;height:14px;color:var(--tx2)}
-html.th-graf .wgi .gp-m>b{justify-content:center;font-weight:500;letter-spacing:-.03em;font-size:clamp(24px,1.95vw,34px);margin:8px 0 6px}
+html.th-graf .wgi .gp-m>b{justify-content:center;font-weight:500;letter-spacing:-.03em;font-size:calc(clamp(32px,2.4vw,44px) * var(--gpn,1));margin:6px 0 5px}
 html.th-graf .wgi .gp-m .spk{margin-left:auto;margin-right:auto}
 html.th-graf .wgi .gp-d .dl{font-size:12px;font-weight:500}
 html.th-graf .wgi .mt-v{font-weight:500}
@@ -144,7 +144,6 @@ html.th-graf body #ntPanel#ntPanel .ntp-l .nt{background:var(--fo2)!important;bo
 html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!important;right:0!important;bottom:auto!important;transform:none!important;text-align:center!important;font-size:12px;color:var(--tx2)}
 /* 2 linhas de números num bloco baixo: respiro igual em cima e embaixo */
 html.th-graf .wgi .w-h{margin-bottom:9px}
-html.th-graf .wgi .gp-m>b{margin:6px 0 4px}
 /* gráfico de lucro: barra de cor cheia */
 #mtmBar stop{stop-color:#e9e9ec!important;stop-opacity:.9!important}
 #mtmBarN stop{stop-color:#e58f8f!important;stop-opacity:.9!important}
@@ -198,11 +197,12 @@ html.th-graf .wgi .hr-svg{width:auto;height:100%;max-width:100%;max-height:250px
 html.th-graf .wgi .w-h.w-hc{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
 html.th-graf .wgi .w-hc .legend{margin-left:auto}
 html.th-graf .wgi .w-hc .legend,html.th-graf .wgi .w-hc small{white-space:nowrap;flex-wrap:nowrap}
-/* bloco alto: números maiores, para não sobrar vazio */
-html.th-graf .wgi .wg-body.sz-G .gp-m>b{font-size:clamp(28px,2.35vw,42px);margin:10px 0 8px}
-html.th-graf .wgi .wg-body.sz-G .gp-l{font-size:13.5px}
 html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:-22px!important}
 /* carregando ou vazio: a frase fica no meio do bloco */
 html.th-graf body .wgi .w-h:only-child:not(.w-hc){display:flex!important;flex:1;align-items:center;justify-content:center;margin:0}
 html.th-graf .wgi .w-h:only-child h3{display:none}
 html.th-graf .wgi .w-empty{margin:auto;text-align:center}
+/* duas fileiras com respiro igual em cima e embaixo: nome e variação com altura fixa */
+html.th-graf .wgi .gp-m .gp-l,html.th-graf .wgi .gp-m .gp-d.gp-d{line-height:17px;height:17px;min-height:17px}
+html.th-graf .wgi .gp-m .gp-d .dl{line-height:17px}
+html.th-graf body:not(.wg-editing) .wgi .wg-body.wg-body:has(>.gp){padding-top:14px;padding-bottom:14px}
