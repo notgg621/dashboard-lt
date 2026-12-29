@@ -30,7 +30,7 @@
   };
   const ic = (k, s = 14) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
   /* anterior zerado existe, só não dá para calcular a variação */
-  const semAnt = p => `<span class="dl">${p === 0 ? 'Antes Era Zero' : 'Sem Comparação'}</span>`;
+  const semAnt = p => p === 0 ? '<span class="dl">Antes Era Zero</span>' : '&nbsp;';
   const dl = (a, b, good = 'up') => {
     if (a == null || b == null || !isFinite(a) || !isFinite(b) || !b) return '';
     const d = (a - b) / Math.abs(b), up = d >= 0, ok = good === 'up' ? up : !up;
@@ -114,7 +114,7 @@
     ctr:{l:'CTR', ic:'eye', g:'Tráfego Meta', f:'p2', v:D => D.T?.ctr, p:D => D.Tb?.ctr, tip:D => [['Impressões', fN(D.T?.im)], ['Cliques no Link', fN(D.T?.cl)]]},
     hook:{l:'Hook', ic:'bolt', g:'Tráfego Meta', f:'p', v:D => D.T?.hook, p:D => D.Tb?.hook, tip:D => [['Passaram dos 3 Segundos', fN(D.T?.v3)], ['Impressões', fN(D.T?.im)]], note:'De cada 100 vezes que o vídeo aparece, quantas passam dos 3 segundos.'},
     hold:{l:'Hold', ic:'clock', g:'Tráfego Meta', f:'p', v:D => D.T?.hold, p:D => D.Tb?.hold, tip:D => [['Viram 15s ou Até o Fim', fN(D.T?.th)], ['Impressões', fN(D.T?.im)]], note:'De cada 100 vezes que o vídeo aparece, quantas ficam 15 segundos ou vão até o fim.'},
-    freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') : '—', tip:() => [], note:'Quantas vezes a mesma pessoa viu o anúncio. Alta demais cansa o público.'},
+    freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') + '<i class="sx">x</i>' : '—', tip:() => [], note:'Quantas vezes a mesma pessoa viu o anúncio. Alta demais cansa o público.'},
     imp:{l:'Impressões', ic:'eye', g:'Tráfego Meta', f:'n', v:D => D.T?.im, p:D => D.Tb?.im, tot:1, tip:D => [['CPM', fM(D.T?.cpm)], ['Cliques no Link', fN(D.T?.cl)]]},
     cliques:{l:'Cliques no Link', ic:'click', g:'Tráfego Meta', f:'n', v:D => D.T?.cl, p:D => D.Tb?.cl, tot:1, tip:D => [['CTR', fP(D.T?.ctr, 2)], ['CPC', fM(D.cpcL)], ['Viraram Conversa', D.T?.cl && D.T.cv ? `${fN(D.T.cv)} · ${fP(D.T.cv / D.T.cl)}` : '']]},
     lpv:{l:'Vis. de Página', ic:'eye', g:'Direct / LP', f:'n', v:D => D.T?.lpv, p:D => D.Tb?.lpv, tot:1, tip:D => [['Cliques no Link', fN(D.T?.cl)], ['Connect Rate', fP(D.T?.c2lpv, 1)]]},

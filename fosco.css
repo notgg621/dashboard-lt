@@ -336,3 +336,5 @@ html.th-graf .wgi .gp-m .gp-l{display:block;overflow:hidden;text-overflow:ellips
 html.th-graf .wgi .gp-m .gp-l .ic{display:inline-block;vertical-align:-2px;margin-right:6px}
 html.th-graf .wgi .gp-m .gp-d .dl{white-space:nowrap}
 @container (max-width:300px){html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-l{font-size:12px;letter-spacing:-.01em}html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-m.gp-m{padding:0 3px!important}html.th-graf body .wgi .gp:not(:has(>.gp-m:only-child)) .gp-l .ic{display:none}html.th-graf body .wgi .gp{row-gap:0!important}}
+/* tabela dos dias ocupa a widget inteira */
+html.th-graf .wgi .pc table{height:100%}
