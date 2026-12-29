@@ -12,9 +12,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack.min.css" integrity="sha384-3466xzONp5jWI9wRY4i5C4LQqPF7wQiNl2TPqqWNEKMxqleN1p3y+uCjs5rObTFv" crossorigin="anonymous">
 <script src="https://cdn.jsdelivr.net/npm/gridstack@10.3.1/dist/gridstack-all.js" integrity="sha384-nK6N0YlXqSXYT4GJKLD6y4mPJ9w1v9DtgfsQHqltu+OHCjpKMRZ2koek3LRIcbCK" crossorigin="anonymous" defer></script>
-<link rel="stylesheet" href="criativos.css?v=1797925000">
-<link rel="stylesheet" href="mtm.css?v=1797925000">
-<link rel="stylesheet" href="fosco.css?v=1797925000">
+<link rel="stylesheet" href="criativos.css?v=1797926000">
+<link rel="stylesheet" href="mtm.css?v=1797926000">
+<link rel="stylesheet" href="fosco.css?v=1797926000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -567,8 +567,11 @@ function save(){ try {
   localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){ try { toast('Não consegui salvar: memória do navegador cheia'); } catch(_){} } }
 let S = load() || seed(); if (S.ui && S.ui.period==='month') S.ui.period='30'; save();
 let editingId = null, offerEditId = null, pickColor = COLORS[0];
+/* aba escondida: guarda o redesenho e faz uma vez só quando ela aparece */
+const espera = new Set(); function aoVer(f){ if (!document.hidden) return f(); espera.add(f); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; const l = [...espera]; espera.clear(); l.forEach(f => { try { f(); } catch(e){ console.warn('volta', e); } }); });
 /* outra aba salvou os lançamentos: recarrega aqui para não sobrescrever com dados velhos */
-addEventListener('storage', ev => { if (ev.key !== KEY || !ev.newValue) return; try { const n = JSON.parse(ev.newValue); if (n && Array.isArray(n.entries)){ S = {...n, ui:S.ui}; render(); } } catch(_){} });
+addEventListener('storage', ev => { if (ev.key !== KEY || !ev.newValue) return; try { const n = JSON.parse(ev.newValue); if (n && Array.isArray(n.entries)){ const igual = JSON.stringify({...n, ui:0}) === JSON.stringify({...S, ui:0}); S = {...n, ui:S.ui}; if (!igual) aoVer(render); } /* só mudou o período ou a oferta aberta na outra aba: nada a refazer aqui (29/12) */ } catch(_){} });
 
 /* ---------- cálculo ---------- */
 /* dia ou período escolhido no calendário (periodo.js): "d:início:fim" */
@@ -866,6 +869,8 @@ function renderMainNow(){
   const a = agg(cur), p = st ? (st.loading ? null : st.pa) : (r.prev ? agg(inRange(list,r.prev)) : null);
   const hasPrev = st ? !st.loading : (p && inRange(list,r.prev).length>0);
 
+  /* desempenho (29/12): #legacy fica sempre escondido e a tela de Vendas só é montada quando está aberta. Em "Tudo" eram 1.400 linhas (11 mil elementos) a cada clique */
+  if (!$('#legacy').hidden){
   const K = [
     ['Lucro', a.l, 'm', sign(a.l), hasPrev?delta(a.l,p.l,money):delta(0,null), `hero ${a.l>0?'is-pos':a.l<0?'is-neg':''}`],
     ['Faturamento', a.fat, 'm', 'blue', hasPrev?delta(a.fat,p.fat,money):delta(0,null), ''],
@@ -901,16 +906,23 @@ function renderMainNow(){
     ['Projeção do mês', mDays.length?money(proj):'—', `lucro · ${streak} dia${streak===1?'':'s'} seguido${streak===1?'':'s'} no lucro`, sign(proj)],
   ].map(([t,v,s,c])=>`<div class="card stat"><small>${t}</small><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join('');
 
-  renderChart(list, r);
   renderByOffer(cur, a);
   try { renderSparks(list, r); } catch(_){}
   try { renderRsDays(days); } catch(_){}
-  renderDays(byDay(inRange(scoped(),r)).sort((a,b)=>a.date<b.date?-1:1));
-  try { renderVendas(r); } catch(_){}
+  }
+  renderChart(list, r);
+  telaVendas();
   try { window.renderCockpit?.(); } catch(e){ console.warn('rz', e); }
 }
 
-let vdSrc = 'all', vdQ = '';
+/* lista de vendas e dias lançados: só com a tela aberta; ao entrar nela, desenha na hora */
+function telaVendas(){
+  if (document.body.dataset.screen && document.body.dataset.screen !== 'sec-lanc') return;
+  const r = range(S.ui.period);
+  renderDays(byDay(inRange(scoped(),r)).sort((a,b)=>a.date<b.date?-1:1));
+  try { renderVendas(r); } catch(_){}
+}
+let vdSrc = 'all', vdQ = '', vdN = 100, vdKey = '';
 function renderVendas(r){
   window.CLI?.render();
   const tb = document.getElementById('vdRows'), sum = document.getElementById('vdSum');
@@ -928,12 +940,15 @@ function renderVendas(r){
   const nV = list.length, tot = list.reduce((s, x) => s + x.v, 0) - med.reduce((s, m) => s + m.v, 0);
   if (sum) sum.innerHTML = `${nV} venda${nV===1?'':'s'}${med.length ? ` · ${med.length} ${med.length === 1 ? 'devolução' : 'devoluções'}` : ''} · <b>${money(tot)}</b>`;
   if (med.length) list = [...list, ...med.map(m => ({...m, med:1}))].sort((a, b) => (b.d + String(b.h).padStart(2,'0') + String(b.m||0).padStart(2,'0')).localeCompare(a.d + String(a.h).padStart(2,'0') + String(a.m||0).padStart(2,'0')));
-  tb.innerHTML = list.length ? list.map(x => {
+  /* 100 linhas por vez; trocar período, oferta ou filtro volta ao começo */
+  const vk = [r.start, r.end, S.ui.offer, vdSrc, vdQ].join('|'); if (vk !== vdKey){ vdKey = vk; vdN = 100; }
+  const resto = list.length - vdN;
+  tb.innerHTML = list.length ? list.slice(0, vdN).map(x => {
     if (x.med) return `<tr><td>${brShort(x.d)} ${String(x.h).padStart(2,'0')}:${String(x.m||0).padStart(2,'0')}</td><td>${esc(x.nm || 'Devolução do banco')}</td><td><span class="vd-bdg">MED</span></td><td><span class="ter">Devolvido pelo banco</span></td><td class="vd-v neg">−${money(x.v)}</td><td><button type="button" class="vd-del" data-vdmed="${esc(x.id)}" title="Remover">×</button></td></tr>`;
     const dt = `${brShort(x.d)} ${String(x.h).padStart(2,'0')}:${String(x.m||0).padStart(2,'0')}`;
     const info = [x.cr, x.pr].filter(Boolean).map(esc).join(' · ') || '<span class="ter">—</span>';
     return `<tr><td>${dt}</td><td>${esc(x.nm)}</td><td><span class="vd-bdg ${x.manual?'man':''}">${x.manual?'Manual':'Meta / Leona'}</span></td><td>${info}</td><td class="vd-v">${money(x.v)}</td><td>${x.manual?`<button type="button" class="vd-del" data-vddel="${esc(x.id)}" title="Remover">×</button>`:''}</td></tr>`;
-  }).join('') : `<tr><td colspan="6" class="ter" style="text-align:center;padding:28px">Nenhuma venda nesse filtro</td></tr>`;
+  }).join('') + (resto > 0 ? `<tr class="vd-mais"><td colspan="6"><button type="button" data-vdmais>Mostrar mais ${Math.min(100, resto)} de ${resto}</button></td></tr>` : '') : `<tr><td colspan="6" class="ter" style="text-align:center;padding:28px">Nenhuma venda nesse filtro</td></tr>`;
 }
 document.getElementById('vdSrc')?.addEventListener('click', e => {
   const b = e.target.closest('[data-vdsrc]'); if (!b) return;
@@ -944,6 +959,7 @@ document.getElementById('vdSrc')?.addEventListener('click', e => {
 document.getElementById('vdQ')?.addEventListener('input', e => { vdQ = e.target.value; renderVendas(); });
 document.getElementById('vdAdd')?.addEventListener('click', () => window.CR?.quickSale?.());
 document.getElementById('vdRows')?.addEventListener('click', e => {
+  if (e.target.closest('[data-vdmais]')){ vdN += 100; return renderVendas(); }
   const md = e.target.closest('[data-vdmed]'); if (md){ if (window.CR?.delMed?.(md.dataset.vdmed)) toast('Devolução removida'); return; }
   const b = e.target.closest('[data-vddel]'); if (!b) return;
   if (window.CR?.delManual?.(b.dataset.vddel)) toast('Venda manual removida');
@@ -1517,6 +1533,7 @@ render();
     try { localStorage.setItem('painel-tela', id); } catch(_) {}
     scrollTo(0, 0);
     window.CR?.onScreen?.(id);
+    if (id === 'sec-lanc') try { window.CR?.lendo ? CR.lendo(telaVendas) : telaVendas(); } catch(_) {}
     placeBar(id);
   };
   function placeBar(id, tries = 0){
@@ -1541,24 +1558,24 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797925000"></script>
+<script src="dica.js?v=1797926000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797925000"></script>
-<script src="idade.js?v=1797925000"></script>
-<script src="prova.js?v=1797925000"></script>
-<script src="criativos.js?v=1797925000"></script>
-<script src="ganchos.js?v=1797925000"></script>
-<script src="clientes.js?v=1797925000"></script>
-<script src="feed.js?v=1797925000"></script>
-<script src="resumo.js?v=1797925000"></script>
-<script src="wg.js?v=1797925000"></script>
+<script src="versao.js?v=1797926000"></script>
+<script src="idade.js?v=1797926000"></script>
+<script src="prova.js?v=1797926000"></script>
+<script src="criativos.js?v=1797926000"></script>
+<script src="ganchos.js?v=1797926000"></script>
+<script src="clientes.js?v=1797926000"></script>
+<script src="feed.js?v=1797926000"></script>
+<script src="resumo.js?v=1797926000"></script>
+<script src="wg.js?v=1797926000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797925000"></script>
-<script src="notif.js?v=1797925000"></script>
-<script src="semana.js?v=1797925000"></script>
-<script src="premios.js?v=1797925000"></script>
-<script src="hero.js?v=1797925000"></script>
-<script src="bg.js?v=1797925000"></script>
+<script src="periodo.js?v=1797926000"></script>
+<script src="notif.js?v=1797926000"></script>
+<script src="semana.js?v=1797926000"></script>
+<script src="premios.js?v=1797926000"></script>
+<script src="hero.js?v=1797926000"></script>
+<script src="bg.js?v=1797926000"></script>
 <script src="numflow.js?v=1796268800"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>

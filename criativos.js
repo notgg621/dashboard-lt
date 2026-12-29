@@ -143,10 +143,11 @@ function saveSales(){
 }
 /* outra aba mudou vínculos, ofertas ou contas: recarrega aqui, senão esta aba gravaria por cima a cópia antiga dela.
    O que é só da tela (período, filtros, ordem) continua o desta aba. */
+const redesenha = () => { if (VIEW) VIEW = compute(); render(); window.renderMain?.(); };
 const DA_ABA = ['period', 'custom', 'account', 'objective', 'status', 'sort', 'level', 'cols', 'preset', 'product', 'q', 'creSort', 'tagF'];
 addEventListener('storage', ev => {
   if (ev.key !== CK || !ev.newValue) return;
-  try { const n = merge(DEF(), JSON.parse(ev.newValue)); for (const k of DA_ABA) if (k in C) n[k] = C[k]; else delete n[k]; C = n; LVV++; if (VIEW){ VIEW = compute(); render(); window.renderMain?.(); } } catch(_) {}
+  try { const n = merge(DEF(), JSON.parse(ev.newValue)); for (const k of DA_ABA) if (k in C) n[k] = C[k]; else delete n[k]; const igual = JSON.stringify(n) === JSON.stringify(C); C = n; if (!igual){ LVV++; if (VIEW) aoVer(redesenha); } } catch(_) {}
 });
 window.SYNC?.on?.('sales', () => {
   try {
@@ -154,7 +155,7 @@ window.SYNC?.on?.('sales', () => {
     for (const id in SALES) delete SALES[id];
     Object.assign(SALES, st);
     const md = jget(MDK); MAN_DEL.clear(); if (Array.isArray(md)) md.forEach(x => MAN_DEL.add(String(x)));
-    dropDeleted(); render(); window.renderMain?.();
+    dropDeleted(); aoVer(redesenha);
   } catch(_) {}
 });
 const MEM = jget(SS, sessionStorage) || {};   // {key: {at, ...payload}}
@@ -2296,6 +2297,7 @@ function renderMix(){
 }
 /* ---------- Resumo: blocos que dependem de Meta + Leona ---------- */
 function renderResumo(){
+  if (document.getElementById('legacy')?.hidden) return void setTimeout(() => { try { window.renderCockpit?.(); } catch(e){ console.warn('ck', e); } }, 0); /* os cartões antigos ficam sempre escondidos: não montar */
   try { renderX1(); } catch(e){ console.warn('x1', e); }
   try { renderNow(); } catch(e){ console.warn('now', e); }
   try { renderMix(); } catch(e){ console.warn('mix', e); }

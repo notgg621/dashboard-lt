@@ -316,10 +316,16 @@ body.is-priv .fe b,body.is-priv .fe td{filter:blur(7px)}
 html.th-graf body #tabs.wrap{padding-top:8px!important}
 /* sombra larga e sem borda atrás do feed: a foto clara apagava o texto. Não é card, some dos dois lados */
 .fe{position:relative}
-.fe::before{content:"";position:absolute;z-index:-1;inset:-150px -36px -130px;pointer-events:none;background:rgba(9,9,11,.5);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);-webkit-mask:linear-gradient(90deg,transparent,#000 13%,#000 87%,transparent);mask:linear-gradient(90deg,transparent,#000 13%,#000 87%,transparent)}
+.fe::before{content:"";position:absolute;z-index:-1;inset:-150px -38px -130px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(9,9,11,.3) 7%,rgba(9,9,11,.66) 18%,rgba(9,9,11,.66) 82%,rgba(9,9,11,.3) 93%,transparent)} /* sem desfoque: essa área é enorme e pesava a tela toda */
 html.th-graf .fe{--tx2:#b9bac1}
 /* "Fechar todas" fica ao lado do Lucro este mês, não em cima */
 body[data-screen="sec-resumo"]:not(:has(#ntPanel.on)) #ntAll{right:264px;top:16px}
 
 /* o Pulso cabe inteiro na altura da widget: o núcleo saía cortado embaixo */
 html.th-graf .wg-l .wg-body .pl{min-height:0}
+/* foto de fundo sem desfoque: widget com base mais escura, para os números não sumirem na parte clara */
+html.th-graf body[data-bg-mode="grad"] .grid-stack .wgi.plain{background:rgba(26,26,30,.44)!important}
+html.th-graf body[data-bg-mode="grad"] .wg-l{--tx2:#b9bac1}
+/* nada anima parado: cada quadro refazia o desfoque das widgets */
+.pl-n,.pl-core span{animation:none!important}
+.vd-mais td{text-align:center!important;padding:14px!important}.vd-mais button{height:34px;padding:0 18px;border:0;border-radius:99px;background:var(--fo3);color:var(--tx);font:inherit;font-size:13px;cursor:pointer}.vd-mais button:hover{background:rgba(255,255,255,.15)}

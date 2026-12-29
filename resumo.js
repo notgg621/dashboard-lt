@@ -414,7 +414,7 @@
     graficos:{n:'Pilha · Gráficos', items:[{t:'horas'}, {t:'semana'}, {t:'funil'}], w:3, h:4},
   };
   const DEFAULT = {
-    l:[{t:'group', w:6, h:3, o:{p:'trafego'}}, {t:'horas', w:3, h:4}, {t:'pulso', w:3, h:4}, {t:'funil', w:6, h:4}],
+    l:[{t:'group', w:6, h:3, o:{p:'trafego'}}, {t:'funil', w:6, h:4}, {t:'horas', w:6, h:4}],
     r:[{t:'group', w:6, h:3, o:{p:'vendasX1'}}, {t:'group', w:6, h:3, o:{p:'x1'}}, {t:'estados', w:3, h:5}, {t:'vendas', w:3, h:5}],
   };
   const sizeName = (w, h) => w >= 12 ? 'XG' : (w >= 6 && h >= 4) ? 'G' : w >= 6 ? 'M' : h >= 4 ? 'G' : 'P';
