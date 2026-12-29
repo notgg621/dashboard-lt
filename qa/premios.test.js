@@ -1,11 +1,15 @@
 /* Lucro este mês: só do dia 1 até hoje, lançamento manual no lugar do automático, venda ao vivo entra uma vez */
 const fs = require('fs'), path = require('path'), assert = require('assert'); const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-require('../premios.js'); const {mes, soma} = globalThis.PR;
+require('../premios.js'); const {mes, soma, meta, leMeta, curto} = globalThis.PR;
 const menos = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10);
-assert.deepStrictEqual(mes('2026-12-28'), {ini:'2026-12-01', ant:'2026-11-01'}); assert.deepStrictEqual(mes('2027-01-01'), {ini:'2027-01-01', ant:'2026-12-01'}, 'virada do ano');
+assert.deepStrictEqual(mes('2026-12-28'), {ini:'2026-12-01', ant:'2026-11-01', dia:28, dim:31}); assert.deepStrictEqual(mes('2027-01-01'), {ini:'2027-01-01', ant:'2026-12-01', dia:1, dim:31}, 'virada do ano');
 /* o mês começa no dia 1, amanhã não conta, outubro não entra em nada */
 let o = soma({'2026-10-02':50, '2026-11-30':10, '2026-12-01':20, '2026-12-27':40}, {'2026-10-02':80, '2026-11-30':25, '2026-12-01':100, '2026-12-27':90, '2026-12-28':999}, '2026-12-27');
-assert.deepStrictEqual(o, {fat:190, inv:60, lu:130, ant:15, ini:'2026-12-01', hl:50}); assert.strictEqual(soma({'2026-12-31':5}, {}, '2027-01-01').lu, 0, 'dia 1 começa do zero'); assert.strictEqual(soma({'2026-12-05':30}, {}, '2026-12-27').lu, -30, 'mês no prejuízo aparece negativo');
+{ const {dias, med, proj, ...r} = o; assert.deepStrictEqual(r, {fat:190, inv:60, lu:130, ant:15, antAte:0, ini:'2026-12-01', hl:50}); assert.strictEqual(dias.length, 27); assert.strictEqual(dias.reduce((a, x) => a + x.l, 0), 130, 'as colunas somam o lucro do mês');
+  assert.ok(Math.abs(med - 80 / 26) < 1e-9, 'média só dos dias fechados'); assert.ok(Math.abs(proj - (130 + 4 * 80 / 26)) < 1e-9, 'projeção: o que entrou mais a média nos dias que faltam'); }
+assert.strictEqual(soma({}, {'2026-11-10':7, '2026-11-20':5}, '2026-12-15').antAte, 7, 'compara com o mês passado até o mesmo dia');
+assert.deepStrictEqual(meta(0, {ant:8463.14}), {v:8463, auto:true}); assert.deepStrictEqual(meta(15000, {ant:1}), {v:15000, auto:false}); assert.strictEqual(meta(0, {ant:-50}).v, 1e4); assert.strictEqual(meta(0, {ant:900, faltaAnt:3}).v, 1e4, 'mês passado incompleto não vira meta');
+assert.deepStrictEqual(['15 mil', '15k', '1,5 mi', '15.000', 'R$ 9.500', '50', 'abc', ''].map(leMeta), [15000, 15000, 1500000, 15000, 9500, 0, 0, 0]); assert.strictEqual(curto(9996), 'R$ 9.996'); assert.strictEqual(curto(10990), 'R$ 10,9K'); assert.strictEqual(soma({'2026-12-31':5}, {}, '2027-01-01').lu, 0, 'dia 1 começa do zero'); assert.strictEqual(soma({'2026-12-05':30}, {}, '2026-12-27').lu, -30, 'mês no prejuízo aparece negativo');
 /* a conta de verdade (totais), com dados de mentira */
 const src = ler('criativos.js'), i = src.indexOf('function totais(){'), cod = src.slice(i, src.indexOf('\n}\n', i) + 2);
 const monta = (rows, th, sales, entries, parcial = () => false, V = {s:[], g:{}, vt:0, gt:0}, jaManual = () => false) => new Function('V', 'jaManual', 'DATA', 'TH', 'SALES', 'S', 'PR', 'isPartial', 'menos', `const window = {PR}, C = {accounts:[], excludedProducts:['fora']}, SEC = {tokens:{}}, tToday = () => '2026-12-27', iofF = () => 1, rateFor = () => 5, accSetOf = o => new Set([o.acc]), isMain = o => o.id === 'x', rowMine = (x, o, a) => x.of ? x.of === o.id : a.has(x.acc), saleMine = (s, o) => s.of === o.id, addDays = (d, n) => menos(d, -n); const vivo = () => V; let thKey = '2026-12-27|2026-12-20|2026-12-27|'; const leTotais = async () => { throw new Error('releu à toa'); };\n${cod}\nreturn totais();`)

@@ -180,6 +180,9 @@ const {q, ...p} = C|criativos.js|Busca por nome não fica gravada
 function totais(){|criativos.js|Metas do topo com faturamento e lucro de sempre
 const VIVOK = 'painel-vivo-v1'|criativos.js|Barras do topo ao vivo, sem mexer no resto da tela
 id = 'prBar'|premios.js|Lucro este mês no topo
+g.DC = {card|dica.js|Balão do mouse único
+DC.on('cel'|criativos.js|Balão nos números de Campanhas e Análise
+DC.on('rm'|resumo.js|Balão nas métricas do Resumo
 LIST
 [ $fail = 0 ] && echo "OK: todas as funcionalidades presentes." || exit 1
 id="crNotas"|criativos.js|Vendas fora das linhas em chips embaixo da barra

@@ -29,8 +29,6 @@
     grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   };
   const ic = (k, s = 14) => `<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${IC[k] || ''}</svg>`;
-  const tip = (title, rows = [], note = '') => esc(`<div class="tp-t">${title}</div>` +
-    rows.filter(Boolean).map(([k, l, v, t]) => `<div class="tp-r ${t || ''}">${k ? ic(k, 13) : '<i></i>'}<span>${l}</span><b>${v}</b></div>`).join('') + (note ? `<div class="tp-n">${note}</div>` : ''));
   /* anterior zerado existe, só não dá para calcular a variação */
   const semAnt = p => `<span class="dl">${p === 0 ? 'Antes Era Zero' : 'Sem Período Anterior'}</span>`;
   const dl = (a, b, good = 'up') => {
@@ -72,12 +70,15 @@
       else { const pb = r.prev.start >= cov.leads ? CRx.x1For(r.prev.start, r.prev.end) : null; X = {...X, B:pb ? pb.A : null, Tb:r.prev.start >= cov.meta && pb ? pb.Ta : null}; }
     }
     const m0 = t.slice(0, 8) + '01', md = byDay(inRange(list, {start:m0, end:t})), dim = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate();
+    /* mês até agora + média dos dias fechados no que falta. O dia de hoje, ainda pela metade, não entra na média */
+    const dd = +t.slice(8), fech = md.filter(d => d.date !== t), hj = md.find(d => d.date === t)?.l || 0, ate = md.reduce((q, d) => q + d.l, 0), med = dd > 1 && fech.length ? fech.reduce((q, d) => q + d.l, 0) / (dd - 1) : hj;
+    const pj = md.length ? {ate, med, falta:dim - dd, v:ate - hj + Math.max(hj, med) + med * (dim - dd)} : null;
     const off = S.ui.offer === 'all' ? null : S.offers.find(o => o.id === S.ui.offer);
     return {
       r, list, cur, a, pa, days, nd:days.length, pos:days.filter(d => d.l > 0).length, ck, X, A:X?.A || null, B:X?.B || null, T:X?.Ta && X.Ta.im ? X.Ta : null, Tb:X?.Tb && X.Tb.im ? X.Tb : null, cpcL:X?.cpcL ?? null,
       prevLabel: st && !st.loading ? st.label : 'Período Anterior',
       best:days.length ? days.reduce((m, d) => d.l > m.l ? d : m) : null, worst:days.length ? days.reduce((m, d) => d.l < m.l ? d : m) : null,
-      proj:md.length ? md.reduce((s, d) => s + d.l, 0) / md.length * dim : null,
+      proj:pj?.v ?? null, pj,
       per:({today:'Hoje', yesterday:'Ontem', all:'Todo o Período'}[P] || perName(P) || `Últimos ${P} Dias`), fixedPer:!!(per && per !== S.ui.period),
       offName:off ? off.name : 'Todas as Ofertas', offColor:off?.color || '#D4D4D8',
     };
@@ -86,43 +87,40 @@
   /* ---------- registro de métricas ---------- */
   const SER = k => D => D.days.map(d => d[k]);
   const M = {
-    lucro:{l:'Lucro', ic:'coin', g:'Resultado', f:'m', v:D => D.a.l, p:D => D.pa?.l, s:SER('l'), tone:D => D.a.l >= 0 ? 'pos' : 'neg', cls:D => sg(D.a.l),
-      tip:D => [['coin', 'Faturamento', fM(D.a.fat)], ['coin', 'Investido', fM(D.a.inv)], ['pct', 'Margem', D.a.fat ? fP(D.a.mg) : '—', D.a.mg >= 0 ? 'pos' : 'neg'], ['check', 'Dias no Lucro', D.nd ? `${D.pos} de ${D.nd}` : '—'], D.pa && ['clock', D.prevLabel, fM(D.pa.l)]]},
-    fat:{l:'Faturamento', ic:'cart', g:'Resultado', f:'m', v:D => D.a.fat, p:D => D.pa?.fat, s:SER('fat'), tip:D => [['cart', 'Média por Dia', fM(D.nd ? D.a.fat / D.nd : null)], D.pa && ['clock', D.prevLabel, fM(D.pa.fat)]]},
-    inv:{l:'Investido', ic:'coin', g:'Resultado', f:'m', v:D => D.a.inv, p:D => D.pa?.inv, good:'down', s:SER('inv'), tip:D => [['coin', 'Média por Dia', fM(D.nd ? D.a.inv / D.nd : null)], ['pct', 'Do Faturamento', D.a.fat ? fP(D.a.inv / D.a.fat) : '—'], D.pa && ['clock', D.prevLabel, fM(D.pa.inv)]]},
-    roi:{l:'ROI', ic:'bolt', g:'Resultado', f:'x', v:D => D.a.inv ? D.a.roi : null, p:D => D.pa?.roi, s:SER('roi'), tone:D => D.a.roi >= 1 ? 'pos' : 'neg', cls:D => D.a.inv ? (D.a.roi >= 1 ? '' : 'neg') : '',
-      tip:D => [['bolt', 'Agora', fX(D.a.roi), D.a.roi >= 1 ? 'pos' : 'neg'], ['target', 'Empate', '1,00x'], ['coin', 'Folga Até o Empate', fM(D.a.fat - D.a.inv), D.a.fat >= D.a.inv ? 'pos' : 'neg']]},
-    margem:{l:'Margem', ic:'pct', g:'Resultado', f:'p', v:D => D.a.fat ? D.a.mg : null, p:D => D.pa?.mg, cls:D => sg(D.a.mg), tip:D => [['coin', 'Lucro', fM(D.a.l)], ['cart', 'Faturamento', fM(D.a.fat)]], note:'Lucro ÷ Faturamento.'},
-    roas:{l:'ROAS Rastreado', ic:'trend', g:'Resultado', f:'x', v:D => D.A?.roas, p:D => D.B?.roas, tip:D => [['cart', 'Faturamento Sem Disparo', fM(D.A?.fatA)], ['coin', 'Gasto Meta', fM(D.A?.sp)]], note:'Venda de disparo não entra: não custou anúncio.'},
-    hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['coin', 'Gasto', fM(D.ck.hoje.inv)], ['cart', 'Faturamento', fM(D.ck.hoje.fat)], ['tag', 'Vendas', fN(D.ck.hoje.vendas)]] : []},
-    proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), tip:() => [], note:'Lucro médio por dia do mês × dias do mês.'},
-    dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', tip:D => [['check', 'No Lucro', fN(D.pos)], ['warn', 'No Prejuízo', fN(D.nd - D.pos)]]},
-    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.best.l : null, cls:D => D.nd > 1 ? sg(D.best.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', tip:() => []},
-    pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.worst.l : null, cls:D => D.nd > 1 ? sg(D.worst.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', tip:() => []},
-    leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tip:D => [['user', 'Novos no Período', fN(D.A?.L)], ['clock', 'Média por Dia', fN(D.A && D.nd ? D.A.L / Math.max(1, D.nd) : null)], D.B && ['clock', D.prevLabel, fN(D.B.L)]]},
-    conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Clique → Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : '—']]},
-    cpl:{l:'Custo por Lead', ic:'coin', g:'X1 WhatsApp', f:'m', v:D => D.A?.cpl, p:D => D.B?.cpl, good:'down', tip:D => [['coin', 'Agora', fM(D.A?.cpl)], D.A?.tk && ['target', 'Máximo no Empate', fM(D.A.tk * (D.A.conv || 0))]], note:'Ticket × Conversão = quanto o lead pode custar sem prejuízo.'},
-    cpconv:{l:'Custo por Conversa', ic:'chat', g:'X1 WhatsApp', f:'m', v:D => D.T?.cpc, p:D => D.Tb?.cpc, good:'down', tip:D => [['coin', 'Gasto', fM(D.T?.sp)], ['chat', 'Conversas', fN(D.T?.cv)]]},
-    conv:{l:'Conversão', ic:'pct', g:'X1 WhatsApp', f:'p', v:D => D.A?.conv, p:D => D.B?.conv, cls:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return be != null && D.A?.conv != null ? (D.A.conv >= be ? 'pos' : 'neg') : ''; },
-      tip:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return [['pct', 'Leads → Vendas', fP(D.A?.conv)], ['target', 'Mínima pro Empate', fP(be)]]; }},
-    convMin:{l:'Conversão Mínima', ic:'target', g:'X1 WhatsApp', f:'p', v:D => D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null, tip:D => [['coin', 'Custo por Lead', fM(D.A?.cpl)], ['ticket', 'Ticket', fM(D.A?.tk)]], note:'Abaixo disso a operação dá prejuízo.'},
-    vendas:{l:'Vendas', ic:'cart', g:'X1 WhatsApp', f:'n', v:D => D.A?.S, p:D => D.B?.S, tip:D => [['cart', 'No Período', fN(D.A?.S)], D.A && D.A.S > D.A.Sa && ['chat', 'De Disparo', fN(D.A.S - D.A.Sa)], ['coin', 'Faturamento Rastreado', fM(D.A?.fat)]]},
-    cpa:{l:'CPA', ic:'tag', g:'X1 WhatsApp', f:'m', v:D => D.A?.cac, p:D => D.B?.cac, good:'down', tip:D => [['tag', 'Custo por Venda', fM(D.A?.cac)], ['ticket', 'Ticket', fM(D.A?.tk)], ['coin', 'Sobra por Venda', fM(D.A?.tk && D.A?.cac ? D.A.tk - D.A.cac : null), D.A?.tk >= D.A?.cac ? 'pos' : 'neg'], D.A && D.A.S > D.A.Sa && ['chat', 'Fora da Conta (Disparo)', fN(D.A.S - D.A.Sa)]]},
-    ticket:{l:'Ticket Médio', ic:'ticket', g:'X1 WhatsApp', f:'m', v:D => D.A?.tk, p:D => D.B?.tk, tip:D => [['ticket', 'Por Venda', fM(D.A?.tk)]]},
-    leadsVenda:{l:'Leads por Venda', ic:'user', g:'X1 WhatsApp', f:'x', v:D => D.A?.Sa ? D.A.L / D.A.Sa : null, txt:D => D.A?.Sa ? (D.A.L / D.A.Sa).toFixed(1).replace('.', ',') : '—', good:'down', tip:D => [['target', 'Máximo Tolerável', D.A?.tk && D.A?.cpl ? (D.A.tk / D.A.cpl).toFixed(1).replace('.', ',') : '—']], note:'Ticket ÷ Custo por Lead.'},
-    gasto:{l:'Gasto Meta', ic:'coin', g:'Tráfego Meta', f:'m', v:D => D.T?.sp, p:D => D.Tb?.sp, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['click', 'Cliques', fN(D.T?.cl)]]},
-    cpm:{l:'CPM', ic:'eye', g:'Tráfego Meta', f:'m', v:D => D.T?.cpm, p:D => D.Tb?.cpm, good:'down', tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['coin', 'Gasto', fM(D.T?.sp)]]},
-    cpc:{l:'CPC', ic:'click', g:'Tráfego Meta', f:'m', v:D => D.cpcL, p:D => D.Tb && D.Tb.cl ? D.Tb.sp / D.Tb.cl : null, good:'down', tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['coin', 'Gasto', fM(D.T?.sp)]]},
-    ctr:{l:'CTR', ic:'eye', g:'Tráfego Meta', f:'p2', v:D => D.T?.ctr, p:D => D.Tb?.ctr, tip:D => [['eye', 'Impressões', fN(D.T?.im)], ['click', 'Cliques', fN(D.T?.cl)]]},
-    hook:{l:'Hook', ic:'bolt', g:'Tráfego Meta', f:'p', v:D => D.T?.hook, p:D => D.Tb?.hook, tip:() => [], note:'Views de 3s ÷ impressões.'},
-    hold:{l:'Hold', ic:'clock', g:'Tráfego Meta', f:'p', v:D => D.T?.hold, p:D => D.Tb?.hold, tip:() => [], note:'Views longas ÷ impressões.'},
-    freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') : '—', tip:() => []},
-    imp:{l:'Impressões', ic:'eye', g:'Tráfego Meta', f:'n', v:D => D.T?.im, p:D => D.Tb?.im, tip:() => []},
-    cliques:{l:'Cliques no Link', ic:'click', g:'Tráfego Meta', f:'n', v:D => D.T?.cl, p:D => D.Tb?.cl, tip:() => []},
-    lpv:{l:'Vis. de Página', ic:'eye', g:'Direct / LP', f:'n', v:D => D.T?.lpv, p:D => D.Tb?.lpv, tip:D => [['click', 'Cliques no Link', fN(D.T?.cl)], ['pct', 'Connect Rate', fP(D.T?.c2lpv, 1)]]},
-    ic:{l:'Initiate Checkout', ic:'tag', g:'Direct / LP', f:'n', v:D => D.T?.ic, p:D => D.Tb?.ic, tip:D => [['coin', 'Custo / IC', fM(D.T?.cpic)]]},
-    cpic:{l:'Custo / IC', ic:'coin', g:'Direct / LP', f:'m', v:D => D.T?.cpic, p:D => D.Tb?.cpic, good:'down', tip:D => [['tag', 'Initiate Checkout', fN(D.T?.ic)]]},
-    c2lpv:{l:'Connect Rate', ic:'pct', g:'Direct / LP', f:'p', v:D => D.T?.c2lpv, p:D => D.Tb?.c2lpv, tip:D => [['eye', 'Vis. de Página', fN(D.T?.lpv)], ['click', 'Cliques no Link', fN(D.T?.cl)]]},
+    lucro:{l:'Lucro', ic:'coin', g:'Resultado', f:'m', v:D => D.a.l, p:D => D.pa?.l, s:SER('l'), tone:D => D.a.l >= 0 ? 'pos' : 'neg', cls:D => sg(D.a.l), tot:1, tip:D => [['Faturamento', fM(D.a.fat)], ['Investido', fM(D.a.inv)], ['Margem', D.a.fat ? fP(D.a.mg) : ''], D.nd > 1 && ['Dias no Lucro', `${D.pos} de ${D.nd}`], D.nd > 1 && ['Por Dia', fM(D.a.l / D.nd)]]},
+    fat:{l:'Faturamento', ic:'cart', g:'Resultado', f:'m', v:D => D.a.fat, p:D => D.pa?.fat, s:SER('fat'), tot:1, tip:D => [['Vendas', fN(D.A?.S)], ['Ticket Médio', fM(D.A?.tk)], D.nd > 1 && ['Por Dia', fM(D.a.fat / D.nd)]]},
+    inv:{l:'Investido', ic:'coin', g:'Resultado', f:'m', v:D => D.a.inv, p:D => D.pa?.inv, good:'down', s:SER('inv'), tot:1, tip:D => [['Do Faturamento', D.a.fat ? fP(D.a.inv / D.a.fat) : ''], ['Custo por Venda', fM(D.A?.cac)], D.nd > 1 && ['Por Dia', fM(D.a.inv / D.nd)]]},
+    roi:{l:'ROI', ic:'bolt', g:'Resultado', f:'x', v:D => D.a.inv ? D.a.roi : null, p:D => D.pa?.roi, s:SER('roi'), tone:D => D.a.roi >= 1 ? 'pos' : 'neg', cls:D => D.a.inv ? (D.a.roi >= 1 ? '' : 'neg') : '', tip:D => D.a.inv ? [['Volta a Cada R$ 1 Gasto', fM(D.a.roi)], ['Lucro', fM(D.a.l), sg(D.a.l)]] : [], note:'Acima de 1,00x dá lucro. Abaixo, prejuízo.'},
+    margem:{l:'Margem', ic:'pct', g:'Resultado', f:'p', v:D => D.a.fat ? D.a.mg : null, p:D => D.pa?.mg, cls:D => sg(D.a.mg), tip:D => [['Lucro', fM(D.a.l), sg(D.a.l)], ['Faturamento', fM(D.a.fat)]], note:'De cada R$ 100 vendidos, quanto sobra depois dos anúncios.'},
+    roas:{l:'ROAS Rastreado', ic:'trend', g:'Resultado', f:'x', v:D => D.A?.roas, p:D => D.B?.roas, tip:D => [['Faturamento dos Anúncios', fM(D.A?.fatA)], ['Gasto na Meta', fM(D.A?.sp)]], note:'Só venda de anúncio. A de disparo fica fora, porque não custou anúncio.'},
+    hojeLucro:{l:'Lucro Hoje', ic:'clock', g:'Resultado', f:'m', fixed:'Hoje', v:D => D.ck?.hoje.lu, cls:D => sg(D.ck?.hoje.lu), tip:D => D.ck ? [['Faturamento', fM(D.ck.hoje.fat)], ['Investido', fM(D.ck.hoje.inv)], ['Vendas', fN(D.ck.hoje.vendas)]] : []},
+    proj:{l:'Projeção do Mês', ic:'cal', g:'Resultado', f:'m', fixed:'Mês', v:D => D.proj, cls:D => sg(D.proj), sem:1, tip:D => D.pj ? [['Até Agora', fM(D.pj.ate), sg(D.pj.ate)], ['Média por Dia', fM(D.pj.med), sg(D.pj.med)], ['Dias que Faltam', fN(D.pj.falta)]] : [], note:'O que já entrou mais a média por dia até o fim do mês.'},
+    dias:{l:'Dias no Lucro', ic:'check', g:'Resultado', f:'n', v:D => D.pos, txt:D => D.nd ? `${D.pos}<i class="sx"> de ${D.nd}</i>` : '—', sem:1, tip:D => [['No Lucro', fN(D.pos), 'pos'], ['No Prejuízo', fN(D.nd - D.pos), D.nd - D.pos ? 'neg' : '']]},
+    melhor:{l:'Melhor Dia', ic:'up', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.best.l : null, cls:D => D.nd > 1 ? sg(D.best.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.best ? brShort(D.best.date) + ' · ' + fX(D.best.roi) : '', dia:D => D.nd > 1 ? D.best.date : '', tip:() => []},
+    pior:{l:'Pior Dia', ic:'warn', g:'Resultado', f:'m', v:D => D.nd > 1 ? D.worst.l : null, cls:D => D.nd > 1 ? sg(D.worst.l) : '', sub:D => D.nd === 1 ? 'Com 2 Dias ou Mais' : D.worst ? brShort(D.worst.date) + ' · ' + fX(D.worst.roi) : '', dia:D => D.nd > 1 ? D.worst.date : '', tip:() => []},
+    leads:{l:'Leads', ic:'user', g:'X1 WhatsApp', f:'n', v:D => D.A?.L, p:D => D.B?.L, tot:1, tip:D => [['Viraram Venda', D.A?.Sa ? `${fN(D.A.Sa)} · ${fP(D.A.conv)}` : ''], ['Custo por Lead', fM(D.A?.cpl)], D.nd > 1 && ['Por Dia', fN(D.A ? D.A.L / D.nd : null)]]},
+    conversas:{l:'Conversas', ic:'chat', g:'X1 WhatsApp', f:'n', v:D => D.T?.cv, p:D => D.Tb?.cv, tot:1, tip:D => [['Cliques no Link', fN(D.T?.cl)], ['Cliques que Viraram Conversa', D.T?.cl ? fP(D.T.cv / D.T.cl) : ''], ['Custo por Conversa', fM(D.T?.cpc)]]},
+    cpl:{l:'Custo por Lead', ic:'coin', g:'X1 WhatsApp', f:'m', v:D => D.A?.cpl, p:D => D.B?.cpl, good:'down', tip:D => [['Leads', fN(D.A?.L)], ['Pode Custar Até', D.A?.tk && D.A?.conv ? fM(D.A.tk * D.A.conv) : '']], note:'Acima desse limite, o lead custa mais do que traz de venda.'},
+    cpconv:{l:'Custo por Conversa', ic:'chat', g:'X1 WhatsApp', f:'m', v:D => D.T?.cpc, p:D => D.Tb?.cpc, good:'down', tip:D => [['Gasto', fM(D.T?.sp)], ['Conversas', fN(D.T?.cv)]]},
+    conv:{l:'Conversão', ic:'pct', g:'X1 WhatsApp', f:'p', v:D => D.A?.conv, p:D => D.B?.conv, cls:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return be != null && D.A?.conv != null ? (D.A.conv >= be ? 'pos' : 'neg') : ''; }, tip:D => { const be = D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null; return [['Leads', fN(D.A?.L)], ['Vendas', fN(D.A?.Sa)], ['Mínima para Empatar', fP(be)]]; }, note:'De cada 100 contatos novos, quantos compram.'},
+    convMin:{l:'Conversão Mínima', ic:'target', g:'X1 WhatsApp', f:'p', v:D => D.A?.tk && D.A?.cpl ? D.A.cpl / D.A.tk : null, tip:D => [['Conversão Agora', fP(D.A?.conv), D.A?.conv >= D.A?.cpl / D.A?.tk ? 'pos' : 'neg'], ['Custo por Lead', fM(D.A?.cpl)], ['Ticket Médio', fM(D.A?.tk)]], note:'Convertendo menos que isso, dá prejuízo.'},
+    vendas:{l:'Vendas', ic:'cart', g:'X1 WhatsApp', f:'n', v:D => D.A?.S, p:D => D.B?.S, tot:1, tip:D => [['Faturamento', fM(D.A?.fat)], ['Ticket Médio', fM(D.A?.tk)], D.A && D.A.S > D.A.Sa && ['De Disparo', fN(D.A.S - D.A.Sa)], D.nd > 1 && ['Por Dia', (D.A ? (D.A.S / D.nd).toFixed(1).replace('.', ',') : '')]]},
+    cpa:{l:'CPA', ic:'tag', g:'X1 WhatsApp', f:'m', v:D => D.A?.cac, p:D => D.B?.cac, good:'down', tip:D => [['Ticket Médio', fM(D.A?.tk)], ['Sobra por Venda', fM(D.A?.tk && D.A?.cac ? D.A.tk - D.A.cac : null), D.A?.tk >= D.A?.cac ? 'pos' : 'neg'], D.A && D.A.S > D.A.Sa && ['Fora da Conta (Disparo)', fN(D.A.S - D.A.Sa)]], note:'Quanto de anúncio cada venda custou.'},
+    ticket:{l:'Ticket Médio', ic:'ticket', g:'X1 WhatsApp', f:'m', v:D => D.A?.tk, p:D => D.B?.tk, tip:D => { const l = window.CR?.salesList?.(D.r.start, D.r.end, S.ui.offer) || [], q = {}; if (!l.length) return []; l.forEach(x => q[x.v] = (q[x.v] || 0) + 1); const [v, n] = Object.entries(q).sort((a, b) => b[1] - a[1])[0]; return [n > 1 && ['Valor Mais Comum', `${fM(+v)} · ${n} vendas`], ['Maior Venda', fM(Math.max(...l.map(x => x.v)))], ['Menor Venda', fM(Math.min(...l.map(x => x.v)))]]; }},
+    leadsVenda:{l:'Leads por Venda', ic:'user', g:'X1 WhatsApp', f:'x', v:D => D.A?.Sa ? D.A.L / D.A.Sa : null, txt:D => D.A?.Sa ? (D.A.L / D.A.Sa).toFixed(1).replace('.', ',') : '—', good:'down', tip:D => [['Leads', fN(D.A?.L)], ['Vendas', fN(D.A?.Sa)], ['Máximo para Empatar', D.A?.tk && D.A?.cpl ? (D.A.tk / D.A.cpl).toFixed(1).replace('.', ',') : '']], note:'Quantos contatos precisam chegar para sair uma venda.'},
+    gasto:{l:'Gasto Meta', ic:'coin', g:'Tráfego Meta', f:'m', v:D => D.T?.sp, p:D => D.Tb?.sp, good:'down', tot:1, tip:D => [['Impressões', fN(D.T?.im)], ['Cliques no Link', fN(D.T?.cl)]]},
+    cpm:{l:'CPM', ic:'eye', g:'Tráfego Meta', f:'m', v:D => D.T?.cpm, p:D => D.Tb?.cpm, good:'down', tip:D => [['Impressões', fN(D.T?.im)], ['Gasto', fM(D.T?.sp)]], note:'Custo para aparecer mil vezes. Sobe com público pequeno ou muita concorrência.'},
+    cpc:{l:'CPC', ic:'click', g:'Tráfego Meta', f:'m', v:D => D.cpcL, p:D => D.Tb && D.Tb.cl ? D.Tb.sp / D.Tb.cl : null, good:'down', tip:D => [['Cliques no Link', fN(D.T?.cl)], ['Gasto', fM(D.T?.sp)]], note:'Custo de cada clique. Alto costuma ser público errado.'},
+    ctr:{l:'CTR', ic:'eye', g:'Tráfego Meta', f:'p2', v:D => D.T?.ctr, p:D => D.Tb?.ctr, tip:D => [['Impressões', fN(D.T?.im)], ['Cliques no Link', fN(D.T?.cl)]], note:'De cada 100 vezes que o anúncio aparece, quantas viram clique. Baixo costuma ser criativo fraco.'},
+    hook:{l:'Hook', ic:'bolt', g:'Tráfego Meta', f:'p', v:D => D.T?.hook, p:D => D.Tb?.hook, tip:D => [['Passaram dos 3 Segundos', fN(D.T?.v3)], ['Impressões', fN(D.T?.im)]], note:'De cada 100 vezes que o vídeo aparece, quantas passam dos 3 segundos.'},
+    hold:{l:'Hold', ic:'clock', g:'Tráfego Meta', f:'p', v:D => D.T?.hold, p:D => D.Tb?.hold, tip:D => [['Viram 15s ou Até o Fim', fN(D.T?.th)], ['Impressões', fN(D.T?.im)]], note:'De cada 100 vezes que o vídeo aparece, quantas ficam 15 segundos ou vão até o fim.'},
+    freq:{l:'Frequência', ic:'layers', g:'Tráfego Meta', f:'x', v:D => D.T?.freq, txt:D => D.T?.freq ? D.T.freq.toFixed(2).replace('.', ',') : '—', tip:() => [], note:'Quantas vezes a mesma pessoa viu o anúncio. Alta demais cansa o público.'},
+    imp:{l:'Impressões', ic:'eye', g:'Tráfego Meta', f:'n', v:D => D.T?.im, p:D => D.Tb?.im, tot:1, tip:D => [['CPM', fM(D.T?.cpm)], ['Cliques no Link', fN(D.T?.cl)]]},
+    cliques:{l:'Cliques no Link', ic:'click', g:'Tráfego Meta', f:'n', v:D => D.T?.cl, p:D => D.Tb?.cl, tot:1, tip:D => [['CTR', fP(D.T?.ctr, 2)], ['CPC', fM(D.cpcL)], ['Viraram Conversa', D.T?.cl && D.T.cv ? `${fN(D.T.cv)} · ${fP(D.T.cv / D.T.cl)}` : '']]},
+    lpv:{l:'Vis. de Página', ic:'eye', g:'Direct / LP', f:'n', v:D => D.T?.lpv, p:D => D.Tb?.lpv, tot:1, tip:D => [['Cliques no Link', fN(D.T?.cl)], ['Connect Rate', fP(D.T?.c2lpv, 1)]]},
+    ic:{l:'Initiate Checkout', ic:'tag', g:'Direct / LP', f:'n', v:D => D.T?.ic, p:D => D.Tb?.ic, tot:1, tip:D => [['Custo por Checkout', fM(D.T?.cpic)]]},
+    cpic:{l:'Custo / IC', ic:'coin', g:'Direct / LP', f:'m', v:D => D.T?.cpic, p:D => D.Tb?.cpic, good:'down', tip:D => [['Checkouts Iniciados', fN(D.T?.ic)], ['Gasto', fM(D.T?.sp)]]},
+    c2lpv:{l:'Connect Rate', ic:'pct', g:'Direct / LP', f:'p', v:D => D.T?.c2lpv, p:D => D.Tb?.c2lpv, tip:D => [['Páginas Abertas', fN(D.T?.lpv)], ['Cliques no Link', fN(D.T?.cl)]], note:'De cada 100 cliques, quantos chegam a abrir a página. Baixo costuma ser site lento.'},
   };
 
   /* ---------- widgets ---------- */
@@ -133,12 +131,12 @@
     const m = M[o.m] || M.lucro, v = m.v(D), p = m.p?.(D), cls = m.cls?.(D) || '';
     const val = m.txt ? m.txt(D) : big(v, m.f, o.m + el.dataset.id);
     const rows = (m.tip?.(D) || []).filter(Boolean);
-    el.innerHTML = `<div class="mt-w" data-fp="${tip(m.l, rows, m.note || '')}">
+    el.innerHTML = `<div class="mt-w" data-dc="rm:${o.m in M ? o.m : 'lucro'}">
       <div class="mt-l">${ic(m.ic, 14)}<span>${m.l}</span>${m.fixed ? `<em>${m.fixed}</em>` : D.fixedPer ? `<em>${D.per}</em>` : ''}</div>
       <div class="mt-v ${cls}">${val}</div>
       <div class="mt-d">${dl(v, p, m.good) || (m.sub ? `<span class="dl">${m.sub(D)}</span>` : m.p ? semAnt(p) : '')}</div>
       ${sz !== 'P' && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}
-      ${sz === 'G' ? `<div class="mt-rows">${rows.map(([k, l, val2, t]) => `<div class="${t || ''}">${ic(k, 13)}<span>${l}</span><b>${val2}</b></div>`).join('')}</div>` : ''}
+      ${sz === 'G' ? `<div class="mt-rows">${rows.map(([l, val2, t]) => `<div class="${t || ''}"><i></i><span>${l}</span><b>${val2}</b></div>`).join('')}</div>` : ''}
     </div>`;
   };
 
@@ -146,11 +144,11 @@
     const ms = (o.ms || []).filter(k => M[k]);
     const pf = D.A?.partialFrom && ms.some(k => ['leads', 'cpl', 'conv', 'convMin', 'leadsVenda'].includes(k)) ? ` · Leads desde ${brShort(D.A.partialFrom)}` : '';
     el.innerHTML = (o.t ? head(o.t, D.per + pf) : '') + `<div class="gp" style="--gc:${o.cols || ms.length}">${ms.map(k => { const m = M[k], v = m.v(D), p = m.p?.(D);
-      return `<div class="gp-m" data-k="${k}" data-fp="${tip(m.l, (m.tip?.(D) || []).filter(Boolean), m.note || '')}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? semAnt(p) : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
+      return `<div class="gp-m" data-k="${k}" data-dc="rm:${k}"><span class="gp-l">${ic(m.ic, 14)}${m.l}</span><b class="${m.cls?.(D) || ''}">${m.txt ? m.txt(D) : big(v, m.f, k + el.dataset.id)}</b><span class="gp-d">${dl(v, p, m.good) || (m.p ? semAnt(p) : '&nbsp;')}</span>${o.spark && m.s ? spark(m.s(D), m.tone?.(D) || 'neu') : ''}</div>`; }).join('')}</div>`;
   };
 
   W.chart = (el, D) => {
-    if (!el.querySelector('#chart')) el.innerHTML = `<div class="w-h"><h3>Lucro por Dia</h3><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div><div id="chart" class="w-chart"><div class="tip" id="tip"></div></div>`;
+    if (!el.querySelector('#chart')) el.innerHTML = `<div class="w-h"><h3>Lucro por Dia</h3><small class="ch-acc" id="chAcc"></small><div class="legend" id="chLeg"></div></div><div id="chart" class="w-chart"></div>`;
     try { renderChart(D.list, D.r, true); } catch(_){}
   };
 
@@ -159,18 +157,19 @@
     const h = D.ck.hoje, mv = h.meta?.v || 0, f = mv ? Math.max(0, Math.min(1, h.lu / mv)) : 0, R = 30, C = 2 * Math.PI * R;
     el.innerHTML = `<div class="w-h"><h3>Hoje</h3><small class="live"><i></i>Ao Vivo · ${String(D.ck.nowH).padStart(2, '0')}h</small></div>
       <div class="hj"><div class="hj-v ${sg(h.lu)}">${big(h.lu, 'm')}<p>Lucro do Dia</p></div>
-        <div class="hj-ring" data-fp="${tip('Meta do Dia', [['target', 'Meta', fM(mv)], ['coin', 'Lucro Agora', fM(h.lu), h.lu >= 0 ? 'pos' : 'neg'], ['clock', 'Falta', fM(Math.max(0, mv - h.lu))]], h.meta?.auto ? 'Meta = média de lucro dos últimos 14 dias.' : '')}">
+        <div class="hj-ring" data-dc="hj:meta">
         <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="${R}" class="bg"/><circle cx="36" cy="36" r="${R}" class="fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}"/></svg><b>${Math.round(f * 100)}%</b><span>da Meta</span></div></div>
-      <div class="hj-s"><div>${ic('coin')}<span>Gasto</span><b>${fM(h.inv)}</b></div><div>${ic('cart')}<span>Faturamento</span><b>${fM(h.fat)}</b></div>
-        <div>${ic('tag')}<span>Vendas</span><b>${fN(h.vendas)}</b></div><div>${ic('user')}<span>Leads</span><b>${fN(h.leads)}</b></div></div>`;
+      <div class="hj-s"><div data-dc="hj:inv">${ic('coin')}<span>Gasto</span><b>${fM(h.inv)}</b></div><div data-dc="hj:fat">${ic('cart')}<span>Faturamento</span><b>${fM(h.fat)}</b></div>
+        <div data-dc="hj:vendas">${ic('tag')}<span>Vendas</span><b>${fN(h.vendas)}</b></div><div data-dc="hj:leads">${ic('user')}<span>Leads</span><b>${fN(h.leads)}</b></div></div>`;
   };
 
   const renderFunnel = (el, D, title, st, foot) => {
     const T = D.T;
     if (!T){ el.innerHTML = head(title, 'Carregando…'); return; }
+    el.__st = st;
     const mx = Math.max(10, st[0][1]), L = v => v > 0 ? Math.log10(v + 1) / Math.log10(mx + 1) : 0;
     el.innerHTML = head(title, D.per) + `<div class="fn">${st.map(([l, v, k], i) => { const rate = i ? (st[i - 1][1] ? v / st[i - 1][1] : null) : null;
-      return `<div class="fn-r"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
+      return `<div class="fn-r" data-dc="fn:${i}"><div class="fn-t"><span>${ic(k)}${l}</span><b>${fN(v)}</b></div><div class="fn-bar"><i style="width:${(18 + 82 * L(v)).toFixed(1)}%"></i></div><small>${i ? fP(rate, i === 1 ? 2 : 1) + ' da Etapa Anterior' : 'CPM ' + fM(T.cpm)}</small></div>`; }).join('')}</div>
       <div class="w-foot">${foot}</div>`;
   };
   W.funil = (el, D) => {
@@ -195,7 +194,8 @@
     H.forEach((h, i) => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2, a2 = a + (Math.PI * 2 / 24) * .7, len = h.n ? r0 + 6 + (h.n / mx) * (r1 - r0 - 6) : r0 + 3;
       const pt = (rr, aa) => `${(cx + rr * Math.cos(aa)).toFixed(1)} ${(cy + rr * Math.sin(aa)).toFixed(1)}`;
       const cls = D.ck?.isToday && i === D.ck.nowH ? 'now' : peak.some(q => q[1] === i) ? 'pk' : h.n ? 'on' : '';
-      bars += `<path class="hb ${cls}" d="M${pt(r0, a)} L${pt(len, a)} A${len} ${len} 0 0 1 ${pt(len, a2)} L${pt(r0, a2)} A${r0} ${r0} 0 0 0 ${pt(r0, a)}Z" data-fp="${tip(i + 'h', [['cart', 'Vendas', fN(h.n)], ['coin', 'Faturamento', fM(h.v)]])}"/>`; });
+      const fatia = (cl, ate, x) => `<path class="${cl}" d="M${pt(r0, a)} L${pt(ate, a)} A${ate} ${ate} 0 0 1 ${pt(ate, x)} L${pt(r0, x)} A${r0} ${r0} 0 0 0 ${pt(r0, a)}Z"/>`;
+      bars += `<g class="hg" data-dc="hr:${i}" data-dc-lado>${fatia('hx', r1 + 6, a + Math.PI / 12)}${fatia('hb ' + cls, len, a2)}</g>`; });
     const lbl = [0, 6, 12, 18].map(i => { const a = (i / 24) * Math.PI * 2 - Math.PI / 2; return `<text x="${(cx + (r1 + 10) * Math.cos(a)).toFixed(1)}" y="${(cy + (r1 + 10) * Math.sin(a) + 3).toFixed(1)}">${i}h</text>`; }).join('');
     el.innerHTML = head('Vendas por Hora', D.per) + `<div class="hr-w"><svg viewBox="-10 -10 240 240" class="hr-svg"><circle cx="${cx}" cy="${cy}" r="${r1}" class="hr-g"/>${bars}${lbl}<text x="${cx}" y="${cy - 2}" class="hc-v">${fN(tot)}</text><text x="${cx}" y="${cy + 14}" class="hc-l">vendas</text></svg></div>
       <div class="w-foot"><span>Picos <b>${peak.length ? peak.map(q => q[1] + 'h').join(' · ') : '—'}</b></span></div>`;
@@ -203,38 +203,38 @@
 
   W.semana = (el, D) => {
     const wk = D.ck?.wk || Array.from({length:7}, () => ({n:0, v:0})), ord = [1, 2, 3, 4, 5, 6, 0], N = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], mx = Math.max(1, ...wk.map(w => w.n)), best = ord.reduce((b, i) => wk[i].n > wk[b].n ? i : b, 1);
-    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 60d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-fp="${tip(N[k], [['cart', 'Vendas', fN(wk[i].n)], ['coin', 'Faturamento', fM(wk[i].v)]])}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
+    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 60d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-dc="sm:${i}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
   };
 
   W.estados = (el, D) => {
     const rows = (D.ck?.uf || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
     el.innerHTML = head('Estados', 'Pelo DDD do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
-      return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
+      return `<div class="uf-r" data-dc="uf:${r.u}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 
   W.paises = (el, D) => {
     const rows = (D.ck?.countries || []).slice(0, 9), mx = Math.max(1, ...rows.map(r => r.L)), base = D.A?.conv || 0;
     el.innerHTML = head('Países', 'Pelo DDI do WhatsApp') + `<div class="uf-l">${rows.length ? rows.map(r => { const cv = r.L ? (r.S - (r.D || 0)) / r.L : null;
-      return `<div class="uf-r" data-fp="${tip(r.u, [['user', 'Leads', fN(r.L)], ['cart', 'Vendas', fN(r.S)], ['coin', 'Faturamento', fM(r.v)], ['pct', 'Conversão', fP(cv), cv != null && cv >= base ? 'pos' : 'neg']])}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
+      return `<div class="uf-r" data-dc="pa:${r.u}"><b>${r.u}</b><span class="uf-b"><i style="width:${r.L / mx * 100}%"></i></span><span class="uf-n">${fN(r.L)}</span><span class="uf-c ${cv != null && cv >= base ? 'pos' : ''}">${cv == null ? '—' : fP(cv)}</span></div>`; }).join('') : '<p class="w-empty">Sem Leads no Período</p>'}</div>`;
   };
 
   W.dinheiro = (el, D) => {
     const mx = D.ck?.mix; if (!mx){ el.innerHTML = head('Para Onde Foi o Dinheiro', 'Carregando…'); return; }
     const tot = mx.ok + mx.bad + mx.none || 1, w = v => (v / tot * 100).toFixed(1);
-    el.innerHTML = head('Para Onde Foi o Dinheiro', D.per) + `<div class="mxb"><i class="g" style="width:${w(mx.ok)}%"></i><i class="y" style="width:${w(mx.bad)}%"></i><i class="r" style="width:${w(mx.none)}%"></i></div>
-      <div class="mxl"><span><i class="g"></i>No Lucro <b>${fM(mx.ok)}</b></span><span><i class="y"></i>No Prejuízo <b>${fM(mx.bad)}</b></span><span><i class="r"></i>Sem Venda <b>${fM(mx.none)}</b></span></div>`;
+    el.innerHTML = head('Para Onde Foi o Dinheiro', D.per) + `<div class="mxb"><i class="g" data-dc="mx:ok" style="width:${w(mx.ok)}%"></i><i class="y" data-dc="mx:bad" style="width:${w(mx.bad)}%"></i><i class="r" data-dc="mx:none" style="width:${w(mx.none)}%"></i></div>
+      <div class="mxl"><span data-dc="mx:ok"><i class="g"></i>No Lucro <b>${fM(mx.ok)}</b></span><span data-dc="mx:bad"><i class="y"></i>No Prejuízo <b>${fM(mx.bad)}</b></span><span data-dc="mx:none"><i class="r"></i>Sem Venda <b>${fM(mx.none)}</b></span></div>`;
   };
 
   W.criativos = (el, D, sz) => {
     if (!D.ck){ el.innerHTML = head('Criativos', 'Carregando…'); return; }
     const n = Math.max(4, Math.floor((el.clientHeight - 90) / 36)), top = D.ck.top.slice(0, n), mx = Math.max(1, ...top.map(c => Math.abs(c.lu)));
-    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-fp="${tip(c.label, [['coin', 'Gasto', fM(c.sp)], ['cart', 'Vendas', fN(c.sn)], ['bolt', 'ROI', fX(c.roi), c.roi >= 1 ? 'pos' : 'neg'], ['coin', 'Lucro', fM(c.lu), c.lu >= 0 ? 'pos' : 'neg']])}">
+    el.innerHTML = head('Criativos', 'Lucro no Período') + `<div class="cr-l">${top.length ? top.map(c => `<button class="cr-r" data-rsgo="${esc(c.key)}" data-dc="cre:${esc(c.key)}">
       <span class="cr-n">${esc(c.label)}</span><span class="cr-b"><i class="${c.lu < 0 ? 'neg' : ''}" style="width:${Math.max(2, Math.abs(c.lu) / mx * 100)}%"></i></span><b class="${sg(c.lu)}">${fM(c.lu)}</b></button>`).join('') : '<p class="w-empty">Sem Criativos no Período</p>'}</div>`;
   };
 
   W.vendas = (el, D) => {
     const f = D.ck?.feed || [];
-    el.innerHTML = head('Últimas Vendas', D.per) + (f.length ? `<div class="fd">${f.map(q => `<div class="fd-r"><i></i><div><b>${esc(q.nm)}</b><small>${q.cr ? esc(q.cr) : 'Sem Criativo'} · ${brShort(q.d)} ${String(q.h).padStart(2, '0')}h</small></div><b class="pos">${fM(q.v)}</b></div>`).join('')}</div>` : '<p class="w-empty">Nenhuma Venda no Período</p>');
+    el.innerHTML = head('Últimas Vendas', D.per) + (f.length ? `<div class="fd">${f.map(q => `<div class="fd-r" data-dc="venda:${esc(q.id)}"><i></i><div><b>${esc(q.nm)}</b><small>${q.cr ? esc(q.cr) : 'Sem Criativo'} · ${brShort(q.d)} ${String(q.h).padStart(2, '0')}h</small></div><b class="pos">${fM(q.v)}</b></div>`).join('')}</div>` : '<p class="w-empty">Nenhuma Venda no Período</p>');
   };
 
   W.placar = (el, D) => {
@@ -246,7 +246,7 @@
     const bd = Object.fromEntries(byDay(inRange(D.list, {start:from, end})).map(d => [d.date, d])), t = today(), a = D.a;
     const n = v => { const s = Math.round(Math.abs(v)).toLocaleString('pt-BR'); return (v < 0 ? '−' : '') + '<small class="rs">R$</small>' + s; };
     const cell = (d, f) => bd[d] ? f(bd[d]) : '<span class="mut">—</span>';
-    const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${cell(d, f)}</td>`).join('')}<td class="tot">${tot}</td></tr>`;
+    const row = (l, f, tot) => `<tr><th>${l}</th>${cols.map(d => `<td class="${d === t ? 'now' : ''}" ${bd[d] ? `data-dc="dia:${d}"` : ''}>${cell(d, f)}</td>`).join('')}<td class="tot">${tot}</td></tr>`;
     el.innerHTML = head('Placar', `${cols.length} Dias`) + `<div class="pc"><table><tr class="hd"><th></th>${cols.map(d => `<td class="${d === t ? 'now' : ''}">${brShort(d)}<small>${WD[parseISO(d).getDay()]}</small></td>`).join('')}<td class="tot">${D.per}</td></tr>
       ${row('Investido', v => n(v.inv), n(a.inv))}${row('Faturamento', v => n(v.fat), n(a.fat))}${row('Lucro', v => `<b class="${sg(v.l)}">${n(v.l)}</b>`, `<b class="${sg(a.l)}">${n(a.l)}</b>`)}${row('ROI', v => fX(v.roi), fX(a.roi))}</table></div>`;
   };
@@ -260,7 +260,7 @@
     if (!el.querySelector('.pl')){
       el.innerHTML = head('Pulso da Operação', D.per) + `<div class="pl ${pulseOn ? 'on' : ''}"><p class="pl-idle">Toque no Núcleo Pra Ver os Números</p><p class="pl-live"><b>Conectado</b> ao Seu Caixa</p>
         <svg class="pl-svg" viewBox="0 0 400 340" preserveAspectRatio="xMidYMid meet">${paths.map((d, i) => `<g style="--d:${dl0[i]}ms"><path d="${d}" class="pl-glow"/><path d="${d}" class="pl-line" pathLength="1"/><circle r="2.6" class="pl-dot" style="offset-path:path('${d}');animation-delay:${dl0[i] + 600}ms"/></g>`).join('')}</svg>
-        ${nodes.map((n, i) => `<div class="pl-n pl-n${i}" style="--gx:${n.g[0]}%;--gy:${n.g[1]}%;--ox:${n.o[0]}%;--oy:${n.o[1]}%;--dl:${dl0[i]}ms"><div class="pl-o">${ic(n.k, 18)}</div><div class="pl-v"><b data-pv="${i}"></b><span>${n.l}</span></div></div>`).join('')}
+        ${nodes.map((n, i) => `<div class="pl-n pl-n${i}" data-dc="rm:${['cpc', 'cpa', 'vendas', 'leads', 'roas'][i]}" style="--gx:${n.g[0]}%;--gy:${n.g[1]}%;--ox:${n.o[0]}%;--oy:${n.o[1]}%;--dl:${dl0[i]}ms"><div class="pl-o">${ic(n.k, 18)}</div><div class="pl-v"><b data-pv="${i}"></b><span>${n.l}</span></div></div>`).join('')}
         <button class="pl-core" aria-label="Mostrar números principais"><span></span></button></div>`;
       el.querySelector('.pl-core').addEventListener('click', () => { pulseOn = !pulseOn; el.querySelector('.pl').classList.toggle('on', pulseOn); });
     }
@@ -287,6 +287,53 @@
     s.draw(false);
     clearInterval(s.t); s.t = setInterval(() => { if (!s.hov && !document.body.classList.contains('wg-editing') && document.body.contains(el)) { s.i = (s.i + 1) % s.n; s.draw(true); } else if (!document.body.contains(el)) clearInterval(s.t); }, 8000);
   };
+
+  /* ---------- balões do mouse (dica.js): calculados só quando ele passa o mouse, com o mesmo D do bloco ---------- */
+  for (const k in W){ const f = W[k]; W[k] = (el, D, ...z) => { el.__D = D; return f(el, D, ...z); }; }
+  const dDe = el => { for (let e = el; e; e = e.parentElement) if (e.__D) return e.__D; return null; }, junto = f => window.CR?.lendo ? CR.lendo(f) : f();
+  const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'], sem = d => DIAS[parseISO(d).getDay()], vaz = f => { const v = f(); return v === '—' ? '' : v; };
+  /* mesmo D, só que de outros dias: qualquer métrica sai pela mesma conta da tela */
+  const mini = (D, a, b) => { const X = window.CR?.x1For?.(a, b), l = inRange(D.list, {start:a, end:b}), days = byDay(l); return {r:{start:a, end:b}, a:agg(l), days, nd:days.length, A:X?.A || null, T:X?.Ta?.im ? X.Ta : null, cpcL:X?.cpcL ?? null, vivo:l.length > 0 || X?.A?.S > 0}; };
+  const MD = new WeakMap(), dias = D => { let m = MD.get(D); if (!m){ const e = D.r.end, n = Math.max(14, Math.min(31, daysBetween(D.r.start, e) + 1)); m = junto(() => Array.from({length:n}, (_, i) => { const d = addDays(e, i - n + 1); return {d, on:d >= D.r.start, m:mini(D, d, d)}; })); MD.set(D, m); } return m; };
+  const num = (m, v) => v == null || !isFinite(v) ? '' : m.f === 'x' ? (m === M.leadsVenda ? v.toFixed(1).replace('.', ',') : fX(v)) : m.f === 'p' ? fP(v) : m.f === 'p2' ? fP(v, 2) : m.f === 'n' ? fN(v) : fM(v);
+  const rel = d => d === today() ? 'hoje' : brShort(d);
+  DC.on('rm', (k, el) => { const m = M[k], D = dDe(el); if (!m || !D) return '';
+    if (m.dia){ const d = m.dia(D); return d ? cardDia(d, D, m.l) : DC.card({t:m.l, n:'Aparece quando o período tem 2 dias ou mais.'}); }
+    const v = m.v(D), r = (m.tip?.(D) || []).filter(Boolean), um = D.r.start === D.r.end, bom = m.good || 'up'; let b = '';
+    if (!m.sem && !m.fixed && v != null){ const L = dias(D).map(x => ({d:x.d, on:x.on, v:x.m.vivo ? m.v(x.m) : null})), P = L.filter(x => x.v != null && isFinite(x.v));
+      b = DC.barras(L, [brShort(L[0].d), rel(L[L.length - 1].d)]);
+      if (um){ const e = D.r.end, s7 = junto(() => mini(D, addDays(e, -7), addDays(e, -1))), q = m.v(s7); if (q != null && isFinite(q)) r.push([m.tot ? 'Média por Dia, 7 Dias Antes' : 'Nos 7 Dias Antes', num(m, m.tot ? q / 7 : q)]); }
+      const Q = um ? P : P.filter(x => x.on); if (Q.length > 2 && k !== 'inv' && k !== 'gasto'){ const t = Q.reduce((a, x) => (bom === 'up' ? x.v > a.v : x.v < a.v) ? x : a); r.push([`Melhor em ${Q.length} Dias`, `${num(m, t.v)} · ${rel(t.d)}`]); } }
+    return DC.card({t:m.l, s:m.fixed || D.per, v:v == null || !isFinite(v) ? 'Sem Dados' : k === 'dias' ? `${D.pos} de ${D.nd}` : num(m, v), c:m.cls?.(D) || '', d:DC.varia(v, m.p?.(D), k === 'inv' || k === 'gasto' ? '' : bom, D.prevLabel === 'Período Anterior' ? 'período anterior' : D.prevLabel?.replace('Ontem', 'ontem')), b, r, n:m.note || ''}); });
+  /* um dia inteiro: gráfico de lucro, placar, melhor e pior dia */
+  function cardDia(d, D, t, mais = []){ const x = junto(() => mini(D, d, d)), A = x.A || {}; if (!x.vivo) return DC.card({t:t || br(d), s:sem(d), n:d > today() ? 'Ainda não chegou.' : 'Sem gasto e sem venda neste dia.'});
+    return DC.card({t:t || (d === today() ? 'Hoje' : brShort(d)), s:t ? `${sem(d)}, ${brShort(d)}` : sem(d), v:fM(x.a.l), c:sg(x.a.l), d:'<span class="dc-d">Lucro</span>',
+      r:[['Faturamento', fM(x.a.fat)], ['Investido', fM(x.a.inv)], ['ROI', x.a.inv ? fX(x.a.roi) : ''], ['Vendas', A.S ? fN(A.S) : ''], ['Leads', A.L ? fN(A.L) : ''], ['Custo por Venda', x.a.inv && A.Sa ? fM(A.cac) : ''], ...mais], n:d === today() ? 'Dia em andamento.' : ''}); }
+  DC.on('dia', (d, el) => { const D = dDe(el); return D ? cardDia(d, D) : ''; });
+  DC.on('hj', (k, el) => { const h = dDe(el)?.ck?.hoje; if (!h) return '';
+    if (k === 'meta'){ const mv = h.meta?.v || 0; if (!(mv > 0)) return DC.card({t:'Meta do Dia', n:'Aparece quando houver lucro médio nos últimos 14 dias.'}); return DC.card({t:'Meta do Dia', s:'Hoje', v:fM(mv), r:[['Lucro Agora', fM(h.lu), sg(h.lu)], h.lu < mv ? ['Falta', fM(mv - h.lu)] : ['Passou', fM(h.lu - mv), 'pos']], n:h.meta?.auto ? 'A meta é a média de lucro dos últimos 14 dias.' : ''}); }
+    const q = {inv:['Investido', fM(h.inv), [['Do Faturamento', h.fat ? fP(h.inv / h.fat) : ''], ['Custo por Venda', h.vendas ? fM(h.inv / h.vendas) : '']]], fat:['Faturamento', fM(h.fat), [['Vendas', fN(h.vendas)], ['Ticket Médio', h.vendas ? fM(h.fat / h.vendas) : '']]], vendas:['Vendas', fN(h.vendas), [['Faturamento', fM(h.fat)], ['De Cada 100 Leads', h.leads ? fN(h.vendas / h.leads * 100) + ' compram' : '']]], leads:['Leads', fN(h.leads), [['Custo por Lead', fM(h.cpl)], ['Viraram Venda', fN(h.vendas)]]]}[k];
+    return DC.card({t:q[0], s:'Hoje', v:q[1], r:q[2]}); });
+  DC.on('fn', (i, el) => { i = +i; const D = dDe(el); let st = null; for (let e = el; e && !st; e = e.parentElement) st = e.__st; if (!D?.T || !st) return ''; const [l, v] = st[i], sp = D.T.sp;
+    if (!i) return DC.card({t:l, s:D.per, v:fN(v), r:[['CPM', fM(D.T.cpm)], ['Gasto', fM(sp)]], n:'Vezes que o anúncio apareceu na tela de alguém.'});
+    const [la, va] = st[i - 1], tx = va ? v / va : null, e = D.r.end, m7 = D.r.start === e ? junto(() => mini(D, addDays(e, -7), addDays(e, -1))) : null, K = {'Impressões':'im', 'Cliques no Link':'cl', 'Conversas':'cv', 'Vis. de Página':'lpv', 'Initiate Checkout':'ic'}, val = (m, n) => n === 'Vendas' ? m.A?.Sa : m.T?.[K[n]], a7 = m7 && val(m7, la), t7 = a7 ? val(m7, l) / a7 : null;
+    return DC.card({t:l, s:D.per, v:fN(v), d:t7 != null && tx != null ? DC.varia(tx, t7, 'up', '7 dias antes') : '', r:[[`% de ${la}`, tx == null ? '' : fP(tx, i === 1 ? 2 : 1)], ['Nos 7 Dias Antes', t7 == null ? '' : fP(t7, i === 1 ? 2 : 1)], ['Não Chegaram Aqui', va > v ? fN(va - v) : ''], ['Custo de Cada', v ? fM(sp / v) : '']]}); });
+  const h2 = i => i + 'h';
+  DC.on('hr', (i, el) => { i = +i; const D = dDe(el), H = D?.ck?.hours; if (!H) return ''; const h = H[i], tot = H.reduce((a, x) => a + x.n, 0), n = daysBetween(D.r.start, D.r.end) + 1, t = `${h2(i)} às ${h2((i + 1) % 24)}`;
+    if (D.r.start === today() && i > D.ck.nowH) return DC.card({t, s:'Hoje', n:'Ainda não chegou.'});
+    const e = D.r.start, m = n === 1 ? (window.CR?.salesList?.(addDays(e, -14), addDays(e, -1), S.ui.offer) || []).filter(x => x.h === i).length / 14 : null;
+    return DC.card({t, s:D.per, v:h.n ? `${fN(h.n)} ${h.n === 1 ? 'venda' : 'vendas'}` : 'Nenhuma venda', r:[['Faturamento', h.n ? fM(h.v) : ''], ['Ticket Médio', h.n > 1 ? fM(h.v / h.n) : ''], ['Das Vendas do Período', h.n && tot ? fP(h.n / tot, 0) : ''], n > 1 && h.n && ['Por Dia', (h.n / n).toFixed(1).replace('.', ',')], m != null && ['Média Nesta Hora, 14 Dias', m.toFixed(1).replace('.', ',')]], n:D.r.start === today() && i === D.ck.nowH ? 'Hora em andamento.' : ''}); });
+  DC.on('sm', (i, el) => { const D = dDe(el), wk = D?.ck?.wk; if (!wk) return ''; i = +i; const w = wk[i], t = today(); let n = 0; for (let k = 0; k < 60; k++) if (parseISO(addDays(t, -k)).getDay() === i) n++; const tot = wk.reduce((a, x) => a + x.n, 0);
+    return DC.card({t:DIAS[i], s:'Últimos 60 Dias', v:`${fN(w.n)} vendas`, r:[['Faturamento', fM(w.v)], [`Média por ${DIAS[i]}`, `${(w.n / n).toFixed(1).replace('.', ',')} · ${fM(w.v / n)}`], ['Ticket Médio', w.n ? fM(w.v / w.n) : ''], ['De Todas as Vendas', tot ? fP(w.n / tot, 0) : '']]}); });
+  const UFN = {AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás', MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí', RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins'};
+  const PAN = {EC:'Equador', BO:'Bolívia', PY:'Paraguai', UY:'Uruguai', CR:'Costa Rica', PA:'Panamá', GT:'Guatemala', SV:'El Salvador', HN:'Honduras', NI:'Nicarágua', PT:'Portugal', MX:'México', CO:'Colômbia', AR:'Argentina', CL:'Chile', PE:'Peru', VE:'Venezuela', BR:'Brasil', ES:'Espanha', US:'Estados Unidos', DO:'República Dominicana'};
+  const cardUf = (L, NM) => (u, el) => { const D = dDe(el), l = D?.ck?.[L] || [], r = l.find(x => x.u === u); if (!r) return ''; const S1 = r.S - (r.D || 0), cv = r.L ? S1 / r.L : null, base = D.A?.conv, tot = l.reduce((a, x) => a + x.L, 0);
+    return DC.card({t:NM[u] || u, s:D.per, v:`${fN(r.L)} ${r.L === 1 ? 'lead' : 'leads'}`, d:tot ? `<span class="dc-d">${fP(r.L / tot, 0)} do total</span>` : '', r:[['Vendas', fN(r.S)], ['Faturamento', fM(r.v)], ['Ticket Médio', r.S ? fM(r.v / r.S) : ''], ['Conversão', fP(cv), cv == null || base == null ? '' : cv >= base ? 'pos' : 'neg'], ['Conversão da Oferta', fP(base)]], n:r.L < 20 ? 'Ainda são poucos leads para tirar conclusão.' : ''}); };
+  DC.on('uf', cardUf('uf', UFN)); DC.on('pa', cardUf('countries', PAN));
+  DC.on('mx', (k, el) => { const D = dDe(el), q = D?.ck?.mix; if (!q) return ''; const l = q.l?.[k] || [], tot = q.ok + q.bad + q.none;
+    return DC.card({t:{ok:'No Lucro', bad:'No Prejuízo', none:'Sem Venda'}[k], s:D.per, v:fM(q[k]), d:tot ? `<span class="dc-d">${fP(q[k] / tot, 0)} do gasto</span>` : '', r:l.slice(0, 5).map(c => [esc(c.l), fM(c.sp)]), n:l.length > 5 ? `E mais ${l.length - 5} criativos.` : ''}); });
+  /* gráfico de lucro (index.html) */
+  window.diaCard = (d, mais) => { const D = dDe(document.getElementById('chart')); return D ? cardDia(d, D, '', mais) : ''; };
 
   /* ---------- catálogo (tipos, tamanhos permitidos em células 12 col × linha 84px) ---------- */
   const CAT = {
