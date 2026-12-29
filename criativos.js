@@ -4263,29 +4263,29 @@ function liveDay(offerId, d){
   const b = by[d];
   return b ? {inv: Math.round(b.inv*100)/100, fat: Math.round(b.fat*100)/100, rows: b.rows} : {inv:0, fat:0, rows:0};
 }
-/* ---------- metas do topo (premios.js): gasto e faturamento de sempre, de todas as ofertas ----------
+/* ---------- Lucro este mês, no topo (premios.js): gasto e faturamento deste mês e do passado, de todas as ofertas ----------
    Dentro do período carregado usa DATA (igual à tela); fora dele, os dias guardados neste navegador. Dia lançado à mão vale no lugar do automático, como no Resumo. */
-const TOT_DE = '2026-08-12'; // primeiro dia com venda
+const totDe = () => PR.mes(tToday()).ant;
 let TH = null, thKey = '', thPede = '';
 async function leTotais(key){
   if (thKey === key) return; thKey = key;
-  const t = tToday(), days = dayList(TOT_DE, t), rows = [], buraco = [];
+  const t = tToday(), days = dayList(totDe(), t), rows = [], buraco = [];
   for (const a of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){ const act = actId(a), have = await IDB.getMany(days.map(d => act + '|' + d)), f = [];
     for (const d of days){ const h = have[act + '|' + d]; if (h) for (const x of h.rows) rows.push({...x, acc:a.id}); else f.push(d); }
     if (f.length) buraco.push([a, f]); }
   if (thKey !== key) return;
-  TH = {rows, falta:new Set(buraco.flatMap(x => x[1]).filter(d => !DATA?.fr || d < DATA.fr.start || d > DATA.fr.end)).size};
+  TH = {rows, falta:[...new Set(buraco.flatMap(x => x[1]).filter(d => !DATA?.fr || d < DATA.fr.start || d > DATA.fr.end))]};
   if (!JUNTO) window.PR?.pinta?.();
-  if (TH.falta && thPede !== t){ thPede = t; tapaTotais(buraco).catch(e => console.warn('metas', e.message)); }
+  if (TH.falta.length && thPede !== t){ thPede = t; tapaTotais(buraco).catch(e => console.warn('metas', e.message)); }
 }
 /* navegador novo ou muito tempo sem abrir: busca uma vez por dia o que falta, uma conta por vez e sem insistir */
 async function tapaTotais(buraco){
   for (let i = 0; busy && activeRefresh && i < 5; i++) await activeRefresh.catch(() => {});
   for (const [a, f] of buraco) for (const c of chunks(f)) await loadAccount(a, c, crRange());
-  const sd = dayList(TOT_DE, addDays(tToday(), -1)).filter(d => !SDONE[d]); if (sd.length && SEC.leona) await fetchSales({start:sd[0], end:sd[sd.length - 1]}, false);
+  const sd = dayList(totDe(), addDays(tToday(), -1)).filter(d => !SDONE[d]); if (sd.length && SEC.leona) await fetchSales({start:sd[0], end:sd[sd.length - 1]}, false);
   thKey = ''; window.PR?.pinta?.();
 }
-/* ao vivo (27/12): o que entrou depois do último Atualizar. Só as barras do topo leem isto; a tela continua mudando só no clique.
+/* ao vivo (27/12): o que entrou depois do último Atualizar. Só o Lucro este mês, no topo, lê isto; a tela continua mudando só no clique.
    Vendas: as mesmas que o aviso já lê a cada minuto. Gasto: 1 leitura pequena por conta a cada 2 min (insights, fora dos 35 pontos), só com a página na frente.
    Guardado no navegador para todas as abas mostrarem o mesmo número e só uma perguntar. */
 const VIVOK = 'painel-vivo-v1', GASTO_A_CADA = 110e3;
@@ -4317,7 +4317,8 @@ function totais(){
   for (const x of gastos){ const v = valor(x); G[x.d] = (G[x.d] || 0) + v; for (const l of L[x.d] || []) if (rowMine(x, l.off, l.accs)) l.g += v; }
   for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
   for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
-  return {...PR.soma(G, F, t, (d, n) => addDays(d, -n)), falta:TH.falta, em:Math.max(V.vt, V.gt)};
+  const o = PR.soma(G, F, t), falta = TH.falta.filter(d => d >= o.ini).length;
+  return {...o, falta, faltaAnt:TH.falta.length - falta, em:Math.max(V.vt, V.gt)};
 }
 
 /* ---------- backup (chamado pelo index.html) ---------- */

@@ -1825,30 +1825,20 @@ html body .gn .tw th:first-child,html body .gn .tw td:first-child{text-align:lef
 html.th-graf body[data-screen="sec-criativos"] #vCriativos .ut-box{--tb:min(1780px,calc(100vw / var(--z,1) - 80px));--sai:min(0px,calc((100% - var(--tb)) / 2));max-width:none!important;margin-left:var(--sai)!important;margin-right:var(--sai)!important}
 html.th-graf body[data-screen="sec-criativos"] #vCriativos .cr-legend{padding:8px 0 0!important;margin-top:0!important}
 
-/* ===== Metas do topo (27/12): Faturamento e Lucro, uma de cada lado das ofertas, com a largura das colunas de baixo ===== */
-html body #tabs>.hdr{position:relative!important}#prBar{position:absolute;inset:0 max(10px,var(--pr-s,0px)) 0 max(3px,var(--pr-s,0px));display:flex;justify-content:space-between;align-items:center;pointer-events:none;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}
-html body #tabs>.hdr.pr-b{padding-bottom:62px!important}.hdr.pr-b #prBar{align-items:flex-end}
-.pr{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:9px;align-items:center;width:var(--pr-w,346px);margin:0;padding:3px 0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:17px;letter-spacing:-.005em;text-align:left;cursor:pointer;pointer-events:auto}
-.pr::before{content:"";position:absolute;inset:-6px -12px;border-radius:13px;background:rgba(255,255,255,.05);opacity:0;transition:opacity .18s}.pr:hover::before,.pr.on::before{opacity:1}.pr>*{position:relative}
-.pr:focus-visible,#prPop button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:4px;border-radius:8px}
-.pr-t{display:inline-flex;align-items:center;gap:7px;font-weight:500;color:rgba(240,240,248,.82)}.pr-t svg{color:var(--pc);flex:none}
-.pr-v{justify-self:end;white-space:nowrap;font-variant-numeric:tabular-nums}.pr-v b{font-weight:600;color:#fff}.pr-v em{margin-left:5px;font-style:normal;color:rgba(235,235,245,.5)}.pr-v b{transition:color .5s}.pr.sobe .pr-v b{color:var(--pc)}.pr.sobe .pr-l i{box-shadow:0 0 18px 1px var(--pc)}.pr.neg .pr-v b{color:#f19a9a}
-.pr-l{grid-column:1/-1;display:block;height:4px;border-radius:99px;background:rgba(255,255,255,.1);box-shadow:inset 0 .5px 1px rgba(0,0,0,.35)}
-.pr-l i{display:block;height:100%;min-width:4px;border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 45%,transparent),var(--pc));box-shadow:0 0 12px -1px color-mix(in srgb,var(--pc) 60%,transparent);transition:width .7s var(--e),background .25s,box-shadow .5s}
-#prPop{position:absolute;z-index:503;width:300px;padding:17px 18px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.11);background:rgba(20,20,23,.82);backdrop-filter:blur(32px) saturate(170%);-webkit-backdrop-filter:blur(32px) saturate(170%);box-shadow:0 28px 70px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.09);opacity:0;visibility:hidden;transform:translateY(-6px) scale(.975);transform-origin:80% 0;transition:opacity .16s var(--e),transform .2s var(--e),visibility 0s .2s}
+/* ===== Lucro este mês (28/12): um número só, à esquerda das ofertas, no alinhamento da coluna de baixo ===== */
+html body #tabs>.hdr{position:relative!important}
+#prBar{position:absolute;left:3px;top:50%;transform:translateY(-50%);display:flex;align-items:baseline;gap:11px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:-.005em;white-space:nowrap;cursor:pointer;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}
+#prBar::before{content:"";position:absolute;inset:-5px -12px;border-radius:12px;background:rgba(255,255,255,.05);opacity:0;transition:opacity .18s}#prBar:hover::before,#prBar.on::before{opacity:1}#prBar>*{position:relative}
+#prBar span{font-size:13px;font-weight:500;color:rgba(240,240,248,.72)}#prBar b{font-size:21px;line-height:26px;font-weight:500;letter-spacing:-.025em;color:#86e3ae;font-variant-numeric:tabular-nums}#prBar.n b{color:#f19a9a}
+#prBar:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:6px;border-radius:8px}
+html body #tabs>.hdr.pr-b{padding-bottom:46px!important}.hdr.pr-b #prBar{top:auto;bottom:4px;transform:none}
+#prPop{position:absolute;z-index:503;width:286px;padding:17px 18px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.11);background:rgba(20,20,23,.82);backdrop-filter:blur(32px) saturate(170%);-webkit-backdrop-filter:blur(32px) saturate(170%);box-shadow:0 28px 70px -14px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.09);opacity:0;visibility:hidden;transform:translateY(-6px) scale(.975);transform-origin:20% 0;transition:opacity .16s var(--e),transform .2s var(--e),visibility 0s .2s}
 #prPop.on{opacity:1;visibility:visible;transform:none;transition:opacity .18s var(--e),transform .26s var(--e),visibility 0s}
 html.th-graf body[data-bg-mode="liquid"] #prPop{background:linear-gradient(180deg,rgba(32,32,38,.72),rgba(16,16,20,.68));border-color:rgba(255,255,255,.17)}
-#prPop header{display:flex;align-items:center;gap:8px}#prPop header svg{color:var(--pc)}#prPop h3{margin:0;font-size:13px;font-weight:500;color:rgba(240,240,248,.82)}
-.pr-g{margin:8px 0 13px;font-size:27px;font-weight:600;line-height:32px;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
-#prPop dl{margin:14px 0 0}#prPop dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:12.5px;line-height:18px}#prPop dl div+div{border-top:.5px solid rgba(255,255,255,.07)}
+#prPop h3{margin:0;font-size:13px;font-weight:500;color:rgba(240,240,248,.82)}
+.pr-g{margin:7px 0 0;font-size:27px;font-weight:500;line-height:32px;letter-spacing:-.03em;color:#86e3ae;font-variant-numeric:tabular-nums}.pr-g.n,#prPop dd.n{color:#f19a9a}
+#prPop dl{margin:12px 0 0}#prPop dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:12.5px;line-height:18px}#prPop dl div+div{border-top:.5px solid rgba(255,255,255,.07)}
 #prPop dt{color:rgba(235,235,245,.6)}#prPop dd{margin:0;color:#fff;font-variant-numeric:tabular-nums}
 #prPop p{margin:9px 0 0;font-size:11.5px;line-height:16px;color:rgba(235,235,245,.5)}
-#prPop form{display:flex;align-items:center;gap:10px;margin:15px 0 0;padding-top:15px;border-top:.5px solid rgba(255,255,255,.1);font-size:12.5px}#prPop label{color:rgba(235,235,245,.6)}
-.pr-in{flex:1;min-width:0;display:flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:10px;border:.5px solid rgba(255,255,255,.1);background:rgba(255,255,255,.055);color:rgba(235,235,245,.5);transition:border-color .16s}.pr-in:focus-within{border-color:var(--pc)}#prPop .er .pr-in{border-color:#f19a9a}
-#prPop .pr-in input{flex:1;min-width:0;width:100%;margin:0;padding:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;color:#fff;font-variant-numeric:tabular-nums}
-#prPop form button{height:32px;padding:0 13px;border:0;border-radius:10px;background:#f4f4f5;color:#111113;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .16s,transform .16s}#prPop form button:hover{background:#fff}#prPop form button:active{transform:scale(.96)}
-.pr-c{display:flex;gap:13px;margin:15px 0 0}.pr-c button{width:18px;height:18px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;opacity:.72;transition:opacity .16s,box-shadow .18s}.pr-c button:hover{opacity:1}.pr-c [aria-checked=true]{opacity:1;box-shadow:0 0 0 2.5px #1d1d21,0 0 0 4px var(--c)}
-/* janelinha do Lucro aberta: os avisos vão para o lado dela */
-body:has(#prPop.on.d):not(:has(#ntPanel.on)) #ntStack{right:var(--pr-r)!important;transition:right .3s var(--e)}
-@media (max-width:1340px){#prBar,#prPop{display:none}}
+@media (max-width:1100px){#prBar,#prPop{display:none}}
 @media (prefers-reduced-motion:reduce){#prBar,#prBar *,#prPop,#prPop *{transition-duration:.01ms!important}}
