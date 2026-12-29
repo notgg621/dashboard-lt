@@ -1,4 +1,4 @@
-/* Lucro este mês (28/12): uma barra só no topo, à esquerda, no estilo das metas que ele gostou. De todas as ofertas, do dia 1 até agora.
+/* Lucro este mês (28/12): uma barra só no topo, à direita e só no Resumo (pedido dele, 28/12), no estilo das metas que ele gostou. De todas as ofertas, do dia 1 até agora.
    A barra anda até a meta do mês: por padrão, bater o mês passado; ele troca no balão (S.ui.metaMes, 0 = automática). O risquinho mostra onde deveria estar hoje.
    Passar o mouse abre o balão com o mês dia a dia. Não recriar a barra de Faturamento nem o total de sempre: ele não gostou (28/12).
    Ao vivo: vendas a cada minuto e gasto a cada 2, por CR.vivoLe(); o resto da tela segue mudando só no Atualizar.
@@ -35,9 +35,11 @@
   const pop = document.createElement('aside'); pop.id = 'prPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Lucro este mês');
   const hdr = document.querySelector('.hdr'), of = document.querySelector('#offers'); hdr.append(bar); document.body.append(pop);
   let T = null, ab = false, preso = false, edita = false, tem = null, anda = 0, tm = 0;
-  const lugar = () => { const z = parseFloat(document.documentElement.style.zoom) || 1, r = bar.getBoundingClientRect(); pop.style.left = r.left / z - 13 + 'px'; pop.style.top = (r.bottom + scrollY) / z + 13 + 'px'; };
+  const lugar = () => { const z = parseFloat(document.documentElement.style.zoom) || 1, r = bar.getBoundingClientRect(); pop.style.left = Math.max(12, r.right / z + 13 - pop.offsetWidth) + 'px'; pop.style.top = (r.bottom + scrollY) / z + 13 + 'px'; };
   /* a barra tem a largura da coluna de baixo; com muitas ofertas ela encolhe e, sem espaço, desce para a linha de baixo */
-  const cabe = () => { const l = of.offsetLeft - 40, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(346, l)) + 'px'); if (ab) lugar(); };
+  const noResumo = () => document.body.dataset.screen === 'sec-resumo';
+  const cabe = () => { const z = parseFloat(document.documentElement.style.zoom) || 1, s = document.querySelector('#ntBell')?.getBoundingClientRect(), r = Math.max(3, s?.width ? (hdr.getBoundingClientRect().right - s.left) / z + 22 : 3) /* janela estreita: desvia do sino */;
+    const l = hdr.clientWidth - of.offsetLeft - of.offsetWidth - 37 - r, b = l < 210; hdr.classList.toggle('pr-b', b && !bar.hidden && noResumo()); bar.style.setProperty('--pr-r', r + 'px'); bar.style.setProperty('--pr-w', (b ? 320 : Math.min(346, l)) + 'px'); if (ab) lugar(); };
   const M = () => meta(+S.ui.metaMes || 0, T), pct = (v, m) => Math.max(0, Math.min(100, v / m * 100));
 
   function grafico(){
@@ -90,6 +92,7 @@
   pop.addEventListener('submit', e => { e.preventDefault(); const t = pop.querySelector('#prM').value.trim(), v = leMeta(t); if (t && !v){ pop.querySelector('form').classList.add('er'); return; } S.ui.metaMes = v; save(); edita = false; preso = true; desenha(); pinta(); }); /* vazio = volta para a automática */
   document.addEventListener('pointerdown', e => { if (ab && !pop.contains(e.target) && !bar.contains(e.target)) fecha(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ab){ e.stopPropagation(); if (edita){ edita = false; desenha(); } else fecha(); } }, true);
+  new MutationObserver(() => { if (ab && !noResumo()) fecha(); cabe(); }).observe(document.body, {attributes:true, attributeFilter:['data-screen']});
   new ResizeObserver(cabe).observe(of); new ResizeObserver(cabe).observe(hdr);
   pinta();
 })(typeof window === 'undefined' ? globalThis : window);

@@ -1834,9 +1834,10 @@ html.th-graf body[data-bg-mode="liquid"] #dc,html.th-graf body[data-bg-mode="liq
 body.is-priv #dc .dc-v b,body.is-priv #dc dd,body.is-priv #prPop .dc-v b,body.is-priv #prPop dd,body.is-priv #prPop .pr-c,body.is-priv #prPop .pr-m b,body.is-priv #prPop .pr-m p,body.is-priv #prBar .pr-v{filter:blur(7px)}
 .hg .hx{fill:transparent}.hg .hb{pointer-events:none}.hg:hover .hb{fill:#fff}
 
-/* ===== Lucro este mês (28/12): uma barra no topo, à esquerda, com a largura da coluna de baixo ===== */
+/* ===== Lucro este mês (28/12): uma barra no topo, à direita, só no Resumo, com a largura da coluna de baixo ===== */
 html body #tabs>.hdr{position:relative!important}
-#prBar{--pc:#86e3ae;position:absolute;left:3px;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:9px;align-items:center;width:var(--pr-w,346px);margin:0;padding:3px 0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:17px;letter-spacing:-.005em;text-align:left;cursor:pointer;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}#prBar.neg{--pc:#f19a9a}
+body:not([data-screen="sec-resumo"]) #prBar{display:none}
+#prBar{--pc:#86e3ae;position:absolute;right:var(--pr-r,3px);top:50%;transform:translateY(-50%);display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:9px;align-items:center;width:var(--pr-w,346px);margin:0;padding:3px 0;border:0;background:none;color:inherit;font:inherit;font-size:12.5px;line-height:17px;letter-spacing:-.005em;text-align:left;cursor:pointer;opacity:0;transition:opacity .4s var(--e)}#prBar.ok{opacity:1}#prBar[hidden]{display:none}#prBar.neg{--pc:#f19a9a}
 #prBar::before{content:"";position:absolute;inset:-7px -13px;border-radius:14px;background:rgba(255,255,255,.055);opacity:0;transition:opacity .18s}#prBar:hover::before,#prBar.on::before{opacity:1}#prBar>*{position:relative}
 #prBar:focus-visible,#prPop button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:5px;border-radius:8px}
 .pr-t{display:inline-flex;align-items:center;gap:7px;font-weight:500;color:rgba(240,240,248,.84)}.pr-t svg{color:var(--pc);flex:none}
