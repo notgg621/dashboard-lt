@@ -72,4 +72,4 @@ body.fe-pegou,body.fe-pegou *{cursor:grabbing!important}
 body.is-priv :is(.fl .v,.fr .v,.fl-s b,.ff b){filter:blur(7px)}
 @media (prefers-reduced-motion:reduce){#feX,.fe-esc,#feB>.nova>.fe-pt{transition:none;animation:none}}
 #feB>section{contain:layout style}
-#feB>.meia .fe-so{display:none}
+.fe-h .fe-so{display:inline;font-size:inherit;color:inherit;white-space:pre}#feB>.meia .fe-so{display:none}

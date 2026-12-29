@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797942000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797943000)
 
+- 29/12 (v=1797943000): Linha do Dia desconta a devolução do banco (mostrava R$ 1.193 com o topo em R$ 1.163) e o cabeçalho dela muda quando só o gasto muda.
 - 29/12 (v=1797942000): **feed que ele monta** (Rhuan: "quero poder mexer e adicionar coisas no feed, completamente separado das widgets"). `partes.js` + `partes.css`: alça ao lado do título arrasta, + entre as partes adiciona ali mesmo, "Montar o Feed" (menu de baixo ou fim do feed) vira lista com Desfazer, Padrão, Cancelar e Pronto. Partes novas: Linha do Dia, Caminho do Dinheiro, Escada do Lucro, Falta para Bater e Resumo em uma Frase. Ordem por oferta em `painel-feed-v1`. Teste `qa/partes.test.js`.
 - 29/12 (v=1797942000): **troca de período e oferta instantânea** (Rhuan: "ta lento na hora de mudar os filtros"). Causa medida na tela dele: regras `:has()` no CSS faziam o navegador reler a página inteira a cada widget medida (55 ms cada, 1,5 a 3,3 s por clique). Saíram todas: `estados.js` põe `tem-ov`, `tem-qs` e `tem-nt` no html. As widgets são montadas fora da tela, só troca a que mudou (`monta` em wg.js) e a medição é uma vez para todas (`fitAll`). NUNCA voltar com `:has()` (`qa/veloz2.test.js` barra).
 - 29/12 (v=1797942000): **mais tamanhos em todas as widgets** (3 a 6 cada, inclusive arcos e relógio na largura inteira).

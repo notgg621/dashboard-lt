@@ -24,4 +24,5 @@ assert(Math.abs(e.reduce((a, b) => a + b.lu, 0) - (fat - inv)) < 1e-6); assert.e
 assert.equal(F.escada([], 0).length, 0); assert.equal(F.rio([], {inv:0, fat:0}).length, 0);
 /* ligação com a tela */
 const h = le('index.html'), rs = le('resumo.js'); assert(h.indexOf('partes.js') < h.indexOf('resumo.js') && /partes\.css/.test(h) && /fn:'fee'/.test(h)); assert(/FE\.monta\(host\)/.test(rs) && /W\.group\(document\.getElementById\('feN'\)/.test(rs), 'números e gráfico fixos no topo'); assert(!/painel-grid-v1/.test(le('partes.js')), 'separado das widgets');
+{ const t = require('fs').readFileSync(require('path').join(__dirname, '..', 'partes.js'), 'utf8'); require('assert')(/devol\(d, d\)/.test(t) && /devol\(ini, fim\)/.test(t), 'Linha do Dia desconta a devolução do banco'); require('assert')(/data-n="\$\{\[D\.a\.l/.test(t), 'valor do cabeçalho muda quando só o gasto muda'); }
 console.log('partes ok');
