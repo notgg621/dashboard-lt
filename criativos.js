@@ -2357,7 +2357,7 @@ DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el),
   return DC.card({t:col.t, s:nm, v:mostra ? valBal(k, v) : k === 'cpv' ? 'Sem Venda' : 'Sem Dados', c:k === 'lu' ? sgn(v) : '', b:barrasBal(q, k), r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); });
 /* resumo do criativo ou da campanha: passar o mouse no nome */
 function resumoBal(q, titulo){ const m = q.m, t = tToday(), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), s7 = DATA.fr.end >= t && addDays(t, -6) >= DATA.fr.start ? q.dias(addDays(t, -6), t) : null;
-  return DC.card({t:esc(titulo || q.nm), v:M(m.lu), c:sgn(m.lu), d:'<span class="dc-d">Lucro no período</span>', b:barrasBal(q, 'lu'), r:[['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : ''], s7 && s7.sp && !(DATA.r.end === t && DATA.r.start === addDays(t, -6)) ? ['ROI em 7 Dias', X(s7.roi), s7.roi >= 1 ? 'pos' : 'neg'] : null, vd ? ['No Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
+  return DC.card({t:esc(titulo || q.nm), v:M(m.lu), c:sgn(m.lu), d:'<span class="dc-d">Lucro no período</span>', b:barrasBal(q, 'lu'), r:[['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : ''], s7 && s7.sp && !(DATA.r.end === t && DATA.r.start === addDays(t, -6)) ? ['ROI em 7 Dias', X(s7.roi), s7.roi >= 1 ? 'pos' : 'neg'] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
 DC.on('lin', (_, el) => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q) : ''; });
 DC.on('cre', k => { const c = VIEW?.list.find(x => x.key === k); return c ? resumoBal({nm:c.label, m:met(c.t), c, ids:Object.keys(c.ads), dias:(a, b) => met(sumDays(c, a, b))}) : ''; });
 /* uma venda: de onde veio, quanto demorou e se a cliente já tinha comprado */
@@ -4542,6 +4542,8 @@ window.CR = {
   },
   onOfferChange(){ ART = null; if (DATA) render(); try { window.renderMain?.(); } catch(_) {} },
   onScreen(id){
+    /* Resumo desenhado enquanto estava escondido sai com medida de reserva (gráfico achatado, lista cortada): redesenha ao aparecer */
+    if (id === 'sec-resumo'){ const c = document.getElementById('chart'), v = c?.querySelector('svg')?.viewBox.baseVal; if (v && c.clientWidth && (Math.abs(v.width - c.clientWidth) > 2 || Math.abs(v.height - c.clientHeight) > 2)) window.renderMain?.(); }
     if (id === 'sec-criativos' && VIEW) renderTable();
     if (id === 'sec-conf' && VIEW) renderConf();
     if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
