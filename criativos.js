@@ -83,7 +83,7 @@ const _nBR = new Intl.NumberFormat('pt-BR'); /* um formatador só: criar um por 
 const FLK = 'painel-filtros-v1', FLIMPO = {account:'all', status:'all', product:'', tagF:''}, FQ = {}; let FAT = '';
 const filtrosJa = () => Object.fromEntries(Object.keys(FLIMPO).map(k => [k, C[k] ?? FLIMPO[k]]));
 function guardaFiltro(){ if (!FAT) return; const m = jget(FLK) || {}, f = filtrosJa(); if (JSON.stringify(m[FAT]) !== JSON.stringify(f)){ m[FAT] = f; jset(FLK, m); } }
-const saveC = () => { guardaFiltro(); LVV++; const {q, ...p} = C; jset(CK, p); }; /* sem a busca (q) */
+const saveC = leve => { guardaFiltro(); if (leve !== 'periodo') LVV++; /* só o período mudou: as memórias que não dependem dele continuam valendo (antes relia 120 dias a cada clique) */ const {q, ...p} = C; jset(CK, p); }; /* sem a busca (q) */
 const saveSec = () => jset(SK, SEC);
 const saveAds = () => { LVV++; jset(AK, ADS); };
 const saveLeads = () => jset(LK, LEADS);
@@ -2032,23 +2032,25 @@ function render1(){
   C.objective = 'all';
   renderAlert();
   if (!DATA){ $c('#crKpis').innerHTML = ''; $c('#crTable').innerHTML = `<div class="empty">Carregando…</div>`; return; }
-  ART = null; VIEW = compute();
+  ART = null; VIEW = compute(); VIEWK = viewK();
   /* desempenho: tabela e Análise só redesenham se a tela delas estiver aberta (onScreen redesenha ao entrar) */
   const scr = document.body.dataset.screen;
   renderKpis(); if (!scr || scr === 'sec-criativos') renderTable(); if (!scr || scr === 'sec-analise') renderAnalise(); if (!scr || scr === 'sec-conf') renderConf(); renderResumo();
   if (detailKey && $c('#crDetail').classList.contains('on')) openDetail(detailKey, true);
-  clearTimeout(prvT); prvT = setTimeout(provaTela, 900);
+  clearTimeout(prvT); prvT = setTimeout(provaTela, 2500); /* só depois que ele parou de clicar */
 }
 /* ---------- prova da tabela: refaz a conta a partir do dado cru e compara com as linhas ----------
    Roda sozinha depois de cada cálculo, no período e na oferta que estão na tela. Filtro ligado não é conferido (a tabela é parcial de propósito). */
-let PRV = null, prvT = 0;
-function provaTela(){
+let PRV = null, prvT = 0, VIEWK = null;
+const viewK = () => [DATA, SV, LVV, S.offers, S.ui?.offer, S.entries.length]; /* de que dados saiu a tabela que está na tela */
+function provaTela(){ return lendo(provaTela1); }
+function provaTela1(){
   if (!DATA || !window.PROVA) return PRV;
   /* filtro ligado deixa a tabela parcial de propósito: a conferência roda com a tabela inteira por trás e devolve os filtros (antes ela parava calada) */
   const FL = {account:C.account, status:C.status, product:C.product, q:C.q, adjust:C.adjust, tagF:C.tagF}, filtro = accSel() !== 'all' || C.status !== 'all' || C.product || C.q || C.adjust || C.tagF;
   try {
     if (filtro) Object.assign(C, {account:'all', status:'all', product:'', q:'', adjust:false, tagF:''});
-    VIEW = compute();
+    if (filtro || !VIEW || !VIEWK || viewK().some((x, i) => x !== VIEWK[i])) VIEW = compute(); /* nada mudou desde o desenho: confere a própria tabela da tela */
     const {r} = DATA, iof = iofF(), gastos = DATA.rows.filter(x => x.d >= r.start && x.d <= r.end && rowInOffer(x)).map(x => ({cid:x.cid, sp:x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof}));
     const vendas = salesIn(r.start, r.end).map(s => {
       const lk = C.links.sale[s.id] || (s.sid && C.links.source[s.sid]); if (isDisparo(s) && !(lk && (!lk.auto || lk.mao))) return {v:s.v};
@@ -4615,7 +4617,7 @@ window.CR = {
     if (id === 'sec-analise'){ renderAnalise(); renderCmpBar(); } else renderCmpBar(true);
     if (id === 'sec-config') openCfg(true);
   },
-  setPeriod(p){ if (C.period === p) return; C.period = p; saveC();
+  setPeriod(p){ if (C.period === p) return; C.period = p; saveC('periodo');
     /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
     quickPeriod(); },
   cov(){ return {leads:NL.from || '9999', meta:DATA?.fr?.start || '9999', metaEnd:DATA?.fr?.end || ''}; },
