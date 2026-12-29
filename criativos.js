@@ -4708,7 +4708,7 @@ window.CR = {
     }
     const t = zero(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && x.d >= f0 && rowInOffer(x)) addM(t, x, x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof); const Ta = met(t);
     /* frequência: só com o alcance do período exato (não se soma por dia) e só dos anúncios que têm alcance */
-    if (a === DATA.r.start && b === DATA.r.end){ let im = 0, rc = 0; const R = DATA.reach || {}, vi = new Set(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && R[x.ad] && rowInOffer(x)){ im += x.im || 0; if (!vi.has(x.ad)){ vi.add(x.ad); rc += R[x.ad]; } } Ta.freq = rc ? im / rc : null; }
+    if (a === DATA.r?.start && b === DATA.r?.end){ let im = 0, rc = 0; const R = DATA.reach || {}, vi = new Set(); for (const x of DATA.rows) if (x.d >= a && x.d <= b && R[x.ad] && rowInOffer(x)){ im += x.im || 0; if (!vi.has(x.ad)){ vi.add(x.ad); rc += R[x.ad]; } } Ta.freq = rc ? im / rc : null; }
     return {A, B:null, Ta, Tb:null, cpcL:Ta.cl ? Ta.sp / Ta.cl : null, partial:a < f0};
   },
   lendo,

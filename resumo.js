@@ -385,7 +385,7 @@
   /* ---------- catálogo das laterais: cada lateral tem 6 colunas (3 = metade, 6 = a lateral inteira) e linha de 84px. O gráfico de lucro mora no feed ---------- */
   const CAT = {
     metric:{n:'Métrica', sizes:[[3, 2], [6, 2], [3, 4], [6, 4]], render:W.metric},
-    group:{n:'Grupo de Métricas', sizes:[[6, 2], [6, 3], [3, 3], [3, 4]], render:W.group},
+    group:{n:'Grupo de Métricas', sizes:[[6, 2], [6, 3], [3, 3], [3, 4], [3, 5]], render:W.group},
     pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 5]], render:W.pulso, uniq:true},
     horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
     semana:{n:'Melhores Dias da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
