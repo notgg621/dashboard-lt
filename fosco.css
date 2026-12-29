@@ -143,3 +143,11 @@ html.th-graf body[data-bg-mode] #ntStack#ntStack#ntStack.many .nt{background:rgb
 html.th-graf body #ntPanel#ntPanel .ntp-l .nt{background:var(--fo2)!important;border:0!important}
 /* Pulso da Operação: a frase fica no alto, sem ícone por cima */
 html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!important;right:0!important;bottom:auto!important;transform:none!important;text-align:left!important;font-size:12px;color:var(--tx2)}
+/* 2 linhas de números num bloco baixo: respiro igual em cima e embaixo */
+html.th-graf .wgi .w-h{margin-bottom:9px}
+html.th-graf .wgi .gp-m>b{margin:6px 0 4px}
+html.th-graf .wgi .gp-d{min-height:0}
+html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:-8px!important}
+/* gráfico de lucro: barra de cor cheia */
+#mtmBar stop{stop-color:#e9e9ec!important;stop-opacity:.9!important}
+#mtmBarN stop{stop-color:#e58f8f!important;stop-opacity:.9!important}
