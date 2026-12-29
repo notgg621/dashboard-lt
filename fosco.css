@@ -1,0 +1,129 @@
+/* ===== Fosco (29/12): painel sólido translúcido com desfoque, no lugar do vidro =====
+   Referência do Rhuan: https://golf-robot-fleet.reui.io/
+   Regra: uma cor chapada por camada. Sem degradê, sem fio de luz, sem borda de brilho, sem sombra interna.
+   Carrega por último: é a fonte da verdade de fundo, borda e raio. */
+:root{
+  --fo:rgba(255,255,255,.05);       /* painel parado, direto sobre o fundo */
+  --fo-up:rgba(30,31,37,.72);       /* o que flutua por cima da tela: barra de baixo, avisos, janelas */
+  --fo2:rgba(255,255,255,.05);      /* camada dentro do painel */
+  --fo3:rgba(255,255,255,.09);      /* a mesma, com o mouse em cima ou ligada */
+  --fo-li:rgba(255,255,255,.06);    /* linha que separa */
+  --fo-bl:blur(40px);
+  --fo-r:22px;--fo-r2:14px;
+  --tx:#eeeef1;--tx2:#a2a3ab;
+}
+/* o fundo já sai desfocado daqui: os painéis parados não precisam desfocar de novo (fica leve) */
+#bgLayer[data-mode="blur"] .bg-img,#bgLayer[data-mode="liquid"] .bg-img{filter:blur(44px);transform:scale(1.12)}
+#bgLayer[data-mode="liquid"] .bg-scrim::after{display:none}
+html.th-graf body[data-bg-mode="grad"] .wgi{backdrop-filter:var(--fo-bl);-webkit-backdrop-filter:var(--fo-bl)}
+
+/* ---------- blocos do Resumo ---------- */
+html.th-graf body .grid-stack .wgi,html.th-graf body .grid-stack .wgi.plain,html.th-graf body .grid-stack .wgi.card{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;box-shadow:none!important}
+html.th-graf .wgi.card{backdrop-filter:none;-webkit-backdrop-filter:none}
+html.th-graf .wgi.card::before{display:none}
+html.th-graf body.wg-editing .wgi{background:var(--fo)!important;border:1px dashed rgba(255,255,255,.22)!important}
+html.th-graf .wgi.plain .wg-body,html.th-graf .wgi.card .wg-body{padding:16px 20px}
+html.th-graf body.wg-editing .wgi .wg-body{padding-top:36px}
+html.th-graf .wgi .w-h{justify-content:flex-start;align-items:baseline;gap:8px;margin-bottom:12px}
+html.th-graf .wgi .w-h h3{font-size:14px!important;font-weight:600!important;color:var(--tx);letter-spacing:-.005em}
+html.th-graf .wgi .w-h small{font-size:12px;color:var(--tx2)}
+/* números: finos e alinhados à esquerda, sem linha entre eles */
+html.th-graf .wgi .gp{gap:14px 20px}
+html.th-graf .wgi .gp-m,html.th-graf .wgi .gp-m:first-child{text-align:left;padding:0!important;border:0!important;background:none;border-radius:0}
+html.th-graf .wgi .gp-l{justify-content:flex-start;font-size:12.5px;color:var(--tx2);gap:6px}
+html.th-graf .wgi .gp-l .ic{width:14px;height:14px;color:var(--tx2)}
+html.th-graf .wgi .gp-m>b{justify-content:flex-start;font-weight:500;letter-spacing:-.03em;font-size:clamp(24px,1.95vw,34px);margin:8px 0 6px}
+html.th-graf .wgi .gp-m .spk{margin-left:0;margin-right:0}
+html.th-graf .wgi .gp-d .dl{font-size:12px;font-weight:500}
+html.th-graf .wgi .mt-v{font-weight:500}
+html.th-graf .wgi .w-foot{border-color:var(--fo-li)}
+/* barras: cor cheia, ponta redonda, trilho apagado */
+html.th-graf .wgi .fn-bar,html.th-graf .wgi .cr-b,html.th-graf .wgi .uf-b,html.th-graf .mxb{background:var(--fo2)!important;border-radius:99px!important;overflow:hidden}
+html.th-graf .wgi .fn-bar i,html.th-graf .wgi .cr-b i,html.th-graf .wgi .uf-b i{background:#e9e9ec!important;border-radius:99px!important;box-shadow:none!important}
+html.th-graf .wgi .cr-b i.neg{background:#f19a9a!important}
+html.th-graf .wgi .fn-t b,html.th-graf .wgi .cr-r>b,html.th-graf .wgi .fd-r b,html.th-graf .wgi .cr-n{font-weight:500}
+html.th-graf .wgi .hr-svg .hb{fill:rgba(255,255,255,.2)}
+html.th-graf .wgi .hr-svg .hb.on{fill:rgba(255,255,255,.34)}
+html.th-graf .wgi .hr-svg .hb.pk,html.th-graf .wgi .hr-svg .hb.now{fill:#e9e9ec}
+
+/* ---------- cápsulas do topo ---------- */
+html.th-graf #offers,html.th-graf #greetSub{background:var(--fo)!important;border:0!important;box-shadow:none!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.th-graf #offers .off-ind{background:rgba(255,255,255,.12)!important;border:0!important;box-shadow:none!important}
+html.th-graf #periods button{background:var(--fo)!important;border:0!important;box-shadow:none!important;color:var(--tx2)!important;font-weight:500}
+html.th-graf #periods button:hover{background:var(--fo3)!important;color:#fff!important}
+html.th-graf #periods button.on{background:#ececef!important;color:#131316!important}
+
+/* ---------- o que flutua: barra de baixo, avisos, janelas, balões ---------- */
+html.th-graf body[data-bg-mode] .dk-p,html.th-graf body[data-bg-mode] #ntPanel,html.th-graf body[data-bg-mode] #ntStack .nt,html.th-graf body[data-bg-mode] .wg-bar-ed,html.th-graf body[data-bg-mode] .wg-lib,html.th-graf body[data-bg-mode] .wg-pop,html.th-graf body[data-bg-mode] .modal,html.th-graf body[data-bg-mode] #tgPop,html.th-graf body[data-bg-mode] #prPop{
+  background:var(--fo-up)!important;border:0!important;box-shadow:0 18px 50px rgba(0,0,0,.28)!important;
+  -webkit-backdrop-filter:var(--fo-bl)!important;backdrop-filter:var(--fo-bl)!important}
+html.th-graf #dc{background:var(--fo-up)!important;border:0!important;box-shadow:0 14px 40px rgba(0,0,0,.26)!important;-webkit-backdrop-filter:var(--fo-bl)!important;backdrop-filter:var(--fo-bl)!important}
+html.th-graf #dc::before,html.th-graf #prPop::before{display:none!important}
+html.th-graf .dk-i{background:transparent!important;border:0!important;box-shadow:none!important}
+html.th-graf .dk-i:hover{background:var(--fo2)!important}
+html.th-graf .dk-i.on{background:rgba(255,255,255,.14)!important}
+html.th-graf .dk-l{background:var(--fo-up)!important;border:0!important;box-shadow:none!important}
+
+/* ---------- Melhores Dias da Semana ---------- */
+.sm-t{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:10px}
+.sm-d{min-width:0}.sm-d b{display:block;font-size:20px;font-weight:500;letter-spacing:-.025em;line-height:1.15;color:#fff}
+.sm-d span{display:block;margin-top:3px;font-size:12px;color:var(--tx2);white-space:nowrap}
+.sm-d+.sm-d b{color:var(--tx2)}
+.sm-g{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.sm-c{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:6px;min-height:0;text-align:center;font-variant-numeric:tabular-nums}
+.sm-c em{font-style:normal;font-size:12px;font-weight:500;color:var(--tx2);line-height:1}
+.sm-c>div{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-height:0}
+.sm-c i{display:block;flex:none;border-radius:6px;background:rgba(255,255,255,.2);transition:background .15s}
+.sm-c span{font-size:11.5px;color:var(--tx2);line-height:1.2}
+.sm-c.sm-mx i{background:#f0f0f2}.sm-c.sm-mx em,.sm-c.sm-mx span{color:#fff}
+.sm-c.sm-mn i{background:rgba(255,255,255,.1)}
+.sm-c.sm-ng i{background:#f19a9a}.sm-c.sm-ng em{color:#f19a9a}
+.sm-c:hover i{background:rgba(255,255,255,.42)}.sm-c.sm-mx:hover i{background:#fff}.sm-c.sm-ng:hover i{background:#f5b0b0}
+.sm-c.sm-hj span{color:#fff}
+
+/* ---------- outras telas: Campanhas, Análise, Vendas, Conferência, Configurações ---------- */
+/* tabela e listas dentro de um painel só */
+html.th-graf body #vCriativos .ut-box:not(.is-cre){background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;padding:6px 18px 4px!important;overflow:hidden}
+html.th-graf body #vCriativos .ut-box:not(.is-cre) .ut-tool{border-bottom:0!important}
+html.th-graf body #sec-lanc .card,html.th-graf body #sec-conf #vConf>.card{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;padding:18px 24px!important}
+html.th-graf body #sec-conf .card .card{background:var(--fo2)!important;border:0!important;border-radius:var(--fo-r2)!important;padding:14px 16px!important}
+html.th-graf body #vAnalise .an-spot{border:0;gap:12px;max-width:none}
+html.th-graf body #vAnalise .an-sp{background:var(--fo);border:0;border-radius:var(--fo-r);align-items:flex-start;text-align:left;padding:18px 20px}
+html.th-graf body #vAnalise .an-sp:hover{background:var(--fo3)}
+html.th-graf body #vAnalise .cg-c{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r)!important;box-shadow:none!important;overflow:hidden}
+html.th-graf body #vAnalise .cg-c:hover{background:rgba(255,255,255,.07)!important}
+html.th-graf body #vAnalise .cg{gap:14px!important}
+html.th-graf body #vAnalise .cg-sum{background:var(--fo);border:0!important;border-radius:var(--fo-r2);padding:14px 20px!important;margin-bottom:14px}
+/* cabeçalho e total das tabelas: sem fundo próprio (a máscara da tabela já esconde as linhas), sem maiúsculas gritadas */
+html.th-graf body .cr-table th,html.th-graf body .cr-table th.stc,html.th-graf body .cr-table th.nm{background:none!important;border-bottom-color:var(--fo-li)!important;text-transform:none!important;letter-spacing:0!important;font-size:12px!important;font-weight:500!important;color:var(--tx2)!important}
+html.th-graf body .cr-table tfoot td{background:none!important;border-top-color:var(--fo-li)!important}
+html.th-graf body .cr-table td{border-bottom-color:rgba(255,255,255,.045)!important}
+html.th-graf .an-sp small,html.th-graf .cg-sum small,html.th-graf .cg-c small,html.th-graf .cg-sum span,html.th-graf .cg-c span{text-transform:none!important;letter-spacing:0!important}
+.cr-m.pos,.cr-m.roi-opt,.cr-m.roi-ok,.cr-m.neg,.cr-m.roi-bad,.cr-m.cpa-bad,.cr-m.cpa-ok{text-shadow:none!important}
+/* botões, filtros e etiquetas: sem contorno */
+html.th-graf body .chip,html.th-graf body .vd-seg,html.th-graf body #crLevel,html.th-graf body .ut-f.in,html.th-graf body .cols-w>button,html.th-graf body .vd-q{background:var(--fo2)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.th-graf body .chip.on{background:rgba(255,255,255,.15)!important;color:#fff!important}
+html.th-graf body #crLevel button.on,html.th-graf body .vd-seg button.on{background:rgba(255,255,255,.14)!important;border:0!important;box-shadow:none!important}
+html.th-graf body .tg,html.th-graf body .vd-bdg{border:0!important;box-shadow:none!important}
+html.th-graf body #crAlert{background:var(--fo)!important;border:0!important;border-radius:var(--fo-r2)!important}
+html.th-graf body .sec-h h2{background:none!important;-webkit-text-fill-color:currentColor;color:#fff!important}
+html.th-graf body button.pri,html.th-graf body .btn.pri{background:#ececef!important;border:0!important;box-shadow:none!important;color:#131316!important}
+html.th-graf body button.pri:hover,html.th-graf body .btn.pri:hover{background:#fff!important}
+/* Vendas: texto começa na esquerda, só o valor fica na direita */
+html.th-graf #sec-lanc .tw th:nth-child(-n+4),html.th-graf #sec-lanc .tw td:nth-child(-n+4){text-align:left!important}
+html.th-graf body #vAnalise .cg-c .cg-t{padding:14px 14px 4px!important}
+/* cor cheia no lugar dos degradês que sobraram */
+html.th-graf .cg-rt{background:var(--fo2)!important;border-radius:6px!important}
+html.th-graf .cg-rt i{background:rgba(233,233,236,.85)!important;border-radius:6px!important}
+html.th-graf .ck-l .b i,html.th-graf .ck-pb i,html.th-graf .df-b i,html.th-graf .nt-bar>i,html.th-graf .fun-b i{background:#e9e9ec!important;border-radius:99px!important}
+html.th-graf .nt-bar,html.th-graf .fun-b,html.th-graf .df-b{border-radius:99px!important}
+html.th-graf .mxb .g,html.th-graf .mxl .g{background:#e9e9ec}
+html.th-graf #ntStack .nt-ic,html.th-graf #ntPanel .nt-ic{background:rgba(255,255,255,.1)!important;box-shadow:none!important}
+html.th-graf .btn,html.th-graf .qs-ok,html.th-graf .cal-ok{background:#ececef!important;box-shadow:none!important}
+html.th-graf .btn:hover,html.th-graf .qs-ok:hover,html.th-graf .cal-ok:hover{background:#fff!important}
+html.th-graf .cal-d button:is(.cal-s,.cal-e,.cal-s:hover:not(:disabled),.cal-e:hover:not(:disabled)) i{background:#ececef!important}
+html.th-graf .pr-g i{background:rgba(134,227,174,.8)}
+/* a barra de edição fica escondida acima da tela: sem isto a sombra dela escurecia o topo */
+html.th-graf body:not(.wg-editing) .wg-bar-ed{box-shadow:none!important;visibility:hidden}
+html.th-graf .seg button.on{background:#ececef!important;box-shadow:none!important}
+html.th-graf body .grid-stack .wgi.card{padding:0!important}

@@ -4321,7 +4321,8 @@ function liveDay(offerId, d){
 }
 /* ---------- Lucro este mês, no topo (premios.js): gasto e faturamento deste mês e do passado, de todas as ofertas ----------
    Dentro do período carregado usa DATA (igual à tela); fora dele, os dias guardados neste navegador. Dia lançado à mão vale no lugar do automático, como no Resumo. */
-const totDe = () => PR.mes(tToday()).ant;
+/* 8 semanas atrás ou o começo do mês passado, o que for mais longe (os Melhores Dias usam 8 semanas) */
+const totDe = () => { const t = tToday(), a = PR.mes(t).ant, s = addDays(t, -56); return a < s ? a : s; };
 let TH = null, thKey = '', thPede = '';
 async function leTotais(key){
   if (thKey === key) return; thKey = key;
@@ -4331,7 +4332,7 @@ async function leTotais(key){
     if (f.length) buraco.push([a, f]); }
   if (thKey !== key) return;
   TH = {rows, falta:[...new Set(buraco.flatMap(x => x[1]).filter(d => !DATA?.fr || d < DATA.fr.start || d > DATA.fr.end))]};
-  if (!JUNTO) window.PR?.pinta?.();
+  if (!JUNTO){ window.PR?.pinta?.(); window.RZ?.semana?.(); }
   if (TH.falta.length && thPede !== t){ thPede = t; tapaTotais(buraco).catch(e => console.warn('metas', e.message)); }
 }
 /* navegador novo ou muito tempo sem abrir: busca uma vez por dia o que falta, uma conta por vez e sem insistir */
@@ -4359,12 +4360,16 @@ async function vivoLe(){
   await Promise.all([Date.now() - vivo().vt > 150e3 ? CR.peekSales().catch(() => {}) : 0, vivoGasto().catch(() => {})]);
   if (!busy && !JUNTO) window.PR?.pinta?.();
 }
-function totais(){
-  if (!DATA?.fr || !window.PR) return null;
+/* pede a leitura guardada e diz se já está na mão */
+function temTot(){
+  if (!DATA?.fr || !window.PR) return false;
   const fr = DATA.fr, t = tToday(), key = [t, fr.start, fr.end, fr.end < t ? DATA.at : '', ...C.accounts.map(a => a.id + (SEC.tokens[a.id] ? 1 : 0))].join('|');
   if (thKey !== key) leTotais(key).catch(e => { thKey = ''; console.warn('metas', e.message); });
-  if (!TH) return null;
-  const iof = iofF(), rt = {}, G = {}, F = {}, L = {}, valor = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, dentro = d => d >= fr.start && d <= fr.end;
+  return !!TH;
+}
+function totais(){
+  if (!temTot()) return null;
+  const fr = DATA.fr, t = tToday(), iof = iofF(), rt = {}, G = {}, F = {}, L = {}, valor = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, dentro = d => d >= fr.start && d <= fr.end;
   const gastos = DATA.rows.filter(x => dentro(x.d)).concat(TH.rows.filter(x => !dentro(x.d))), vendas = Object.values(SALES).filter(s => !C.excludedProducts.includes(s.pr));
   const V = vivo(); for (const s of V.s) if (!SALES[s.id] && !C.excludedProducts.includes(s.pr) && !jaManual(s)) vendas.push(s);
   for (const a in V.g){ const x = V.g[a], mais = x.sp - gastos.reduce((n, q) => n + (q.acc === a && q.d === t ? q.sp : 0), 0); if (mais > .004) gastos.push({d:t, acc:a, sp:mais, cur:x.cur}); }
@@ -4374,10 +4379,28 @@ function totais(){
   for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
   for (const m of medDe('', '~')){ F[m.d] = (F[m.d] || 0) - m.v; for (const l of L[m.d] || []) if (l.off.id === m.of) l.f -= m.v; }
   for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
-  const o = PR.soma(G, F, t), falta = TH.falta.filter(d => d >= o.ini).length;
-  return {...o, falta, faltaAnt:TH.falta.length - falta, em:Math.max(V.vt, V.gt)};
+  const o = PR.soma(G, F, t), falta = TH.falta.filter(d => d >= o.ini).length, a0 = PR.mes(t).ant;
+  return {...o, falta, faltaAnt:TH.falta.filter(d => d >= a0 && d < o.ini).length, em:Math.max(V.vt, V.gt)};
 }
 
+/* Melhores Dias: gasto, faturamento e vendas de cada dia das últimas 8 semanas, da oferta aberta (ou de todas). Mesmas regras do Resumo: linha e venda da oferta, devolução do banco e dia lançado à mão */
+function semana(oid){
+  if (!window.DSEM || !temTot()) return null;
+  const fr = DATA.fr, t = tToday(), de = addDays(t, -56), iof = iofF(), rt = {}, G = {}, F = {}, N = {}, dentro = d => d >= fr.start && d <= fr.end, vale = d => d >= de && d < t;
+  const offs = oid && oid !== 'all' ? S.offers.filter(o => o.id === oid) : null; if (offs && !offs.length) return null;
+  const rows = DATA.rows.filter(x => dentro(x.d)).concat(TH.rows.filter(x => !dentro(x.d))).filter(x => vale(x.d)), vs = Object.values(SALES).filter(s => vale(s.d) && !C.excludedProducts.includes(s.pr));
+  const val = x => x.cur === 'BRL' ? x.sp : x.sp * (rt[x.d] ??= rateFor(x.d)) * iof, mais = (o, d, v) => { o[d] = (o[d] || 0) + v; };
+  const conta = off => { const a = off && accSetOf(off), m = off && isMain(off), g = {}, f = {};
+    for (const x of rows) if (!off || rowMine(x, off, a)) mais(g, x.d, val(x));
+    for (const s of vs) if (!off || saleMine(s, off, a, m)){ mais(f, s.d, s.v); if (!off || offs) mais(N, s.d, 1); }
+    for (const q of medDe('', '~', off ? off.id : '')) if (vale(q.d)) mais(f, q.d, -q.v);
+    return {g, f}; };
+  const troca = (g, f, e) => { const p = isPartial(e); return [p ? Math.max(g, e.inv) - g : e.inv - g, p ? Math.max(f, e.fat) - f : e.fat - f]; };
+  const tot = conta(offs?.[0]); Object.assign(G, tot.g); Object.assign(F, tot.f);
+  const por = {}; for (const e of S.entries){ if (!vale(e.date) || (offs && e.offerId !== oid)) continue; const off = S.offers.find(o => o.id === e.offerId); if (!off) continue;
+    if (!offs) por[off.id] ||= conta(off); const b = offs ? {g:tot.g, f:tot.f} : por[off.id], [dg, df] = troca(b.g[e.date] || 0, b.f[e.date] || 0, e); mais(G, e.date, dg); mais(F, e.date, df); }
+  return DSEM.calc({G, F, N, falta:TH.falta}, t);
+}
 /* ---------- backup (chamado pelo index.html) ---------- */
 
 /* ---------- Venda rápida: registrar uma venda que não entrou sozinha (só faturamento) ---------- */
@@ -4581,6 +4604,7 @@ window.CR = {
   liveDay(offerId, d){ return liveDay(offerId, d); },
   liveToday(offerId){ return liveDay(offerId, tToday()); },
   totais(){ return totais(); },
+  semana(o){ return lendo(() => semana(o)); },
   /* para o painel de ofertas: tem dado ligado a ela (então não pode ser excluída)? tem campanha no ar? */
   offerUsed(id){ return S.entries.some(e => e.offerId === id) || C.accounts.some(a => a.offerId === id) || Object.values(C.pinOffer || {}).includes(id) || Object.values(C.learnOffer || {}).some(l => l?.o === id) || C.offer.panelId === id || Object.keys((DATA && liveDaysOf(id)) || {}).length > 0; },
   offerOn(id){ return Object.keys(ADS).some(k => isOn(ADS[k]) && adOwner(k)?.id === id); },
@@ -4618,10 +4642,9 @@ window.CR = {
     SL.forEach(x => { const c = countryOf(x.ln); if (!c) return; const o = (ctm[c] ||= {L:0, S:0, v:0}); o.S++; o.v += x.v; if (isDisparo(x)) o.D = (o.D || 0) + 1; });
     const countries = Object.entries(ctm).map(([u, o]) => ({u, ...o})).sort((a, b) => b.L - a.L || b.S - a.S);
     const cansa = cansados().map(v => ({key:v.key, k:v.k, label:v.l, offer:offTag(S.offers.find(o => o.id === v.of)), de:v.cansa.de, para:v.cansa.para, n:v.n}));
-    const wk = Array.from({length:7}, () => ({n:0, v:0})); salesIn(addDays(t, -59), t).forEach(x => { const [y, m, d] = x.d.split('-').map(Number); const w = new Date(y, m - 1, d).getDay(); wk[w].n++; wk[w].v += x.v; });
     const feed = [...SL].sort((a, b) => (b.d + String(b.h).padStart(2, '0')).localeCompare(a.d + String(a.h).padStart(2, '0'))).slice(0, 8)
       .map(x => ({id:x.id, d:x.d, h:x.h, v:x.v, nm:String(x.nm || '').trim().split(/\s+/)[0] || 'Cliente', cr:crName(x), pr:x.pr || ''}));
-    return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, cansa, wk, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none, l:mixL}, top, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
+    return {firme:firme(), presos:presoMuito(presos()), r, hours:hrs, uf, countries, cansa, feed, nowH:tzParts(new Date()).hour, isToday:r.end === t, hoje:{inv, fat, lu:fat - inv, leads:Lh, vendas:Sh, cpl:Lh ? inv / Lh : null, meta:md}, x1:X1LAST, mix:{ok, bad, none, l:mixL}, top, hour:tzParts(new Date()).hour, offer:activeOffer()?.name || ''};
   },
   /* o que não está escrito na tela, para os balões do Resumo (só leitura, com o que já foi baixado): criativo a criativo, venda a venda, hora a hora e verba */
   fatos(a, b){ return lendo(() => {

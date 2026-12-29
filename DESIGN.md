@@ -17,6 +17,14 @@ Regras para Claude e Antigravity. O bloco "DESIGN SYSTEM" no fim do `mtm.css` é
 - O cabeçalho da página segue esta ordem: título → (linha `--s3`) → filtros de período → (`--pg-y`) → conteúdo.
 - O seletor de ofertas só aparece no Resumo. Nas outras abas ele não ocupa espaço.
 
+## Estilo fosco (29/12, pedido do Rhuan: "tirar o estilo vidro e deixar mais sólido, transparente e com desfoque")
+Referência: https://golf-robot-fleet.reui.io/. Tudo no `fosco.css`, que carrega por último e manda em fundo, borda e raio.
+- Painel parado: `--fo` (branco a 5%), raio 22, sem borda, sem sombra, sem degradê. O desfoque vem do fundo da página, não de cada painel (mais leve).
+- O que flutua (barra de baixo, avisos, janelas, balões): `--fo-up` + desfoque de 40.
+- Camada dentro do painel: `--fo2`; ligada ou com o mouse: `--fo3`.
+- Barras de cor cheia, ponta redonda. Números com peso 500. Título e números começam na esquerda.
+- Nunca: fio de luz, brilho em volta do texto, borda clara, botão metálico, rótulo todo em maiúsculas.
+
 ## Alinhamento
 - Linhas de tabela: checkbox, chave liga/desliga, tags e nome ficam centralizados na vertical da linha (`vertical-align: middle`; nada de `display:flex` em `td`).
 - Coluna de tags antes do nome tem a largura da maior tag da tabela, para os nomes começarem todos na mesma linha.

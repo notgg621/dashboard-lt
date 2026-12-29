@@ -201,9 +201,15 @@
       <div class="w-foot"><span>Picos <b>${peak.length ? peak.map(q => q[1] + 'h').join(' · ') : '—'}</b></span></div>`;
   };
 
-  W.semana = (el, D) => {
-    const wk = D.ck?.wk || Array.from({length:7}, () => ({n:0, v:0})), ord = [1, 2, 3, 4, 5, 6, 0], N = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'], mx = Math.max(1, ...wk.map(w => w.n)), best = ord.reduce((b, i) => wk[i].n > wk[b].n ? i : b, 1);
-    el.innerHTML = head('Vendas por Dia da Semana', 'Últimos 60d') + `<div class="wk">${ord.map((i, k) => `<div class="wk-c ${i === best && wk[i].n ? 'pk' : ''}" data-dc="sm:${i}"><b>${fN(wk[i].n)}</b><div class="wk-b"><i style="height:${Math.max(3, wk[i].n / mx * 100)}%"></i></div><span>${N[k]}</span></div>`).join('')}</div>`;
+  /* Melhores Dias: lucro de um dia comum (o do meio) em cada dia da semana. A conta fica em semana.js e CR.semana */
+  const Dc = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  W.semana = el => {
+    const Q = window.CR?.semana?.(S.ui.offer); el.__sem = Q; el.dataset.sem = '';
+    if (!Q?.ok){ el.innerHTML = head('Melhores Dias da Semana') + `<p class="w-empty">${Q ? 'Aparece Depois de 3 Semanas de Anúncio' : 'Carregando…'}</p>`; return; }
+    const w = Q.w, ord = [1, 2, 3, 4, 5, 6, 0], mx = Math.max(1, ...w.map(x => Math.abs(x.l))), hj = parseISO(today()).getDay(), n0 = v => (v < 0 ? '−' : '') + Math.round(Math.abs(v)).toLocaleString('pt-BR');
+    const dest = (i, t) => `<div class="sm-d" data-dc="sm:${i}"><b>${DIAS[i]}</b><span>${t}${w[i].roi != null ? `, ROI ${fX(w[i].roi)}` : ''}</span></div>`;
+    el.innerHTML = head('Melhores Dias da Semana', 'Lucro num Dia Comum') + `<div class="sm-t">${dest(Q.b, 'Rende Mais')}${dest(Q.p, 'Rende Menos')}</div>
+      <div class="sm-g">${ord.map(i => `<div class="sm-c ${i === Q.b ? 'sm-mx' : i === Q.p ? 'sm-mn' : ''} ${w[i].l < 0 ? 'sm-ng' : ''} ${i === hj ? 'sm-hj' : ''}" data-dc="sm:${i}"><div><em>${n0(w[i].l)}</em><i style="height:calc((100% - 18px) * ${Math.max(.04, Math.abs(w[i].l) / mx).toFixed(3)})"></i></div><span>${Dc[i]}</span></div>`).join('')}</div>`;
   };
 
   W.estados = (el, D) => {
@@ -361,9 +367,9 @@
     if (D.r.start === today() && i > D.ck.nowH) return DC.card({t, s:'Hoje', n:'Ainda não chegou.'});
     const e = D.r.start, conta = (a, b) => (window.CR?.salesList?.(a, b, S.ui.offer) || []).filter(x => x.h === i).length;
     return DC.card({t, s:D.per, r:[['Vendas', fN(h.n)], ['Faturamento', h.n ? fM(h.v) : ''], n > 1 && h.n && ['Por Dia', (h.n / n).toFixed(1).replace('.', ',')], n === 1 && [e === today() ? 'Ontem Nesta Hora' : 'Dia Anterior Nesta Hora', fN(conta(addDays(e, -1), addDays(e, -1)))], n === 1 && ['Média Nesta Hora, 14 Dias', (conta(addDays(e, -14), addDays(e, -1)) / 14).toFixed(1).replace('.', ',')], h.n && (q => { const c = {}; q.forEach(v => { if (v.cr) c[v.cr] = (c[v.cr] || 0) + 1; }); const b = Object.entries(c).sort((a, z) => z[1] - a[1])[0]; return b && ['Quem Mais Vendeu', `${esc(b[0])} · ${b[1]}`]; })(fatos(D).vendas.filter(v => v.h === i))], n:D.r.start === today() && i === D.ck.nowH ? 'Hora em andamento.' : ''}); });
-  DC.on('sm', (i, el) => { const D = dDe(el), wk = D?.ck?.wk; if (!wk) return ''; i = +i; const w = wk[i], t = today(); let n = 0; for (let k = 0; k < 60; k++) if (parseISO(addDays(t, -k)).getDay() === i) n++;
-    const T0 = byDay(inRange(D.list, {start:addDays(t, -59), end:addDays(t, -1)})), L = T0.length >= 57 ? T0.filter(q => parseISO(q.date).getDay() === i) : [] /* lucro só com os 60 dias carregados */, V = (window.CR?.salesList?.(addDays(t, -59), t, S.ui.offer) || []).filter(q => parseISO(q.d).getDay() === i), H = porHora(V), F = {}; V.forEach(q => F[q.d] = (F[q.d] || 0) + q.v); const b = Object.entries(F).sort((a, z) => z[1] - a[1])[0];
-    return DC.card({t:DIAS[i], s:'Últimos 60 Dias', r:[['Vendas por Dia, em Média', (w.n / n).toFixed(1).replace('.', ',')], ['Faturamento por Dia, em Média', fM(w.v / n)], L.length && ['Lucro por Dia, em Média', fM(soma(L, q => q.l) / L.length), sg(soma(L, q => q.l))], ['Dias no Lucro', L.length ? `${L.filter(q => q.l > 0).length} de ${L.length}` : ''], pico(H, q => pl(q, 'venda', 'vendas'), 'Hora que Mais Vende'), b && ['Dia que Mais Vendeu', `${brShort(b[0])} · ${fM(b[1])}`]]}); });
+  DC.on('sm', (i, el) => { let e = el; while (e && !e.__sem) e = e.parentElement; const Q = e?.__sem; if (!Q?.ok) return ''; i = +i;
+    const x = Q.w[i], V = (window.CR?.salesList?.(Q.de, Q.ate, S.ui.offer) || []).filter(q => parseISO(q.d).getDay() === i), top = x.dias.reduce((m, q) => q.l > m.l ? q : m);
+    return DC.card({t:DIAS[i], s:`Últimas ${x.n} Semanas`, r:[['Fechou no Lucro', `${x.pos} de ${x.n}`], ['Vendas por Dia', x.v.toFixed(1).replace('.', ',')], ['Gasto por Dia', fM(x.i)], ['ROI', x.roi != null ? fX(x.roi) : ''], ['Na Última Semana', fM(x.ult.l), sg(x.ult.l)], pico(porHora(V), q => pl(q, 'venda', 'vendas'), 'Hora que Mais Vende'), ['Recorde', `${fM(top.l)} · ${brShort(top.d)}`, sg(top.l)]]}); });
   const UFN = {AC:'Acre', AL:'Alagoas', AP:'Amapá', AM:'Amazonas', BA:'Bahia', CE:'Ceará', DF:'Distrito Federal', ES:'Espírito Santo', GO:'Goiás', MA:'Maranhão', MT:'Mato Grosso', MS:'Mato Grosso do Sul', MG:'Minas Gerais', PA:'Pará', PB:'Paraíba', PR:'Paraná', PE:'Pernambuco', PI:'Piauí', RJ:'Rio de Janeiro', RN:'Rio Grande do Norte', RS:'Rio Grande do Sul', RO:'Rondônia', RR:'Roraima', SC:'Santa Catarina', SP:'São Paulo', SE:'Sergipe', TO:'Tocantins'};
   const PAN = {EC:'Equador', BO:'Bolívia', PY:'Paraguai', UY:'Uruguai', CR:'Costa Rica', PA:'Panamá', GT:'Guatemala', SV:'El Salvador', HN:'Honduras', NI:'Nicarágua', PT:'Portugal', MX:'México', CO:'Colômbia', AR:'Argentina', CL:'Chile', PE:'Peru', VE:'Venezuela', BR:'Brasil', ES:'Espanha', US:'Estados Unidos', DO:'República Dominicana'};
   const cardUf = (L, NM) => (u, el) => { const D = dDe(el), l = D?.ck?.[L] || [], r = l.find(x => x.u === u); if (!r) return ''; const S1 = r.S - (r.D || 0), cv = r.L ? S1 / r.L : null, base = D.A?.conv, tot = l.reduce((a, x) => a + x.L, 0);
@@ -381,7 +387,7 @@
     chart:{n:'Gráfico de Lucro', ic:'chart', g:'Gráficos', sizes:[[6, 5], [6, 4], [9, 5], [12, 5], [12, 4]], render:W.chart, uniq:true},
     pulso:{n:'Pulso da Operação', ic:'zap', g:'Gráficos', sizes:[[3, 5], [4, 5], [6, 5]], render:W.pulso, uniq:true},
     horas:{n:'Vendas por Hora', ic:'clock', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4]], render:W.horas},
-    semana:{n:'Vendas por Dia da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
+    semana:{n:'Melhores Dias da Semana', ic:'cal', g:'Gráficos', sizes:[[3, 3], [6, 3], [3, 4]], render:W.semana},
     funil:{n:'Funil X1', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 4], [6, 4]], render:W.funil},
     funilDirect:{n:'Funil Direct (Latam)', ic:'funnel', g:'Gráficos', sizes:[[3, 5], [3, 6], [6, 4]], render:W.funilDirect},
     estados:{n:'Estados', ic:'map', g:'Gráficos', sizes:[[3, 4], [3, 5], [6, 4], [3, 6]], render:W.estados},
@@ -439,7 +445,7 @@
     for (const c of ['fit2', 'fit3']){ body.classList.add(c); if (!over()) return; }
     while (rows.length > 1 && over()){ rows.pop().remove(); }
   }
-  window.RZ = {fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
+  window.RZ = {semana:() => document.querySelectorAll('[data-sem]').forEach(e => { if (!e.__sem) W.semana(e, e.__D); }), fit, buildD, W, M, CAT, PACKS, STACKS, DEFAULT, sizeName, ic, esc};
 
   const render = () => window.CR?.lendo ? CR.lendo(render1) : render1();
   function render1(){
