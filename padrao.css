@@ -261,3 +261,9 @@ html.th-graf body .cr-bulk button{background:var(--in)}html.th-graf body .cr-bul
 html.th-graf body .cr-bulk .bk-x{padding:0;border-radius:50%!important;background:none}
 html.th-graf body .cr-table th .ar{margin-left:5px}
 html.th-graf body #vConf #crMan .btn{margin:12px 0 14px}
+/* lista de avisos: todas as linhas da mesma altura, com lugar para 3 linhas de texto; o ponto fica na beirada, fora do texto */
+html.th-graf body #ntPanel#ntPanel .ntp-l .nt{height:70px!important;min-height:70px!important;contain-intrinsic-size:auto 70px}
+html.th-graf body #ntPanel#ntPanel .ntp-l .nt.un::after{top:50%!important;bottom:auto!important;right:auto!important;left:4px!important;margin-top:-2.5px;width:5px!important;height:5px!important}
+/* Conferência: os blocos começam na mesma linha do primeiro */
+html.th-graf body #vConf .cx-more>summary{padding-left:0!important;padding-right:0!important}
+html.th-graf body #vConf .cx-more>*:not(summary){margin-left:0!important;margin-right:0!important}
