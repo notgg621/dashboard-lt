@@ -285,4 +285,4 @@ html.th-graf body.has-bg-photo .fe,html.th-graf body.has-bg-photo .wg-l{--tx2:#c
 html.th-graf body.has-bg-photo .wgi small{color:rgba(245,245,245,.62)}
 /* cards do Resumo: cor (--fo) e desfoque vêm da janela de Fundos, escolha dele */
 html.th-graf body.has-bg-photo.card-b .wg-l .wgi{-webkit-backdrop-filter:blur(var(--card-b))!important;backdrop-filter:blur(var(--card-b))!important}
-.bg-cards{margin-top:14px}
+.bg-cards{margin-top:14px}.bg-cards .bg-dim{margin-left:auto}

@@ -126,6 +126,7 @@
     const foto = FOTOS.some(f => f.id === st.id);
     modal.querySelectorAll('[data-bgm]').forEach(b => { b.classList.toggle('on', foto && b.dataset.bgm === st.ef); b.disabled = !foto; });
     modal.querySelectorAll('[data-bgid]').forEach(b => { const on = b.dataset.bgid === st.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    modal.querySelectorAll('[data-bgcard]').forEach(b => { const on = (b.dataset.bgcard === '1') === st.cards; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     modal.querySelector('.bg-ctrls').classList.toggle('off', !foto);
     modal.querySelector('#bgCardE').value = st.cardE; modal.querySelector('#bgCardEV').textContent = st.cardE ? st.cardE + '%' : 'Não';
     modal.querySelector('#bgCardB').value = st.cardB; modal.querySelector('#bgCardBV').textContent = st.cardB ? Math.round(st.cardB / 40 * 100) + '%' : 'Não';
@@ -145,6 +146,7 @@
           <label class="bg-dim"><span>Escurecer o Fundo</span><input type="range" id="bgDim" min="0" max="100" step="5"><em id="bgDimV"></em></label>
         </div>
         <div class="bg-ctrls bg-cards">
+          <div class="seg" role="group" aria-label="Fundo dos cards"><button type="button" data-bgcard="1">Com Cards</button><button type="button" data-bgcard="0">Sem Fundo</button></div>
           <label class="bg-dim"><span>Escurecer os Cards</span><input type="range" id="bgCardE" min="0" max="100" step="5"><em id="bgCardEV"></em></label>
           <label class="bg-dim"><span>Desfocar os Cards</span><input type="range" id="bgCardB" min="0" max="40" step="2"><em id="bgCardBV"></em></label>
         </div>
@@ -158,6 +160,7 @@
       modal.addEventListener('mousedown', e => { if (e.target === modal) modal.classList.remove('on'); });
       modal.addEventListener('click', e => {
         if (e.target.closest('[data-close]')){ modal.classList.remove('on'); return; }
+        const k = e.target.closest('[data-bgcard]'); if (k){ st.cards = k.dataset.bgcard === '1'; save(); apply(); marca(); return; }
         const m = e.target.closest('[data-bgm]'), g = e.target.closest('[data-bgid]');
         if (m) st.ef = m.dataset.bgm; else if (g) st.id = g.dataset.bgid; else return;
         save(); apply(); marca();
@@ -169,5 +172,5 @@
     modal.classList.add('on');
   }
 
-  window.BG = {cards:() => { st.cards = !st.cards; save(); apply(); marca(); },  open: openBg, apply };
+  window.BG = {open: openBg, apply};
 })();

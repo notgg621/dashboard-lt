@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797957000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797958000)
 
+- 29/12 (v=1797958000): botão "Cards ou Sem Fundo" saiu do menu (pedido dele); a escolha fica na janela Fundos.
 - 29/12 (v=1797957000): **cor só em número e texto** (Rhuan: "deixa as cores concentradas nos números e dados, e nas widgets e cores sólidas prefira preto e branco"). No Resumo, toda forma cheia (barra, bolinha, arco, calendário, curva) é branca; prejuízo = cinza apagado, com o número em vermelho.
 - 29/12 (v=1797957000): verde e vermelho de antes de volta (Rhuan, sobre Jade e Vinho: "não gostei dessas"). Não repropor essa paleta.
 - 29/12 (v=1797957000): laterais apagadas acendem só o card embaixo do mouse, não o lado inteiro (pedido dele).
