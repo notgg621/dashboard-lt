@@ -4837,7 +4837,7 @@ window.CR = {
     const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, mx = 0;
     for (const g of cs){ const orc = toBRL(g.cb); tot += orc; if (now - (C._catAt?.[g.a] || 0) > H3){ velho.set(g.a, C._catAt?.[g.a] || 0); continue; }
       const k = [...g.ks][0], v = m[of + '|' + k]; if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
-      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), mexeu = lg.some(x => tzParts(new Date(x.at)).date === t); am = mexeu; if (mexeu) mx++; /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
+      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), mexeu = lg.some(x => tzParts(new Date(x.at)).date === t), am = mexeu; if (mexeu) mx++; /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
       const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:de && tzParts(new Date(de.at)).date}, am ? addDays(t, 1) : t);
       if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, am, ...r}); }
     return {L, tot, mx, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
