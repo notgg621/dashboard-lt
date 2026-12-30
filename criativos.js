@@ -602,7 +602,7 @@ function podePedir(u, n = 1){
 }
 function pediuPausa(u, code){
   const c = cota(), k = [4, 341, 368].includes(code) ? '*' : contaDe(u) + (ehGasto(u) ? '|g' : ''), a = c.p[k], n = a && Date.now() - a.em < 3600e3 ? Math.min(3, a.n + 1) : 0;
-  c.p[k] = {em:Date.now(), n, ate:Date.now() + JANELA * 2 ** n}; jset(COTK, c);
+  c.p[k] = {em:Date.now(), n, ate:Date.now() + JANELA * 2 ** n, cod:code, de:(String(u).match(/act_\d+\/(\w+)/) || [])[1] || 'conta'}; /* cod e de: o motivo fica guardado para qualquer aba conferir */ jset(COTK, c);
 }
 const PAUSA = new Set([4,17,32,341,368,613,80000,80003,80004,80014]);
 class ReduceDataError extends Error { constructor(msg){ super(msg); this.name='ReduceDataError'; } }

@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797949000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797950000)
 
+- 29/12 (v=1797950000): a pausa pedida pela Meta guarda o código e qual leitura foi recusada (`painel-meta-cota-v1`, `cod` e `de`). C2 $new recusada às 20h39, 21h24 e 22h04 de 29/12, causa ainda não sabida.
 - 29/12 (v=1797949000): Orçamento no feed redesenhado (Rhuan: "meio amador, só uma tabela"): trilho com os degraus de 8 a 100, ponto cinza = onde está, ponto branco = para onde vai; ROI de 3 dias e de hoje lado a lado; o que dá para aplicar agora separado do que é para amanhã.
 - 29/12 (v=1797948000): Orçamento no feed mostra também a prévia das campanhas já mexidas hoje, marcadas com "amanhã" e sem botão (Rhuan: "não to vendo as sugestões": a lista ficava vazia).
 - 29/12 (v=1797946000): **duas abas abertas não desfazem mais a ordem na tela**. Ele mudou 6 orçamentos para R$ 60 às 21h17, a Meta confirmou, e outra aba com catálogo antigo gravou por cima: a tabela voltou a 80 e 100. `juntaOrdens` aplica o registro de ordens confirmadas sobre leitura mais velha; `juntaAds` mantém a leitura mais nova de cada anúncio entre abas. `qa/abas.test.js`.
