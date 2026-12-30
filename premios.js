@@ -14,13 +14,17 @@
   /* dia 1 deste mês e do passado, dia de hoje e quantos dias o mês tem */
   const mes = hoje => { const [a, m, d] = hoje.split('-').map(Number); return {ini:`${a}-${dois(m)}-01`, ant:m === 1 ? `${a - 1}-12-01` : `${a}-${dois(m - 1)}-01`, dia:d, dim:new Date(a, m, 0).getDate()}; };
   /* G e F: gasto e faturamento por dia, já com o lançamento manual no lugar do automático */
-  const soma = (G, F, hoje) => {
+  /* lucro médio dos últimos 14 dias fechados, sem os parados e os não lidos: é a média do mês enquanto ele tem menos de 7 dias fechados */
+  const media14 = (G, F, hoje, falta = []) => { const [a, m, d] = hoje.split('-').map(Number); let s = 0, n = 0;
+    for (let k = 1; k <= 14; k++){ const x = new Date(a, m - 1, d - k), q = `${x.getFullYear()}-${dois(x.getMonth() + 1)}-${dois(x.getDate())}`, i = G[q] || 0, f = F[q] || 0; if (falta.includes(q) || (!i && !f)) continue; s += f - i; n++; }
+    return n ? s / n : null; };
+  const soma = (G, F, hoje, falta = []) => {
     const {ini, ant, dia, dim} = mes(hoje), o = {fat:0, inv:0, lu:0, ant:0, antAte:0, ini, hl:(F[hoje] || 0) - (G[hoje] || 0), dias:[]};
     for (const d of new Set([...Object.keys(G), ...Object.keys(F)])){ const l = (F[d] || 0) - (G[d] || 0); if (d >= ant && d < ini){ o.ant += l; if (+d.slice(8) <= dia) o.antAte += l; } }
     for (let k = 1; k <= dia; k++){ const d = ini.slice(0, 8) + dois(k), f = F[d] || 0, i = G[d] || 0; o.fat += f; o.inv += i; o.dias.push({d, f, i, l:f - i}); }
     o.lu = o.fat - o.inv;
     /* média só dos dias fechados: o de hoje, pela metade, puxaria para baixo */
-    o.med = dia > 1 ? (o.lu - o.hl) / (dia - 1) : o.hl; o.proj = o.lu - o.hl + Math.max(o.hl, o.med) + o.med * (dim - dia);
+    o.med = dia > 7 ? (o.lu - o.hl) / (dia - 1) : media14(G, F, hoje, falta) ?? (dia > 1 ? (o.lu - o.hl) / (dia - 1) : o.hl); o.proj = o.lu - o.hl + Math.max(o.hl, o.med) + o.med * (dim - dia);
     return o;
   };
   /* lucro somado dia a dia, em caixa de 100 x 100. A curva passa por todos os pontos sem inventar subida nem queda entre eles */
@@ -29,7 +33,7 @@
     let c = `M0 ${f(y[0])}`; for (let i = 1; i <= n; i++) c += `C${f((i - 2 / 3) * px)} ${f(y[i - 1] + t[i - 1] * px / 3)} ${f((i - 1 / 3) * px)} ${f(y[i] - t[i] * px / 3)} ${f(i * px)} ${f(y[i])}`;
     return {c, y:f(y[n])}; };
   const meta = (m, t) => m >= MIN && m <= MAX ? {v:m, auto:false} : !t.faltaAnt && t.ant >= MIN ? {v:Math.round(t.ant), auto:true} : {v:1e4, auto:true, fixa:true};
-  g.PR = {cheio, leMeta, mes, soma, meta, curva};
+  g.PR = {cheio, leMeta, mes, media14, soma, meta, curva};
   if (typeof document === 'undefined') return;
 
   const cor = v => v < 0 ? 'neg' : v > 0 ? 'pos' : '';

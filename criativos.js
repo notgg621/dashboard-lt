@@ -962,6 +962,26 @@ const gerenciador = a => 'https://adsmanager.facebook.com/adsmanager/manage/camp
 const faixaSitu = () => C.accounts.filter(a => accInOffer(a.id) && Object.values(ADS).some(A => A && A.a === a.id && isOn(A))).map(a => [a, situ(C.sit?.[a.id])]).filter(x => x[1])
   .map(([a, q]) => ({k:'sit|' + a.id + '|' + q.k, h:`<b>${esc(a.label)} ${q.t}.</b> ${q.m} <a href="${q.pag ? cobranca(a) : gerenciador(a)}" target="_blank" rel="noopener">${q.pag ? 'Abrir a cobrança' : 'Abrir o Gerenciador'}</a>`}));
 /* Leitura leve, a cada clique: a lista de campanhas (1 pedido) e, por dentro, só as de paraLer (2 pedidos a cada 40). Reler a conta inteira toda vez era o que a Meta recusava. */
+/* a lista de campanhas (ligada ou não, e o orçamento) vale assim que chega, mesmo que a Meta recuse o resto da leitura (30/12).
+   Orçamento diferente do que estava = ele mudou no Gerenciador: fica anotado, para não sugerir outro degrau no mesmo dia. Devolve se algo mudou */
+function guardaCamps(acc, camps, now){
+  const M = new Map(camps.map(c => [String(c.id), c])), O = C._orcAt ||= {}, era = {}; let mud = false;
+  for (const id in ADS){ const A = ADS[id], c = A && A.a === acc.id && A.cid && M.get(String(A.cid)); if (!c) continue;
+    const s = feito(A.cid, 's', c.effective_status, now), b = feito(A.cid, 'b', +c.daily_budget || 0, now);
+    if (A.cb > 0 && b > 0 && A.cb !== b) era[A.cid] = {de:A.cb, para:b, at:now};
+    if (A.cst !== s || A.cb !== b){ mud = true; A.cst = s; A.cb = b; } }
+  Object.assign(O, era); for (const k in O) if (now - O[k].at > 8 * 864e5) delete O[k];
+  (C._campAt ||= {})[acc.id] = now; return mud;
+}
+/* 30/12: o Orçamento do feed acompanha o que ele muda no Gerenciador. Só a lista de campanhas, das contas que estão rodando:
+   ao voltar para a página ou a cada 3 min com ela na frente, deixando folga na cota para o Atualizar */
+let campVez = 0;
+async function vivoCamps(voltou){
+  if (busy || JUNTO || !DATA || document.hidden || Date.now() - campVez < (voltou ? 30e3 : 175e3)) return; campVez = Date.now(); let mud = false;
+  await Promise.all(C.accounts.map(async a => { const k = SEC.tokens[a.id], act = actId(a), now = Date.now(); if (!act || !k || contaParada(a.id) || now - Math.max(C._campAt?.[a.id] || 0, C._catAt?.[a.id] || 0) < 25e3 || !podePedir(act, 12)) return;
+    try { const L = await gall(G(act + '/campaigns', {fields:CAMPOS.camp, limit:200}, k), a.label); if (L.length && guardaCamps(a, L, now)) mud = true; } catch(_){} }));
+  if (mud){ saveC(); saveAds(); } if (!busy && !JUNTO) window.FE?.verba?.();
+}
 async function loadAdMeta(acc, ids, force, progCb){
   C._catAt ||= {}; if (C._catV !== 5){ C._catAt = {}; C._catV = 5; } /* v5: lê o pixel de cada conjunto */
   if (!force && Date.now() - (C._catAt[acc.id] || 0) < CAT_TTL){ progCb?.(1); return; }
@@ -974,6 +994,7 @@ async function loadAdMeta(acc, ids, force, progCb){
     const sitP = lerSitu(acc, act, token).catch(() => {});
     const camps = await gall(G(act+'/campaigns', {fields:CAMPOS.camp, limit:200}, token), acc.label).then(passo);
     if (!camps.length && Object.values(ADS).some(A => A.a === acc.id && A.cid && A.cst && A.cst !== 'DELETED')) throw new Error('a Meta respondeu sem nenhuma campanha; mantive o último estado'); /* resposta vazia não apaga a conta inteira */
+    if (camps.length) guardaCamps(acc, camps, now);
     const alvo = paraLer(acc.id, camps), sets = [], ads = [];
     for (let i = 0; i < alvo.length; i += 40){ const filtering = soDe(alvo.slice(i, i + 40));
       const [x, y] = await Promise.all([gall(G(act+'/adsets', {fields:CAMPOS.set, limit:200, filtering}, token), acc.label), gall(G(act+'/ads', {fields:CAMPOS.ad, limit:200, filtering}, token), acc.label)]);
@@ -2570,7 +2591,7 @@ function wConfirm(title, lines, okTxt, onOk){
   m.onclick = async e => { const a = e.target.closest('[data-wc]')?.dataset.wc; if (e.target === m || a === 'x'){ m.classList.remove('on'); return; }
     if (a === 'ok'){ const b = e.target; b.disabled = true; b.textContent = 'Enviando…'; try { await onOk(); } finally { m.classList.remove('on'); } } };
 }
-function wLog(j){ try { const L = JSON.parse(localStorage.getItem(WLOG) || '[]'); j.results.forEach(r => L.unshift({at:j.at, op:j.op, id:r.id, n:r.name, b:r.before, a:r.after, ok:r.ok && !r.skip, err:r.error || ''})); localStorage.setItem(WLOG, JSON.stringify(L.slice(0, 300))); } catch(_){} }
+function wLog(j){ try { const L = JSON.parse(localStorage.getItem(WLOG) || '[]'); j.results.forEach(r => L.unshift({at:j.at, op:j.op, id:r.id, n:r.name, b:r.before, a:r.after, ok:r.ok && !r.skip, err:r.error || ''})); localStorage.setItem(WLOG, JSON.stringify(L.slice(0, 300))); } catch(_){} setTimeout(() => window.FE?.verba?.(), 0); }
 function wTargets(keys, kind){
   const lv = C.level || 'camp';
   return keys.map(k => { const r = rowByKey(k); if (!r) return null;
@@ -4354,7 +4375,7 @@ function liveDay(offerId, d){
 /* ---------- Lucro este mês, no topo (premios.js): gasto e faturamento deste mês e do passado, de todas as ofertas ----------
    Dentro do período carregado usa DATA (igual à tela); fora dele, os dias guardados neste navegador. Dia lançado à mão vale no lugar do automático, como no Resumo. */
 /* 8 semanas atrás ou o começo do mês passado, o que for mais longe (os Melhores Dias usam 8 semanas) */
-const totDe = () => { const t = tToday(), a = PR.mes(t).ant, s = addDays(t, -56); return a < s ? a : s; };
+const totDe = () => { const t = tToday(), a = PR.mes(t).ant, s = addDays(t, -62); return a < s ? a : s; };
 let TH = null, thKey = '', thPede = '';
 async function leTotais(key){
   if (thKey === key) return; thKey = key;
@@ -4387,8 +4408,8 @@ async function vivoGasto(){
     try { const x = (await gget1(G(act + '/insights', {level:'account', time_range:JSON.stringify({since:t, until:t}), fields:'spend,account_currency'}, k))).data?.[0]; if (x) g[a.id] = {sp:+x.spend || 0, cur:x.account_currency || 'USD'}; } catch(_){} }));
   if (t === tToday() && Object.keys(g).length){ const v = vivo(); jset(VIVOK, {...v, g:{...v.g, ...g}}); }
 }
-async function vivoLe(){
-  if (!DATA || document.hidden) return;
+async function vivoLe(voltou){
+  if (!DATA || document.hidden) return; vivoCamps(voltou === true).catch(() => {});
   await Promise.all([Date.now() - vivo().vt > 150e3 ? CR.peekSales().catch(() => {}) : 0, vivoGasto().catch(() => {})]);
   if (!busy && !JUNTO) window.PR?.pinta?.();
 }
@@ -4411,13 +4432,13 @@ function totais(){
   for (const s of vendas){ F[s.d] = (F[s.d] || 0) + s.v; for (const l of L[s.d] || []) if (saleMine(s, l.off, l.accs, l.main)) l.f += s.v; }
   for (const m of medDe('', '~')){ F[m.d] = (F[m.d] || 0) - m.v; for (const l of L[m.d] || []) if (l.off.id === m.of) l.f -= m.v; }
   for (const [d, q] of Object.entries(L)) for (const l of q){ const p = d === t || isPartial(l.e); G[d] = (G[d] || 0) - l.g + (p ? Math.max(l.g, l.e.inv) : l.e.inv); F[d] = (F[d] || 0) - l.f + (p ? Math.max(l.f, l.e.fat) : l.e.fat); }
-  const o = PR.soma(G, F, t), falta = TH.falta.filter(d => d >= o.ini).length, a0 = PR.mes(t).ant;
+  const o = PR.soma(G, F, t, TH.falta), falta = TH.falta.filter(d => d >= o.ini).length, a0 = PR.mes(t).ant;
   return {...o, falta, faltaAnt:TH.falta.filter(d => d >= a0 && d < o.ini).length, em:Math.max(V.vt, V.gt)};
 }
 
 /* Melhores Dias: gasto, faturamento e vendas de cada dia das últimas 8 semanas, da oferta aberta (ou de todas). Mesmas regras do Resumo: linha e venda da oferta, devolução do banco e dia lançado à mão */
 function semana(oid){
-  if (!window.DSEM) return null; const t = tToday(), q = diario(oid, addDays(t, -56), addDays(t, -1));
+  if (!window.DSEM) return null; const t = tToday(), q = diario(oid, addDays(t, -62), addDays(t, -1));
   return q && DSEM.calc({...q, falta:TH.falta}, t);
 }
 /* gasto, faturamento e vendas de cada dia, da oferta aberta ou de todas: Melhores Dias e o feed do Resumo leem daqui */
@@ -4834,13 +4855,15 @@ window.CR = {
     if (now - (DATA.at || 0) > H3 || DATA.stale) return {L:[], velho:[], tela:true};
     for (const id in ADS){ const A = ADS[id]; if (!isOn(A) || A.miss || !A.cid || !A.cb || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; (G[A.cid] ||= {cid:String(A.cid), a:A.a, cb:A.cb, ks:new Set()}).ks.add(ckey(A.n).k); }
     const cs = Object.values(G), vezes = {}; for (const g of cs) for (const k of g.ks) vezes[k] = (vezes[k] || 0) + 1;
-    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, mx = 0;
-    for (const g of cs){ const orc = toBRL(g.cb); tot += orc; if (now - (C._catAt?.[g.a] || 0) > H3){ velho.set(g.a, C._catAt?.[g.a] || 0); continue; }
-      const k = [...g.ks][0], v = m[of + '|' + k]; if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
-      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), mexeu = lg.some(x => tzParts(new Date(x.at)).date === t), am = mexeu; if (mexeu) mx++; /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
-      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:de && tzParts(new Date(de.at)).date}, am ? addDays(t, 1) : t);
+    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, mx = 0, lido = now;
+    for (const g of cs){ const orc = toBRL(g.cb), li = Math.max(C._catAt?.[g.a] || 0, C._campAt?.[g.a] || 0), fo = C._orcAt?.[g.cid] /* mudou no Gerenciador */; tot += orc; lido = Math.min(lido, li); if (now - li > H3){ velho.set(g.a, li); continue; }
+      const fd = fo && tzParts(new Date(fo.at)).date;
+      const k = [...g.ks][0], v = m[of + '|' + k]; if (fd === t || log.some(x => String(x.id) === g.cid && tzParts(new Date(x.at)).date === t)) mx++;
+      if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
+      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), am = fd === t || lg.some(x => tzParts(new Date(x.at)).date === t), ds = [de && tzParts(new Date(de.at)).date, fo?.de > fo?.para && fd].filter(Boolean).sort().pop(); /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
+      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds}, am ? addDays(t, 1) : t);
       if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, am, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
-    return {L, tot, mx, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
+    return {L, tot, mx, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
   },
   /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
   async aplicaVerba(cid, a, reais){
@@ -4954,7 +4977,7 @@ wireModals();
   /* aba aberta de um dia pro outro: ao voltar pra ela num dia novo, busca de novo */
   let openDay = tToday();
   const virou = () => { if (document.visibilityState !== 'visible') return; const t = tToday(); if (t !== openDay){ openDay = t; refresh(false).catch(()=>{}); } };
-  document.addEventListener('visibilitychange', () => { virou(); if (!document.hidden) vivoLe(); }); setInterval(vivoLe, 30e3); addEventListener('storage', e => { if (e.key === VIVOK && !document.hidden && !busy && !JUNTO) window.PR?.pinta?.(); });
+  document.addEventListener('visibilitychange', () => { virou(); if (!document.hidden) vivoLe(true); }); addEventListener('focus', () => vivoCamps(true).catch(() => {})); setInterval(vivoLe, 30e3); addEventListener('storage', e => { if (e.key === VIVOK && !document.hidden && !busy && !JUNTO) window.PR?.pinta?.(); });
   setInterval(virou, 60e3); /* tela aberta à meia-noite: "Hoje" continuava sendo ontem (20/12) */
   if (document.body.dataset.screen === 'sec-config') openCfg(true);
   try { if (isUnconfigured() && !localStorage.getItem('painel-onb-seen-v1')) setTimeout(openOnboarding, 250); } catch(_){}

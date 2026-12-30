@@ -1,5 +1,7 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797958000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797959000)
 
+- 30/12 (v=1797959000): **Orçamento reformulado** (Rhuan: "tá mt confuso e não tá ao vivo c as alterações nas campanhas"). Arcos saíram, viraram linhas: nome, motivo, "R$ 40 → R$ 60", botão. Só sugere subir quem deu lucro ontem e não está em prejuízo hoje (a partir de R$ 5 gastos). Mudança feita no Gerenciador aparece sozinha (`vivoCamps`: ao voltar à aba e a cada ~3 min, só a lista de campanhas) e conta como "já mexeu hoje". Não repropor arcos nem trilho.
+- 30/12 (v=1797959000): **números que mudavam sem motivo**. Melhores Dias usa 8 semanas fechadas (segunda a domingo), só muda na segunda, e diz "Todos Parecidos" quando a diferença é pequena. Pior dia não conta hoje. Projeção de hoje pela média de 14 dias; projeção do mês nos 7 primeiros dias idem. Melhor horário em faixa de 3 h. Recorde e calendário com o período escrito.
 - 29/12 (v=1797958000): botão "Cards ou Sem Fundo" saiu do menu (pedido dele); a escolha fica na janela Fundos.
 - 29/12 (v=1797957000): **cor só em número e texto** (Rhuan: "deixa as cores concentradas nos números e dados, e nas widgets e cores sólidas prefira preto e branco"). No Resumo, toda forma cheia (barra, bolinha, arco, calendário, curva) é branca; prejuízo = cinza apagado, com o número em vermelho.
 - 29/12 (v=1797957000): verde e vermelho de antes de volta (Rhuan, sobre Jade e Vinho: "não gostei dessas"). Não repropor essa paleta.
