@@ -1943,7 +1943,7 @@ function openUntrackedModal(){
           const statusBox = st.state === 'loading'
             ? `<div style="display:flex;align-items:center;font-size:12px;color:rgba(255,255,255,.85);padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)">${spinSvg}<span>${esc(st.msg)}</span></div>`
             : st.state === 'ok'
-            ? `<div style="font-size:12px;color:var(--green);padding:8px 10px;border-radius:10px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.22)"><b>✓ Trackeada</b> · ${esc(st.msg)}</div>`
+            ? `<div style="font-size:12px;color:var(--green);padding:8px 10px;border-radius:10px;background:rgba(47,191,143,.08);border:1px solid rgba(47,191,143,.22)"><b>✓ Trackeada</b> · ${esc(st.msg)}</div>`
             : st.state === 'fail'
             ? `<div style="font-size:12px;color:#fbbf24;padding:8px 10px;border-radius:10px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2)"><b>Ainda sem anúncio</b> · ${esc(st.msg)}${st.cands?.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${st.cands.map(l => `<button type="button" class="btn" data-unpick="${esc(s.id)}" data-l="${esc(l)}" style="padding:5px 10px;font-size:11.5px;border-radius:9px">${esc(l)}</button>`).join('')}</div>` : ''}</div>`
             : `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span style="font-size:11.5px;color:var(--sec)">${esc(cause)}</span><button type="button" class="btn" data-untry="${esc(s.id)}" style="padding:6px 12px;font-size:12px;border-radius:10px;flex-shrink:0">Tentar trackear</button></div>`;
@@ -3312,12 +3312,12 @@ function renderHeat(){
     h += `<span class="d">${WDN[w]}</span>`;
     for (let i=0; i<24; i++){
       const n = g[w][i], a = n ? .12 + .88*(n/max) : 0;
-      h += `<span class="c" style="${n?`background:rgba(74,222,128,${a.toFixed(3)})`:''}" data-fp="${n ? esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, r:[['Vendas', n], ['Faturamento', M(gv[w][i])], n > 1 ? ['Ticket Médio', M(gv[w][i] / n)] : null, ['Das Vendas do Período', P(n / list.length, n / list.length < .1 ? 1 : 0)]]})) : esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, n:'Nenhuma venda neste horário.'}))}"></span>`;
+      h += `<span class="c" style="${n?`background:rgba(47,191,143,${a.toFixed(3)})`:''}" data-fp="${n ? esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, r:[['Vendas', n], ['Faturamento', M(gv[w][i])], n > 1 ? ['Ticket Médio', M(gv[w][i] / n)] : null, ['Das Vendas do Período', P(n / list.length, n / list.length < .1 ? 1 : 0)]]})) : esc(DC.card({t:`${DSM[w]}, ${i}h às ${(i + 1) % 24}h`, n:'Nenhuma venda neste horário.'}))}"></span>`;
     }
   });
   $c('#crHeat').innerHTML = `<div class="ch-head"><h3>Vendas por dia da semana × hora</h3><span class="ter" style="font-size:14px">${list.length} vendas no período · fuso de São Paulo</span></div>
     <div style="position:relative" id="crHm"><div class="hm">${h}</div></div>
-    <div class="hm-scale">menos ${[.12,.34,.56,.78,1].map(a=>`<i style="background:rgba(74,222,128,${a})"></i>`).join('')} mais <span style="margin-left:8px">máx. ${nv(max)} numa célula</span></div>`;
+    <div class="hm-scale">menos ${[.12,.34,.56,.78,1].map(a=>`<i style="background:rgba(47,191,143,${a})"></i>`).join('')} mais <span style="margin-left:8px">máx. ${nv(max)} numa célula</span></div>`;
 }
 
 /* ---------- gráficos (SVG, mesmo estilo do painel; um eixo por gráfico) ---------- */
@@ -3496,11 +3496,11 @@ function openDetail(key, keep){
   const box = $c('#crDetailBox'); box.innerHTML = html;
   if (!keep) $c('#crDetail').classList.add('on');
   setTimeout(() => {
-    chartBars($c('#dBars'), pts, [{k:'sp', c:'#d4d4d8'}, {k:'sv', c:'#16a34a'}], {tip:diaBal});
+    chartBars($c('#dBars'), pts, [{k:'sp', c:'#d4d4d8'}, {k:'sv', c:'#2fbf8f'}], {tip:diaBal});
     chartLine($c('#dRoi'), pts, 'roi', '#a1a1aa', {ref:1, refLabel:'1,0x', fmtAxis:v=>v.toFixed(1).replace('.',',')+'x', tip:p => ({t:p.tt, r:[['ROI', ok(p.v.roi) ? X(p.v.roi) : 'Sem Gasto'], ['Gasto', M(p.m.sp)], ['Faturamento', M(p.m.sv)], ['Lucro', M(p.m.lu), sgn(p.m.lu)]]})});
     [['hook',P,'#e4e4e7'],['hold',P,'#e4e4e7'],['ctr',v=>P(v,2),'#e4e4e7'],['cpm',M,'#e4e4e7']].forEach(([k,f,col]) =>
       chartLine($c('#dm-'+k), pts, k, col, {noX:false, fmtAxis:k==='cpm'?shortN:v=>(v*100).toFixed(v<.1?1:0).replace('.',',')+'%', tip:p => ({t:p.tt, r:[[{hook:'Hook', hold:'Hold', ctr:'CTR', cpm:'CPM'}[k], ok(p.v[k]) ? f(p.v[k]) : 'Sem Dados'], ['Impressões', I(p.m.im)], k === 'ctr' ? ['Cliques no Link', I(p.m.cl)] : ['Gasto', M(p.m.sp)]]})}));
-    chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#16a34a'}], {tip:p => ({t:`${p.i}h às ${(p.i + 1) % 24}h`, r:[['Vendas', p.v.n || 'Nenhuma'], p.v.n && c.sales.length ? ['Das Vendas do Período', P(p.v.n / c.sales.length, 0)] : null]})});
+    chartBars($c('#dHours'), hours.map((n,i) => ({x:i%3===0?i+'h':'', v:{n}, i})), [{k:'n', c:'#2fbf8f'}], {tip:p => ({t:`${p.i}h às ${(p.i + 1) % 24}h`, r:[['Vendas', p.v.n || 'Nenhuma'], p.v.n && c.sales.length ? ['Das Vendas do Período', P(p.v.n / c.sales.length, 0)] : null]})});
   });
 }
 function leadStats(sales){

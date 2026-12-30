@@ -3,7 +3,7 @@
    cor de sinal, movimento, rolagem, campo, botão, janela, título da tela, avisos.
    Peça nova usa estes tokens. Nunca criar tempo, curva, raio ou cor de sinal avulsos. */
 html.th-graf{
-  --pos:#86e3ae;--neg:#f19a9a;--green:#86e3ae;--red:#f19a9a;   /* lucro e prejuízo: um verde e um vermelho só */
+  --pos:#2fbf8f;--neg:#de6480;--green:#2fbf8f;--red:#de6480;   /* lucro e prejuízo: um verde e um vermelho só */
   --at:#ead08f;--cp:#a9cfe6;                                     /* no limite e custo bom, em Campanhas */
   --tx3:rgba(255,255,255,.42);
   --in:rgba(255,255,255,.065);--in-h:rgba(255,255,255,.1);       /* campo parado e com o mouse */
@@ -126,7 +126,7 @@ html.th-graf body .dk-i .dk-dot{background:#ececef!important;box-shadow:none!imp
 html.th-graf body .dk-i::before{display:none}
 
 /* ---------- avisos ---------- */
-html.th-graf #ntBell b{top:-4px;right:-7px;min-width:16px;height:16px;padding:0 4.5px;background:#e2585b;box-shadow:none;font-size:10px;font-weight:600;line-height:16px}
+html.th-graf #ntBell b{top:-4px;right:-7px;min-width:16px;height:16px;padding:0 4.5px;background:#de6480;box-shadow:none;font-size:10px;font-weight:600;line-height:16px}
 html.th-graf body #ntPanel{width:min(352px,calc(100vw - 24px))!important;padding:20px 8px 8px!important}
 html.th-graf body #ntPanel .ntp-h{padding:0 14px 6px}html.th-graf body #ntPanel .ntp-h h3{font-size:16px!important;font-weight:500}
 html.th-graf body #ntPanel .ntp-h small{font-size:12.5px;color:var(--tx3)}
