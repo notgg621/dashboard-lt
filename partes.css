@@ -84,3 +84,7 @@ body.is-priv :is(.fl .v,.fr .v,.fl-s b,.ff b){filter:blur(7px)}
 .ft-c{grid-template-columns:78px minmax(0,1fr) 74px 78px}.ft-c small{font-size:12px;color:var(--tx2);text-align:right;white-space:nowrap}div.ft-c{cursor:default}div.ft-c:hover span{text-decoration:none}
 .fe-2 h4 em{margin-left:auto;font-style:normal;font-size:12px;color:var(--tx2)}
 body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
+
+/* sugestões de orçamento */
+.vb{display:grid;grid-template-columns:78px 150px minmax(0,1fr) auto;align-items:center;gap:14px;height:42px;font-size:13.5px}.vb+.vb{border-top:1px solid rgba(255,255,255,.045)}
+.vb b{white-space:nowrap}.vb b i{font-style:normal;color:var(--tx2)}.vb small{font-size:12.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vb .fe-b{height:27px;min-width:84px;font-size:12.5px}.vb.ok span,.vb.ok b{opacity:.55}

@@ -23,6 +23,8 @@ wStatus(|criativos.js|Edição na Meta: liga/pausa
 toUSDc|criativos.js|Conversão R$→US$ no orçamento
 g.FE = |partes.js|Feed que ele monta
 D1.testes|partes.js|Testes de Criativos no feed
+D1.verba|partes.js|Sugestões de orçamento no feed
+aplicaVerba|criativos.js|Botão que aplica a sugestão
 tem-nt|estados.js|Marcas no html no lugar de :has()
 function fitAll(L)|resumo.js|Widgets: encaixe por tamanho
 status(id, title|notif.js|Avisos de sistema como notificação

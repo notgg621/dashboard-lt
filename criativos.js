@@ -1416,7 +1416,7 @@ function vidas(){
   for (const x of [...HIS.rows, ...DATA.rows]){
     const of = ofDe(x); if (!of || !(x.sp > 0)) continue;
     const k = ckey(x.n), g = G[of + '|' + k.k] ||= {of, k:k.k, l:k.l, days:{}, ads:new Set(), inteira:true}, d = g.days[x.d] ||= {sp:0, sv:0, sn:0};
-    d.sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; g.ads.add(x.ad); d.im = (d.im || 0) + (x.im || 0); d.cl = (d.cl || 0) + (x.cl || 0); d.cv = (d.cv || 0) + (x.cv || 0); if (x.d === HIS.ini[x.acc]) g.inteira = false;
+    d.sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; g.ads.add(x.ad); d.im = (d.im || 0) + (x.im || 0); d.cl = (d.cl || 0) + (x.cl || 0); d.cv = (d.cv || 0) + (x.cv || 0); d.pu = (d.pu || 0) + (x.pu || 0); if (x.d === HIS.ini[x.acc]) g.inteira = false;
   }
   for (const s of Object.values(SALES)){
     if (s.d > t || C.excludedProducts.includes(s.pr)) continue;
@@ -4813,6 +4813,26 @@ window.CR = {
     for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || accFora(A) || A.cst !== 'ACTIVE') continue; if (!isOn(A) && !/^(PENDING_REVIEW|IN_PROCESS|PREAPPROVED)$/.test(A.st)) continue;
       const k = ckey(A.n); if (tem.has(k.k) || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; esp.set(k.k, curtoNm(k.l)); }
     TST = {m, of, r:{L, esp:[...esp].map(([k, l]) => ({k, l}))}}; return TST.r;
+  },
+  /* sugestões de orçamento: campanhas ligadas da oferta, uma por criativo, com a regra de verba.js. Só leitura. velho = conta sem leitura há mais de 3 h: não sugere nada dela */
+  verba(of){
+    const m = vidas(), off = S.offers.find(o => o.id === of); if (!off || !DATA || !Object.keys(m).length) return null; const t = tToday(), now = Date.now(), G = {}, accs = accSetOf(off), main = isMain(off), velho = new Map(), H3 = 3 * 3600e3;
+    if (now - (DATA.at || 0) > H3 || DATA.stale) return {L:[], velho:[], tela:true};
+    for (const id in ADS){ const A = ADS[id]; if (!isOn(A) || A.miss || !A.cid || !A.cb || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; (G[A.cid] ||= {cid:String(A.cid), a:A.a, cb:A.cb, ks:new Set()}).ks.add(ckey(A.n).k); }
+    const cs = Object.values(G), vezes = {}; for (const g of cs) for (const k of g.ks) vezes[k] = (vezes[k] || 0) + 1;
+    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, mx = 0;
+    for (const g of cs){ const orc = toBRL(g.cb); tot += orc; if (now - (C._catAt?.[g.a] || 0) > H3){ velho.set(g.a, C._catAt?.[g.a] || 0); continue; }
+      const k = [...g.ks][0], v = m[of + '|' + k]; if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
+      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), mexeu = lg.some(x => tzParts(new Date(x.at)).date === t); if (mexeu){ mx++; continue; } /* uma mudança por dia: a de hoje só é avaliada amanhã */
+      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:de && tzParts(new Date(de.at)).date}, t);
+      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, ...r}); }
+    return {L, tot, mx, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
+  },
+  /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
+  async aplicaVerba(cid, a, reais){
+    const x = Object.values(ADS).find(q => String(q?.cid) === cid); if (!x || !WR.ok){ toast(WR.ok ? 'Campanha não encontrada' : 'A edição na Meta não está ligada: ' + WR.err); return null; } const era = x.cb;
+    if (a === 'pausar' || a === 'ligar'){ const v = a === 'ligar' ? 'ACTIVE' : 'PAUSED'; await wRun('status', [{id:cid}], v); return x.cst === v ? {era} : null; }
+    const c = a === 'cents' ? reais : toUSDc(reais); if (!(c >= 100)) return null; await wRun('budget', [{id:cid, cents:c}], null); return x.cb === c ? {era} : null;
   },
   ganchos(){ const of = activeOffer()?.id; return of && VIEW && window.GAN?.monta ? GAN.monta(of, ganLista(), C.gan) : null; },
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
