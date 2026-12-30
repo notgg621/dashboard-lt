@@ -88,3 +88,4 @@ body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 /* sugestões de orçamento */
 .vb{display:grid;grid-template-columns:78px 150px minmax(0,1fr) auto;align-items:center;gap:14px;height:42px;font-size:13.5px}.vb+.vb{border-top:1px solid rgba(255,255,255,.045)}
 .vb b{white-space:nowrap}.vb b i{font-style:normal;color:var(--tx2)}.vb small{font-size:12.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vb .fe-b{height:27px;min-width:84px;font-size:12.5px}.vb.ok span,.vb.ok b{opacity:.55}
+.vb em{font-style:normal;font-size:12.5px;color:var(--tx2);min-width:84px;text-align:center}
