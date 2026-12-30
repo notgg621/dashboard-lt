@@ -884,6 +884,20 @@ const REN_AT = {}, renKeep = cid => { const r = REN_AT[cid]; return r && Date.no
 const REVER = ['DISAPPROVED', 'PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED', 'WITH_ISSUES', 'PENDING_BILLING_INFO'];
 const stNovo = (st, v) => v === 'ACTIVE' && REVER.includes(st) ? st : v;
 const FEITO = {}, feito = (id, f, v, ini) => { const k = FEITO[id + f]; return k && ini < k.at + 15e3 && !REVER.includes(v) ? k.v : v; };
+/* duas abas abertas (29/12): a que tinha o catálogo antigo gravava por cima e a tela voltava ao orçamento de antes da ordem.
+   A ordem que a Meta confirmou fica no registro: vale sobre qualquer leitura anterior a ela. E cada aba fica com a leitura mais nova de cada anúncio */
+const lidoEm = A => Math.max(A?.ts || 0, A?.lt || 0);
+function juntaOrdens(L){
+  const u = {}; for (const x of L || []){ if (!x?.ok || (x.op !== 'status' && x.op !== 'budget')) continue; const k = x.op + x.id, at = Date.parse(x.at); if (at > (u[k]?.at || 0)) u[k] = {at, v:x.a}; }
+  let mud = false; const poe = (A, f, o, v) => { if (o && o.at > lidoEm(A) && v !== undefined && A[f] !== v){ A[f] = v; mud = true; } };
+  for (const id in ADS){ const A = ADS[id]; if (!A) continue; const c = u['status' + A.cid], s = u['status' + A.sid2], a = u['status' + id], b = u['budget' + A.cid], g = u['budget' + A.sid2];
+    poe(A, 'cst', c, c?.v); poe(A, 'sst', s, s?.v); poe(A, 'st', a, a && stNovo(A.st, a.v)); poe(A, 'cb', b, b?.v); poe(A, 'ab', g, g?.v); }
+  return mud;
+}
+const juntaAds = N => { let mud = false; for (const id in N || {}) if (!ADS[id] || lidoEm(N[id]) > lidoEm(ADS[id])){ ADS[id] = N[id]; mud = true; } return mud; };
+juntaOrdens(jget('painel-meta-log'));
+addEventListener('storage', ev => { if ((ev.key !== AK && ev.key !== 'painel-meta-log') || !ev.newValue) return;
+  const a = ev.key === AK && juntaAds(jget(AK)), b = juntaOrdens(jget('painel-meta-log')); if (a || b){ LVV++; if (VIEW) aoVer(redesenha); } });
 const marca = (op, rs) => { for (const r of rs) if (r.ok && op !== 'rename') FEITO[r.id + (op === 'status' ? 's' : 'b')] = {v:r.after, at:Date.now()}; };
 /* conta sem campanha ligada e sem gasto hoje: o status dela é relido a cada 10 min, não a cada clique. Apareceu gasto, volta a ser lida sempre */
 const contaParada = id => !Object.values(ADS).some(A => A && A.a === id && isOn(A)) && !(DATA?.rows || []).some(x => x.acc === id && x.d === tToday() && x.sp > 0);
@@ -902,7 +916,7 @@ function guardaCat(acc, camps, sets, ads, lidas, now){
   }
   for (const id in ADS){
     const A = ADS[id];
-    if (!A || A.a !== acc.id || A.miss || A.ts === now) continue;
+    if (!A || A.a !== acc.id || A.miss || A.ts === now) continue; A.lt = now;
     const cp = campMap[A.cid], dentro = !lidas || lidas.has(A.cid);
     if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = feito(A.cid, 's', cp.effective_status, now); A.cb = feito(A.cid, 'b', +cp.daily_budget||0, now); A.cbl = +cp.lifetime_budget||0; }
     else A.cst = 'DELETED'; /* a lista de campanhas veio inteira e esta não está nela: foi apagada, não continua "Ativo" */
@@ -2526,7 +2540,7 @@ async function wConfere(op, fs, value){
     let j; try { j = await (await fto(G(id, {fields:op === 'status' ? 'status,effective_status' : 'daily_budget', _:Date.now()}, tk))).json(); } catch(_){ return [id, null]; }
     if (!j || j.error || (op === 'status' ? !j.status : !j.daily_budget)) return [id, null];
     const v = op !== 'status' ? +j.daily_budget : !j.effective_status || (j.effective_status === 'IN_PROCESS' && ADS[id] === undefined) ? j.status : j.effective_status; FEITO[id + (op === 'status' ? 's' : 'b')] = {v, at:Date.now()};
-    for (const x of idsDe(id)){ const a = ADS[x]; if (String(a.cid) === id) a[op === 'status' ? 'cst' : 'cb'] = v; else if (String(a.sid2) === id) a[op === 'status' ? 'sst' : 'ab'] = v; else if (op === 'status') a.st = v; }
+    for (const x of idsDe(id)){ const a = ADS[x]; a.lt = Date.now(); if (String(a.cid) === id) a[op === 'status' ? 'cst' : 'cb'] = v; else if (String(a.sid2) === id) a[op === 'status' ? 'sst' : 'ab'] = v; else if (op === 'status') a.st = v; }
     return [id, op === 'status' ? j.status === value : v === r.quer]; };
   const out = {}; for (let i = 0; i < fs.length; i += 5) for (const [id, ok] of await Promise.all(fs.slice(i, i + 5).map(ler))) out[id] = ok;
   saveAds(); LVV++; VIEW && render(); return out;
