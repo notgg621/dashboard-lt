@@ -10,12 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1797952000">
-<link rel="stylesheet" href="mtm.css?v=1797952000">
-<link rel="stylesheet" href="fosco.css?v=1797952000">
-<link rel="stylesheet" href="padrao.css?v=1797952000">
-<link rel="stylesheet" href="pacote.css?v=1797952000">
-<link rel="stylesheet" href="partes.css?v=1797952000">
+<link rel="stylesheet" href="criativos.css?v=1797953000">
+<link rel="stylesheet" href="mtm.css?v=1797953000">
+<link rel="stylesheet" href="fosco.css?v=1797953000">
+<link rel="stylesheet" href="padrao.css?v=1797953000">
+<link rel="stylesheet" href="pacote.css?v=1797953000">
+<link rel="stylesheet" href="partes.css?v=1797953000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -120,7 +120,7 @@ button{cursor:pointer;border:0;background:none}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px}
 #chart{position:relative;height:240px}
 #chart svg{display:block;width:100%;height:100%;overflow:visible}
-#chart text{font-size:13px;fill:var(--ter)}
+#chart text{font-size:13px;fill:var(--ter)}#chart .ch-v{font-size:16px}
 .b{opacity:.85;transition:opacity .15s var(--ease)}
 .b.on{opacity:1}
 .b.ctx{opacity:.28}
@@ -975,48 +975,45 @@ function barPath(x0,top,w,h,up){
     : `M${x0},${top}V${top+h-rr}Q${x0},${top+h} ${x0+rr},${top+h}H${x0+w-rr}Q${x0+w},${top+h} ${x0+w},${top+h-rr}V${top}Z`;
 }
 const LEG_DAY = `<span><i style="background:var(--green)"></i>Lucro</span><span><i style="background:var(--red)"></i>Prejuízo</span><span><i style="background:var(--blue);height:2px;width:12px"></i>Média 7 dias</span>`;
-const LEG_HOUR = `<span><i style="background:var(--green)"></i>Lucro da hora</span><span><i style="background:var(--blue);height:2px;width:12px"></i>Acumulado no dia</span><span><i style="background:transparent;border-top:2px dashed #71717a;height:0;width:12px"></i>Dia anterior</span>`;
 let hourSeq = 0;
 async function renderHourChart(r, still){
   const my = ++hourSeq, el = $('#chart'), d = r.start, prev = addDays(d, -1);
   const offId = S.ui.offer || 'all';
-  $('#chLeg').innerHTML = LEG_HOUR;
+  $('#chLeg').innerHTML = '';
   if (!window.CR?.hourly){ return; }
   let A, B; try { [A, B] = await Promise.all([window.CR.hourly(d, offId), window.CR.hourly(prev, offId)]); } catch(e){ return; }
   if (my !== hourSeq || !A) return;
   const lastH = A.nowH;
   const hl = A.fat.map((f,i) => f - A.inv[i]);
-  let c1 = 0; const cum = hl.map(v => c1 += v);
+  let c1 = 0; const cum = hl.slice(0, lastH+1).map(v => c1 += v);
   let c2 = 0; const cumB = B ? B.fat.map((f,i) => c2 += f - B.inv[i]) : null;
   const st0 = d === today() ? window.CR?.sameTimePrev?.(offId) : null, ST = st0 && !st0.loading ? st0 : null;
   const ah = document.getElementById('chAcc');
   if (ah){
     const hh = String(lastH).padStart(2,'0') + 'h';
-    const cmp = ST ? ` · ${ST.label.toLowerCase()}: <b class="${sign(ST.pa.l)}">${money(ST.pa.l)}</b>` : cumB ? ` · ${d === today() ? 'ontem' : 'dia anterior'} até ${hh}: <b class="${sign(cumB[lastH])}">${money(cumB[lastH])}</b>` : '';
-    ah.innerHTML = `até ${hh}: <b class="${sign(cum[lastH])}">${money(cum[lastH])}</b>${cmp}${A.ok ? '' : ' · <span class="neg">gasto por hora indisponível agora</span>'}`;
+    /* em cima só a distância para o dia anterior; os totais ficam na ponta de cada linha */
+    const ant = ST ? ST.pa.l : cumB ? cumB[lastH] : null, df = ant == null ? 0 : cum[lastH] - ant, nm = ST ? ST.label.toLowerCase() : `${d === today() ? 'ontem' : 'dia anterior'} até ${hh}`;
+    ah.innerHTML = (ant == null ? `até ${hh}` : `${Math.abs(df) < 1 ? 'igual a' : `<b class="${sign(df)}">${money(Math.abs(df))}</b> ${df > 0 ? 'na frente de' : 'atrás de'}`} ${nm} (${money(ant)})`) + (A.ok ? '' : ' · <span class="neg">gasto por hora indisponível agora</span>');
   }
   const W = Math.max(260, Math.round(el.clientWidth || 800)), H = Math.max(150, Math.round(el.clientHeight || 240));
-  const mob = W < 520, pl = mob?50:64, pr = 4, pt = 10, pb = 26, iw = W-pl-pr, ih = H-pt-pb;
-  const vals = hl.slice(0, lastH+1).concat(cum.slice(0, lastH+1), cumB || []);
+  const mob = W < 520, pl = 6, pr = mob?84:104, pt = 16, pb = 30, iw = W-pl-pr, ih = H-pt-pb;
+  const vals = cum.slice(0, lastH+1).concat(cumB || []);
   let max = Math.max(0, ...vals), min = Math.min(0, ...vals); if (max === min) max = 1;
-  const pad_ = (max-min)*.08; max += pad_; if (min < 0) min -= pad_;
-  const y = v => pt + (max-v)/(max-min)*ih, n = 24, bw = iw/n, gap = Math.min(mob?3:6, bw*.3), z = y(0);
-  const anim = !still && !RM.matches, cx = i => pl+i*bw+bw/2;
-  let g = '';
-  [max, (max+min)/2, min].forEach(v => { g += `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.035)"/><text x="${pl-10}" y="${y(v)+4}" text-anchor="end">${short(v)}</text>`; });
-  g += `<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.09)"/>`;
-  g += `<line class="ch-cur" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" stroke="rgba(255,255,255,.07)" opacity="0"/>`;
-  for (let i = 0; i < n; i++){
-    const w = Math.max(1, Math.min(bw-gap, 22)), x0 = pl+i*bw+(bw-w)/2;
-    if (i <= lastH && (A.fat[i] || A.inv[i])){
-      const v = hl[i], up = v >= 0, h = Math.max(Math.abs(y(v)-z), 1), top = up ? z-h : z;
-      g += `<path class="b${anim?' grow':''}" data-b="${i}" d="${barPath(x0,top,w,h,up)}" fill="${up?'#4ade80':'#f87171'}" style="transform-box:view-box;transform-origin:0 ${z}px"/>`;
-    }
-    if (i % (mob ? 6 : 3) === 0) g += `<text x="${x0+w/2}" y="${H-6}" text-anchor="middle">${i}h</text>`;
-  }
-  if (cumB){ const lb = cumB.map((v,i) => `${i?'L':'M'}${cx(i)},${y(v)}`).join(''); g += `<path d="${lb}" fill="none" stroke="#71717a" stroke-width="1.5" stroke-dasharray="4 4" pointer-events="none"/>`; }
-  const la = cum.slice(0, lastH+1).map((v,i) => `${i?'L':'M'}${cx(i)},${y(v)}`).join('');
-  g += `<path class="${anim?'draw':''}" d="${la}" pathLength="1" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+  const y = v => +(pt + (max-v)/(max-min)*ih).toFixed(1), n = 24, bw = iw/n, z = y(0);
+  const anim = !still && !RM.matches, cx = i => +(pl+i*bw+bw/2).toFixed(1);
+  /* curva lisa (cúbica monótona): passa pelo valor exato de cada hora e nunca inventa pico ou queda entre duas */
+  const incl = V => { const D = V.slice(1).map((v, i) => v - V[i]); return V.map((_, i) => { const a = D[i-1], b = D[i]; return a == null ? b || 0 : b == null ? a : a*b <= 0 ? 0 : 2*a*b/(a+b); }); };
+  const liga = (V, a, b) => { const M = incl(V), s = b > a ? 1 : -1, q = bw/3; let t = ''; for (let i = a; i !== b; i += s){ const j = i + s; t += `C${(cx(i)+s*q).toFixed(1)} ${y(V[i]+s*M[i]/3)} ${(cx(j)-s*q).toFixed(1)} ${y(V[j]-s*M[j]/3)} ${cx(j)} ${y(V[j])}`; } return t; };
+  let g = `<line x1="${pl}" x2="${W-pr}" y1="${z}" y2="${z}" stroke="rgba(255,255,255,.09)"/><line class="ch-cur" x1="0" x2="0" y1="${pt}" y2="${pt+ih}" stroke="rgba(255,255,255,.12)" opacity="0"/>`;
+  /* a faixa entre as duas linhas é a distância entre os dias */
+  if (cumB) g += `<path d="M${cx(0)} ${y(cum[0])}${liga(cum, 0, lastH)}L${cx(lastH)} ${y(cumB[lastH])}${liga(cumB, lastH, 0)}Z" fill="rgba(255,255,255,.1)" pointer-events="none"/><path d="M${cx(0)} ${y(cumB[0])}${liga(cumB, 0, 23)}" fill="none" stroke="rgba(255,255,255,.38)" stroke-width="1.3" stroke-linecap="round" pointer-events="none"/>`;
+  g += `<path class="${anim?'draw':''}" d="M${cx(0)} ${y(cum[0])}${liga(cum, 0, lastH)}" pathLength="1" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/><circle cx="${cx(lastH)}" cy="${y(cum[lastH])}" r="4.5" fill="#fff" pointer-events="none"/>`;
+  const v0 = v => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(Math.round(v)).toLocaleString('pt-BR');
+  let ya = y(cum[lastH]), yb = cumB ? y(cumB[23]) : 0; if (cumB && lastH > 16 && Math.abs(ya-yb) < 20){ const m = (ya+yb)/2, c = ya <= yb ? -1 : 1; ya = m + 10*c; yb = m - 10*c; } /* os dois rótulos nunca se encostam */
+  if (lastH < 17 && cumB) ya += cum[lastH] < cumB[lastH] ? 16 : -14; /* no meio do dia o rótulo foge da linha de ontem */
+  g += `<text class="ch-v" x="${cx(lastH)+12}" y="${ya+5}" style="fill:var(--${cum[lastH] < 0 ? 'neg' : 'pos'})">${v0(cum[lastH])}</text>`;
+  if (cumB) g += `<text class="ch-o" x="${cx(23)+12}" y="${yb+4}">${d === today() ? 'ontem' : 'antes'} ${v0(cumB[23]).replace('R$ ', '')}</text>`;
+  for (const i of mob ? [0, 6, 12, 18, 23] : [0, 3, 6, 9, 12, 15, 18, 21, 23]) g += `<text x="${cx(i)}" y="${H-6}" text-anchor="middle">${i}h</text>`;
   g += `<circle class="ch-dot" r="3.5" cx="0" cy="0" fill="#e4e4e7" stroke="#111113" stroke-width="2" opacity="0" pointer-events="none"/>`;
   for (let i = 0; i < n; i++) g += `<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`;
   el.querySelector('svg')?.remove();
@@ -1567,29 +1564,29 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797952000"></script>
+<script src="dica.js?v=1797953000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797952000"></script>
-<script src="idade.js?v=1797952000"></script>
-<script src="verba.js?v=1797952000"></script>
-<script src="prova.js?v=1797952000"></script>
-<script src="criativos.js?v=1797952000"></script>
-<script src="ganchos.js?v=1797952000"></script>
-<script src="clientes.js?v=1797952000"></script>
-<script src="feed.js?v=1797952000"></script>
-<script src="partes.js?v=1797952000"></script>
-<script src="resumo.js?v=1797952000"></script>
-<script src="grade.js?v=1797952000"></script>
-<script src="wg.js?v=1797952000"></script>
+<script src="versao.js?v=1797953000"></script>
+<script src="idade.js?v=1797953000"></script>
+<script src="verba.js?v=1797953000"></script>
+<script src="prova.js?v=1797953000"></script>
+<script src="criativos.js?v=1797953000"></script>
+<script src="ganchos.js?v=1797953000"></script>
+<script src="clientes.js?v=1797953000"></script>
+<script src="feed.js?v=1797953000"></script>
+<script src="partes.js?v=1797953000"></script>
+<script src="resumo.js?v=1797953000"></script>
+<script src="grade.js?v=1797953000"></script>
+<script src="wg.js?v=1797953000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797952000"></script>
-<script src="notif.js?v=1797952000"></script>
-<script src="semana.js?v=1797952000"></script>
-<script src="premios.js?v=1797952000"></script>
-<script src="hero.js?v=1797952000"></script>
-<script src="bg.js?v=1797952000"></script>
+<script src="periodo.js?v=1797953000"></script>
+<script src="notif.js?v=1797953000"></script>
+<script src="semana.js?v=1797953000"></script>
+<script src="premios.js?v=1797953000"></script>
+<script src="hero.js?v=1797953000"></script>
+<script src="bg.js?v=1797953000"></script>
 <script src="numflow.js?v=1796268800"></script>
-<script src="estados.js?v=1797952000"></script>
+<script src="estados.js?v=1797953000"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>
