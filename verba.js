@@ -7,9 +7,9 @@
   const soma = (D, a, b) => { const t = {sp:0, sv:0, sn:0, pu:0}; for (const d in D) if (d >= a && d <= b) for (const k in t) t[k] += D[d][k] || 0; return t; };
   /* o orçamento é guardado em dólar e volta em reais com alguns centavos a mais ou a menos: 7,80 e 8,40 são o degrau 8 */
   const acima = v => R.degraus.find(d => d > v * 1.15) || null, abaixo = v => [...R.degraus].reverse().find(d => d < v * .87) || null;
-  /* x: {orc em reais, days:{dia:{sp,sv,sn,pu}}, inteira, mexeu: já mudou hoje, desceu: dia da última descida} */
+  /* x: {orc em reais, days:{dia:{sp,sv,sn,pu}}, inteira, desceu: dia da última descida} */
   function sugere(x, hoje){
-    if (!(x.orc >= 1) || x.mexeu) return null;
+    if (!(x.orc >= 1)) return null;
     const T = soma(x.days, '0', '9'), t4 = soma(x.days, mais(hoje, -3), hoje), t3 = soma(x.days, mais(hoje, -3), mais(hoje, -1)), roi = t3.sp > 0 ? t3.sv / t3.sp : 0;
     const falta = t4.pu > t4.sn; /* a Meta conta compra que a Dashboard não ligou: não desce nem pausa */
     if (!T.sn){ return x.inteira && !falta && T.sp >= R.nunca ? {a:'pausar', sp:T.sp} : null; }

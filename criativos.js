@@ -4500,7 +4500,7 @@ function quickSale(){
     <div class="qs-h">Registrar Venda<small>Manual no painel</small><button class="cd-x" type="button" id="qsX" aria-label="Fechar">×</button></div>
     <div class="qs-o" id="qsO" role="radiogroup" aria-label="Oferta da venda">${offs()}</div>
     <label class="qs-v"><span>R$</span><input id="qsV" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
-    <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button data-qsv="${v}">${M(v)}</button>`).join('')}</div>
+    <div class="qs-c">${[20, 25, 29.9, 30, 40, 47].map(v => `<button type="button" data-qsv="${v}" aria-pressed="false">${M(v)}</button>`).join('')}</div>
     <div class="qs-m"><input id="qsN" placeholder="Nome ou telefone" autocomplete="off"><input id="qsD" type="date" value="${d0}"><input id="qsH" type="time" value="${h0}"></div>
     <select class="qs-cre" id="qsC" aria-label="Vincular a criativo">${creOpts()}</select>
     <div class="qs-hint" id="qsHint" aria-live="polite" hidden></div>
@@ -4572,9 +4572,12 @@ function quickSale(){
       } catch(_) { if (seq === findSeq && el.isConnected) reset(); }
     }, 320);
   });
-  const go = v => { v = v ?? num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
-    if (!sel){ $q('#qsV').value = String(v).replace('.', ','); $q('#qsO').classList.add('falta'); $q('[data-qso]')?.focus(); return toast('Escolha a oferta da venda.'); }
-    if (wait){ $q('#qsV').value = String(v).replace('.', ','); if (wait === 'pick'){ $q('#qsWho button')?.focus(); return toast('Escolha qual cliente pagou.'); } return toast('Só um instante: procurando a cliente.'); }
+  /* o valor pronto só preenche o campo; a venda entra apenas no botão Registrar */
+  const marca = () => { const v = num($q('#qsV').value); for (const b of el.querySelectorAll('[data-qsv]')) b.setAttribute('aria-pressed', +b.dataset.qsv === v); };
+  $q('#qsV').addEventListener('input', marca);
+  const go = () => { const v = num($q('#qsV').value); if (!(v > 0)) { $q('#qsV').focus(); return; }
+    if (!sel){ $q('#qsO').classList.add('falta'); $q('[data-qso]')?.focus(); return toast('Escolha a oferta da venda.'); }
+    if (wait){ if (wait === 'pick'){ $q('#qsWho button')?.focus(); return toast('Escolha qual cliente pagou.'); } return toast('Só um instante: procurando a cliente.'); }
     const cSel = $q('#qsC'), cre = cSel?.value ? {k:cSel.value, l:cSel.options[cSel.selectedIndex]?.textContent || cSel.value} : null;
     const typed = $q('#qsN').value.trim(), nm = matched?.name && !/[a-z]/i.test(typed) ? matched.name : typed, meta = {...matched, of:sel}, sendCapi = !!($q('#qsCapi')?.checked && capiOk());
     const s = addManual(v, $q('#qsD').value || d0, $q('#qsH').value || h0, nm, cre, meta);
@@ -4587,17 +4590,17 @@ function quickSale(){
         .catch(e => window.NT?.info ? NT.info(`Meta CAPI: ${e.message}`, 'warn') : toast(`Meta CAPI: ${e.message}`));
     }
     findSeq++; reset(); $q('#qsC').value = '';
-    $q('#qsV').value = ''; $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
+    $q('#qsV').value = ''; marca(); $q('#qsN').value = ''; $q('#qsL').innerHTML = list(); $q('#qsV').focus(); };
   el.addEventListener('click', e => {
     if (e.target === el || e.target.closest('#qsX')) return close();
     const of = e.target.closest('[data-qso]'); if (of){ setOff(of.dataset.qso); $q('#qsV').focus(); return; }
     const p = e.target.closest('[data-qsp]'); if (p){ if (p.dataset.qsp !== 'x') return pick(people[+p.dataset.qsp]); reset(); return say('A venda entra sem cliente da Leona. Escolha o criativo acima, se souber.'); }
-    const c = e.target.closest('[data-qsv]'); if (c) return go(+c.dataset.qsv);
+    const c = e.target.closest('[data-qsv]'); if (c){ $q('#qsV').value = (+c.dataset.qsv).toFixed(2).replace('.', ','); return marca(); }
     if (e.target.closest('#qsOk')) return go();
     const del = e.target.closest('[data-qsdel]');
     if (del){ manDel(del.dataset.qsdel); delete SALES[del.dataset.qsdel]; saveSales(); VIEW && render(); try { window.renderMain?.(); } catch(_){} $q('#qsL').innerHTML = list(); }
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); go(); } });
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); if (e.key === 'Enter' && !e.target.closest('button')) e.preventDefault(); });
   setTimeout(() => $q('#qsV').focus(), 30);
 }
 addEventListener('keydown', e => {
@@ -4855,15 +4858,15 @@ window.CR = {
     if (now - (DATA.at || 0) > H3 || DATA.stale) return {L:[], velho:[], tela:true};
     for (const id in ADS){ const A = ADS[id]; if (!isOn(A) || A.miss || !A.cid || !A.cb || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; (G[A.cid] ||= {cid:String(A.cid), a:A.a, cb:A.cb, ks:new Set()}).ks.add(ckey(A.n).k); }
     const cs = Object.values(G), vezes = {}; for (const g of cs) for (const k of g.ks) vezes[k] = (vezes[k] || 0) + 1;
-    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, mx = 0, lido = now;
+    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, lido = now;
     for (const g of cs){ const orc = toBRL(g.cb), li = Math.max(C._catAt?.[g.a] || 0, C._campAt?.[g.a] || 0), fo = C._orcAt?.[g.cid] /* mudou no Gerenciador */; tot += orc; lido = Math.min(lido, li); if (now - li > H3){ velho.set(g.a, li); continue; }
       const fd = fo && tzParts(new Date(fo.at)).date;
-      const k = [...g.ks][0], v = m[of + '|' + k]; if (fd === t || log.some(x => String(x.id) === g.cid && tzParts(new Date(x.at)).date === t)) mx++;
+      const k = [...g.ks][0], v = m[of + '|' + k];
       if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
-      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), am = fd === t || lg.some(x => tzParts(new Date(x.at)).date === t), ds = [de && tzParts(new Date(de.at)).date, fo?.de > fo?.para && fd].filter(Boolean).sort().pop(); /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
-      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds}, am ? addDays(t, 1) : t);
-      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, am, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
-    return {L, tot, mx, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
+      const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), ds = [de && tzParts(new Date(de.at)).date, fo?.de > fo?.para && fd].filter(Boolean).sort().pop(); /* 30/12: ter mexido hoje não esconde nada, pedido do Rhuan. Só a descida zera a conta do gasto sem venda */
+      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds}, t);
+      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
+    return {L, tot, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
   },
   /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
   async aplicaVerba(cid, a, reais){

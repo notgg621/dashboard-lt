@@ -286,3 +286,7 @@ html.th-graf body.has-bg-photo .wgi small{color:rgba(245,245,245,.62)}
 /* cards do Resumo: cor (--fo) e desfoque vêm da janela de Fundos, escolha dele */
 html.th-graf body.has-bg-photo.card-b .wg-l .wgi{-webkit-backdrop-filter:blur(var(--card-b))!important;backdrop-filter:blur(var(--card-b))!important}
 .bg-cards{margin-top:14px}.bg-cards .bg-dim{margin-left:auto}
+
+/* Registrar Venda: campo clicado só clareia, sem contorno; o valor escolhido fica aceso */
+html.th-graf body .qs :is(label:not(.x),.qs-v):is(#_,*):focus-within,html.th-graf body .qs :is(input,select):is(#_,*):focus{border-color:transparent!important;outline:0!important;box-shadow:none!important}
+html.th-graf body .qs .qs-c button[aria-pressed="true"]:is(#_,*){background:rgba(255,255,255,.2)!important;color:#fff!important}
