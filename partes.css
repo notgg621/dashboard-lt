@@ -85,7 +85,13 @@ body.is-priv :is(.fl .v,.fr .v,.fl-s b,.ff b){filter:blur(7px)}
 .fe-2 h4 em{margin-left:auto;font-style:normal;font-size:12px;color:var(--tx2)}
 body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 
-/* sugestões de orçamento */
-.vb{display:grid;grid-template-columns:78px 150px minmax(0,1fr) auto;align-items:center;gap:14px;height:42px;font-size:13.5px}.vb+.vb{border-top:1px solid rgba(255,255,255,.045)}
-.vb b{white-space:nowrap}.vb b i{font-style:normal;color:var(--tx2)}.vb small{font-size:12.5px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vb .fe-b{height:27px;min-width:84px;font-size:12.5px}.vb.ok span,.vb.ok b{opacity:.55}
-.vb em{font-style:normal;font-size:12.5px;color:var(--tx2);min-width:84px;text-align:center}
+/* sugestões de orçamento: trilho com os degraus */
+.vs{display:flex;justify-content:space-between;align-items:baseline;margin:16px 0 4px;font-size:13px}.vb+.vs{margin-top:28px}.vs span+span{color:var(--tx2);font-variant-numeric:tabular-nums}.vs i{font-style:normal;opacity:.6}
+.vb{display:grid;grid-template-columns:64px minmax(0,1fr) 52px 68px 62px 92px;align-items:center;column-gap:16px;height:40px;font-size:13.5px;font-variant-numeric:tabular-nums;border-radius:10px;margin:0 -12px;padding:0 12px;transition:background var(--m1)}
+.vb.am{grid-template-columns:64px minmax(0,1fr) 52px 68px 62px}.vb:not(.vh):hover{background:rgba(255,255,255,.035)}.vb>span:not(.vn){text-align:center}.vb .m{color:var(--tx2)}.vb .pos{color:var(--pos)}.vb .neg{color:var(--neg)}
+.vb small{grid-column:span 2;font-size:12.5px;color:var(--tx2);text-align:center;white-space:nowrap}.vb .fe-b{height:28px;width:92px;font-size:12.5px}.vb.ok>*:not(button){opacity:.45}
+.vh{height:26px;white-space:nowrap;font-size:12px;color:var(--tx2)}
+.vt{position:relative;height:100%;margin:0 14px}.vt>*{position:absolute;top:50%;transform:translate(-50%,-50%)}.vt em{font-style:normal;white-space:nowrap}.vb:not(.vh) .vt::before{content:'';position:absolute;left:0;right:0;top:50%;height:1px;background:rgba(255,255,255,.07)}
+.vt i{width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.28)}
+.vt s{height:3px;border-radius:3px;transform:translateY(-50%);background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.9))}.vt.descer s{background:linear-gradient(270deg,rgba(255,255,255,.12),rgba(255,255,255,.9))}
+.vt u{width:9px;height:9px;border-radius:50%;background:#5c5c63}.vt b{width:11px;height:11px;border-radius:50%;background:#fff}.vt.pausar u{background:none;border:1.5px solid var(--neg);width:10px;height:10px}

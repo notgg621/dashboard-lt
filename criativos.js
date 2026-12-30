@@ -4839,7 +4839,7 @@ window.CR = {
       const k = [...g.ks][0], v = m[of + '|' + k]; if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
       const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), mexeu = lg.some(x => tzParts(new Date(x.at)).date === t), am = mexeu; if (mexeu) mx++; /* uma mudança por dia: a mexida hoje aparece como prévia de amanhã, sem botão */
       const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:de && tzParts(new Date(de.at)).date}, am ? addDays(t, 1) : t);
-      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, am, ...r}); }
+      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, am, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
     return {L, tot, mx, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
   },
   /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
