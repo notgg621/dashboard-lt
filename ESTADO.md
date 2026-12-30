@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797959000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797960000)
 
+- 30/12 (v=1797960000): o lucro do mês no topo diz "todas" (a widget Previsão do Mês é só da oferta aberta; os dois números diferentes confundiam).
 - 30/12 (v=1797959000): **Orçamento reformulado** (Rhuan: "tá mt confuso e não tá ao vivo c as alterações nas campanhas"). Arcos saíram, viraram linhas: nome, motivo, "R$ 40 → R$ 60", botão. Só sugere subir quem deu lucro ontem e não está em prejuízo hoje (a partir de R$ 5 gastos). Mudança feita no Gerenciador aparece sozinha (`vivoCamps`: ao voltar à aba e a cada ~3 min, só a lista de campanhas) e conta como "já mexeu hoje". Não repropor arcos nem trilho.
 - 30/12 (v=1797959000): **números que mudavam sem motivo**. Melhores Dias usa 8 semanas fechadas (segunda a domingo), só muda na segunda, e diz "Todos Parecidos" quando a diferença é pequena. Pior dia não conta hoje. Projeção de hoje pela média de 14 dias; projeção do mês nos 7 primeiros dias idem. Melhor horário em faixa de 3 h. Recorde e calendário com o período escrito.
 - 29/12 (v=1797958000): botão "Cards ou Sem Fundo" saiu do menu (pedido dele); a escolha fica na janela Fundos.

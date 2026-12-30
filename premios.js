@@ -39,7 +39,7 @@
   const cor = v => v < 0 ? 'neg' : v > 0 ? 'pos' : '';
   const nomeMes = d => new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', {month:'long'}), SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'], sem = d => SEMANA[new Date(d + 'T12:00:00').getDay()], dm = d => d.slice(8) + '/' + d.slice(5, 7);
   const bar = document.createElement('button'); bar.id = 'prBar'; bar.type = 'button'; bar.hidden = true; bar.dataset.dc = 'mes'; bar.setAttribute('aria-haspopup', 'dialog'); bar.setAttribute('aria-expanded', 'false');
-  bar.innerHTML = '<span class="pr-t">Lucro este mês</span><b></b><span class="pr-l"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="prA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity=".3"/><stop offset="1" stop-opacity="0"/></linearGradient><linearGradient id="prB" gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0"><stop offset="0" stop-opacity=".22"/><stop offset=".6"/></linearGradient></defs><path fill="url(#prA)"/><path fill="none" stroke="url(#prB)" vector-effect="non-scaling-stroke"/></svg><u></u></span>';
+  bar.innerHTML = '<span class="pr-t">Lucro este mês, todas</span><b></b><span class="pr-l"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="prA" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-opacity=".3"/><stop offset="1" stop-opacity="0"/></linearGradient><linearGradient id="prB" gradientUnits="userSpaceOnUse" x1="0" x2="100" y1="0" y2="0"><stop offset="0" stop-opacity=".22"/><stop offset=".6"/></linearGradient></defs><path fill="url(#prA)"/><path fill="none" stroke="url(#prB)" vector-effect="non-scaling-stroke"/></svg><u></u></span>';
   const pop = document.createElement('aside'); pop.id = 'prPop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Meta do mês');
   const hdr = document.querySelector('.hdr'), of = document.querySelector('#offers'); hdr.append(bar); document.body.append(pop);
   let T = null, ab = false, tem = null, anda = 0;
@@ -79,7 +79,7 @@
     /* dia do mês sem gasto lido mostraria lucro maior que o real: espera ler */
     if (T.falta && bar.hidden) return;
     const m = M(); bar.classList.toggle('neg', T.lu < 0); conta(T.lu); const k = curva(T.dias), [a, l] = bar.querySelectorAll('path'); l.setAttribute('d', k.c); a.setAttribute('d', k.c + 'V100H0Z'); bar.querySelector('u').style.top = k.y + '%';
-    bar.setAttribute('aria-label', `Lucro este mês ${cheio(T.lu)}, meta ${cheio(m.v)}`);
+    bar.setAttribute('aria-label', `Lucro este mês, todas as ofertas, ${cheio(T.lu)}, meta ${cheio(m.v)}`);
     if (bar.hidden){ bar.hidden = false; bar.offsetWidth; bar.classList.add('ok'); } cabe();
   }
   g.PR.pinta = pinta;
