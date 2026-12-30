@@ -7,7 +7,7 @@
   const soma = (D, a, b) => { const t = {sp:0, sv:0, sn:0, pu:0}; for (const d in D) if (d >= a && d <= b) for (const k in t) t[k] += D[d][k] || 0; return t; };
   /* o orçamento é guardado em dólar e volta em reais com alguns centavos a mais ou a menos: 7,80 e 8,40 são o degrau 8 */
   const acima = v => R.degraus.find(d => d > v * 1.15) || null, abaixo = v => [...R.degraus].reverse().find(d => d < v * .87) || null;
-  /* x: {orc em reais, days:{dia:{sp,sv,sn,pu}}, inteira, desceu: dia da última descida} */
+  /* x: {orc em reais, days:{dia:{sp,sv,sn,pu}}, inteira, desceu: dia da última descida, mudou: dia da última mudança de orçamento, novo: R$ vendido depois dela} */
   function sugere(x, hoje){
     if (!(x.orc >= 1)) return null;
     const T = soma(x.days, '0', '9'), t4 = soma(x.days, mais(hoje, -3), hoje), t3 = soma(x.days, mais(hoje, -3), mais(hoje, -1)), roi = t3.sp > 0 ? t3.sv / t3.sp : 0;
@@ -17,6 +17,8 @@
     if (seco >= R.seco){ const p = abaixo(x.orc); return p && !falta ? {a:'descer', para:p, seco} : null; }
     const p = acima(x.orc), q = x.orc < 17 ? [R.v1, R.roi1] : [R.v2, R.roi2];
     if (!p || t3.sn < q[0] || roi < q[1]) return null;
+    /* 30/12, "já apareceu pra eu subir de novo": mexeu, só volta a pedir subida quando o que vendeu DEPOIS pagar um dia do valor novo, ou quando já fechou um dia inteiro nele */
+    if (x.mudou && x.mudou >= mais(hoje, -1) && (x.novo || 0) < x.orc) return null;
     /* 30/12: vende bem, mas ontem deu prejuízo ou hoje já gastou e ainda não se pagou: espera. Medido: subir depois de dia no prejuízo devolve metade */
     const on = x.days[mais(hoje, -1)], hj = x.days[hoje], mal = d => d && d.sp > 0 && (d.sv || 0) < d.sp;
     if (!on?.sp || mal(on)) return {a:'esperar', por:'ontem', sn:t3.sn, roi}; if (mal(hj) && hj.sp >= R.abre) return {a:'esperar', por:'hoje', sn:t3.sn, roi};

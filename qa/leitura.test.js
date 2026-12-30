@@ -6,7 +6,7 @@ const ADS = {
   3:{a:'c2', cid:'P', sid2:'sP', st:'ACTIVE', sst:'ACTIVE', cst:'ACTIVE', ab:500, ts:1}, /* P foi pausada */
   4:{a:'c2', cid:'X', sid2:'sX', st:'ACTIVE', cst:'ACTIVE', ts:1}, /* X foi apagada */
   5:{a:'c3', cid:'Z', st:'ACTIVE', cst:'ACTIVE', ts:1}, 6:{a:'c2', cid:'S', n:'gasto sem status'}, 7:{miss:true, ts:1}};
-const M = new Function('ADS', 'renKeep', 'feito', 'ckey', "const PARADA = ['PAUSED', 'ARCHIVED', 'DELETED'];\n" + fn('guardaCat') + fn('paraLer') + '\nreturn {guardaCat, paraLer};')(ADS, () => '', (id, f, v) => v, n => ({k:n, l:n}));
+const M = new Function('ADS', 'renKeep', 'feito', 'ckey', "const PARADA = ['PAUSED', 'ARCHIVED', 'DELETED'];\n" + src.match(/const semPassagem = .*/)[0] + '\n' + fn('guardaCat') + fn('paraLer') + '\nreturn {guardaCat, paraLer};')(ADS, () => '', (id, f, v) => v, n => ({k:n, l:n}));
 const camps = [{id:'A', name:'A', effective_status:'ACTIVE', daily_budget:'800'}, {id:'P', name:'P', effective_status:'PAUSED'}, {id:'S', name:'S', effective_status:'PAUSED'}, {id:'N', name:'N', effective_status:'PAUSED'}];
 const alvo = M.paraLer('c2', camps); assert.deepEqual(alvo, ['A', 'S', 'N'], 'ligada, anúncio sem status e nova; a parada conhecida fica de fora');
 const novo = M.guardaCat({id:'c2'}, camps, [{id:'sA', name:'cj', effective_status:'ACTIVE'}], [{id:'1', name:'ctv 1', effective_status:'ACTIVE', campaign_id:'A', adset_id:'sA'}, {id:'6', name:'ctv 6', effective_status:'PAUSED', campaign_id:'S', adset_id:'sS'}, {id:'8', name:'ctv 8', effective_status:'PAUSED', campaign_id:'N', adset_id:'sN'}], new Set(alvo), 99);

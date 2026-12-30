@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797963000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797964000)
+- **30/12, Orçamento com estratégia (v=1797964000):** depois de qualquer mudança de orçamento (Dashboard ou Gerenciador), "Subir" só volta quando as vendas de DEPOIS da mudança somarem o orçamento atual, ou depois de um dia inteiro no valor novo; baixar e pausar não esperam. Linha "Todas" com "Aplicar Todas"/"Desfazer Todas" (em sequência, para na primeira recusa). `semPassagem`: `IN_PROCESS` da Meta não aparece mais como campanha desligada.
 
 - 30/12 (v=1797963000): gráfico do dia sem o valor na ponta da linha de hoje (já aparece no topo); ficam o ponto e o valor de ontem.
 - **Registrar Venda (30/12):** os valores prontos só preenchem o campo e Enter não registra; a venda entra apenas no botão Registrar. Campo clicado sem contorno.

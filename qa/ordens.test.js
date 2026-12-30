@@ -28,6 +28,12 @@ assert.equal(K.feito('9', 's', 'ACTIVE', t0 - 5000), 'PAUSED', 'leitura começad
 assert.equal(K.feito('9', 's', 'ACTIVE', t0 + 60e3), 'ACTIVE', 'depois vale sempre a Meta'); assert.equal(K.feito('7', 's', 'ACTIVE', t0), 'ACTIVE', 'ordem recusada não segura nada');
 K.marca('status', [{id:'5', ok:true, after:'ACTIVE'}]); assert.equal(K.feito('5', 's', 'DISAPPROVED', t0), 'DISAPPROVED', 'ligou um reprovado: continua reprovado'); assert.equal(K.stNovo('PENDING_REVIEW', 'ACTIVE'), 'PENDING_REVIEW'); assert.equal(K.stNovo('PAUSED', 'ACTIVE'), 'ACTIVE'); assert.equal(K.stNovo('DISAPPROVED', 'PAUSED'), 'PAUSED');
 for (const t of ["st:feito(o.id, 's'", "cst:feito(o.campaign_id, 's'", "cb:feito(o.campaign_id, 'b'", "sst:feito(o.adset_id, 's'", "ab:feito(o.adset_id, 'b'"]) assert.ok(s.includes(t), 'leitura sem proteção: ' + t);
+/* ---- 30/12: subiu o orçamento e a campanha apareceu desligada (a Meta responde IN_PROCESS enquanto grava) ---- */
+{ const sp = new Function(linha('semPassagem') + '\nreturn semPassagem;')(), g = (e, st) => ({effective_status:e, status:st});
+  assert.equal(sp(g('IN_PROCESS', 'ACTIVE'), 'PAUSED'), 'ACTIVE'); assert.equal(sp(g('IN_PROCESS', 'PAUSED'), 'ACTIVE'), 'PAUSED');
+  assert.equal(sp(g('IN_PROCESS', 'ACTIVE'), 'ACTIVE', true), 'ACTIVE'); assert.equal(sp(g('IN_PROCESS', 'ACTIVE'), 'CAMPAIGN_PAUSED', true), 'CAMPAIGN_PAUSED');
+  assert.equal(sp(g('IN_PROCESS'), ''), 'IN_PROCESS'); for (const e of ['PENDING_REVIEW', 'DISAPPROVED', 'ACTIVE', 'PAUSED']) assert.equal(sp(g(e, 'ACTIVE'), 'ACTIVE'), e);
+  assert.ok(s.includes('semPassagem(c, A.cst)') && s.includes('status,effective_status')); }
 /* ---- campanha ligada com anúncio parado ---- */
 const sr = L => new Function('ADS', [linha('ST_OFF'), linha('setSt'), linha('adSt'), linha('accFora'), linha('isOn'), fn('semRodar')].join('\n') + '\nreturn semRodar(Object.keys(ADS));')(Object.fromEntries(L.map((st, i) => [i + 1, {cst:'ACTIVE', sst:'ACTIVE', st}])));
 assert.equal(sr(['ACTIVE']), ''); assert.equal(sr(['PAUSED', 'ACTIVE']), ''); assert.equal(sr(['CAMPAIGN_PAUSED']), '', 'acabou de ligar a campanha: o anúncio volta junto'); assert.equal(sr([]), '', 'sem dado não acusa');

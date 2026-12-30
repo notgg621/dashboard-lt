@@ -86,9 +86,10 @@ body.is-priv :is(.fl .v,.fr .v,.fl-s b,.ff b){filter:blur(7px)}
 body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 
 /* orçamento (30/12): uma linha por campanha, com o motivo escrito */
-.ol{display:flex;flex-direction:column;gap:22px;margin-top:6px}.oo{display:grid;grid-template-columns:74px minmax(0,1fr) auto 104px;align-items:center;gap:18px;font-size:14px;font-variant-numeric:tabular-nums}
+.ol{display:flex;flex-direction:column;gap:22px;margin-top:6px}.oo{display:grid;grid-template-columns:74px minmax(0,1fr) auto 128px;align-items:center;gap:18px;font-size:14px;font-variant-numeric:tabular-nums}
 .oo>b{font-weight:500}.oo>span{color:var(--tx2);font-size:13.5px}.oo>span b{font-weight:400}.oo>span .pos{color:var(--pos)}.oo>span .neg{color:var(--neg)}
 .oo em{font-style:normal;color:var(--tx2);text-align:right;white-space:nowrap}.oo em i{font-style:normal;opacity:.55;margin:0 3px}.oo strong{font-weight:500;color:var(--tx);font-size:17px}.oo.feito>*:not(button){opacity:.5}
+.ot{margin-bottom:10px}.ot em{color:var(--tx2)}
 .oe:empty{display:none}.oe{display:flex;flex-direction:column;gap:10px;margin-top:30px;font-size:13px}.oe>div{display:grid;grid-template-columns:290px minmax(0,1fr);gap:18px;color:var(--tx2)}.oe>div>span+span{color:var(--tx)}
 /* ---------- respiro: as laterais têm largura máxima, o que sobra vira espaço vazio dos dois lados do feed ---------- */
 @media (min-width:1181px){html.th-graf body[data-screen="sec-resumo"] #tabs.wrap{padding-left:36px!important;padding-right:36px!important}

@@ -898,6 +898,9 @@ const juntaAds = N => { let mud = false; for (const id in N || {}) if (!ADS[id] 
 juntaOrdens(jget('painel-meta-log'));
 addEventListener('storage', ev => { if ((ev.key !== AK && ev.key !== 'painel-meta-log') || !ev.newValue) return;
   const a = ev.key === AK && juntaAds(jget(AK)), b = juntaOrdens(jget('painel-meta-log')); if (a || b){ LVV++; if (VIEW) aoVer(redesenha); } });
+/* IN_PROCESS = a Meta ainda gravando uma mudança (ex.: orçamento). Não é ligada nem desligada: vale o botão dela lá (status); no anúncio, o que já se sabia.
+   Sem isso, subir o orçamento fazia a campanha aparecer desligada (30/12) */
+const semPassagem = (o, ant, ad) => o?.effective_status !== 'IN_PROCESS' ? o?.effective_status : o.status === 'PAUSED' ? 'PAUSED' : ad ? ant || 'IN_PROCESS' : o.status || ant || 'IN_PROCESS';
 const marca = (op, rs) => { for (const r of rs) if (r.ok && op !== 'rename') FEITO[r.id + (op === 'status' ? 's' : 'b')] = {v:r.after, at:Date.now()}; };
 /* conta sem campanha ligada e sem gasto hoje: o status dela é relido a cada 10 min, não a cada clique. Apareceu gasto, volta a ser lida sempre */
 const contaParada = id => !Object.values(ADS).some(A => A && A.a === id && isOn(A)) && !(DATA?.rows || []).some(x => x.acc === id && x.d === tToday() && x.sp > 0);
@@ -910,24 +913,24 @@ function guardaCat(acc, camps, sets, ads, lidas, now){
     if (!ADS[o.id]?.ts) temNovo = true;
     const k = ckey(o.name), camp = campMap[o.campaign_id] || {}, aset = setMap[o.adset_id] || {};
     ADS[o.id] = {...(ADS[o.id]||{}), n:o.name, k:k.k, l:k.l, a:acc.id, c:renKeep(o.campaign_id) || camp.name || ADS[o.id]?.c || '', o:camp.objective || ADS[o.id]?.o || '',
-      st:feito(o.id, 's', o.effective_status, now), ts:now, miss:false,
-      cid:camp.id || o.campaign_id, cst:feito(o.campaign_id, 's', camp.effective_status || ADS[o.id]?.cst, now), cb:feito(o.campaign_id, 'b', +camp.daily_budget||0, now), cbl:+camp.lifetime_budget||0,
-      sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:feito(o.adset_id, 's', aset.effective_status || ADS[o.id]?.sst, now), ab:feito(o.adset_id, 'b', +aset.daily_budget||0, now), abl:+aset.lifetime_budget||0};
+      st:feito(o.id, 's', semPassagem(o, ADS[o.id]?.st, true), now), ts:now, miss:false,
+      cid:camp.id || o.campaign_id, cst:feito(o.campaign_id, 's', semPassagem(camp, ADS[o.id]?.cst) || ADS[o.id]?.cst, now), cb:feito(o.campaign_id, 'b', +camp.daily_budget||0, now), cbl:+camp.lifetime_budget||0,
+      sid2:aset.id || o.adset_id, sn2:aset.name || ADS[o.id]?.sn2 || '', px:String(aset.promoted_object?.pixel_id || ADS[o.id]?.px || ''), sst:feito(o.adset_id, 's', semPassagem(aset, ADS[o.id]?.sst) || ADS[o.id]?.sst, now), ab:feito(o.adset_id, 'b', +aset.daily_budget||0, now), abl:+aset.lifetime_budget||0};
   }
   for (const id in ADS){
     const A = ADS[id];
     if (!A || A.a !== acc.id || A.miss || A.ts === now) continue; A.lt = now;
     const cp = campMap[A.cid], dentro = !lidas || lidas.has(A.cid);
-    if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = feito(A.cid, 's', cp.effective_status, now); A.cb = feito(A.cid, 'b', +cp.daily_budget||0, now); A.cbl = +cp.lifetime_budget||0; }
+    if (cp){ A.c = renKeep(A.cid) || cp.name || A.c; A.cst = feito(A.cid, 's', semPassagem(cp, A.cst), now); A.cb = feito(A.cid, 'b', +cp.daily_budget||0, now); A.cbl = +cp.lifetime_budget||0; }
     else A.cst = 'DELETED'; /* a lista de campanhas veio inteira e esta não está nela: foi apagada, não continua "Ativo" */
     if (cp && !dentro) continue; /* campanha parada: o anúncio fica como estava */
     /* anúncio que a Meta não devolveu = apagado/arquivado (a Meta omite esses por padrão) → desligado, nunca "?" */
-    A.st = 'DELETED'; const as = setMap[A.sid2]; A.sst = as ? feito(A.sid2, 's', as.effective_status, now) : 'DELETED';
+    A.st = 'DELETED'; const as = setMap[A.sid2]; A.sst = as ? feito(A.sid2, 's', semPassagem(as, A.sst), now) : 'DELETED';
     A.ts = now;
   }
   return temNovo;
 }
-const CAMPOS = {camp:'id,name,objective,effective_status,daily_budget,lifetime_budget', set:'id,name,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', ad:'id,name,effective_status,campaign_id,adset_id'};
+const CAMPOS = {camp:'id,name,objective,status,effective_status,daily_budget,lifetime_budget', set:'id,name,status,effective_status,daily_budget,lifetime_budget,campaign_id,promoted_object', ad:'id,name,status,effective_status,campaign_id,adset_id'};
 const PARADA = ['PAUSED', 'ARCHIVED', 'DELETED'];
 /* quais campanhas ler por dentro: as que não estão paradas, as novas e as que têm anúncio sem status */
 function paraLer(accId, camps){
@@ -967,7 +970,7 @@ const faixaSitu = () => C.accounts.filter(a => accInOffer(a.id) && Object.values
 function guardaCamps(acc, camps, now){
   const M = new Map(camps.map(c => [String(c.id), c])), O = C._orcAt ||= {}, era = {}; let mud = false;
   for (const id in ADS){ const A = ADS[id], c = A && A.a === acc.id && A.cid && M.get(String(A.cid)); if (!c) continue;
-    const s = feito(A.cid, 's', c.effective_status, now), b = feito(A.cid, 'b', +c.daily_budget || 0, now);
+    const s = feito(A.cid, 's', semPassagem(c, A.cst), now), b = feito(A.cid, 'b', +c.daily_budget || 0, now);
     if (A.cb > 0 && b > 0 && A.cb !== b) era[A.cid] = {de:A.cb, para:b, at:now};
     if (A.cst !== s || A.cb !== b){ mud = true; A.cst = s; A.cb = b; } }
   Object.assign(O, era); for (const k in O) if (now - O[k].at > 8 * 864e5) delete O[k];
@@ -1457,9 +1460,9 @@ function vidas(){
     if (s.d > t || C.excludedProducts.includes(s.pr)) continue;
     const at = attrib(s); if (!at) continue;
     const g = G[(dono[at.ad] || offerForSale(s)?.id) + '|' + at.k]; if (!g) continue;
-    const d = g.days[s.d] ||= {sp:0, sv:0, sn:0}; d.sn++; d.sv += s.v;
+    const d = g.days[s.d] ||= {sp:0, sv:0, sn:0}; d.sn++; d.sv += s.v; (g.vs ||= []).push([s.d, s.h * 60 + (s.m || 0), s.v]);
   }
-  const m = {}; for (const k in G){ const g = G[k], v = IDADE.vida(g.days, t, g.inteira); if (v) m[k] = {...v, key:k, of:g.of, k:g.k, l:g.l, on:[...g.ads].some(id => isOn(ADS[id])), days:g.days, ads:g.ads}; }
+  const m = {}; for (const k in G){ const g = G[k], v = IDADE.vida(g.days, t, g.inteira); if (v) m[k] = {...v, key:k, of:g.of, k:g.k, l:g.l, on:[...g.ads].some(id => isOn(ADS[id])), days:g.days, vs:g.vs || [], ads:g.ads}; }
   VIDAS = {dep, m}; return m;
 }
 const vidaDe = c => { const of = activeOffer()?.id || Object.keys(c?.ads || {}).map(id => adOffer(id)?.id).find(Boolean); return of ? vidas()[of + '|' + baseK(c.key)] || null : null; };
@@ -2621,7 +2624,7 @@ function semRodar(ids){
   if (V.some((A, i) => /^(ACTIVE|CAMPAIGN_PAUSED|ADSET_PAUSED)$/.test(st[i]))) return 'a campanha ou o conjunto acima está em pausa';
   return st.some(x => /^(PENDING_REVIEW|IN_PROCESS|PREAPPROVED)$/.test(x)) ? 'o anúncio ainda está em análise na Meta' : st.includes('DISAPPROVED') ? 'o anúncio foi reprovado pela Meta' : st.includes('WITH_ISSUES') ? 'a Meta acusa problema no anúncio' : 'nenhum anúncio dela está rodando';
 }
-async function wRun(op, items, value, labelOf){
+async function wRun(op, items, value, labelOf, mudo){ /* mudo: várias em sequência, quem chamou avisa uma vez só; falha avisa sempre */
   if (items.length === 1){
     const it = items[0], prev = [];
     if (op === 'budget'){
@@ -2632,7 +2635,7 @@ async function wRun(op, items, value, labelOf){
       LVV++; VIEW && render();
     }
     try { const j = await wApply(op, items, value), r = j.results[0] || {};
-      const okN = (title, body) => window.NT?.push ? NT.push({k:'ok', title, body, sub:r.name || ''}) : toast(title);
+      const okN = (title, body) => mudo ? 0 : window.NT?.push ? NT.push({k:'ok', title, body, sub:r.name || ''}) : toast(title);
       if (!r.ok){
         prev.forEach(([id,f,v]) => { if (ADS[id]) ADS[id][f] = v; });
         LVV++; VIEW && render(); /* o botão volta ao estado de antes: só muda com a Meta confirmando */
@@ -4864,15 +4867,17 @@ window.CR = {
       const k = [...g.ks][0], v = m[of + '|' + k];
       if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
       const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), ds = [de && tzParts(new Date(de.at)).date, fo?.de > fo?.para && fd].filter(Boolean).sort().pop(); /* 30/12: ter mexido hoje não esconde nada, pedido do Rhuan. Só a descida zera a conta do gasto sem venda */
-      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds}, t);
+      const ult = Math.max(0, fo ? +new Date(fo.at) : 0, ...lg.filter(x => x.op === 'budget' && x.a !== x.b).map(x => +new Date(x.at))), z = ult && tzParts(new Date(ult)), zm = z && z.hour * 60 + z.min;
+      const novo = z ? (v.vs || []).reduce((a, [d, h, r]) => a + (d > z.date || (d === z.date && h >= zm) ? r : 0), 0) : 0;
+      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds, mudou:z ? z.date : '', novo}, t);
       if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
     return {L, tot, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
   },
   /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
-  async aplicaVerba(cid, a, reais){
+  async aplicaVerba(cid, a, reais, mudo){
     const x = Object.values(ADS).find(q => String(q?.cid) === cid); if (!x || !WR.ok){ toast(WR.ok ? 'Campanha não encontrada' : 'A edição na Meta não está ligada: ' + WR.err); return null; } const era = x.cb;
-    if (a === 'pausar' || a === 'ligar'){ const v = a === 'ligar' ? 'ACTIVE' : 'PAUSED'; await wRun('status', [{id:cid}], v); return x.cst === v ? {era} : null; }
-    const c = a === 'cents' ? reais : toUSDc(reais); if (!(c >= 100)) return null; await wRun('budget', [{id:cid, cents:c}], null); return x.cb === c ? {era} : null;
+    if (a === 'pausar' || a === 'ligar'){ const v = a === 'ligar' ? 'ACTIVE' : 'PAUSED'; await wRun('status', [{id:cid}], v, null, mudo); return x.cst === v ? {era} : null; }
+    const c = a === 'cents' ? reais : toUSDc(reais); if (!(c >= 100)) return null; await wRun('budget', [{id:cid, cents:c}], null, null, mudo); return x.cb === c ? {era} : null;
   },
   ganchos(){ const of = activeOffer()?.id; return of && VIEW && window.GAN?.monta ? GAN.monta(of, ganLista(), C.gan) : null; },
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
