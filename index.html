@@ -10,12 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="criativos.css?v=1797953000">
-<link rel="stylesheet" href="mtm.css?v=1797953000">
-<link rel="stylesheet" href="fosco.css?v=1797953000">
-<link rel="stylesheet" href="padrao.css?v=1797953000">
-<link rel="stylesheet" href="pacote.css?v=1797953000">
-<link rel="stylesheet" href="partes.css?v=1797953000">
+<link rel="stylesheet" href="criativos.css?v=1797954000">
+<link rel="stylesheet" href="mtm.css?v=1797954000">
+<link rel="stylesheet" href="fosco.css?v=1797954000">
+<link rel="stylesheet" href="padrao.css?v=1797954000">
+<link rel="stylesheet" href="pacote.css?v=1797954000">
+<link rel="stylesheet" href="partes.css?v=1797954000">
 <style>
 :root{
   --bg:#09090b;--card:#111113;
@@ -996,7 +996,7 @@ async function renderHourChart(r, still){
     ah.innerHTML = (ant == null ? `até ${hh}` : `${Math.abs(df) < 1 ? 'igual a' : `<b class="${sign(df)}">${money(Math.abs(df))}</b> ${df > 0 ? 'na frente de' : 'atrás de'}`} ${nm} (${money(ant)})`) + (A.ok ? '' : ' · <span class="neg">gasto por hora indisponível agora</span>');
   }
   const W = Math.max(260, Math.round(el.clientWidth || 800)), H = Math.max(150, Math.round(el.clientHeight || 240));
-  const mob = W < 520, pl = 6, pr = mob?84:104, pt = 16, pb = 30, iw = W-pl-pr, ih = H-pt-pb;
+  const mob = W < 520, pl = 6, pr = mob?96:116, pt = 16, pb = 30, iw = W-pl-pr, ih = H-pt-pb;
   const vals = cum.slice(0, lastH+1).concat(cumB || []);
   let max = Math.max(0, ...vals), min = Math.min(0, ...vals); if (max === min) max = 1;
   const y = v => +(pt + (max-v)/(max-min)*ih).toFixed(1), n = 24, bw = iw/n, z = y(0);
@@ -1012,7 +1012,7 @@ async function renderHourChart(r, still){
   let ya = y(cum[lastH]), yb = cumB ? y(cumB[23]) : 0; if (cumB && lastH > 16 && Math.abs(ya-yb) < 20){ const m = (ya+yb)/2, c = ya <= yb ? -1 : 1; ya = m + 10*c; yb = m - 10*c; } /* os dois rótulos nunca se encostam */
   if (lastH < 17 && cumB) ya += cum[lastH] < cumB[lastH] ? 16 : -14; /* no meio do dia o rótulo foge da linha de ontem */
   g += `<text class="ch-v" x="${cx(lastH)+12}" y="${ya+5}" style="fill:var(--${cum[lastH] < 0 ? 'neg' : 'pos'})">${v0(cum[lastH])}</text>`;
-  if (cumB) g += `<text class="ch-o" x="${cx(23)+12}" y="${yb+4}">${d === today() ? 'ontem' : 'antes'} ${v0(cumB[23]).replace('R$ ', '')}</text>`;
+  if (cumB) g += `<text class="ch-o" x="${cx(23)+12}" y="${yb+4}">${d === today() ? 'ontem' : 'antes'} ${v0(cumB[23])}</text>`;
   for (const i of mob ? [0, 6, 12, 18, 23] : [0, 3, 6, 9, 12, 15, 18, 21, 23]) g += `<text x="${cx(i)}" y="${H-6}" text-anchor="middle">${i}h</text>`;
   g += `<circle class="ch-dot" r="3.5" cx="0" cy="0" fill="#e4e4e7" stroke="#111113" stroke-width="2" opacity="0" pointer-events="none"/>`;
   for (let i = 0; i < n; i++) g += `<rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`;
@@ -1564,29 +1564,29 @@ render();
   setTimeout(()=>{ document.body.classList.remove('intro'); els.forEach(el=>el.style.animationDelay=''); }, els.length*40+450);
 })();
 </script>
-<script src="dica.js?v=1797953000"></script>
+<script src="dica.js?v=1797954000"></script>
 <script src="sync.js?v=1796268800"></script>
-<script src="versao.js?v=1797953000"></script>
-<script src="idade.js?v=1797953000"></script>
-<script src="verba.js?v=1797953000"></script>
-<script src="prova.js?v=1797953000"></script>
-<script src="criativos.js?v=1797953000"></script>
-<script src="ganchos.js?v=1797953000"></script>
-<script src="clientes.js?v=1797953000"></script>
-<script src="feed.js?v=1797953000"></script>
-<script src="partes.js?v=1797953000"></script>
-<script src="resumo.js?v=1797953000"></script>
-<script src="grade.js?v=1797953000"></script>
-<script src="wg.js?v=1797953000"></script>
+<script src="versao.js?v=1797954000"></script>
+<script src="idade.js?v=1797954000"></script>
+<script src="verba.js?v=1797954000"></script>
+<script src="prova.js?v=1797954000"></script>
+<script src="criativos.js?v=1797954000"></script>
+<script src="ganchos.js?v=1797954000"></script>
+<script src="clientes.js?v=1797954000"></script>
+<script src="feed.js?v=1797954000"></script>
+<script src="partes.js?v=1797954000"></script>
+<script src="resumo.js?v=1797954000"></script>
+<script src="grade.js?v=1797954000"></script>
+<script src="wg.js?v=1797954000"></script>
 <script src="mtmfx.js?v=1796700000"></script>
-<script src="periodo.js?v=1797953000"></script>
-<script src="notif.js?v=1797953000"></script>
-<script src="semana.js?v=1797953000"></script>
-<script src="premios.js?v=1797953000"></script>
-<script src="hero.js?v=1797953000"></script>
-<script src="bg.js?v=1797953000"></script>
+<script src="periodo.js?v=1797954000"></script>
+<script src="notif.js?v=1797954000"></script>
+<script src="semana.js?v=1797954000"></script>
+<script src="premios.js?v=1797954000"></script>
+<script src="hero.js?v=1797954000"></script>
+<script src="bg.js?v=1797954000"></script>
 <script src="numflow.js?v=1796268800"></script>
-<script src="estados.js?v=1797953000"></script>
+<script src="estados.js?v=1797954000"></script>
 <script src="qa/audit.js?v=1796268800" defer></script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="mtmBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46" stop-opacity=".35"/></linearGradient><linearGradient id="mtmBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f08a7a" stop-opacity=".3"/><stop offset="1" stop-color="#f08a7a"/></linearGradient><linearGradient id="mtmFlow" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3F3F46"/><stop offset=".5" stop-color="#F4F4F5"/><stop offset="1" stop-color="#fff"/></linearGradient><linearGradient id="mtmRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4F4F5"/><stop offset="1" stop-color="#3F3F46"/></linearGradient><linearGradient id="mtmFunnel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#27272A"/><stop offset=".5" stop-color="#A1A1AA"/><stop offset="1" stop-color="#27272A"/></linearGradient><linearGradient id="grafBar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f5"/><stop offset="1" stop-color="#f4f4f5" stop-opacity=".25"/></linearGradient><linearGradient id="grafBarN" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07373" stop-opacity=".35"/><stop offset="1" stop-color="#f07373"/></linearGradient><linearGradient id="grafRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#6f6f76"/></linearGradient></defs></svg>
 </body>

@@ -1,4 +1,4 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797953000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797954000)
 
 - 29/12 (v=1797953000): arcos do Orçamento em ordem de orçamento e, dentro dele, ROI de hoje (pedido dele).
 - 29/12 (v=1797953000): gráfico do dia refeito, escolhido por ele entre 6 ("Gostei do gráfico 3"): faixa entre hoje e o dia anterior, total na ponta de cada linha, sem barras, sem legenda e sem eixo; o detalhe da hora segue no mouse. O gráfico de vários dias não mudou.
