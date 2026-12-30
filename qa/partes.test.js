@@ -1,6 +1,6 @@
 /* Feed que ele monta: ordem, pares lado a lado e contas das partes novas */
 const assert = require('assert'), fs = require('fs'), path = require('path'); require('../partes.js'); const F = FE, le = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
-const s = L => L.map(([k, m]) => k + (m ? '*' : '')).join(' '), T = ['linha', 'rio', 'escada', 'bater', 'frase', 'destaques', 'criativos', 'periodos', 'mes', 'sete', 'semana'];
+const s = L => L.map(([k, m]) => k + (m ? '*' : '')).join(' '), T = ['linha', 'rio', 'escada', 'bater', 'frase', 'testes', 'destaques', 'criativos', 'periodos', 'mes', 'sete', 'semana'];
 /* layout salvo estragado nunca quebra nem repete parte */
 assert.equal(s(F.limpa([['linha', 0], ['linha', 0], ['xxx', 1], 'mes', null].filter(Boolean), T)), 'linha mes'); assert.equal(s(F.limpa('lixo', T)), ''); assert.equal(s(F.limpa([['destaques', 1]], T)), 'destaques', 'metade sozinha vira inteira');
 assert.equal(s(F.limpa([['linha', 1], ['criativos', 1], ['destaques', 1], ['mes', 1]], T)), 'linha criativos* destaques* mes', 'só as que cabem, de duas em duas');
@@ -22,6 +22,12 @@ assert.deepEqual(F.maiorPausa([{m:10}, {m:20}, {m:90}, {m:100}]), {a:20, b:90});
 const C = Array.from({length:40}, (_, i) => { const sp = 5 + i, sv = i % 3 ? i * 2.5 : 0; return {key:'k' + i, l:'ctv ' + i, sp, sv, lu:sv - sp}; }), inv = C.reduce((a, c) => a + c.sp, 0), fat = C.reduce((a, c) => a + c.sv, 0) + 140, e = F.escada(C, fat - inv), r = F.rio(C, {inv, fat});
 assert(Math.abs(e.reduce((a, b) => a + b.lu, 0) - (fat - inv)) < 1e-6); assert.equal(e.filter(b => b.k === '~s')[0].lu.toFixed(2), '140.00'); assert(e.length <= 19); assert(Math.abs(r.reduce((a, b) => a + b.sp, 0) - inv) < 1e-6 && Math.abs(r.reduce((a, b) => a + b.sv, 0) - fat) < 1e-6); assert.equal(r.length, 9);
 assert.equal(F.escada([], 0).length, 0); assert.equal(F.rio([], {inv:0, fat:0}).length, 0);
+/* testes de criativos: lote pelo dia da estreia, o atrasado volta para o lote do número dele, e a conta fecha */
+{ const d = (sp, sv = 0, sn = 0, cv = 0) => ({sp, sv, sn, cv, im:100, cl:2}), c = (n, ini, days) => ({k:'ctv ' + n, l:'ctv ' + n, ini, inteira:true, days});
+  const L = [202, 203, 204].map(n => c(n, '2026-12-23', {'2026-12-23':d(6), '2026-12-24':d(8, 40, 2), '2026-12-25':d(9)})).concat([212, 213, 215].map(n => c(n, '2026-12-24', {'2026-12-24':d(5)})), c(214, '2026-12-26', {'2026-12-26':d(7)}), {...c(9, '2026-12-24', {'2026-12-24':d(5)}), inteira:false}, c(230, '2026-12-26', {'2026-12-26':d(3)}));
+  const T = F.lotes(L); assert.deepEqual(T.map(t => [t.ini, t.nm, t.C.length]), [['2026-12-26', 'ctv 230', 1], ['2026-12-24', '212 a 215', 4], ['2026-12-23', '202 a 204', 3]], 'dias seguidos não se misturam; 214 atrasado volta; sem histórico inteiro fica fora');
+  const a = F.placar(T[2], 0), b = F.placar(T[2], 1), e = F.placar(T[2], 2); assert.deepEqual([a.n, a.vend, a.luc, a.sp, a.sv, a.sn], [3, 3, 3, 69, 120, 6]); assert.deepEqual([b.vend, b.sp, b.sv], [0, 18, 0], 'só o 1º dia'); assert.deepEqual([e.sp, e.sv], [42, 120]);
+  assert(Math.abs(a.bom + a.ruim - a.lu) < 1e-9 && Math.abs(b.bom + b.ruim - b.lu) < 1e-9, 'lucro dos bons menos custo dos outros fecha com o lucro do lote'); assert.equal(a.C[0].prim, 2, 'primeira venda no 2º dia'); assert.equal(F.desde(c(1, '2026-12-20', {'2026-12-20':d(5), '2026-12-22':d(0, 20, 1)}), 0).sv, 20, 'venda depois de parado conta'); assert.equal(F.lotes([]).length, 0); }
 /* ligação com a tela */
 const h = le('index.html'), rs = le('resumo.js'); assert(h.indexOf('partes.js') < h.indexOf('resumo.js') && /partes\.css/.test(h) && /fn:'fee'/.test(h)); assert(/FE\.monta\(host\)/.test(rs) && /W\.group\(document\.getElementById\('feN'\)/.test(rs), 'números e gráfico fixos no topo'); assert(!/painel-grid-v1/.test(le('partes.js')), 'separado das widgets');
 { const t = require('fs').readFileSync(require('path').join(__dirname, '..', 'partes.js'), 'utf8'); require('assert')(/devol\(d, d\)/.test(t) && /devol\(ini, fim\)/.test(t), 'Linha do Dia desconta a devolução do banco'); require('assert')(/data-n="\$\{\[D\.a\.l/.test(t), 'valor do cabeçalho muda quando só o gasto muda'); }

@@ -1392,7 +1392,7 @@ function compute(){
 /* ---------- vida do criativo: idade e cansaço (conta em idade.js) ----------
    Usa todo o histórico guardado, não o período da tela, e separa sempre por oferta|criativo. */
 const VIDA_DIAS = 120;
-let HIS = {key:'', rows:[], ini:{}}, hisBusy = '', VIDAS = {dep:null, m:{}};
+let HIS = {key:'', rows:[], ini:{}}, hisBusy = '', VIDAS = {dep:null, m:{}}, TST = {m:null, of:'', r:null};
 async function loadHis(key){
   if (hisBusy === key) return; hisBusy = key;
   try {
@@ -1403,7 +1403,7 @@ async function loadHis(key){
     }
     HIS = {key, rows, ini};
   } finally { if (hisBusy === key) hisBusy = ''; }
-  if (VIEW && document.body.dataset.screen === 'sec-analise') renderAnalise();
+  if (VIEW && document.body.dataset.screen === 'sec-analise') renderAnalise(); else if (VIEW && document.body.dataset.screen === 'sec-resumo') pintaResumo(); /* a parte Testes de Criativos espera o histórico */
 }
 function vidas(){
   if (!VIEW || !DATA?.fr || !window.IDADE) return {};
@@ -1416,7 +1416,7 @@ function vidas(){
   for (const x of [...HIS.rows, ...DATA.rows]){
     const of = ofDe(x); if (!of || !(x.sp > 0)) continue;
     const k = ckey(x.n), g = G[of + '|' + k.k] ||= {of, k:k.k, l:k.l, days:{}, ads:new Set(), inteira:true}, d = g.days[x.d] ||= {sp:0, sv:0, sn:0};
-    d.sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; g.ads.add(x.ad); if (x.d === HIS.ini[x.acc]) g.inteira = false;
+    d.sp += x.cur === 'BRL' ? x.sp : x.sp * rateFor(x.d) * iof; g.ads.add(x.ad); d.im = (d.im || 0) + (x.im || 0); d.cl = (d.cl || 0) + (x.cl || 0); d.cv = (d.cv || 0) + (x.cv || 0); if (x.d === HIS.ini[x.acc]) g.inteira = false;
   }
   for (const s of Object.values(SALES)){
     if (s.d > t || C.excludedProducts.includes(s.pr)) continue;
@@ -1424,7 +1424,7 @@ function vidas(){
     const g = G[(dono[at.ad] || offerForSale(s)?.id) + '|' + at.k]; if (!g) continue;
     const d = g.days[s.d] ||= {sp:0, sv:0, sn:0}; d.sn++; d.sv += s.v;
   }
-  const m = {}; for (const k in G){ const g = G[k], v = IDADE.vida(g.days, t, g.inteira); if (v) m[k] = {...v, key:k, of:g.of, k:g.k, l:g.l, on:[...g.ads].some(id => isOn(ADS[id]))}; }
+  const m = {}; for (const k in G){ const g = G[k], v = IDADE.vida(g.days, t, g.inteira); if (v) m[k] = {...v, key:k, of:g.of, k:g.k, l:g.l, on:[...g.ads].some(id => isOn(ADS[id])), days:g.days, ads:g.ads}; }
   VIDAS = {dep, m}; return m;
 }
 const vidaDe = c => { const of = activeOffer()?.id || Object.keys(c?.ads || {}).map(id => adOffer(id)?.id).find(Boolean); return of ? vidas()[of + '|' + baseK(c.key)] || null : null; };
@@ -4804,6 +4804,16 @@ window.CR = {
   /* idade e cansaço de todos os criativos, separados por oferta (só leitura) */
   /* widgets do Resumo: rendimento por semana de vida e placar por gancho, com as mesmas contas da Análise */
   idades(o){ const L = Object.values(vidas()).filter(v => !o || o === 'all' || v.of === o); return L.length && window.IDADE ? {n:L.length, curva:IDADE.curva(L)} : HIS.key ? {n:0, curva:[]} : null; },
+  /* testes: cada criativo da oferta com os dias dele desde a estreia, e os ligados que ainda não gastaram nada. Só leitura; null = histórico ainda chegando */
+  testes(of){
+    const m = vidas(), off = S.offers.find(o => o.id === of), tudo = Object.values(m); if (!off) return null; if (!tudo.length) return HIS.key ? {L:[], esp:[]} : null;
+    if (TST.m === m && TST.of === of) return TST.r;
+    const L = tudo.filter(v => v.of === of).map(v => ({k:v.k, l:curtoNm(v.l), ini:v.ini, inteira:v.inteira, on:v.on, rep:!v.on && [...v.ads].some(id => ADS[id]?.st === 'DISAPPROVED'), days:v.days}));
+    const tem = new Set(L.map(v => v.k)), accs = accSetOf(off), main = isMain(off), esp = new Map();
+    for (const id in ADS){ const A = ADS[id]; if (!A || A.miss || accFora(A) || A.cst !== 'ACTIVE') continue; if (!isOn(A) && !/^(PENDING_REVIEW|IN_PROCESS|PREAPPROVED)$/.test(A.st)) continue;
+      const k = ckey(A.n); if (tem.has(k.k) || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; esp.set(k.k, curtoNm(k.l)); }
+    TST = {m, of, r:{L, esp:[...esp].map(([k, l]) => ({k, l}))}}; return TST.r;
+  },
   ganchos(){ const of = activeOffer()?.id; return of && VIEW && window.GAN?.monta ? GAN.monta(of, ganLista(), C.gan) : null; },
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
   ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
