@@ -33,7 +33,7 @@ html.th-graf .wgi .w-foot{border-color:var(--fo-li)}
 /* barras: cor cheia, ponta redonda, trilho apagado */
 html.th-graf .wgi .fn-bar,html.th-graf .wgi .cr-b,html.th-graf .wgi .uf-b,html.th-graf .mxb{background:var(--fo2)!important;border-radius:99px!important;overflow:hidden}
 html.th-graf .wgi .fn-bar i,html.th-graf .wgi .cr-b i,html.th-graf .wgi .uf-b i{background:#e9e9ec!important;border-radius:99px!important;box-shadow:none!important}
-html.th-graf .wgi .cr-b i.neg{background:#de6480!important}
+html.th-graf .wgi .cr-b i.neg{background:rgba(255,255,255,.3)!important}
 html.th-graf .wgi .fn-t b,html.th-graf .wgi .cr-r>b,html.th-graf .wgi .fd-r b,html.th-graf .wgi .cr-n{font-weight:500}
 html.th-graf .wgi .hr-svg .hb{fill:rgba(255,255,255,.2)}
 html.th-graf .wgi .hr-svg .hb.on{fill:rgba(255,255,255,.34)}
@@ -63,8 +63,8 @@ html.th-graf .dk-l{background:var(--fo-up)!important;border:0!important;box-shad
 .sm-c span{font-size:11.5px;color:var(--tx2);line-height:1.2}
 .sm-c.sm-mx i{background:#f0f0f2}.sm-c.sm-mx em,.sm-c.sm-mx span{color:#fff}
 .sm-c.sm-mn i{background:rgba(255,255,255,.1)}
-.sm-c.sm-ng i{background:#de6480}.sm-c.sm-ng em{color:#de6480}
-.sm-c:hover i{background:rgba(255,255,255,.42)}.sm-c.sm-mx:hover i{background:#fff}.sm-c.sm-ng:hover i{background:#eaa3b2}
+.sm-c.sm-ng i{background:rgba(255,255,255,.1)}.sm-c.sm-ng em{color:#f19a9a}
+.sm-c:hover i{background:rgba(255,255,255,.42)}.sm-c.sm-mx:hover i{background:#fff}.sm-c.sm-ng:hover i{background:rgba(255,255,255,.3)}
 .sm-c.sm-hj span{color:#fff}
 
 /* ---------- outras telas: Campanhas, Análise, Vendas, Conferência, Configurações ---------- */
@@ -108,7 +108,8 @@ html.th-graf #ntStack .nt-ic,html.th-graf #ntPanel .nt-ic{background:rgba(255,25
 html.th-graf .btn,html.th-graf .qs-ok,html.th-graf .cal-ok{background:#ececef!important;box-shadow:none!important}
 html.th-graf .btn:hover,html.th-graf .qs-ok:hover,html.th-graf .cal-ok:hover{background:#fff!important}
 html.th-graf .cal-d button:is(.cal-s,.cal-e,.cal-s:hover:not(:disabled),.cal-e:hover:not(:disabled)) i{background:#ececef!important}
-html.th-graf .pr-g i{background:rgba(47,191,143,.8)}
+html.th-graf .pr-g i{background:rgba(255,255,255,.8)}
+html.th-graf #prBar .pr-l{--pc:#ececef}
 /* a barra de edição fica escondida acima da tela: sem isto a sombra dela escurecia o topo */
 html.th-graf body:not(.wg-editing) .wg-bar-ed{box-shadow:none!important;visibility:hidden}
 html.th-graf .seg button.on{background:#ececef!important;box-shadow:none!important}
@@ -130,7 +131,7 @@ html.th-graf .wgi .pl-idle,html.th-graf .wgi .pl-live{top:0!important;left:0!imp
 html.th-graf .wgi .w-h{margin-bottom:9px}
 /* gráfico de lucro: barra de cor cheia */
 #mtmBar stop{stop-color:#e9e9ec!important;stop-opacity:.9!important}
-#mtmBarN stop{stop-color:#de6480!important;stop-opacity:.9!important}
+#mtmBarN stop{stop-color:#e58f8f!important;stop-opacity:.9!important}
 /* em bloco estreito os números ficam 2 por linha: sem linha antes do primeiro de cada fileira */
 @container (max-width:480px){html.th-graf body .wgi .gp-m:nth-child(2n+1){border-left:0!important}}
 html.th-graf .wg-ba button,html.th-graf .wg-ba .wg-copy{border:0;background:var(--fo3)}
@@ -255,7 +256,7 @@ html.th-graf body.wg-editing .fe,html.th-graf body.wg-editing #perBar{opacity:.2
 .fe-h h3{margin:0;font-size:15px;font-weight:500;letter-spacing:-.012em;color:#fff}
 .fe-h span{display:inline-flex;align-items:center;font-size:12.5px;color:var(--tx2)}
 .fe-w{margin:6px 0;font-size:13px;color:var(--tx2)}.fe-n{margin:12px 0 0;font-size:12px;color:var(--tx2);text-align:center}
-.fe b{font-weight:500}.fe b.pos,.fe .dl.pos{color:#2fbf8f}.fe b.neg,.fe .dl.neg{color:#de6480}
+.fe b{font-weight:500}.fe b.pos,.fe .dl.pos{color:#86e3ae}.fe b.neg,.fe .dl.neg{color:#f19a9a}
 /* destaques: nome à esquerda, valor à direita, em duas colunas */
 .fe-f{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
 .fe-f>div{display:flex;justify-content:space-between;align-items:baseline;gap:14px;min-width:0;padding:9px 0;font-size:13.5px}
@@ -265,7 +266,7 @@ html.th-graf body.wg-editing .fe,html.th-graf body.wg-editing #perBar{opacity:.2
 .fe-2 h4{display:flex;gap:7px;margin:0 0 4px;font-size:12.5px;font-weight:400;color:var(--tx2)}.fe-2 h4 span{color:rgba(255,255,255,.38)}
 .fe-c{display:grid;grid-template-columns:62px minmax(0,1fr) 82px;align-items:center;gap:12px;width:100%;height:34px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
 .fe-c span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fe-c:hover span{color:#fff;text-decoration:underline;text-underline-offset:3px}.fe-c b{text-align:right}
-.fe-c i{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.06)}.fe-c u{display:block;height:100%;border-radius:9px;background:#e9e9ec}.fe-c u.neg{background:#de6480}
+.fe-c i{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.06)}.fe-c u{display:block;height:100%;border-radius:9px;background:#e9e9ec}.fe-c u.neg{background:rgba(255,255,255,.3)}
 /* tabelas: números centralizados */
 .fe-t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
 .fe-t th,.fe-t td{height:36px;padding:0 6px;border:0;text-align:center;font-weight:400;color:var(--tx);background:none}

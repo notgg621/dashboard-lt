@@ -34,19 +34,19 @@
 .fl-v circle{opacity:.62}.fl-v .d,.fl-v .v{fill:var(--tx);font-size:13.5px}.fl-v .d tspan,.fl-v .n{fill:var(--tx2);font-size:12.5px}.fl-v .mx .v{fill:#fff;font-weight:600}.fl-v text{font-variant-numeric:tabular-nums}
 
 /* caminho do dinheiro */
-.fr g{cursor:pointer}.fr g:not([data-rsgo]){cursor:default}.fr path{transition:opacity var(--m2)}.fr .i{fill:rgba(255,255,255,.11)}.fr .ps .o{fill:color-mix(in srgb,var(--pos) 34%,transparent)}.fr .ng .o{fill:color-mix(in srgb,var(--neg) 34%,transparent)}
-.fr g rect{fill:var(--pos)}.fr g.ng rect{fill:var(--neg)}.fr .e{fill:#ececef}.fr g text{fill:#fff;font-size:13px}.fr tspan{fill:rgba(255,255,255,.66);font-size:12px}.fr .l{fill:var(--tx2);font-size:12.5px}.fr .v{fill:#fff;font-size:18px;font-weight:500;letter-spacing:-.02em}
+.fr g{cursor:pointer}.fr g:not([data-rsgo]){cursor:default}.fr path{transition:opacity var(--m2)}.fr .i{fill:rgba(255,255,255,.11)}.fr .ps .o{fill:rgba(255,255,255,.26)}.fr .ng .o{fill:rgba(255,255,255,.09)}
+.fr g rect{fill:#ececef}.fr g.ng rect{fill:rgba(255,255,255,.3)}.fr .e{fill:#ececef}.fr g text{fill:#fff;font-size:13px}.fr tspan{fill:rgba(255,255,255,.66);font-size:12px}.fr .l{fill:var(--tx2);font-size:12.5px}.fr .v{fill:#fff;font-size:18px;font-weight:500;letter-spacing:-.02em}
 .fr{pointer-events:none}.fr g{pointer-events:auto}.fr:hover g:not(:hover) path{opacity:.35}
 
 /* escada do lucro */
-.fs g[data-es]{cursor:pointer}.fs text{text-anchor:middle;font-size:11.5px}.fs .ps rect:not(.z){fill:color-mix(in srgb,var(--pos) 82%,transparent)}.fs .ng rect:not(.z){fill:color-mix(in srgb,var(--neg) 82%,transparent)}.fs g line{stroke:rgba(255,255,255,.26)}
+.fs g[data-es]{cursor:pointer}.fs text{text-anchor:middle;font-size:11.5px}.fs .ps rect:not(.z){fill:rgba(255,255,255,.88)}.fs .ng rect:not(.z){fill:rgba(255,255,255,.28)}.fs g line{stroke:rgba(255,255,255,.26)}
 .fs g[data-es]:hover rect:not(.z){filter:brightness(1.16)}.fs g[data-es]:hover text{fill:#fff}.fs .fo rect:not(.z){fill:none!important;stroke:rgba(255,255,255,.34);stroke-dasharray:3 3}.fs .fo text{opacity:.5;text-decoration:line-through}.fs .fo line{stroke:none}
 .fs .t rect{fill:#f1f1f3}.fs .t text{fill:#fff}
 
 /* falta para bater */
 .fb>div{display:grid;grid-template-columns:158px minmax(0,1fr) 116px 150px;align-items:center;gap:18px;height:42px;font-size:13.5px}.fb>div+div{border-top:1px solid rgba(255,255,255,.045)}
 .fb span{color:var(--tx);white-space:nowrap}.fb small{font-size:12px;color:var(--tx2);white-space:nowrap}.fb span small{margin-left:7px}.fb>div>small{text-align:right}.fb b{text-align:right;white-space:nowrap}
-.fb i{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.08)}.fb u{display:block;height:100%;border-radius:9px;background:#ececef}.fb u.pos{background:var(--pos)}
+.fb i{display:block;height:4px;border-radius:9px;background:rgba(255,255,255,.08)}.fb u{display:block;height:100%;border-radius:9px;background:#ececef}.fb u.pos{background:#fff}
 .meia .fb>div{grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;height:auto;padding:11px 0}.meia .fb i{grid-column:span 2;grid-row:2}.meia .fb>div>small{display:none}
 
 /* frase */
@@ -80,7 +80,7 @@ body.is-priv :is(.fl .v,.fr .v,.fl-s b,.ff b){filter:blur(7px)}
 .ft tbody tr.on>*{background:rgba(255,255,255,.065)}.ft tbody tr.on>:first-child{border-radius:10px 0 0 10px;color:#fff}.ft tbody tr.on>:last-child{border-radius:0 10px 10px 0}.ft tr.on>*,.ft tr.on+tr>*{border-top-color:transparent!important}
 .ft .ft-e td{color:var(--tx)}.ft .ft-e:hover>*{background:none}
 .ft-n{display:flex;justify-content:space-between;gap:16px;margin:22px 0 12px;font-size:12.5px;color:var(--tx2)}.ft-n span:first-child{color:#fff}
-.ft-n s,.ft-c s{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:rgba(255,255,255,.2);vertical-align:1px}.ft-n s{margin-left:16px;margin-right:6px}.ft-n s.on,.ft-c s.on{background:var(--pos)}.ft-n s.rp,.ft-c s.rp{background:var(--neg)}
+.ft-n s,.ft-c s{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:rgba(255,255,255,.2);vertical-align:1px}.ft-n s{margin-left:16px;margin-right:6px}.ft-n s.on,.ft-c s.on{background:#fff}.ft-n s.rp,.ft-c s.rp{background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
 .ft-c{grid-template-columns:78px minmax(0,1fr) 74px 78px}.ft-c small{font-size:12px;color:var(--tx2);text-align:right;white-space:nowrap}div.ft-c{cursor:default}div.ft-c:hover span{text-decoration:none}
 .fe-2 h4 em{margin-left:auto;font-style:normal;font-size:12px;color:var(--tx2)}
 body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
@@ -97,8 +97,7 @@ body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 @media (min-width:1181px){html.th-graf body[data-screen="sec-resumo"] #tabs.wrap{padding-left:36px!important;padding-right:36px!important}
 .rz-g{grid-template-columns:minmax(0,540px) minmax(0,var(--fe-w)) minmax(0,540px);justify-content:space-between;gap:0 56px}}
 .wi>.wgi,.wg-alvo::after{inset:10px}.wg-l{margin-left:-10px;margin-right:-10px}
-/* ---------- laterais apagadas: parado, só a sombra dos números; o mouse acende o lado inteiro e destaca o card embaixo dele ---------- */
-html.th-graf body.calmo:not(.wg-editing) .wg-l .wgi{opacity:.34;filter:grayscale(1);background:transparent;transition:opacity .45s var(--me) .12s,background-color .45s var(--me) .12s}
-html.th-graf body.calmo:not(.wg-editing) .wg-l:not(:hover) .wgi{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-html.th-graf body.calmo:not(.wg-editing) .wg-l:hover .wgi,html.th-graf body.calmo.no-tab:not(.wg-editing) .wg-l:focus-within .wgi{opacity:.8;filter:none;background:var(--fo);transition-duration:.22s;transition-delay:0s}
-html.th-graf body.calmo:not(.wg-editing) .wg-l .wi:hover>.wgi,html.th-graf body.calmo.no-tab:not(.wg-editing) .wg-l .wi:focus-within>.wgi{opacity:1;background:var(--fo-up)}
+/* ---------- laterais apagadas: parado, só a sombra dos números; acende só o card embaixo do mouse. Uma peça por vez muda, por isso é leve ---------- */
+html.th-graf body.calmo:not(.wg-editing) .wg-l .wgi{opacity:.34;filter:grayscale(1);background:transparent;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;transition:opacity .5s ease-out,filter .5s ease-out,background-color .5s ease-out,backdrop-filter .5s ease-out}
+html.th-graf body.calmo:not(.wg-editing) .wg-l .wi:hover>.wgi,html.th-graf body.calmo.no-tab:not(.wg-editing) .wg-l .wi:focus-within>.wgi{opacity:1;filter:grayscale(0);background:var(--fo);transition-duration:.28s}
+html.th-graf body.calmo.card-b.has-bg-photo:not(.wg-editing) .wg-l .wi:hover>.wgi{-webkit-backdrop-filter:blur(var(--card-b))!important;backdrop-filter:blur(var(--card-b))!important}

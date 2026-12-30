@@ -1,5 +1,8 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797956000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797957000)
 
+- 29/12 (v=1797957000): **cor só em número e texto** (Rhuan: "deixa as cores concentradas nos números e dados, e nas widgets e cores sólidas prefira preto e branco"). No Resumo, toda forma cheia (barra, bolinha, arco, calendário, curva) é branca; prejuízo = cinza apagado, com o número em vermelho.
+- 29/12 (v=1797957000): verde e vermelho de antes de volta (Rhuan, sobre Jade e Vinho: "não gostei dessas"). Não repropor essa paleta.
+- 29/12 (v=1797957000): laterais apagadas acendem só o card embaixo do mouse, não o lado inteiro (pedido dele).
 - 29/12 (v=1797956000): **laterais apagadas** (Rhuan: "muito poluído"; escolheu a opção 1 de 3). Parado, só a sombra dos números; o mouse acende o lado e destaca o card. Botão no menu, `painel-calmo-v1`, ligado de fábrica. Sempre aceso ao mexer nas widgets.
 - 29/12 (v=1797956000): respiro no Resumo ("não tem espaço pra mais nada na tela"): laterais com no máximo 540px, 20px entre cards, borda de 36px e o que sobra fica vazio ao lado do feed.
 - 29/12 (v=1797956000): fundo "Money Talks", imagem dele, em `img/fundos/` nas 4 versões, seção "Seus" da janela Fundos.

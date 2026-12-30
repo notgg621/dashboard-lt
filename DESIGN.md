@@ -68,3 +68,7 @@ Blocos do Resumo não têm título (o nome só aparece em Mexer nos Widgets). O 
 - Campo e botão sem borda; botão em cápsula; claro só na ação principal. Fechar é sempre o X redondo de 30 px.
 - Sem contorno preto em ponto, número ou selo. Sem brilho (glow).
 - Janela aberta esconde o menu de baixo.
+
+## Cor (29/12)
+
+Verde e vermelho só em número e texto. Forma cheia (barra, ponto, arco, calendário, curva) é preto e branco: branco = lucro, cinza apagado = prejuízo. Pedido dele.
