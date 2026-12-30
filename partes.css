@@ -90,6 +90,6 @@ body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 .vg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:28px 14px}
 .va{display:flex;flex-direction:column;align-items:center;font-size:13.5px;font-variant-numeric:tabular-nums}.va svg{width:100%;max-width:108px;margin-bottom:8px;overflow:visible}
 .va path{fill:none;stroke-width:4.5;stroke-linecap:round}.va .f{stroke:rgba(255,255,255,.12)}.va .a{stroke:#fff}
-.va text{text-anchor:middle;fill:var(--tx)}.va .n{font-size:23px}.va .p{font-size:15px}.va .e{font-size:11.5px;fill:var(--tx2)}
+.va text{text-anchor:middle;fill:var(--tx)}.va .n{font-size:23px}.va .c{font-size:11.5px;fill:var(--tx2)}.va .p{font-size:15px}.va .e{font-size:11.5px;fill:var(--tx2)}
 .va small{font-size:12.5px;color:var(--tx2);margin-top:3px}.va small b{font-weight:400}.va small .pos{color:var(--pos)}.va small .neg{color:var(--neg)}
 .va .fe-b{height:28px;width:92px;font-size:12.5px;margin-top:10px}.va.feito>*:not(button){opacity:.45}.vg+.fe-n{margin-top:26px}

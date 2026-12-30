@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797951000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797952000)
 
+- 29/12 (v=1797952000): R$ pequeno nos arcos do Orçamento, no valor novo e no "era" (pedido dele).
 - 29/12 (v=1797951000): Orçamento em arcos, escolhido por ele entre 13 desenhos ("Gostei do arco 8"): aceso só o que muda, valor novo no meio, "era 60" embaixo, ROI de hoje e botão. O trilho (v=1797949000) ele achou "mais feio ainda": não voltar.
 - 29/12 (v=1797950000): a pausa pedida pela Meta guarda o código e qual leitura foi recusada (`painel-meta-cota-v1`, `cod` e `de`). C2 $new recusada às 20h39, 21h24 e 22h04 de 29/12, causa ainda não sabida.
 - 29/12 (v=1797949000): Orçamento no feed redesenhado (Rhuan: "meio amador, só uma tabela"): trilho com os degraus de 8 a 100, ponto cinza = onde está, ponto branco = para onde vai; ROI de 3 dias e de hoje lado a lado; o que dá para aplicar agora separado do que é para amanhã.
