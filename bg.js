@@ -1,9 +1,11 @@
-/* Fundos da Dashboard (refeito em 29/12): 20 fotos em alta + 8 cores, 4 efeitos.
+/* Fundos da Dashboard (refeito em 29/12): 20 fotos em alta (e as dele) + 8 cores, 4 efeitos.
  * m e p = brilho médio e das partes claras de cada foto (medidos). Com eles o escurecimento sai certo sozinho:
  * foto clara escurece mais, foto escura quase nada, e o número branco lê bem em todas.
  * Leve: miniatura só ao abrir a janela; grande, só a escolhida; o desfoque já vem pronto do servidor. */
 (() => {
   const FOTOS = [
+    /* do Rhuan: fica no próprio site, já nas 4 versões */
+    ['money',     'Money Talks',       'img/fundos/money',                .16, .67, '#121215', 'm', .82], /* traço fino atrás de número: escurece mais, vira marca d'água */
     /* clássicas */
     ['elcapitan', 'El Capitan',        'photo-1634144286188-abdb3655d6e3', .35, .83, '#65564f', 'c'],
     ['yosemite',  'Yosemite',          'photo-1597792788830-a239d80ee5d6', .40, .85, '#62695d', 'c'],
@@ -26,7 +28,7 @@
     ['duna',      'Duna Negra',        'photo-1655815226187-113f3b3d7510', .21, .40, '#353535', 'v'],
     ['seda',      'Seda Grafite',      'photo-1635151227785-429f420c6b9d', .22, .65, '#35383f', 'v'],
     ['ondas',     'Ondas Verdes',      'photo-1655841439659-0afc60676b70', .11, .38, '#0c1f1e', 'v'],
-  ].map(([id, nome, foto, m, p, cor, g]) => ({id, nome, foto, m, p, cor, g}));
+  ].map(([id, nome, foto, m, p, cor, g, min]) => ({id, nome, foto, m, p, cor, g, min}));
   const CORES = [
     ['preto', 'Preto', '#060607'],
     ['grafite', 'Grafite', '#161618'],
@@ -43,11 +45,11 @@
     embacado: ['Embaçado',    'w=1200&q=75&blur=260'],
     cores:    ['Só as cores', 'w=800&q=75&blur=1200&sat=30'],
   };
-  const url = (f, ef) => `https://images.unsplash.com/${f.foto}?${EFEITOS[ef][1]}&auto=format&fit=crop`;
-  const mini = f => `https://images.unsplash.com/${f.foto}?w=480&h=270&q=80&auto=format&fit=crop`;
+  const url = (f, ef) => f.g === 'm' ? `${f.foto}-${ef}.webp` : `https://images.unsplash.com/${f.foto}?${EFEITOS[ef][1]}&auto=format&fit=crop`;
+  const mini = f => f.g === 'm' ? `${f.foto}-mini.webp` : `https://images.unsplash.com/${f.foto}?w=480&h=270&q=80&auto=format&fit=crop`;
   /* quanto escurecer: 50 na régua = o ponto certo daquela foto; para os lados, mais claro ou mais escuro */
   const veu = (f, ef, regua) => {
-    const certo = Math.min(.84, Math.max(.3, 1 - (ef === 'nitido' ? .105 : .13) / f.m, ef === 'nitido' ? 1 - .24 / f.p : 0));
+    const certo = Math.min(.84, Math.max(ef === 'nitido' && f.min || .3, 1 - (ef === 'nitido' ? .105 : .13) / f.m, ef === 'nitido' ? 1 - .24 / f.p : 0));
     return +Math.min(.94, Math.max(.1, certo + (regua - 50) / 50 * .35)).toFixed(3);
   };
   /* quem já tinha um fundo antigo cai no parecido, em foco */
@@ -146,6 +148,7 @@
           <label class="bg-dim"><span>Escurecer os Cards</span><input type="range" id="bgCardE" min="0" max="100" step="5"><em id="bgCardEV"></em></label>
           <label class="bg-dim"><span>Desfocar os Cards</span><input type="range" id="bgCardB" min="0" max="40" step="2"><em id="bgCardBV"></em></label>
         </div>
+        <div class="bg-sec">Seus</div>${grade('m')}
         <div class="bg-sec">Clássicos</div>${grade('c')}
         <div class="bg-sec">Variados</div>${grade('v')}
         <div class="bg-sec">Cores</div>

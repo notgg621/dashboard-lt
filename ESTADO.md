@@ -1,5 +1,8 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797955000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797956000)
 
+- 29/12 (v=1797956000): **laterais apagadas** (Rhuan: "muito poluído"; escolheu a opção 1 de 3). Parado, só a sombra dos números; o mouse acende o lado e destaca o card. Botão no menu, `painel-calmo-v1`, ligado de fábrica. Sempre aceso ao mexer nas widgets.
+- 29/12 (v=1797956000): respiro no Resumo ("não tem espaço pra mais nada na tela"): laterais com no máximo 540px, 20px entre cards, borda de 36px e o que sobra fica vazio ao lado do feed.
+- 29/12 (v=1797956000): fundo "Money Talks", imagem dele, em `img/fundos/` nas 4 versões, seção "Seus" da janela Fundos.
 - 29/12 (v=1797955000): paleta "Jade e Vinho", escolhida por ele entre 8: lucro `#2fbf8f`, prejuízo `#de6480`, no sistema inteiro. Cores de oferta não mudam.
 - 29/12 (v=1797953000): arcos do Orçamento em ordem de orçamento e, dentro dele, ROI de hoje (pedido dele).
 - 29/12 (v=1797953000): gráfico do dia refeito, escolhido por ele entre 6 ("Gostei do gráfico 3"): faixa entre hoje e o dia anterior, total na ponta de cada linha, sem barras, sem legenda e sem eixo; o detalhe da hora segue no mouse. O gráfico de vários dias não mudou.

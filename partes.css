@@ -93,3 +93,12 @@ body.is-priv :is(.ft td,.ft-c b,.ft~.fe-n){filter:blur(7px)}
 .va text{text-anchor:middle;fill:var(--tx)}.va .n{font-size:23px}.va .c{font-size:11.5px;fill:var(--tx2)}.va .p{font-size:15px}.va .e{font-size:11.5px;fill:var(--tx2)}
 .va small{font-size:12.5px;color:var(--tx2);margin-top:3px}.va small b{font-weight:400}.va small .pos{color:var(--pos)}.va small .neg{color:var(--neg)}
 .va .fe-b{height:28px;width:92px;font-size:12.5px;margin-top:10px}.va.feito>*:not(button){opacity:.45}.vg+.fe-n{margin-top:26px}
+/* ---------- respiro: as laterais têm largura máxima, o que sobra vira espaço vazio dos dois lados do feed ---------- */
+@media (min-width:1181px){html.th-graf body[data-screen="sec-resumo"] #tabs.wrap{padding-left:36px!important;padding-right:36px!important}
+.rz-g{grid-template-columns:minmax(0,540px) minmax(0,var(--fe-w)) minmax(0,540px);justify-content:space-between;gap:0 56px}}
+.wi>.wgi,.wg-alvo::after{inset:10px}.wg-l{margin-left:-10px;margin-right:-10px}
+/* ---------- laterais apagadas: parado, só a sombra dos números; o mouse acende o lado inteiro e destaca o card embaixo dele ---------- */
+html.th-graf body.calmo:not(.wg-editing) .wg-l .wgi{opacity:.34;filter:grayscale(1);background:transparent;transition:opacity .45s var(--me) .12s,background-color .45s var(--me) .12s}
+html.th-graf body.calmo:not(.wg-editing) .wg-l:not(:hover) .wgi{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.th-graf body.calmo:not(.wg-editing) .wg-l:hover .wgi,html.th-graf body.calmo.no-tab:not(.wg-editing) .wg-l:focus-within .wgi{opacity:.8;filter:none;background:var(--fo);transition-duration:.22s;transition-delay:0s}
+html.th-graf body.calmo:not(.wg-editing) .wg-l .wi:hover>.wgi,html.th-graf body.calmo.no-tab:not(.wg-editing) .wg-l .wi:focus-within>.wgi{opacity:1;background:var(--fo-up)}
