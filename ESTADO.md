@@ -1,5 +1,6 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797962000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797963000)
 
+- 30/12 (v=1797963000): gráfico do dia sem o valor na ponta da linha de hoje (já aparece no topo); ficam o ponto e o valor de ontem.
 - **Registrar Venda (30/12):** os valores prontos só preenchem o campo e Enter não registra; a venda entra apenas no botão Registrar. Campo clicado sem contorno.
 - 30/12 (v=1797961000): Orçamento mostra toda sugestão de subir, baixar ou pausar, mesmo em campanha já mexida no dia; saiu o aviso "Você já mexeu hoje". Desfazer fica 10 min.
 - 30/12 (v=1797960000): o lucro do mês no topo diz "todas" (a widget Previsão do Mês é só da oferta aberta; os dois números diferentes confundiam).
