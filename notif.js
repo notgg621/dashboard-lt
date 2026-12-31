@@ -12,7 +12,7 @@
   st.list = poda(st.list);
   /* dois volumes (29/12): venda e aviso separados; o da venda começa igual ao geral que ele já usava */
   const volDe = k => { const v = k === 'sale' ? st.vSale ?? st.vol : st.vol; return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : .85; };
-  let optsOpen = false;
+  let optsOpen = false, trocaOn = false;
   const save = () => {
     st.list = poda(st.list);
     const ks = Object.keys(st.seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach(k => delete st.seen[k]);
@@ -103,20 +103,17 @@
     const groups = {}, t0 = new Date(); t0.setHours(0, 0, 0, 0);
     st.list.forEach(n => { const g = n.ts >= +t0 ? 'Hoje' : n.ts >= +t0 - 864e5 ? 'Ontem' : 'Antes'; (groups[g] ||= []).push(n); });
     const nTot = st.list.length, nV = st.list.filter(n => n.k === 'sale' && n.ts >= +t0).length;
-    const volRow = (k, nome) => { const p = Math.round(volDe(k) * 100); return `<div class="snd-vol ${st.sound ? '' : 'off'}"><span>${nome}</span><input type="range" min="0" max="100" step="1" value="${p}" data-vol="${k}" aria-label="${nome}"><em>${p}%</em></div>`; };
+    const volRow = (k, nome) => { const p = Math.round(volDe(k) * 100); return `<div class="snd-vol ${st.sound ? '' : 'off'}"><span>${nome}</span><input type="range" min="0" max="100" step="1" value="${p}" data-vol="${k}" aria-label="Volume: ${nome}"><em>${p}%</em><button type="button" data-play="${k}" title="Ouvir" aria-label="Ouvir: ${nome}">${IC_PLAY}</button></div>`; };
+    const trocaRow = (k, nome) => `<div class="snd ${st.sound ? '' : 'off'}"><span>${nome}</span><select data-snd="${k}" aria-label="Som: ${nome}">${optSom(k, k === 'ref' ? st.sRef : somDe(k))}</select><button type="button" data-meu="${k}" title="Usar som do PC" aria-label="Usar som do PC">+</button></div>`;
     panel.innerHTML = `<div class="ntp-h"><div><h3>Notificações</h3><small>${nTot ? [nV && `${nV} venda${nV > 1 ? 's' : ''} hoje`, nTot > nV && `${nTot - nV} aviso${nTot - nV > 1 ? 's' : ''}`].filter(Boolean).join(' · ') : 'Tudo em dia'}</small></div><div class="ntp-act">
         ${nTot ? `<button data-a="clear" class="ntp-clr" data-tip="Limpar todas">${IC_TRASH}</button>` : ''}
         <button data-a="mute" class="${!st.sound ? 'on' : ''}" data-tip="${st.sound ? 'Silenciar sons' : 'Ativar sons'}">${st.sound ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'}</button>
         <button data-a="demo" data-tip="Testar som e aviso"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button>
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
-        <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${optSom('sale', st.sSale)}</select><button type="button" data-meu="sale" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
-        ${volRow('sale', 'Volume das vendas')}
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${optSom('other', st.sOther)}</select><button type="button" data-meu="other" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do Atualizar</span><select data-snd="ref">${optSom('ref', st.sRef)}</select><button type="button" data-meu="ref" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="ref" title="Ouvir">${IC_PLAY}</button></div>
-        ${volRow('other', 'Volume dos avisos')}
-        <button type="button" class="snd-tds ${st.sound ? '' : 'off'}" data-meu="todos">Colocar todos os sons de uma vez</button>
+        ${volRow('sale', 'Vendas')}${volRow('other', 'Avisos')}
+        <button type="button" class="snd-tr ${trocaOn ? 'on' : ''} ${st.sound ? '' : 'off'}" data-troca aria-expanded="${trocaOn}">Trocar sons</button>
+        ${trocaOn ? trocaRow('sale', 'Venda') + trocaRow('other', 'Avisos') + trocaRow('ref', 'Atualizar') : ''}
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
       </div></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n, false)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes ficam registrados aqui.</p>'}</div>`;
@@ -142,11 +139,12 @@
     ov.classList.add('on');
   }
   const syncDockBell = () => document.querySelector('[data-act="#ntBell"]')?.classList.toggle('on', panel.classList.contains('on'));
-  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); if (on) optsOpen = false; panel.classList.toggle('on', on); syncDockBell(); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
+  bell.addEventListener('click', e => { e.stopPropagation(); const on = !panel.classList.contains('on'); if (on) optsOpen = trocaOn = false; panel.classList.toggle('on', on); syncDockBell(); if (on){ renderPanel(); if (st.list.some(n => !n.read)){ st.list.forEach(n => n.read = true); save(); syncBell(); } } });
   document.addEventListener('pointerdown', e => { if (panel.classList.contains('on') && !panel.contains(e.target) && !bell.contains(e.target) && !e.target.closest('#ntConfirm') && !e.target.closest('[data-act="#ntBell"]')){ panel.classList.remove('on'); syncDockBell(); } });
   addEventListener('keydown', e => { if (e.key === 'Escape'){ document.getElementById('ntConfirm')?.classList.remove('on'); panel.classList.remove('on'); syncDockBell(); } });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    if (e.target.closest('[data-troca]')){ trocaOn = !trocaOn; renderPanel(); return; }
     const mb = e.target.closest('[data-meu]'); if (mb){ escolheMeu(mb.dataset.meu); return; }
     const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, somDe(pl.dataset.play)); return; }
     if (a === 'clear'){ confirmClear(); return; }
@@ -370,7 +368,7 @@
       t.onerror = t.onabort = () => { q.result.close(); no(t.error); };
     };
   });
-  const poeMeu = m => { SND.sale[m.id] = [esc(m.l), null]; SND.other[m.id] = [esc(m.l), () => {}]; };
+  const poeMeu = m => { const l = esc(m.l[0].toUpperCase() + m.l.slice(1)); SND.sale[m.id] = [l, null]; SND.other[m.id] = [l, () => {}]; };
   st.meus.forEach(poeMeu);
   /* três sons: venda, avisos e Atualizar (sRef vazio = igual aos avisos) */
   const somDe = k => k === 'sale' ? st.sSale : k === 'ref' && st.sRef ? st.sRef : st.sOther;
@@ -394,7 +392,7 @@
     src.connect(g).connect(c.destination); src.start();
     return true;
   }
-  async function guardaMeu(k, f, mudo){
+  async function guardaMeu(k, f){
     if (f.size > 3e6){ window.toast?.('Som muito grande: use um arquivo curto'); return false; }
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     try {
@@ -404,20 +402,11 @@
     } catch(_){ window.toast?.('Não consegui abrir esse arquivo de som'); return false; }
     const m = {id, l: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/^gta (6|vi) /i, '').trim().slice(0, 40) || 'Meu som'};
     st.meus.push(m); poeMeu(m); poeSom(k, id);
-    save(); if (!mudo){ renderPanel(); play(k, id); } return true;
-  }
-  /* vários arquivos: cada um vai para o lugar pelo nome; o que não disser nada ocupa a vaga que sobrar */
-  async function guardaTodos(fs){
-    const R = [['sale', /money|cash|venda|dinheiro/i], ['ref', /message|whatup|refresh|atualiz/i], ['other', /pick|item|aviso/i]], usa = {}, sobra = [];
-    fs.forEach(f => { const r = R.find(([k, x]) => !usa[k] && x.test(f.name)); if (r) usa[r[0]] = f; else sobra.push(f); });
-    ['sale', 'other', 'ref'].forEach(k => { if (!usa[k] && sobra.length) usa[k] = sobra.shift(); });
-    let n = 0; for (const k of Object.keys(usa)) if (await guardaMeu(k, usa[k], true)) n++;
-    renderPanel(); if (n){ window.toast?.(n > 1 ? `${n} sons no lugar` : 'Som no lugar'); ['sale', 'other', 'ref'].filter(k => usa[k]).forEach((k, i) => setTimeout(() => play(k, somDe(k)), i * 1300)); }
+    save(); renderPanel(); play(k, id); return true;
   }
   function escolheMeu(k){
     const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,.mp3,.wav,.ogg,.m4a';
-    i.multiple = k === 'todos';
-    i.onchange = () => { if (k === 'todos') guardaTodos([...i.files]); else if (i.files[0]) guardaMeu(k, i.files[0]); }; i.click();
+    i.onchange = () => { if (i.files[0]) guardaMeu(k, i.files[0]); }; i.click();
   }
   function tiraMeu(id){
     if (!ehMeu(id)) return;
