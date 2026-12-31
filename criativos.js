@@ -3044,6 +3044,11 @@ function creGallery(L, allCre){
   }).join('');
   return sum + `<div class="cg">${cards}</div>`;
 }
+/* Melhor ROI: 3 vendas ou mais e gasto de pelo menos a média dos criativos que venderam no período. Antes bastava 1 venda e ganhava sempre quem quase não gastou (31/12) */
+function melhorRoi(L){
+  const v = L.filter(r => r.m.sn >= 1 && r.m.sp > 0 && ok(r.m.roi)), med = v.reduce((a, r) => a + r.m.sp, 0) / (v.length || 1);
+  return v.filter(r => r.m.sn >= 3 && r.m.sp >= med - .005).sort((a, b) => b.m.roi - a.m.roi)[0];
+}
 let anV = 'cre'; /* Análise: Criativos ou Ganchos; abre sempre em Criativos */
 /* mesma lista da tabela (conta e produto valem), com os pausados: o placar precisa de tudo que já rodou */
 const ganLista = () => creFiltered().map(c => ({key:c.key, k:baseK(c.key), l:c.label, th:c.thumb, ads:Object.keys(c.ads), on:Object.keys(c.ads).some(id => isOn(ADS[id])), sp:c.m.sp || 0, sv:c.m.sv || 0, sn:c.m.sn || 0}));
@@ -3062,14 +3067,14 @@ function renderAnalise(){
 
   // Spotlight: 4 destaques clicáveis
   const bestLu = [...allCre].sort((a,b)=>b.m.lu - a.m.lu)[0];
-  const bestRoi = [...allCre].filter(r=>r.m.sn >= 1 && ok(r.m.roi)).sort((a,b)=>b.m.roi - a.m.roi)[0];
+  const bestRoi = melhorRoi(allCre);
   const bestHook = [...allCre].filter(r=>r.m.im >= 200 && ok(r.m.hook)).sort((a,b)=>b.m.hook - a.m.hook)[0];
-  const spCard = (lbl, r, valTxt, subTxt, cls='') => r
+  const spCard = (lbl, r, valTxt, subTxt, cls='', vazio='Sem dados suficientes') => r
     ? `<button type="button" class="an-sp ${cls}" data-cdet="${esc(r.key)}" data-dc="lin:${lbl}"><small>${lbl}</small><b>${esc(r.name)}</b><span class="an-spv">${valTxt}</span><em>${subTxt}</em></button>`
-    : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>Sem dados suficientes</em></div>`;
+    : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>${vazio}</em></div>`;
   const spot = `<div class="an-spot">
     ${spCard(bestLu && bestLu.m.lu < 0 ? 'Menor Prejuízo' : 'Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${nv(bestLu.m.sn)} · ROI ${X(bestLu.m.roi)}` : '')}
-    ${spCard('Melhor ROI', bestRoi, `<span class="pos">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${nv(bestRoi.m.sn)} · ${M(bestRoi.m.lu)}` : '')}
+    ${spCard('Melhor ROI', bestRoi, `<span class="${bestRoi?.m.roi < 1 ? 'neg' : 'pos'}">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${nv(bestRoi.m.sn)} · ${M(bestRoi.m.lu)}` : '', '', 'Nenhum com 3 vendas e gasto na média')}
     ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
   </div>`;
 
