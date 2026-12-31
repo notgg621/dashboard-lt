@@ -3072,7 +3072,7 @@ function renderAnalise(){
   const cont = XCS.map(([k, l, f]) => [k, l, allCre.filter(f)]); if (!cont.find(x => x[0] === xcS)?.[2].length) xcS = 'todos';
   const L = xcOrdem(cont.find(x => x[0] === xcS)[2], curSort.k, curSort.dir);
   /* os 3 destaques viraram uma palavra na linha do criativo */
-  const nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ', ' + t : t; };
+  const nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ' e ' + t.replace('Melhor ', '') : t; };
   poe(allCre.filter(r => r.m.lu > 0).sort((a, b) => b.m.lu - a.m.lu)[0], 'Maior lucro'); poe(melhorRoi(allCre), 'Melhor ROI'); poe(allCre.filter(r => r.m.im >= 1000 && ok(r.m.hook)).sort((a, b) => b.m.hook - a.m.hook)[0], 'Melhor abertura');
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const qVal = esc(C.q || '');

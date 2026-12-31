@@ -64,3 +64,4 @@ html.th-graf body #vAnalise .xc-top .ut-f.in :is(input,select){height:32px!impor
 html.th-graf body #vAnalise .xc-top .ut-f.in input{width:110px!important}
 html.th-graf body #vAnalise .xc-top .chip{white-space:nowrap;flex:none}
 html.th-graf body #vAnalise .xc-top .ut-f.in.an-pr select{width:130px!important;text-overflow:ellipsis}
+#vAnalise .xc-n small{letter-spacing:-.005em}#vAnalise .xc-r.it{min-height:62px}
