@@ -875,7 +875,7 @@ html.th-graf .wc-in input,html.th-graf .wc-in input:focus{flex:1;min-width:0;hei
 .ntp-opts-w.on{grid-template-rows:1fr;opacity:1;margin-bottom:2px}
 .ntp-opts-w>.ntp-opts{overflow:hidden;min-height:0}
 .ntp-opts-w:not(.on)>.ntp-opts{border-color:transparent!important;padding-top:0!important;padding-bottom:0!important;pointer-events:none}
-.snd{display:grid;grid-template-columns:1fr minmax(0,175px) 30px;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:rgba(255,255,255,.78)}
+.snd{display:grid;grid-template-columns:104px minmax(0,1fr) 30px 30px;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,.06);font-size:13px;color:rgba(255,255,255,.78)}
 .snd>span{white-space:nowrap}
 .snd.off,.snd-vol.off{opacity:.4;pointer-events:none}
 .snd select{height:30px!important;padding:0 24px 0 10px!important;border-radius:9px!important;font-size:12px!important;background-color:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.1)!important;color:#fff!important;width:100%}

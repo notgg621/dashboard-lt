@@ -111,9 +111,9 @@
         <button data-a="opts" class="${optsOpen ? 'on' : ''}" data-tip="Configurar sons">${IC_SLIDERS}</button></div></div>
       <div class="ntp-opts-w ${optsOpen ? 'on' : ''}"><div class="ntp-opts">
         <label class="sw"><input type="checkbox" data-o="sound" ${st.sound ? 'checked' : ''}><i></i>Som ativado</label>
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${Object.entries(SND.sale).map(([k, [l]]) => `<option value="${k}" ${st.sSale === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${optSom('sale', st.sSale)}</select><button type="button" data-meu="sale" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
         ${volRow('sale', 'Volume das vendas')}
-        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${Object.entries(SND.other).map(([k, [l]]) => `<option value="${k}" ${st.sOther === k ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${optSom('other', st.sOther)}</select><button type="button" data-meu="other" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
         ${volRow('other', 'Volume dos avisos')}
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
       </div></div>
@@ -145,6 +145,7 @@
   addEventListener('keydown', e => { if (e.key === 'Escape'){ document.getElementById('ntConfirm')?.classList.remove('on'); panel.classList.remove('on'); syncDockBell(); } });
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
+    const mb = e.target.closest('[data-meu]'); if (mb){ escolheMeu(mb.dataset.meu); return; }
     const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
     if (a === 'clear'){ confirmClear(); return; }
     if (a === 'mute'){ st.sound = !st.sound; save(); renderPanel(); return; }
@@ -160,7 +161,8 @@
   });
   panel.addEventListener('change', async e => {
     if (e.target.hasAttribute('data-vol')){ const k = e.target.dataset.vol; play(k, k === 'sale' ? st.sSale : st.sOther); return; }
-    const sk = e.target.dataset.snd; if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
+    const sk = e.target.dataset.snd; if (sk && e.target.value === '_tira'){ tiraMeu(sk === 'sale' ? st.sSale : st.sOther); return; }
+    if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
       const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
@@ -353,10 +355,67 @@
       nenhum: ['Sem Som', () => {}],
     }
   };
+  /* sons do PC dele: o arquivo fica só neste navegador (IndexedDB); st.meus guarda [{id, l}] */
+  if (!Array.isArray(st.meus)) st.meus = [];
+  const meuBuf = {};
+  const meuDB = (modo, fn) => new Promise((ok, no) => {
+    const q = indexedDB.open('painel-sons', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('s');
+    q.onerror = () => no(q.error);
+    q.onsuccess = () => {
+      const t = q.result.transaction('s', modo), r = fn(t.objectStore('s'));
+      t.oncomplete = () => { q.result.close(); ok(r.result); };
+      t.onerror = t.onabort = () => { q.result.close(); no(t.error); };
+    };
+  });
+  const poeMeu = m => { SND.sale[m.id] = [esc(m.l), null]; SND.other[m.id] = [esc(m.l), () => {}]; };
+  st.meus.forEach(poeMeu);
+  const ehMeu = id => st.meus.some(m => m.id === id);
+  const optSom = (k, at) => { const o = ([id, [l]]) => `<option value="${id}" ${at === id ? 'selected' : ''}>${l}</option>`, L = Object.entries(SND[k]), M = L.filter(x => ehMeu(x[0]));
+    return (M.length ? `<optgroup label="Meus sons">${M.map(o).join('')}${ehMeu(at) ? '<option value="_tira">Tirar este som</option>' : ''}</optgroup><optgroup label="Da Dashboard">` : '') + L.filter(x => !ehMeu(x[0])).map(o).join('') + (M.length ? '</optgroup>' : ''); };
+  /* iguala o volume: arquivo baixo sobe até 6x, sem estourar */
+  const preparaMeu = async ab => { const b = await AC().decodeAudioData(ab.slice(0)); let p = 0;
+    for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)){ const a = v < 0 ? -v : v; if (a > p) p = a; }
+    return {b, g: p > 0 ? Math.min(6, .9 / p) : 1}; };
+  async function playMeu(k, id){
+    const c = AC();
+    if (c.state === 'suspended') await c.resume().catch(() => {});
+    if (c.state !== 'running') return true;
+    try {
+      if (!meuBuf[id]){ const ab = await meuDB('readonly', s => s.get(id)); if (!ab) return false; meuBuf[id] = await preparaMeu(ab); }
+    } catch(_){ return false; }
+    const src = c.createBufferSource(), g = c.createGain();
+    src.buffer = meuBuf[id].b; g.gain.value = meuBuf[id].g * volDe(k);
+    src.connect(g).connect(c.destination); src.start();
+    return true;
+  }
+  async function guardaMeu(k, f){
+    if (f.size > 3e6){ window.toast?.('Som muito grande: use um arquivo curto'); return false; }
+    const id = 'm' + Date.now().toString(36);
+    try {
+      const ab = await f.arrayBuffer(), x = await preparaMeu(ab);
+      if (x.b.duration > 15){ window.toast?.('Som muito longo: use um de até 15 segundos'); return false; }
+      await meuDB('readwrite', s => s.put(ab, id)); meuBuf[id] = x;
+    } catch(_){ window.toast?.('Não consegui abrir esse arquivo de som'); return false; }
+    const m = {id, l: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/^gta (6|vi) /i, '').trim().slice(0, 40) || 'Meu som'};
+    st.meus.push(m); poeMeu(m); if (k === 'sale') st.sSale = id; else st.sOther = id;
+    save(); renderPanel(); play(k, id); return true;
+  }
+  function escolheMeu(k){
+    const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,.mp3,.wav,.ogg,.m4a';
+    i.onchange = () => { if (i.files[0]) guardaMeu(k, i.files[0]); }; i.click();
+  }
+  function tiraMeu(id){
+    if (!ehMeu(id)) return;
+    st.meus = st.meus.filter(m => m.id !== id); delete SND.sale[id]; delete SND.other[id]; delete meuBuf[id];
+    if (st.sSale === id) st.sSale = 's2'; if (st.sOther === id) st.sOther = 'glass';
+    save(); renderPanel(); meuDB('readwrite', s => s.delete(id)).catch(() => {});
+  }
   if (!st._saleDef2){ st.sSale = 's2'; st._saleDef2 = 1; save(); }
   if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's2';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
   const play = async (k, id) => {
+    if (ehMeu(id)){ if (await playMeu(k, id)) return; id = k === 'sale' ? 's2' : 'glass'; } /* arquivo sumiu do navegador: toca o padrão */
     if (k === 'sale') return playSale(id || st.sSale);
     try {
       const c = AC();
@@ -365,7 +424,7 @@
       (SND.other[id] || SND.other.glass)[1]();
     } catch(_){}
   };
-  const chaChing = () => { if (st.sound) playSale(st.sSale); };
+  const chaChing = () => { if (st.sound) play('sale', st.sSale); };
   let dingAt = 0; /* vários avisos juntos: um som só */
   const ding = () => { if (st.sound && Date.now() - dingAt > 900){ dingAt = Date.now(); play('other', st.sOther); } };
   const closable = () => [...stack.children].filter(el => !el.matches('.out,.t-load')); /* o "Atualizando" fica: ele some sozinho quando termina */
