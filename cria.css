@@ -1,16 +1,14 @@
-/* Tela de Criativos (31/12): lista à esquerda, ficha do criativo escolhido à direita. Só o que é de criativo; números gerais ficam no Resumo. */
+/* Tela de Criativos (31/12): a operação inteira, fora do período. Placar, levas, o que separa os bons e o ranking com a ficha ao lado. */
 html.th-graf body #vAnalise .xc-top{display:flex;align-items:center;gap:8px;margin:0 0 14px;flex-wrap:nowrap}
-html.th-graf body #vAnalise .xc-top .an-seg{margin:0!important;flex:none}
 html.th-graf body #vAnalise .xc-top .xc-esp{flex:1}
-html.th-graf body #vAnalise .xc-top .chips{display:flex;gap:6px;flex-wrap:nowrap}
-#vAnalise .xc-sit{display:flex;justify-content:center;gap:26px;margin:0 0 12px}
+#vAnalise .xc-sit{display:flex;gap:24px}
 #vAnalise .xc-sit button{appearance:none;border:0;background:none;padding:8px 2px;color:var(--tx2);font:inherit;font-size:14px;cursor:pointer;border-bottom:1.5px solid transparent;transition:color var(--m1)}
 #vAnalise .xc-sit button:hover{color:var(--tx)}#vAnalise .xc-sit button.on{color:#fff;border-color:#fff}
 #vAnalise .xc-sit i{font-style:normal;color:var(--tx3);margin-left:6px;font-variant-numeric:tabular-nums}
 #vAnalise .xc{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}
 #vAnalise .xc-l,#vAnalise .xc-f{background:var(--fo);border-radius:var(--fo-r)}
 #vAnalise .xc-l{padding:8px}
-#vAnalise .xc-r{display:grid;grid-template-columns:minmax(190px,1.7fr) 132px repeat(7,minmax(66px,1fr));align-items:center;gap:0 8px;padding:9px 12px;border-radius:14px;font-size:14px;font-variant-numeric:tabular-nums;text-align:center}
+#vAnalise .xc-r{display:grid;grid-template-columns:minmax(200px,2.1fr) 120px 58px 48px repeat(4,minmax(62px,1fr)) minmax(58px,.9fr) minmax(88px,1.15fr);align-items:center;gap:0 8px;padding:9px 12px;border-radius:14px;font-size:14px;font-variant-numeric:tabular-nums;text-align:center}
 #vAnalise .xc-r.it{cursor:pointer;transition:background var(--m1);outline:0}
 #vAnalise .xc-r.it:hover{background:rgba(255,255,255,.04)}#vAnalise .xc-r.it.on{background:var(--fo3)}
 #vAnalise .xc-r.it:focus-visible{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35)}
@@ -18,6 +16,7 @@ html.th-graf body #vAnalise .xc-top .chips{display:flex;gap:6px;flex-wrap:nowrap
 #vAnalise .xc-h button{appearance:none;border:0;background:none;padding:4px 0;color:inherit;font:inherit;cursor:pointer;white-space:nowrap}
 #vAnalise .xc-h button:hover,#vAnalise .xc-h button.on{color:#fff}
 #vAnalise .xc-h>:first-child,#vAnalise .xc-r>:first-child{text-align:left}
+#vAnalise .xc-m{display:block;width:100%;appearance:none;border:0;border-radius:14px;background:none;padding:14px;color:var(--tx2);font:inherit;font-size:13.5px;cursor:pointer}#vAnalise .xc-m:hover{background:rgba(255,255,255,.04);color:#fff}
 #vAnalise .xc-t{border-top:1px solid var(--fo-li);border-radius:0;margin-top:6px;padding-top:14px;padding-bottom:10px}
 #vAnalise .xc-n{display:flex;align-items:center;gap:12px;min-width:0}
 #vAnalise .xc-n img,#vAnalise .xc-n .sf{width:44px;height:44px;border-radius:11px;object-fit:cover;background:var(--in);flex:none}
@@ -25,7 +24,7 @@ html.th-graf body #vAnalise .xc-top .chips{display:flex;gap:6px;flex-wrap:nowrap
 #vAnalise .xc-n small{display:block;font-size:12.5px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 #vAnalise .xc-r.off .xc-n img,#vAnalise .xc-r.off .xc-d{opacity:.5}
 #vAnalise .xc-n small em{font-style:normal;color:var(--tx)}
-#vAnalise .xc-d{display:flex;align-items:stretch;gap:2px;height:32px}
+#vAnalise .xc-d{display:flex;align-items:stretch;gap:2px;height:32px}#vAnalise .xc-d i{max-width:8px}
 #vAnalise .xc-d i{flex:1;position:relative}#vAnalise .xc-d i::after{content:"";position:absolute;left:0;right:0;border-radius:2px;background:rgba(255,255,255,.1);bottom:50%;height:1px}
 #vAnalise .xc-d i.p::after{background:#ececef;height:var(--h);bottom:50%}#vAnalise .xc-d i.n::after{background:rgba(255,255,255,.28);height:var(--h);bottom:auto;top:50%}
 #vAnalise .xc .pos{color:var(--pos)}#vAnalise .xc .neg{color:var(--neg)}#vAnalise .xc .mut{color:var(--tx3)}
@@ -63,5 +62,32 @@ html.th-graf body #vAnalise .xc-top .ut-f.in>span{padding-right:8px}
 html.th-graf body #vAnalise .xc-top .ut-f.in :is(input,select){height:32px!important;width:auto!important;min-width:0!important;background:none!important;border:0!important;padding:0 4px 0 0!important}
 html.th-graf body #vAnalise .xc-top .ut-f.in input{width:110px!important}
 html.th-graf body #vAnalise .xc-top .chip{white-space:nowrap;flex:none}
-html.th-graf body #vAnalise .xc-top .ut-f.in.an-pr select{width:130px!important;text-overflow:ellipsis}
 #vAnalise .xc-n small{letter-spacing:-.005em}#vAnalise .xc-r.it{min-height:62px}
+#vAnalise .xc-n u{text-decoration:none;font-weight:400;font-size:12px;color:var(--tx2);margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--in)}
+/* navegação da tela, no lugar dos períodos */
+#vAnalise .xc-nav{display:flex;justify-content:center;gap:30px;margin:2px 0 30px}
+#vAnalise .xc-nav button{appearance:none;border:0;background:none;padding:8px 2px;color:var(--tx2);font:inherit;font-size:15px;cursor:pointer;border-bottom:1.5px solid transparent;transition:color var(--m1)}
+#vAnalise .xc-nav button:hover{color:var(--tx)}#vAnalise .xc-nav button.on{color:#fff;border-color:#fff}
+/* placar da operação: texto solto, sem card */
+#vAnalise .xc-pl{display:grid;grid-template-columns:repeat(6,1fr);margin:0 0 30px;text-align:center}
+#vAnalise .xc-pl div+div{border-left:1px solid var(--fo-li)}
+#vAnalise .xc-pl div{padding:2px 14px}#vAnalise .xc-pl small{display:block;font-size:13px;color:var(--tx2);line-height:1.4}#vAnalise .xc-pl small+b+small{color:var(--tx3);font-size:12.5px}
+#vAnalise .xc-pl b{display:block;font-weight:500;font-size:31px;letter-spacing:-.03em;line-height:1.25;margin:5px 0 4px;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vAnalise .xc-pl b.pos{color:var(--pos)}#vAnalise .xc-pl b.neg{color:var(--neg)}
+#vAnalise .xc-2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;margin:0 0 26px}#vAnalise .xc-2>:only-child{grid-column:1/-1}
+#vAnalise .xc-p1{background:var(--fo);border-radius:var(--fo-r);padding:22px 26px 18px;display:flex;flex-direction:column}
+#vAnalise .xc-p1 h3{margin:0 0 20px;font-size:16px;font-weight:500;line-height:1.4;color:var(--tx);text-align:center;text-wrap:balance}
+#vAnalise .xc-sf{display:flex;align-items:flex-end;justify-content:center;gap:4px;margin-top:auto}
+#vAnalise .xc-sf button{flex:1;max-width:92px;appearance:none;border:0;background:none;border-radius:12px;padding:8px 4px;font:inherit;color:var(--tx);cursor:pointer;transition:background var(--m1),opacity var(--m1)}
+#vAnalise .xc-sf button:hover,#vAnalise .xc-sf button.on{background:rgba(255,255,255,.06)}#vAnalise .xc-sf button.ap{opacity:.45}#vAnalise .xc-sf button.ap:hover{opacity:1}
+#vAnalise .xc-sf b{display:block;font-weight:500;font-size:15px;font-variant-numeric:tabular-nums}#vAnalise .xc-sf b i{font-style:normal;font-weight:400;font-size:12.5px;color:var(--tx3)}
+#vAnalise .xc-sf .b{display:flex;flex-direction:column;gap:2px;width:min(34px,70%);margin:8px auto}#vAnalise .xc-sf .b i{display:block;border-radius:4px;min-height:3px}
+#vAnalise .xc-sf small{font-size:12px;color:var(--tx3)}
+#vAnalise .xc-p1 i.c{background:#ececef}#vAnalise .xc-p1 i.n{background:rgba(255,255,255,.26)}#vAnalise .xc-p1 i.q{background:rgba(255,255,255,.09)}
+#vAnalise .xc-lg{display:flex;justify-content:center;align-items:center;gap:7px;margin:12px 0 0;font-size:12.5px;color:var(--tx3)}#vAnalise .xc-lg i{width:9px;height:9px;border-radius:3px}#vAnalise .xc-lg i+i,#vAnalise .xc-lg i:not(:first-child){margin-left:14px}
+#vAnalise .xc-se{display:flex;flex-direction:column;justify-content:space-around;flex:1}
+#vAnalise .xc-se div{display:grid;grid-template-columns:150px 1fr 1fr;gap:0 18px;align-items:center;padding:7px 0;font-size:13.5px;color:var(--tx2)}
+#vAnalise .xc-se .cb{font-size:12.5px;color:var(--tx3);padding-top:0}#vAnalise .xc-se div.on{color:#fff}
+#vAnalise .xc-se .c,#vAnalise .xc-se .n{display:flex;align-items:center;gap:10px}#vAnalise .xc-se span i{display:block;height:9px;border-radius:99px;flex:0 1 auto}
+#vAnalise .xc-se .c i{background:#ececef}#vAnalise .xc-se .n i{background:rgba(255,255,255,.26)}
+#vAnalise .xc-se b{font-weight:500;color:var(--tx);font-variant-numeric:tabular-nums;flex:none;width:52px}#vAnalise .xc-se .n b{color:var(--tx2)}

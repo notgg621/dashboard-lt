@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797977000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797978000)
+- 31/12 (v=1797978000): Criativos virou a operação inteira (sem período e sem os filtros das outras telas): comVida(f) roda f com HIS + DATA desde o 1º gasto. Placar, levas por semana de estreia, bons contra ruins, ranking e ficha. Bom = lucro com 3 vendas ou mais; pouco teste = menos de R$ 25 ou lucro com 1 ou 2 vendas.
 - 31/12 (v=1797974000): tela de Criativos refeita (cria.css): lista ordenável com 14 dias de lucro por criativo e, ao lado, a ficha do escolhido (passo mais fraco contra a soma dos outros que dão lucro, retenção, ROI por semana de vida). Clique escolhe, dois cliques ou "Ver Tudo" abre a janela completa. Os 3 destaques viraram palavra na linha; Cansando virou filtro. Foto grande vem de video_data.image_url (ADS.thg), sem leitura a mais.
 - 31/12 (v=1797973000): Melhor ROI (Análise) só considera criativo com 3 vendas ou mais e gasto de pelo menos metade da média dos que venderam (melhorRoi).
 - 31/12 (v=1797972000): "Tudo" começa no 1º dia com gasto de anúncio nas contas ligadas (CR.inicio, guardado em C._ini), não mais no 1º Lançamento da planilha; nunca menor que 90 dias. Vendas de antes do 1º gasto (200, ago e set) ficam fora: não há custo delas.

@@ -2431,7 +2431,8 @@ function janelasBal(q, k){ if (C.product && q.ids && !q.c) return []; const t = 
 function ontemBal(q, k){ const y = addDays(tToday(), -1); if (y < DATA.fr.start || C.product && q.ids && !q.c) return []; const m = q.dias(y, y); return m.sp > 0 || m.sn ? [k === 'lu' ? null : ['Lucro de Ontem', M(m.lu), sgn(m.lu)], k === 'roi' || !(m.sp > 0) ? null : ['ROI de Ontem', X(m.roi), m.roi >= 1 ? 'pos' : 'neg']] : []; }
 
 DC.on('col', k => { const c = COLS.find(x => x.k === k), l = C.limits || {}, r = k === 'roi' ? [['Verde', `${X((l.roi || [1.5])[0])} ou mais`, 'pos'], ['Vermelho', `abaixo de ${X((l.roi || [0, 1])[1])}`, 'neg']] : k === 'cpv' ? [['Bom', `até ${M((l.cpv || [0, 30])[1])}`]] : []; return DC.card({t:c.t, r, n:EXP[k]}); });
-DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el), col = COLS.find(c => c.k === k); if (!q || !col) return ''; const nm = esc(curtoNm(q.nm)), m = q.m;
+DC.on('cel', (k, el) => naVida(() => balCel(k, el)) || '');
+function balCel(k, el){ if (!VIEW || !DATA) return ''; const q = linhaBal(el), col = COLS.find(c => c.k === k); if (!q || !col) return ''; const nm = esc(curtoNm(q.nm)), m = q.m;
   if (k === 'bud'){ if (!q.bud) return ''; const g = q.dias(tToday(), tToday()).sp, v = toBRL(q.bud), dia = !q.r || q.r.bud?.kind === 'Diário'; return DC.card({t:'Orçamento', s:nm, r:dia ? [['Gastou Hoje', M(g)], ['Usado', v ? P(g / v, 0) : ''], g < v ? ['Ainda Pode Gastar', M(v - g)] : null] : [], n:el.dataset.wbud ? 'Clique para mudar.' : ''}); }
   if (k === 'accs') return q.r?.accs ? DC.card({t:'Conta', s:nm, n:esc(q.r.accs)}) : '';
   if (k === 'r25') return ok(m.r25) ? DC.card({t:'Retenção', s:nm, r:[['25% do Vídeo', P(m.r25)], ['50%', P(m.r50)], ['75%', P(m.r75)], ['Até o Fim', P(m.r100)], ['Tempo Médio', ok(m.avgT) ? SECS(m.avgT) : '']], n:'De quem passou dos 3 segundos.'}) : '';
@@ -2439,7 +2440,7 @@ DC.on('cel', (k, el) => { if (!VIEW || !DATA) return ''; const q = linhaBal(el),
   const v = m[k], mostra = ok(v) && !(k === 'cpv' && !(m.sp > 0)); if (!mostra && !m.sp) return '';
   const r = janelasBal(q, k).filter(x => x?.[1]); if (!q.tot && MEDC.has(k)){ const T = met(LASTL.reduce((a, x) => addT(a, x.kind === 'cre' ? x.c.t : x.t), zero())); if (LASTL.length > 1 && ok(T[k])) r.push(['Média de Todas', valBal(k, T[k])]); }
   if (k === 'sn'){ const u = ultVenda(q); if (u) r.push(['Última Venda', u]); } if (k === 'lu' && m.sn) r.push(['Lucro por Venda', M(m.lu / m.sn), sgn(m.lu)]); if (k === 'sn' && m.sg) r.push(['Só Prováveis', I(m.sg)]);
-  return DC.card({t:col.t, s:nm, r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); });
+  return DC.card({t:col.t, s:nm, r, n:k === 'cpv' && !m.sn && m.sp ? `Já gastou ${M(m.sp)} sem vender.` : ''}); }
 const MEDC = new Set(['roi', 'cpv', 'tk', 'ctr', 'ctrAll', 'cpcl', 'cpm', 'cpc', 'c2s', 'hook', 'hold', 'cplpv', 'c2lpv', 'cpl', 'cpic', 'avgT']);
 const haTempo = m => m < 1 ? 'agora' : m < 60 ? `há ${Math.round(m)} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.round(m / 1440)} ${Math.round(m / 1440) === 1 ? 'dia' : 'dias'}`;
 const vendasDe = q => { const ids = new Set(q.ids || []); return salesIn(addDays(tToday(), -29), tToday()).filter(s => { const a = attrib(s); return a && (a.ad ? ids.has(a.ad) : q.c && a.k === baseK(q.c.key)); }); };
@@ -2448,7 +2449,7 @@ function ultVenda(q){ if (q.tot || !q.ids) return ''; const u = vendasDe(q).redu
 function resumoBal(q, naTabela){ const m = q.m, t = tToday(), oa = ontemAgora(q), c = q.c || (q.ids?.length && VIEW.list.find(x => q.ids.some(i => x.ads[i]))) || null, vd = c && vidaDe(c), {r} = DATA, V = q.tot ? [] : vendasDe(q);
   const H = Array(24).fill(0); V.forEach(s => H[s.h]++); const pk = H.indexOf(Math.max(...H));
   return DC.card({t:esc(q.nm), r:[r.start === t && oa ? ['Lucro ' + oa.l, M(oa.m.lu), sgn(oa.m.lu)] : null, ...(naTabela ? [] : [['Gasto', M(m.sp)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : '']]), ...ontemBal(q), ['Última Venda', ultVenda(q)], V.length >= 8 ? ['Hora que Mais Vende', `${pk}h · ${H[pk]} em 30 dias`] : null, vd ? ['Criativo no Ar', `${vd.n}${vd.inteira ? '' : '+'} ${vd.n === 1 ? 'dia' : 'dias'}, desde ${brShort(vd.ini)}`] : null], n:vd?.on && vd.cansa ? `Cansando: ROI ${X(vd.cansa.de)} na 1ª semana, ${X(vd.cansa.para)} agora.` : ''}); }
-DC.on('lin', (_, el) => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q, 1) : ''; });
+DC.on('lin', (_, el) => naVida(() => { const q = VIEW && DATA && linhaBal(el); return q ? resumoBal(q, 1) : ''; }) || '');
 DC.on('cre', k => { const c = VIEW?.list.find(x => x.key === k); return c ? resumoBal({nm:c.label, m:met(c.t), c, ids:Object.keys(c.ads), dias:(a, b) => met(sumDays(c, a, b))}) : ''; });
 /* uma venda: de onde veio, quanto demorou e se a cliente já tinha comprado */
 DC.on('venda', id => { const s = SALES[id]; if (!s) return ''; const at = attrib(s), L = LEADS[s.ln], of = offerForSale(s)?.id, ant = s.ln ? Object.values(SALES).filter(x => x.ln === s.ln && x.id !== s.id && (x.at || x.d) < (s.at || s.d) && offerForSale(x)?.id === of) : [];
@@ -2994,17 +2995,55 @@ function retBal(L, i, m){
   return DC.card({t:i ? `Chegaram a ${lb} do vídeo` : 'Passaram dos 3 segundos', r:[['% das Vezes', P(v)], ['Vezes', m.im ? I(v * m.im) : ''], i && ok(a) && a > 0 ? ['Saíram Desde ' + (i > 1 ? L[i - 1][0] : '3s'), P(1 - v / a, 0)] : null, ok(m.avgT) ? ['Tempo Médio Assistido', SECS(m.avgT)] : null]});
 }
 /* ---------- tela de Criativos: lista à esquerda, ficha do escolhido à direita (cria.css) ---------- */
-let xcK = '', xcS = 'todos';
-const XCS = [['todos','Todos',() => true], ['lucro','No Lucro',r => r.m.lu > 0], ['prej','No Prejuízo',r => r.m.lu < 0 && r.m.sn > 0], ['sem','Sem Venda',r => r.m.sp > 0 && !r.m.sn], ['cansa','Cansando',r => !!vidaDe(r.c)?.cansa]];
-const XCC = [['name','Criativo'], ['','Últimos 14 Dias'], ['hook','Abertura'], ['ctr','Clica'], ['sp','Gasto'], ['sn','Vendas'], ['cpv','CPA'], ['roi','ROI'], ['lu','Lucro']];
+let xcK = '', xcS = 'todos', xcQ = '', xcW = '', xcN = 30;
+/* ---------- a tela de Criativos vive fora do período ----------
+   Mesma conta do resto (compute), mas com TODOS os dias desde o 1º gasto e sem os filtros das outras telas. Fica pronta guardada e só refaz
+   quando chega dado novo ou troca a oferta. comVida(f) põe esses dados no lugar enquanto f roda e devolve os do período no fim. */
+let LV = null;
+const XCF = {account:'all', status:'all', product:'', q:'', objective:'all', adjust:false, tagF:'', campQ:''};
+function comFiltro(F, f){ const o = {}; for (const k in F){ o[k] = C[k]; if (k in C) C[k] = F[k]; } try { return f(); } finally { for (const k in o) if (o[k] !== undefined) C[k] = o[k]; } }
+function vidaView(){
+  if (!VIEW || !DATA?.fr) return LV;
+  const of = activeOffer()?.id || '', m = vidas(), pronto = Object.keys(m).length > 0;
+  if (!pronto) return LV?.of === of ? LV : null; /* histórico ainda abrindo: segura o último */
+  if (LV && LV.m === m && LV.of === of) return LV;
+  const A = [DATA, VIEW, CIDR], r = {start:inicio(), end:DATA.fr.end};
+  try {
+    const D = {...DATA, rows:[...HIS.rows, ...DATA.rows], reach:{}, r, fr:r}; DATA = D; const V = comFiltro(XCF, compute);
+    LV = {m, of, D, V, I:CIDR};
+  } finally { [DATA, VIEW, CIDR] = A; }
+  return LV;
+}
+function comVida(f){
+  const L = vidaView(); if (!L) return null; if (VIEW === L.V) return f();
+  const A = [DATA, VIEW, CIDR]; [DATA, VIEW, CIDR] = [L.D, L.V, L.I];
+  try { return comFiltro(XCF, f); } finally { [DATA, VIEW, CIDR] = A; }
+}
+/* certo = lucro com 3 vendas ou mais; pouco = gastou menos de R$ 25 ou lucrou com 1 ou 2 vendas (sorte ainda não é prova); nao = o resto */
+const xcTipo = m => m.lu > 0 && m.sn >= 3 ? 'certo' : m.lu > 0 || m.sp < 25 ? 'pouco' : 'nao';
+const XCS = [['todos','Todos',() => true], ['certo','Deram Certo',r => xcTipo(r.m) === 'certo'], ['nao','Não Deram',r => xcTipo(r.m) === 'nao'], ['pouco','Pouco Teste',r => xcTipo(r.m) === 'pouco'], ['ar','No Ar',r => r.active === true], ['cansa','Cansando',r => r.active === true && !!vidaDe(r.c)?.cansa]];
+const XCC = [['name','Criativo'], ['','Lucro por Semana'], ['ini','Estreia'], ['dias','Dias'], ['hook','Abertura'], ['sp','Gasto'], ['sn','Vendas'], ['cpv','CPA'], ['roi','ROI'], ['lu','Lucro']];
 /* quem não tem o número vai sempre para o fim, nas duas direções */
 function xcOrdem(L, k, dir){
   if (k === 'name') return [...L].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', {numeric:true}) * dir);
-  return [...L].sort((a, b) => { const x = a.m[k], y = b.m[k]; return ok(x) && ok(y) ? (x - y) * dir : ok(x) ? -1 : ok(y) ? 1 : 0; });
+  const n = r => k === 'ini' ? Date.parse(r.x?.ini || '') : k === 'dias' ? r.x?.dias : r.m[k];
+  return [...L].sort((a, b) => { const x = n(a), y = n(b); return ok(x) && ok(y) ? (x - y) * dir : ok(x) ? -1 : ok(y) ? 1 : 0; });
+}
+/* números da operação: acerto só conta quem foi testado de verdade */
+function xcPlacar(L){
+  const g = {certo:[], nao:[], pouco:[]}; L.forEach(r => g[xcTipo(r.m)].push(r));
+  const lu = l => l.reduce((a, r) => a + r.m.lu, 0), n = g.certo.length + g.nao.length, d = g.certo.map(r => r.x?.dias || 0).sort((a, b) => a - b), perda = -lu(g.nao);
+  return {...g, n, taxa:n ? g.certo.length / n : null, ganho:lu(g.certo), perda, achar:g.certo.length ? perda / g.certo.length : null, dura:d.length ? d[d.length >> 1] : null};
+}
+const xcSeg = d => addDays(d, -((parseISO(d).getDay() + 6) % 7));
+/* criativos pela semana em que estrearam */
+function xcSafras(L){
+  const G = {}; for (const r of L) if (r.x?.ini){ const k = xcSeg(r.x.ini), g = G[k] ||= {k, L:[], certo:0, nao:0, pouco:0, lu:0}; g.L.push(r); g[xcTipo(r.m)]++; g.lu += r.m.lu; }
+  return Object.values(G).sort((a, b) => a.k < b.k ? -1 : 1);
 }
 /* régua da ficha: soma dos OUTROS criativos no lucro com 3 vendas ou mais; sem nenhum, soma dos outros */
 function xcRegua(L, r){
-  const o = L.filter(x => x.key !== r.key && x.m.im >= 500), g = o.filter(x => x.m.lu > 0 && x.m.sn >= 3), u = g.length ? g : o; if (!u.length) return null;
+  const o = L.filter(x => x.key !== r.key && x.m.im >= 500), g = o.filter(x => xcTipo(x.m) === 'certo'), u = g.length ? g : o; if (!u.length) return null;
   return {m:met(u.reduce((t, x) => addT(t, x.c.t), zero()), VIEW.fs, VIEW.fv), bom:g.length > 0, n:u.length};
 }
 /* passos do anúncio até a venda. min = tamanho de amostra para poder apontar o passo fraco */
@@ -3017,25 +3056,24 @@ function xcPassos(m){
 /* passo mais abaixo da régua, só com amostra e pelo menos 20% pior */
 function xcPior(A, B){ let p = -1, q = .8; A.forEach((a, i) => { const b = B?.[i]; if (a[5] && b && ok(a[2]) && ok(b[2]) && b[2] > 0 && a[2] / b[2] < q){ q = a[2] / b[2]; p = i; } }); return p; }
 function xcDias(c){
-  const v = vidaDe(c), D = v?.days || c.days, t = tToday(), L = []; for (let i = 13; i >= 0; i--){ const d = addDays(t, -i), x = D[d]; L.push([d, x ? x.sv - x.sp : 0, x]); }
-  const mx = Math.max(1, ...L.map(x => Math.abs(x[1])));
-  return L.map(([d, lu, x]) => `<i class="${!x || !(x.sp > 0 || x.sn > 0) ? '' : lu >= 0 ? 'p' : 'n'}" style="--h:${Math.max(2, Math.sqrt(Math.abs(lu) / mx) * 15).toFixed(1)}px" ${x ? `data-fp="${esc(DC.card({t:br(d), r:[['Lucro', M(lu), sgn(lu)], ['Gasto', M(x.sp)], ['Vendas', I(x.sn || 0)], x.sp > 0 ? ['ROI', X(x.sv / x.sp)] : null]}))}"` : ''}></i>`).join('');
+  const S7 = (vidaDe(c)?.sem || []).slice(-14), mx = Math.max(1, ...S7.map(w => Math.abs(w.lu)));
+  return S7.map(w => `<i class="${w.lu >= 0 ? 'p' : 'n'}" style="--h:${Math.max(2, Math.sqrt(Math.abs(w.lu) / mx) * 15).toFixed(1)}px" data-fp="${esc(DC.card({t:`${w.n}ª Semana de Vida`, r:[['Lucro', M(w.lu), sgn(w.lu)], ['Gasto', M(w.sp)], ['Vendas', I(w.sn)], ['ROI', X(w.roi)]]}))}"></i>`).join('');
 }
 const xcGan = c => { const of = activeOffer()?.id; return of && window.GAN?.ganchoDe ? GAN.ganchoDe(of, {k:baseK(c.key), ads:Object.keys(c.ads)}, C.gan) : ''; };
 const xcSn = m => m.sp > 0 ? (m.roi >= 1 ? 'pos' : 'neg') : 'mut';
 function xcFicha(r, all){
-  if (!r) return '<div class="xc-0">Escolha um criativo na lista.</div>';
+  if (!r) return '<div class="xc-0">Nenhum criativo aqui.</div>';
   const {c, m} = r, dg = diagCreative(c), v = dg.vd, G = xcRegua(all, r), A = xcPassos(m), B = G && xcPassos({...G.m, cv:m.cv > 0 ? G.m.cv : 0}), pi = G ? xcPior(A, B) : -1, gan = xcGan(c), can = v?.cansa;
   const big = Object.keys(c.ads).map(id => ADS[id]?.thg).find(Boolean) || '', img = big || r.thumb;
-  const lei = !m.im ? 'Ainda não rodou neste período.' : can ? `Está cansando: o ROI era ${X(can.de)} na 1ª semana e está em ${X(can.para)} nos últimos 7 dias. Hora de um vídeo novo.`
-    : pi >= 0 ? `O ponto fraco é “${A[pi][1].toLowerCase()}”: ${A[pi][3](A[pi][2])}, contra ${A[pi][3](B[pi][2])} ${G.bom ? 'dos que dão lucro' : 'dos outros'}.`
-    : m.im < 1000 ? 'Apareceu pouco ainda para dizer onde perde.' : m.lu > 0 ? 'Está no lucro e nenhum passo fica bem abaixo dos outros.' : 'Nenhum passo fica bem abaixo dos outros.';
+  const lei = !m.im ? 'Ainda não rodou.' : can ? `Está cansando: o ROI era ${X(can.de)} na 1ª semana e está em ${X(can.para)} nos últimos 7 dias. Hora de um vídeo novo.`
+    : pi >= 0 ? `O ponto fraco é “${A[pi][1].toLowerCase()}”: ${A[pi][3](A[pi][2])}, contra ${A[pi][3](B[pi][2])} ${G.bom ? 'dos que deram certo' : 'dos outros'}.`
+    : m.im < 1000 ? 'Apareceu pouco ainda para dizer onde perde.' : m.lu > 0 ? 'Deu lucro e nenhum passo fica bem abaixo dos que deram certo.' : 'Nenhum passo fica bem abaixo dos outros.';
   const R = retCurve(m, ['3s','25%','50%','75%','Fim']), R2 = G ? retCurve(G.m, ['','','','','']) : [], vid = R.filter(x => ok(x[1])).length > 1, mx = Math.max(.01, ...R.map(x => ok(x[1]) ? x[1] : 0), ...R2.map(x => ok(x[1]) ? x[1] : 0));
   const pt = Q => Q.map((x, i) => `${i * 50},${(90 - (ok(x[1]) ? x[1] : 0) / mx * 84).toFixed(1)}`).join(' ');
   const W = v ? v.sem.slice(-6) : [], wm = Math.max(1, ...W.map(w => ok(w.roi) ? w.roi : 0));
-  return `<div class="xc-c">${img ? `<img class="ft ${big ? '' : 'pq'}" src="${esc(img)}" data-mini="${esc(r.thumb || '')}" alt="">` : ''}<div><h3>${esc(r.name)}</h3><p>${r.active === true ? 'Ativo' : r.active === null ? 'Situação não lida' : 'Pausado'}${v ? `, ${diasTx(v)}` : ''}${gan ? `<br>${esc(gan)}` : ''}</p></div></div>
+  return `<div class="xc-c">${img ? `<img class="ft ${big ? '' : 'pq'}" src="${esc(img)}" data-mini="${esc(r.thumb || '')}" alt="">` : ''}<div><h3>${esc(r.name)}</h3><p>${r.x.ini ? `Estreou em ${br(r.x.ini)}` : ''}<br>${r.active === true ? 'No ar' : r.active === null ? 'Situação não lida' : 'Pausado'}${v ? `, ${v.n} dia${v.n === 1 ? '' : 's'} rodando` : ''}${gan ? `<br>${esc(gan)}` : ''}</p></div></div>
     <p class="xc-v">${esc(lei)}</p>
-    <div class="xc-s"><div class="xc-p cb"><span>Do Anúncio até a Venda</span><span>Este</span><span>${!G ? '' : G.bom ? 'No Lucro' : 'Outros'}</span></div>
+    <div class="xc-s"><div class="xc-p cb"><span>Do Anúncio até a Venda</span><span>Este</span><span>${!G ? '' : G.bom ? 'Os Bons' : 'Outros'}</span></div>
       ${A.map((a, i) => `<div class="xc-p ${i === pi ? 'pior' : ''}" ${a[0] ? `data-dc="cel:${a[0]}"` : ''}><span>${a[1]}${i === pi ? '<i>Mais fraco</i>' : ''}</span><b>${a[3](a[2])}</b><span>${B?.[i] ? B[i][3](B[i][2]) : '—'}</span></div>`).join('')}</div>
     ${vid ? `<div class="xc-s"><h4>Quem Continua Assistindo<span>${ok(m.avgT) ? `Média de ${SECS(m.avgT)}` : ''}</span></h4><svg class="xc-g" viewBox="0 0 200 92" preserveAspectRatio="none"><polygon class="a" points="0,92 ${pt(R)} 200,92"/>${G && R2.filter(x => ok(x[1])).length > 1 ? `<polyline class="r" points="${pt(R2)}"/>` : ''}<polyline class="l" points="${pt(R)}"/></svg><div class="xc-x">${R.map((x, i) => `<span data-fp="${esc(retBal(R, i, m))}"><b>${P(x[1], 0)}</b>${x[0]}</span>`).join('')}</div></div>` : ''}
     ${W.length ? `<div class="xc-s"><h4>ROI por Semana de Vida<span>${v.sem.length > 6 ? `${v.sem.length} semanas` : ''}</span></h4><div class="xc-w">${W.map(w => `<div data-fp="${esc(DC.card({t:`${w.n}ª Semana`, r:[['Lucro', M(w.lu), sgn(w.lu)], ['Gasto', M(w.sp)], ['Vendas', I(w.sn)], ['Dias Rodando', I(w.dias)]]}))}"><b class="${w.roi >= 1 ? 'pos' : 'neg'}">${ok(w.roi) ? w.roi.toFixed(2).replace('.', ',') : '—'}</b><i class="${w.roi >= 1 ? 'p' : ''}" style="height:${Math.max(3, (w.roi || 0) / wm * 46).toFixed(0)}px"></i>${w.n}ª</div>`).join('')}</div></div>` : ''}
@@ -3045,56 +3083,62 @@ let XCL = [], XCA = [];
 function xcEscolhe(k){
   const h = $c('#vAnalise'), r = XCL.find(x => x.key === k); if (!h || !r) return; xcK = k;
   h.querySelectorAll('.xc-r.it').forEach(e => e.classList.toggle('on', e.dataset.xc === k));
-  const f = h.querySelector('.xc-f'); if (f){ f.dataset.cdet = k; f.innerHTML = xcFicha(r, XCA); }
+  const f = h.querySelector('.xc-f'); if (f){ f.dataset.cdet = k; comVida(() => { f.innerHTML = xcFicha(r, XCA); }); }
 }
-function creGallery(L, allCre, nota){
-  XCL = LCRE = L; XCA = allCre;
-  if (!L.length) return `<div class="xc-l"><div class="xc-0">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div></div>`;
-  const s = C.creSort || {k:'lu', dir:-1}, sel = L.find(r => r.key === xcK) || L[0], t = met(L.reduce((a, r) => addT(a, r.c.t), zero()), VIEW.fs, VIEW.fv); xcK = sel.key;
-  const cel = (m, tot) => `<span data-dc="cel:hook">${P(m.hook)}</span><span data-dc="cel:ctr">${P(m.ctr, 2)}</span><span data-dc="cel:sp">${M(m.sp)}</span><span data-dc="cel:sn">${I(m.sn)}</span><span data-dc="cel:cpv">${M(m.cpv)}</span><span data-dc="cel:roi" class="${xcSn(m)}">${X(m.roi)}</span><span data-dc="cel:lu" class="${sgn(m.lu)}">${M(m.lu)}</span>`;
-  return `<div class="xc"><div class="xc-l"><div class="xc-r xc-h">${XCC.map(([k, l]) => k ? `<button type="button" data-xso="${k}" class="${s.k === k ? 'on' : ''}">${l}${s.k === k ? (s.dir < 0 ? ' ↓' : ' ↑') : ''}</button>` : `<span>${l}</span>`).join('')}</div>${L.map(r => { const v = vidaDe(r.c), tg = [nota[r.key], ...tagsOf('cre', r.key)].filter(Boolean); return `<div class="xc-r it ${r.key === sel.key ? 'on' : ''} ${r.active === false ? 'off' : ''}" data-xc="${esc(r.key)}" data-cdet="${esc(r.key)}" tabindex="0"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b data-dc="lin:">${esc(r.name)}</b><small>${tg.length ? `<em>${esc(tg.join(', '))}</em>` : `${r.active === false ? 'Pausado, ' : ''}${v ? diasTx(v) : esc(r.accs || '')}`}</small></div></div><div class="xc-d">${xcDias(r.c)}</div>${cel(r.m)}</div>`; }).join('')}<div class="xc-r xc-t cg-tot"><span>${L.length} criativo${L.length === 1 ? '' : 's'}</span><span></span>${cel(t, 1)}</div></div><aside class="xc-f" data-cdet="${esc(sel.key)}">${xcFicha(sel, allCre)}</aside></div>`;
+function creGallery(L, all, nota){
+  XCL = LCRE = L; XCA = all;
+  if (!L.length) return '<div class="xc-l"><div class="xc-0">Nenhum criativo aqui.</div></div>';
+  const s = C.creSort || {k:'lu', dir:-1}, sel = L.find(r => r.key === xcK) || L[0], t = met(L.reduce((a, r) => addT(a, r.c.t), zero())), P0 = L.slice(0, xcN); xcK = sel.key;
+  const cel = m => `<span data-dc="cel:hook">${P(m.hook)}</span><span data-dc="cel:sp">${M(m.sp)}</span><span data-dc="cel:sn">${I(m.sn)}</span><span data-dc="cel:cpv">${M(m.cpv)}</span><span data-dc="cel:roi" class="${xcSn(m)}">${X(m.roi)}</span><span data-dc="cel:lu" class="${sgn(m.lu)}">${M(m.lu)}</span>`;
+  const linha = r => { const tg = [nota[r.key], ...tagsOf('cre', r.key)].filter(Boolean), g = xcGan(r.c);
+    return `<div class="xc-r it ${r.key === sel.key ? 'on' : ''}" data-xc="${esc(r.key)}" data-cdet="${esc(r.key)}" tabindex="0"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b data-dc="lin:">${esc(r.name)}${r.active === true ? '<u>No Ar</u>' : ''}</b><small>${tg.length ? `<em>${esc(tg.join(', '))}</em>` : esc(g || r.accs || '')}</small></div></div><div class="xc-d">${xcDias(r.c)}</div><span>${r.x.ini ? brShort(r.x.ini) : '—'}</span><span>${r.x.dias || '—'}</span>${cel(r.m)}</div>`; };
+  return `<div class="xc"><div class="xc-l"><div class="xc-r xc-h">${XCC.map(([k, l]) => k ? `<button type="button" data-xso="${k}" class="${s.k === k ? 'on' : ''}">${l}${s.k === k ? (s.dir < 0 ? ' ↓' : ' ↑') : ''}</button>` : `<span>${l}</span>`).join('')}</div>${P0.map(linha).join('')}${L.length > P0.length ? `<button type="button" class="xc-m" data-xmais>Mostrar Mais ${Math.min(60, L.length - P0.length)} de ${L.length - P0.length}</button>` : ''}<div class="xc-r xc-t cg-tot"><span>${L.length} criativo${L.length === 1 ? '' : 's'}</span><span></span><span></span><span></span>${cel(t)}</div></div><aside class="xc-f" data-cdet="${esc(sel.key)}">${xcFicha(sel, all)}</aside></div>`;
+}
+/* semanas de lançamento: quantos estrearam e quantos deram certo. Clicar mostra só os daquela semana */
+function xcSafraHTML(L){
+  const G = xcSafras(L).slice(-14), mx = Math.max(1, ...G.map(g => g.L.length)); if (!G.length) return '';
+  const jul = G.filter(g => g.certo + g.nao >= 3), top = [...jul].sort((a, b) => b.certo / (b.certo + b.nao) - a.certo / (a.certo + a.nao) || b.certo - a.certo)[0], at = xcSeg(tToday());
+  const fim = k => brShort(addDays(k, 6));
+  return `<section class="xc-p1"><h3>${top && top.certo ? `A melhor leva foi a de ${brShort(top.k)} a ${fim(top.k)}: ${top.certo} de ${top.certo + top.nao} deram certo` : 'Quantos deram certo em cada semana de estreia'}</h3><div class="xc-sf">${G.map(g => { const h = n => (n / mx * 104).toFixed(1), bons = g.L.filter(r => xcTipo(r.m) === 'certo').sort((a, b) => b.m.lu - a.m.lu);
+    return `<button type="button" data-xsw="${g.k}" class="${xcW === g.k ? 'on' : xcW ? 'ap' : ''}" data-fp="${esc(DC.card({t:`Estrearam de ${brShort(g.k)} a ${fim(g.k)}`, r:[['Criativos', I(g.L.length)], ['Deram Certo', I(g.certo)], ['Não Deram', I(g.nao)], g.pouco ? ['Pouco Teste', I(g.pouco)] : null, ['Lucro da Leva', M(g.lu), sgn(g.lu)]], n:bons.length ? 'Os melhores: ' + bons.slice(0, 3).map(r => esc(r.name)).join(', ') : ''}))}"><b>${g.certo}<i>/${g.L.length}</i></b><span class="b">${g.pouco ? `<i class="q" style="height:${h(g.pouco)}px"></i>` : ''}${g.nao ? `<i class="n" style="height:${h(g.nao)}px"></i>` : ''}${g.certo ? `<i class="c" style="height:${h(g.certo)}px"></i>` : ''}</span><small>${g.k === at ? 'Esta' : brShort(g.k)}</small></button>`; }).join('')}</div><p class="xc-lg"><i class="c"></i>Deram Certo<i class="n"></i>Não Deram<i class="q"></i>Pouco Teste</p></section>`;
+}
+/* média dos que deram certo contra os que não deram, passo a passo */
+function xcSeparaHTML(p){
+  if (p.certo.length < 3 || p.nao.length < 3) return '';
+  const som = l => met(l.reduce((t, r) => addT(t, r.c.t), zero())), A = xcPassos(som(p.certo)), B = xcPassos(som(p.nao)); if (A.length !== B.length) return '';
+  let pi = -1, q = 1.05; A.slice(0, -1).forEach((a, i) => { const z = a[2] / B[i][2]; if (ok(z) && z > q){ q = z; pi = i; } });
+  return `<section class="xc-p1"><h3>${pi >= 0 ? `Antes da venda, o que mais separa os bons é “${A[pi][1].toLowerCase()}”` : 'Até a conversa, bons e ruins são quase iguais. A diferença está em virar venda'}</h3><div class="xc-se"><div class="cb"><span></span><span>Deram Certo</span><span>Não Deram</span></div>${A.map((a, i) => { const m = Math.max(a[2] || 0, B[i][2] || 0) || 1, w = v => Math.max(2, (v || 0) / m * 100).toFixed(1); return `<div class="${i === pi ? 'on' : ''}"><span>${a[1]}</span><span class="c"><i style="width:${w(a[2])}%"></i><b>${a[3](a[2])}</b></span><span class="n"><i style="width:${w(B[i][2])}%"></i><b>${B[i][3](B[i][2])}</b></span></div>`; }).join('')}</div></section>`;
 }
 /* Melhor ROI: 3 vendas ou mais e gasto de pelo menos metade da média dos criativos que venderam no período. Antes bastava 1 venda e ganhava sempre quem quase não gastou (31/12) */
 function melhorRoi(L){
   const v = L.filter(r => r.m.sn >= 1 && r.m.sp > 0 && ok(r.m.roi)), med = v.reduce((a, r) => a + r.m.sp, 0) / (v.length || 1);
   return v.filter(r => r.m.sn >= 3 && r.m.sp >= med / 2).sort((a, b) => b.m.roi - a.m.roi)[0];
 }
-let anV = 'cre'; /* Análise: Criativos ou Ganchos; abre sempre em Criativos */
+let anV = 'cre'; /* Criativos ou Ganchos; abre sempre em Criativos */
 /* mesma lista da tabela (conta e produto valem), com os pausados: o placar precisa de tudo que já rodou */
 const ganLista = () => creFiltered().map(c => ({key:c.key, k:baseK(c.key), l:c.label, th:c.thumb, ads:Object.keys(c.ads), on:Object.keys(c.ads).some(id => isOn(ADS[id])), sp:c.m.sp || 0, sv:c.m.sv || 0, sn:c.m.sn || 0}));
 function renderAnalise(){
   const host = $c('#vAnalise'); if (!host) return;
-  if (!DATA || !VIEW){ host.innerHTML = `<div class="empty">Carregando…</div>`; return; }
-  const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
-  const accs = `<button class="chip ${accSel()==='all'?'on':''}" data-a="all">Todas as contas</button>` +
-    C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${accChipOn(a.id)?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
-  const allCre = levelRows('cre'), curSort = C.creSort || {k:'lu', dir:-1};
-  const cont = XCS.map(([k, l, f]) => [k, l, allCre.filter(f)]); if (!cont.find(x => x[0] === xcS)?.[2].length) xcS = 'todos';
-  const L = xcOrdem(cont.find(x => x[0] === xcS)[2], curSort.k, curSort.dir);
-  /* os 3 destaques viraram uma palavra na linha do criativo */
-  const nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ' e ' + t.replace('Melhor ', '') : t; };
-  poe(allCre.filter(r => r.m.lu > 0).sort((a, b) => b.m.lu - a.m.lu)[0], 'Maior lucro'); poe(melhorRoi(allCre), 'Melhor ROI'); poe(allCre.filter(r => r.m.im >= 1000 && ok(r.m.hook)).sort((a, b) => b.m.hook - a.m.hook)[0], 'Melhor abertura');
-  for (const k in nota) if (nota[k].split(' e ').length === 3) nota[k] = 'Melhor em tudo';
-  const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
-  const qVal = esc(C.q || '');
-  const filtros = `<label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Nome" autocomplete="off"></label>
-    <label class="ut-f in"><span>Status</span><select id="anStaSel">${optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status)}</select></label>
-    ${prods.length > 1 || C.product ? `<label class="ut-f in an-pr"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>` : ''}`;
-  const sit = `<div class="xc-sit">${cont.filter(x => x[0] === 'todos' || x[2].length).map(([k, l, q]) => `<button type="button" data-xsi="${k}" class="${k === xcS ? 'on' : ''}">${l}<i>${q.length}</i></button>`).join('')}</div>`;
-  const activeEl = document.activeElement?.id === 'anQ';
-  const curPos = activeEl ? document.activeElement.selectionStart : null;
-  const bar = document.getElementById('perBar');
-  if (bar && host.contains(bar)) document.getElementById('tabs')?.prepend(bar);
-  const gan = anV === 'gan' && window.GAN, seg = `<div class="vd-seg an-seg"><button type="button" data-anv="cre" class="${gan ? '' : 'on'}">Criativos</button><button type="button" data-anv="gan" class="${gan ? 'on' : ''}">Ganchos</button></div>`;
-  host.innerHTML = '<div class="top"></div>' + (gan
-    ? `${seg}<div class="chips an-gacc">${accs}</div>${C.product ? `<p class="gn-nt">Só vendas de ${esc(C.product)} (filtro de Produto ligado em Criativos).</p>` : ''}${GAN.html(activeOffer()?.id, ganLista(), C.gan, VIEW.un.length)}`
-    : `<div class="xc-top">${seg}<div class="chips" id="anAccChips">${accs}</div><span class="xc-esp"></span>${filtros}</div>${sit}${creGallery(L, allCre, nota)}`);
-  if (activeEl){ const inp = $c('#anQ'); if (inp){ inp.focus(); if (curPos != null) inp.setSelectionRange(curPos, curPos); } }
-  if (document.body.dataset.screen === 'sec-analise'){
-    const top = host.querySelector('.top');
-    if (bar && top && top.nextElementSibling !== bar) top.after(bar);
-    renderCmpBar();
-  }
+  const gan = anV === 'gan' && window.GAN, foco = document.activeElement?.id === 'anQ' ? document.activeElement.selectionStart : null;
+  const nav = `<nav class="xc-nav"><button type="button" data-anv="cre" class="${gan ? '' : 'on'}">Criativos</button><button type="button" data-anv="gan" class="${gan ? 'on' : ''}">Ganchos</button></nav>`;
+  const h = comVida(() => {
+    const all = levelRows('cre').map(r => { const v = vidaDe(r.c); return {...r, x:{ini:v?.ini || Object.keys(r.c.days).sort()[0] || '', dias:v?.n || 0}}; });
+    if (gan) return GAN.html(activeOffer()?.id, ganLista(), C.gan, VIEW.un.length);
+    const p = xcPlacar(all), nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ' e ' + t.replace('Melhor ', '') : t; };
+    poe(all.filter(r => r.m.lu > 0).sort((a, b) => b.m.lu - a.m.lu)[0], 'Maior lucro'); poe(melhorRoi(all), 'Melhor ROI'); poe(all.filter(r => r.m.im >= 5000 && ok(r.m.hook)).sort((a, b) => b.m.hook - a.m.hook)[0], 'Melhor abertura');
+    for (const k in nota) if (nota[k].split(' e ').length === 3) nota[k] = 'Melhor em tudo';
+    const q = xcQ.trim().toLowerCase(), base = all.filter(r => (!q || r.name.toLowerCase().includes(q) || xcGan(r.c).toLowerCase().includes(q)) && (!xcW || r.x.ini && xcSeg(r.x.ini) === xcW)), cont = XCS.map(([k, l, f]) => [k, l, base.filter(f)]);
+    if (!cont.find(x => x[0] === xcS)?.[2].length) xcS = 'todos';
+    const s = C.creSort || {k:'lu', dir:-1}, L = xcOrdem(cont.find(x => x[0] === xcS)[2], s.k, s.dir), n1 = p.taxa ? Math.round(1 / p.taxa) : 0;
+    const num = (l, v, sub, c = '') => `<div><small>${l}</small><b class="${c}">${v}</b><small>${sub}</small></div>`;
+    return `<div class="xc-pl">${num('Criativos Testados', I(p.n), p.pouco.length ? `mais ${p.pouco.length} com pouco teste` : 'todos com gasto de verdade')}${num('Deram Certo', I(p.certo.length), p.taxa ? n1 > 1 ? `1 a cada ${n1}` : 'quase todos' : 'nenhum ainda')}${num('Lucro dos que Deram Certo', M(p.ganho), p.certo.length ? `${M(p.ganho / p.certo.length)} cada` : '', 'pos')}${num('Perdido nos que Não Deram', M(p.perda), p.nao.length ? `${M(p.perda / p.nao.length)} cada` : '', p.perda > 0 ? 'neg' : '')}${num('Custo para Achar um Bom', M(p.achar), 'perda dividida pelos que deram certo')}${num('Quanto Dura um Bom', p.dura ? `${p.dura} dias` : '—', 'metade roda mais que isso')}</div>
+      <div class="xc-2">${xcSafraHTML(all)}${xcSeparaHTML(p)}</div>
+      <div class="xc-top"><div class="xc-sit">${cont.filter(x => x[0] === 'todos' || x[2].length).map(([k, l, z]) => `<button type="button" data-xsi="${k}" class="${k === xcS ? 'on' : ''}">${l}<i>${z.length}</i></button>`).join('')}</div>${xcW ? `<button type="button" class="chip" data-xsw="${xcW}">Leva de ${brShort(xcW)} ×</button>` : ''}<span class="xc-esp"></span><label class="ut-f in"><span>Buscar</span><input id="anQ" value="${esc(xcQ)}" placeholder="Nome ou gancho" autocomplete="off"></label></div>
+      ${creGallery(L, all, nota)}`;
+  });
+  host.innerHTML = nav + (h ?? '<div class="xc-l"><div class="xc-0">Abrindo o histórico da operação…</div></div>');
+  if (foco != null){ const i = $c('#anQ'); if (i){ i.focus(); i.setSelectionRange(foco, foco); } }
+  if (document.body.dataset.screen === 'sec-analise') renderCmpBar();
 }
 /* dá para avisar agora? dado de agora, sem atualização nem ligação de venda em andamento, e a fonte das vendas respondeu */
 const firme = () => !!DATA && !DATA.stale && !busy && !AUN && Date.now() - DATA.at < 20 * 60e3 && !errs.some(e => ['Leona', 'Cakto', 'Câmbio', 'Erro'].includes(e[0]));
@@ -3409,7 +3453,8 @@ function hoverTip(el, pts, cardFn){
 
 /* ---------- detalhe do criativo ---------- */
 /* ---------- comparador lado a lado + detalhe do criativo ---------- */
-function renderCmpBar(hide){
+const renderCmpBar = hide => { if (hide || !CMP.size || naVida(() => (barraCmp(), 1)) !== 1) barraCmp(true); };
+function barraCmp(hide){
   let bar = document.getElementById('crCmpBar');
   if (hide || !CMP.size || document.body.dataset.screen !== 'sec-analise'){ if (bar) bar.classList.remove('on'); return; }
   if (!bar){
@@ -3429,7 +3474,8 @@ function renderCmpBar(hide){
     `<button type="button" class="cmp-clr" data-cmpclr>Limpar</button>`;
   bar.classList.add('on');
 }
-function openCompare(){
+const openCompare = () => naVida(abreCmp);
+function abreCmp(){
   const list = [...CMP].map(k => VIEW?.list?.find(x => x.key === k)).filter(Boolean);
   if (list.length < 2) return toast('Selecione pelo menos 2 criativos para comparar');
   const rows = [
@@ -3452,7 +3498,13 @@ function openCompare(){
   $c('#crCmp').classList.add('on');
 }
 
+let detVida = false;
+const naVida = f => document.body.dataset.screen === 'sec-analise' ? comVida(f) : f();
 function openDetail(key, keep){
+  if (!keep) detVida = document.body.dataset.screen === 'sec-analise';
+  return detVida ? comVida(() => abreDet(key, keep)) : abreDet(key, keep);
+}
+function abreDet(key, keep){
   const c = VIEW.list.find(x=>x.key===key); if (!c) return;
   detailKey = key;
   const {r, fr} = DATA, {fs, fv} = VIEW;
@@ -3818,25 +3870,24 @@ function wire(){
   if (va){
     let aqt;
     va.addEventListener('click', e => {
-      const a = e.target.closest('[data-a]'); if (a){ toggleAcc(a.dataset.a); saveC(); return renderAnalise(); }
       const av = e.target.closest('[data-anv]'); if (av){ anV = av.dataset.anv; return renderAnalise(); }
       if (window.GAN?.clique(e, renderAnalise)) return;
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
       const ver = e.target.closest('[data-xcver]'); if (ver) return openDetail(ver.dataset.xcver);
       const so = e.target.closest('[data-xso]'); if (so){ const k = so.dataset.xso, a = C.creSort || {k:'lu', dir:-1}; C.creSort = {k, dir:a.k === k ? -a.dir : k === 'cpv' || k === 'name' ? 1 : -1}; saveC(); return renderAnalise(); }
-      const si = e.target.closest('[data-xsi]'); if (si){ xcS = si.dataset.xsi; return renderAnalise(); }
+      const si = e.target.closest('[data-xsi]'); if (si){ xcS = si.dataset.xsi; xcN = 30; return renderAnalise(); }
+      const sw = e.target.closest('[data-xsw]'); if (sw){ xcW = xcW === sw.dataset.xsw ? '' : sw.dataset.xsw; xcN = 30; return renderAnalise(); }
+      if (e.target.closest('[data-xmais]')){ xcN += 60; return renderAnalise(); }
       const xl = e.target.closest('[data-xc]'); if (xl) return xcEscolhe(xl.dataset.xc);
       const dt = e.target.closest('[data-cdet]'); if (dt && !dt.classList.contains('xc-f')){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
     });
     va.addEventListener('dblclick', e => { const x = e.target.closest('[data-xc]'); if (x) openDetail(x.dataset.xc); });
     va.addEventListener('keydown', e => { const x = e.target.closest?.('[data-xc]'); if (!x) return; const n = e.key === 'ArrowDown' ? x.nextElementSibling : e.key === 'ArrowUp' ? x.previousElementSibling : null; if (n?.dataset.xc){ e.preventDefault(); n.focus(); xcEscolhe(n.dataset.xc); } else if (e.key === 'Enter') openDetail(x.dataset.xc); });
     va.addEventListener('error', e => { const i = e.target; if (i.dataset?.mini && i.src !== i.dataset.mini){ i.src = i.dataset.mini; i.classList.add('pq'); i.dataset.mini = ''; } }, true); /* foto grande vencida: volta para a pequena */
-    va.addEventListener('input', e => { if (e.target.id === 'anQ'){ C.q = e.target.value; clearTimeout(aqt); aqt = setTimeout(() => { renderAnalise(); }, 150); } });
+    va.addEventListener('input', e => { if (e.target.id === 'anQ'){ xcQ = e.target.value; xcN = 30; clearTimeout(aqt); aqt = setTimeout(() => { renderAnalise(); }, 150); } });
     va.addEventListener('change', e => {
       const t = e.target;
       if (window.GAN?.troca(e)) return;
-      if (t.id === 'anStaSel'){ C.status = t.value; saveC(); return render(); }
-      if (t.id === 'anProdSel'){ C.product = t.value; saveC(); return render(); }
     });
   }
 }
@@ -3855,7 +3906,7 @@ function wireModals(){
   ['#crDetail','#crCmp','#crCfg'].forEach(s => $c(s).addEventListener('mousedown', e => { if (e.target===$c(s)) $c(s).classList.remove('on'); }));
   $c('#crDetailBox').addEventListener('click', e => {
     if (!e.target.closest('[data-clead]')) return;
-    const c = VIEW.list.find(x=>x.key===detailKey); if (!c) return;
+    const acha = () => VIEW.list.find(x => x.key === detailKey), c = detVida ? comVida(acha) : acha(); if (!c) return;
     $c('#dLead').innerHTML = '<div class="ter">Consultando contatos na Leona…</div>';
     loadLeads(c.sales).then(()=>{ $c('#dLead').innerHTML = leadHTML(leadStats(c.sales), c.sales.length); })
       .catch(err => { $c('#dLead').innerHTML = `<div class="neg" style="font-size:14px;margin-bottom:8px">${esc(err.message)}</div>` + leadHTML(leadStats(c.sales), c.sales.length); });
@@ -4970,7 +5021,7 @@ window.CR = {
   },
   ganchos(){ const of = activeOffer()?.id; return of && VIEW && window.GAN?.monta ? GAN.monta(of, ganLista(), C.gan) : null; },
   vidas(){ return Object.values(vidas()).map(v => ({oferta:S.offers.find(o => o.id === v.of)?.name || '', criativo:v.l, ligado:v.on, dias:v.n, desde:v.ini, inteira:v.inteira, semanas:v.sem.map(s => [Math.round(s.sp), s.sn, +(s.roi || 0).toFixed(2)]), ult7:+(v.r7.roi || 0).toFixed(2), cansando:!!v.cansa})); },
-  ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && ganLista().find(x => x.key === key); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
+  ganMarca(key, t){ const of = activeOffer()?.id, c = VIEW && naVida(() => ganLista().find(x => x.key === key)); if (!of || !c) return; C.gan = GAN.marca(C.gan, of, c, t); saveC(); renderAnalise(); },
   ganRefaz(){ renderAnalise(); },
   /* devolução do banco (MED): CR.addMed(30, '2026-12-29', '09:00', '84gv1oe7', 'nome') */
   medList(a, b, of){ return medDe(a, b, of && of !== 'all' ? of : ''); },
