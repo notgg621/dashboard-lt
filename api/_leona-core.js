@@ -9,7 +9,7 @@
    token tenha permissão. Usado por api/leona.js (Vercel) e leona-proxy.js (local). */
 
 const MCP_URL = process.env.LEONA_MCP_URL || 'https://apiaws.leonasolutions.io/mcp';
-const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account', 'list_chats', 'list_connections']);
+const READ_ONLY = new Set(['list_sales_history', 'list_customers', 'list_labels', 'get_active_account', 'list_chats', 'list_connections', 'get_chat']);
 const sessions = new Map(); // token -> {sid, proto}
 const pendingSessions = new Map(); // token -> Promise<{sid, proto}>
 const RPC_TIMEOUT_MS = 15000;
@@ -78,6 +78,18 @@ async function callTool(token, name, args) {
   throw httpErr(503, 'Leona indisponível ou limitando requisições. Tente de novo em instantes.');
 }
 
+/* mensagens (da mais antiga para a mais nova) → fotos depois da chave do Pix; pg = ela falou em pagamento até 15 min antes ou depois; ok = o acesso saiu depois da foto */
+const FALA = /\b(feito|fiz|paguei|pago|pix|comprovante|transfer\w*|deposit\w*|enviei|mandei|contribu\w*)\b/i;
+function fotosPix(ms) {
+  const T = m => Date.parse(m.sent_at), L = [...ms].sort((a, b) => T(a) - T(b)), eh = (m, t) => m.message_type === t || m.media_type === t;
+  const pix = L.find(m => m.direction === 'outbound' && (m.message_type === 'pix_button' || /PIX TELEFONE/i.test(m.content || '')));
+  if (!pix) return { f: [] };
+  const f = L.filter(m => m.direction === 'inbound' && T(m) > T(pix) && (eh(m, 'image') || eh(m, 'document')));
+  return { f: f.map(m => ({ at: m.sent_at, doc: eh(m, 'document') ? 1 : 0,
+    pg: L.some(x => x.direction === 'inbound' && Math.abs(T(x) - T(m)) < 9e5 && FALA.test((x.content || '') + ' ' + (x.caption || ''))) ? 1 : 0,
+    ok: L.some(x => x.direction === 'outbound' && T(x) > T(m) && /BIBLIOTECA DE RECEITAS|app-receitas-secretas/i.test(x.content || '')) ? 1 : 0 })) };
+}
+
 /* Operações expostas ao painel */
 async function handle(q, token) {
   const op = q.op;
@@ -120,6 +132,25 @@ async function handle(q, token) {
     const r = await callTool(token, 'list_chats', { connection_ids: [+q.cx], activity_from: q.from, limit: 100, page });
     if (!Array.isArray(r.chats)) throw httpErr(502, 'A Leona respondeu sem a lista de conversas.');
     return { ids: r.chats.filter(c => String(c.connection?.id) === q.cx).map(c => c.customer?.id).filter(Boolean), has_more: !!r.pagination?.has_more, page };
+  }
+  if (op === 'conversas') {
+    /* conversas de um número com movimento desde um dia, da mais recente para a mais antiga: para achar comprovante que não virou venda */
+    if (!/^\d{3,9}$/.test(q.cx || '') || !/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) throw httpErr(400, 'número inválido');
+    const page = Math.min(5, Math.max(1, parseInt(q.page || '1', 10) || 1));
+    const r = await callTool(token, 'list_chats', { connection_ids: [+q.cx], activity_from: q.from, limit: 100, page });
+    if (!Array.isArray(r.chats)) throw httpErr(502, 'A Leona respondeu sem a lista de conversas.');
+    return { l: r.chats.map(c => ({ id: c.id, nm: c.customer?.name || '', p: String(c.customer?.phone_number || '').replace(/\D/g, ''), at: c.last_message_at, e: (c.labels || []).map(x => String(x?.name || x).replace(/^Croche - /, '')) })), has_more: !!r.pagination?.has_more, page };
+  }
+  if (op === 'fotos') {
+    /* fotos e PDFs que a cliente mandou depois da chave do Pix. Só a hora e se ela falou em pagamento: nenhum texto nem arquivo sai daqui */
+    const ids = String(q.ids || '').split(',').filter(x => /^\d{3,12}$/.test(x)).slice(0, 6);
+    if (!ids.length) throw httpErr(400, 'conversa inválida');
+    const l = await Promise.all(ids.map(async id => {
+      const r = await callTool(token, 'get_chat', { chat_id: +id, limit: 40 });
+      if (!Array.isArray(r.messages)) throw httpErr(502, 'A Leona respondeu sem as mensagens.');
+      return { id: +id, ...fotosPix(r.messages) };
+    }));
+    return { l };
   }
   if (op === 'conexoes') {
     /* os números de WhatsApp e se estão conectados; do telefone sai só o final */
