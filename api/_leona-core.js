@@ -196,4 +196,4 @@ async function handle(q, token) {
 function httpErr(status, message) { const e = new Error(message); e.status = status; return e; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-module.exports = { handle, httpErr, callTool }; /* callTool: só para outras funções do servidor (api/zap.js); segue preso à lista READ_ONLY */
+module.exports = { handle, httpErr, callTool, fotosPix }; /* callTool: só para outras funções do servidor (api/zap.js); segue preso à lista READ_ONLY */

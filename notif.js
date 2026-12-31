@@ -473,11 +473,20 @@
     });
   }
 
+  /* cliente mandou foto depois da chave do Pix e não entrou venda: avisa uma vez. A venda entrou: o aviso sai do sino */
+  function comprov(l){
+    const vivos = new Set(l.map(x => String(x.id))), n0 = st.list.length;
+    st.list = st.list.filter(n => !n.cp || vivos.has(n.cp)); if (st.list.length !== n0){ save(); syncBell(); if (panel.classList.contains('on')) renderPanel(); }
+    l.forEach(x => { const k = 'comp:' + x.id + ':' + x.at; if (st.seen[k]) return; st.seen[k] = 1;
+      const h = new Date(x.at).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit', timeZone:'America/Sao_Paulo'}), nm = nome(x.nm || 'Cliente');
+      push({k:'warn', cp:String(x.id), title:'Comprovante sem venda?', body:`<b>${esc(nm)}</b> mandou ${x.doc ? 'um arquivo' : 'uma foto'} às ${h}`, plain:`${nm} mandou ${x.doc ? 'um arquivo' : 'uma foto'} às ${h}`, sub:'+' + x.p}); });
+  }
+
   /* venda nova avisa sozinha: olha a cada minuto só as vendas de ontem e hoje. O painel continua mudando só no botão Atualizar.
      Com várias abas abertas, uma só olha (a trava passa para outra quando ela fecha). */
   function watchSales(){
     let on = false;
-    const tick = async () => { if (on) return; on = true; try { const l = await window.CR?.peekSales?.(); if (l?.length) sales(l); } catch(_){} try { await window.CR?.olhaNumeros?.(); } catch(_){} on = false; }; /* e se algum número de WhatsApp caiu */
+    const tick = async () => { if (on) return; on = true; try { const l = await window.CR?.peekSales?.(); if (l?.length) sales(l); } catch(_){} try { await window.CR?.olhaNumeros?.(); } catch(_){} try { const l = await window.CR?.olhaComp?.(); if (l) comprov(l); } catch(_){} on = false; }; /* e se algum número de WhatsApp caiu */
     const start = () => { setTimeout(tick, 15e3); setInterval(tick, 60e3); return new Promise(() => {}); };
     navigator.locks?.request ? navigator.locks.request('dash-aviso-venda', start).catch(() => {}) : start();
   }
@@ -556,7 +565,7 @@
   const seen = id => { st.seen['s:' + id] = 2; /* 2 = já vista como venda à mão: não volta como outra */ saveSoon(); };
   window.toast = m => info(m);
   const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
-  window.NT = {drop, novas, sales, repoe, check, errors, push, demo, status, info, seen, ding, segura};
+  window.NT = {drop, novas, sales, comprov, repoe, check, errors, push, demo, status, info, seen, ding, segura};
   syncBell();
   watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length){ sales(l); repoe(l); } } catch(_){} }, 4000);

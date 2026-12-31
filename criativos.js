@@ -4195,16 +4195,24 @@ const leComp = (from, max = 60) => compP ||= (async () => {
   const m = jget(COMPK) || {}, c = {}, l = [], er = [], vs = Object.values(SALES).filter(s => s.d >= from); let n = 0;
   for (let page = 1; page <= 5; page++){
     const r = await leona({op:'conversas', cx:COMPCX, from, page}); l.push(...r.l);
-    if (!r.has_more || r.l.every(x => m[x.id]?.at === x.at)) break;
+    const u = r.l.at(-1); if (!r.has_more || !u || m[u.id]?.at === u.at) break; /* a última não mudou: as de trás também não */
   }
   for (const x of l) c[x.id] = m[x.id]?.at === x.at ? m[x.id] : {nm:x.nm, p:x.p, e:x.e, at:x.at, f:null};
   for (const k in m) if (!c[k] && tzParts(new Date(m[k].at)).date >= from) c[k] = m[k];
   const abre = Object.keys(c).filter(k => !c[k].f && !vs.some(s => fim8(s.ln) === fim8(c[k].p))).sort((a, b) => c[a].at < c[b].at ? 1 : -1), tot = abre.length; abre.splice(max);
-  try { for (let i = 0; i < abre.length; i += 4){ const r = await leona({op:'fotos', ids:abre.slice(i, i + 4).join(',')}); r.l.forEach(x => { if (x.er) er.push(x.er); else { c[x.id].f = x.f; n++; } }); if (er.length > 5) break; await sleep(600); } }
+  try { for (let i = 0; i < abre.length; i += 4){ const r = await leona({op:'fotos', ids:abre.slice(i, i + 4).join(',')}); r.l.forEach(x => { if (x.er) er.push(x.er); else { c[x.id].f = x.f; n++; } }); if (er.length) break; /* a Leona aceita umas 60 leituras por minuto, e as vendas têm preferência */ await sleep(600); } }
   finally { for (const k in c) if (!c[k].f) delete c[k]; jset(COMPK, c); }
   return {conversas:l.length, abertas:n, faltam:tot - n, er};
 })().finally(() => { compP = null; });
 const listaComp = () => { const vs = Object.values(SALES); return Object.entries(jget(COMPK) || {}).map(([id, c]) => { const f = semVenda(c, vs); return f && {id, nm:c.nm, p:c.p, at:f.at, pg:f.pg, doc:f.doc, e:c.e}; }).filter(Boolean).sort((a, b) => a.at < b.at ? 1 : -1); };
+/* de 3 em 3 minutos, poucas conversas por vez. O aviso só sai 5 min depois da foto: dá tempo de a Rose ler sozinha */
+let compAt = 0;
+async function olhaComp(){
+  if (!(SEC.leona || SEC.panelKey) || !S.offers.some(o => o.id === '84gv1oe7')) return null;
+  if (Date.now() - compAt < 180e3 || busy) return null; compAt = Date.now();
+  await leComp(addDays(tToday(), -1), 12);
+  return listaComp().filter(x => Date.now() - Date.parse(x.at) > 3e5);
+}
 const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return {k:'num|' + n.nm + '|' + n.off, h:`<b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a>`}; });
 const numDesde = x => { const at = NL.cxAt?.[x.id], rec = at ? addDays(tzParts(new Date(at)).date, -1) : ''; return rec > x.de ? rec : x.de; }; /* desde a última leitura: dias sem abrir a Dashboard não deixam buraco */
 async function leNumeros(){
@@ -4927,7 +4935,7 @@ window.CR = {
   usePeek(){ const l = PEEK.filter(s => !SALES[s.id] && !C.excludedProducts.includes(s.pr)); PEEK = []; if (!l.length) return 0;
     l.forEach(s => { SALES[s.id] = s; }); saveSales(); return l.length; },
   olhaNumeros(){ return olhaNumeros(); },
-  leComp, listaComp,
+  leComp, listaComp, olhaComp,
   vivoLe(){ return vivoLe(); },
   adianta(){ return adianta().catch(() => false); },
   async peekSales(){
