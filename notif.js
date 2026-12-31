@@ -114,7 +114,9 @@
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som de venda</span><select data-snd="sale">${optSom('sale', st.sSale)}</select><button type="button" data-meu="sale" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="sale" title="Ouvir">${IC_PLAY}</button></div>
         ${volRow('sale', 'Volume das vendas')}
         <div class="snd ${st.sound ? '' : 'off'}"><span>Som do sistema</span><select data-snd="other">${optSom('other', st.sOther)}</select><button type="button" data-meu="other" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="other" title="Ouvir">${IC_PLAY}</button></div>
+        <div class="snd ${st.sound ? '' : 'off'}"><span>Som do Atualizar</span><select data-snd="ref">${optSom('ref', st.sRef)}</select><button type="button" data-meu="ref" title="Usar som do PC" aria-label="Usar som do PC">+</button><button type="button" data-play="ref" title="Ouvir">${IC_PLAY}</button></div>
         ${volRow('other', 'Volume dos avisos')}
+        <button type="button" class="snd-tds ${st.sound ? '' : 'off'}" data-meu="todos">Colocar todos os sons de uma vez</button>
         <label class="sw"><input type="checkbox" data-o="native" ${st.native ? 'checked' : ''}><i></i>Notificação do navegador</label>
       </div></div>
       <div class="ntp-l">${st.list.length ? ['Hoje', 'Ontem', 'Antes'].filter(g => groups[g]).map(g => `<h4>${g}</h4>${groups[g].map(n => card(n, false)).join('')}`).join('') : '<p class="ntp-e">Nenhuma notificação ainda. Vendas e avisos importantes ficam registrados aqui.</p>'}</div>`;
@@ -146,7 +148,7 @@
   panel.addEventListener('click', e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     const mb = e.target.closest('[data-meu]'); if (mb){ escolheMeu(mb.dataset.meu); return; }
-    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, pl.dataset.play === 'sale' ? st.sSale : st.sOther); return; }
+    const pl = e.target.closest('[data-play]'); if (pl){ play(pl.dataset.play, somDe(pl.dataset.play)); return; }
     if (a === 'clear'){ confirmClear(); return; }
     if (a === 'mute'){ st.sound = !st.sound; save(); renderPanel(); return; }
     if (a === 'demo'){ panel.classList.remove('on'); demo(); return; }
@@ -161,8 +163,8 @@
   });
   panel.addEventListener('change', async e => {
     if (e.target.hasAttribute('data-vol')){ const k = e.target.dataset.vol; play(k, k === 'sale' ? st.sSale : st.sOther); return; }
-    const sk = e.target.dataset.snd; if (sk && e.target.value === '_tira'){ tiraMeu(sk === 'sale' ? st.sSale : st.sOther); return; }
-    if (sk){ if (sk === 'sale') st.sSale = e.target.value; else st.sOther = e.target.value; save(); play(sk, e.target.value); return; }
+    const sk = e.target.dataset.snd; if (sk && e.target.value === '_tira'){ tiraMeu(somDe(sk)); return; }
+    if (sk){ poeSom(sk, e.target.value); save(); renderPanel(); play(sk, somDe(sk)); return; }
     const o = e.target.dataset.o; if (!o) return;
     if (o === 'native' && e.target.checked && 'Notification' in window && Notification.permission !== 'granted'){
       const p = await Notification.requestPermission().catch(() => 'denied'); if (p !== 'granted'){ e.target.checked = false; window.toast?.('O navegador bloqueou as notificações do sistema'); return; }
@@ -370,9 +372,12 @@
   });
   const poeMeu = m => { SND.sale[m.id] = [esc(m.l), null]; SND.other[m.id] = [esc(m.l), () => {}]; };
   st.meus.forEach(poeMeu);
+  /* três sons: venda, avisos e Atualizar (sRef vazio = igual aos avisos) */
+  const somDe = k => k === 'sale' ? st.sSale : k === 'ref' && st.sRef ? st.sRef : st.sOther;
+  const poeSom = (k, id) => { st[k === 'sale' ? 'sSale' : k === 'ref' ? 'sRef' : 'sOther'] = id; };
   const ehMeu = id => st.meus.some(m => m.id === id);
-  const optSom = (k, at) => { const o = ([id, [l]]) => `<option value="${id}" ${at === id ? 'selected' : ''}>${l}</option>`, L = Object.entries(SND[k]), M = L.filter(x => ehMeu(x[0]));
-    return (M.length ? `<optgroup label="Meus sons">${M.map(o).join('')}${ehMeu(at) ? '<option value="_tira">Tirar este som</option>' : ''}</optgroup><optgroup label="Da Dashboard">` : '') + L.filter(x => !ehMeu(x[0])).map(o).join('') + (M.length ? '</optgroup>' : ''); };
+  const optSom = (k, at) => { const o = ([id, [l]]) => `<option value="${id}" ${at === id ? 'selected' : ''}>${l}</option>`, L = Object.entries(SND[k === 'ref' ? 'other' : k]), M = L.filter(x => ehMeu(x[0]));
+    return (k === 'ref' ? `<option value="" ${at ? '' : 'selected'}>Igual aos avisos</option>` : '') + (M.length ? `<optgroup label="Meus sons">${M.map(o).join('')}${ehMeu(at) ? '<option value="_tira">Tirar este som</option>' : ''}</optgroup><optgroup label="Da Dashboard">` : '') + L.filter(x => !ehMeu(x[0])).map(o).join('') + (M.length ? '</optgroup>' : ''); };
   /* iguala o volume: arquivo baixo sobe até 6x, sem estourar */
   const preparaMeu = async ab => { const b = await AC().decodeAudioData(ab.slice(0)); let p = 0;
     for (let c = 0; c < b.numberOfChannels; c++) for (const v of b.getChannelData(c)){ const a = v < 0 ? -v : v; if (a > p) p = a; }
@@ -389,31 +394,41 @@
     src.connect(g).connect(c.destination); src.start();
     return true;
   }
-  async function guardaMeu(k, f){
+  async function guardaMeu(k, f, mudo){
     if (f.size > 3e6){ window.toast?.('Som muito grande: use um arquivo curto'); return false; }
-    const id = 'm' + Date.now().toString(36);
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
     try {
       const ab = await f.arrayBuffer(), x = await preparaMeu(ab);
       if (x.b.duration > 15){ window.toast?.('Som muito longo: use um de até 15 segundos'); return false; }
       await meuDB('readwrite', s => s.put(ab, id)); meuBuf[id] = x;
     } catch(_){ window.toast?.('Não consegui abrir esse arquivo de som'); return false; }
     const m = {id, l: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/^gta (6|vi) /i, '').trim().slice(0, 40) || 'Meu som'};
-    st.meus.push(m); poeMeu(m); if (k === 'sale') st.sSale = id; else st.sOther = id;
-    save(); renderPanel(); play(k, id); return true;
+    st.meus.push(m); poeMeu(m); poeSom(k, id);
+    save(); if (!mudo){ renderPanel(); play(k, id); } return true;
+  }
+  /* vários arquivos: cada um vai para o lugar pelo nome; o que não disser nada ocupa a vaga que sobrar */
+  async function guardaTodos(fs){
+    const R = [['sale', /money|cash|venda|dinheiro/i], ['ref', /message|whatup|refresh|atualiz/i], ['other', /pick|item|aviso/i]], usa = {}, sobra = [];
+    fs.forEach(f => { const r = R.find(([k, x]) => !usa[k] && x.test(f.name)); if (r) usa[r[0]] = f; else sobra.push(f); });
+    ['sale', 'other', 'ref'].forEach(k => { if (!usa[k] && sobra.length) usa[k] = sobra.shift(); });
+    let n = 0; for (const k of Object.keys(usa)) if (await guardaMeu(k, usa[k], true)) n++;
+    renderPanel(); if (n){ window.toast?.(n > 1 ? `${n} sons no lugar` : 'Som no lugar'); ['sale', 'other', 'ref'].filter(k => usa[k]).forEach((k, i) => setTimeout(() => play(k, somDe(k)), i * 1300)); }
   }
   function escolheMeu(k){
     const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*,.mp3,.wav,.ogg,.m4a';
-    i.onchange = () => { if (i.files[0]) guardaMeu(k, i.files[0]); }; i.click();
+    i.multiple = k === 'todos';
+    i.onchange = () => { if (k === 'todos') guardaTodos([...i.files]); else if (i.files[0]) guardaMeu(k, i.files[0]); }; i.click();
   }
   function tiraMeu(id){
     if (!ehMeu(id)) return;
     st.meus = st.meus.filter(m => m.id !== id); delete SND.sale[id]; delete SND.other[id]; delete meuBuf[id];
-    if (st.sSale === id) st.sSale = 's2'; if (st.sOther === id) st.sOther = 'glass';
+    if (st.sSale === id) st.sSale = 's2'; if (st.sOther === id) st.sOther = 'glass'; if (st.sRef === id) st.sRef = '';
     save(); renderPanel(); meuDB('readwrite', s => s.delete(id)).catch(() => {});
   }
   if (!st._saleDef2){ st.sSale = 's2'; st._saleDef2 = 1; save(); }
   if (!st.sSale || !SND.sale[st.sSale]) st.sSale = 's2';
   if (!st.sOther || !SND.other[st.sOther]) st.sOther = 'glass';
+  if (!st.sRef || !SND.other[st.sRef]) st.sRef = '';
   const play = async (k, id) => {
     if (ehMeu(id)){ if (await playMeu(k, id)) return; id = k === 'sale' ? 's2' : 'glass'; } /* arquivo sumiu do navegador: toca o padrão */
     if (k === 'sale') return playSale(id || st.sSale);
@@ -426,7 +441,8 @@
   };
   const chaChing = () => { if (st.sound) play('sale', st.sSale); };
   let dingAt = 0; /* vários avisos juntos: um som só */
-  const ding = () => { if (st.sound && Date.now() - dingAt > 900){ dingAt = Date.now(); play('other', st.sOther); } };
+  const toca = k => { if (st.sound && Date.now() - dingAt > 900){ dingAt = Date.now(); play(k, somDe(k)); } };
+  const ding = () => toca('other'), dingRef = () => toca('ref');
   const closable = () => [...stack.children].filter(el => !el.matches('.out,.t-load')); /* o "Atualizando" fica: ele some sozinho quando termina */
   const many = () => {
     stack.classList.toggle('many', stack.children.length > 6); /* muitos juntos: sem desfoque, para não pesar */
@@ -624,7 +640,7 @@
   const seen = id => { st.seen['s:' + id] = 2; /* 2 = já vista como venda à mão: não volta como outra */ saveSoon(); };
   window.toast = m => info(m);
   const drop = id => { const l = live[id]; if (l){ clearTimeout(l.tm); hide(l.el); delete live[id]; } };
-  window.NT = {drop, novas, sales, comprov, repoe, check, errors, push, demo, status, info, seen, ding, segura};
+  window.NT = {drop, novas, sales, comprov, repoe, check, errors, push, demo, status, info, seen, ding, dingRef, segura};
   syncBell();
   watchSales();
   setTimeout(() => { try { const l = window.CR?.salesRecent?.(); if (l && l.length){ sales(l); repoe(l); } } catch(_){} }, 4000);

@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797968000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797969000)
+- 31/12 (v=1797969000): três sons separados: venda, avisos e Atualizar (st.sRef, NT.dingRef; vazio = igual aos avisos). "Colocar todos os sons de uma vez" aceita vários arquivos e distribui pelo nome.
 - 31/12 (v=1797968000): som do PC dele em Configurar Sons (botão + ao lado de cada lista). O arquivo fica só no navegador (IndexedDB painel-sons; nomes em st.meus), volume igualado. Nenhum som de terceiros no repositório.
 - 31/12 (v=1797967000): busca de comprovante sem venda (CR.leComp / CR.listaComp), com aviso no sino ("Comprovante sem venda?") 5 min depois da foto, uma vez por cliente; some quando a venda entra. Lê 12 conversas a cada 3 min (a Leona corta em ~60 leituras/min).
 - **30/12, Orçamento com estratégia (v=1797964000):** depois de qualquer mudança de orçamento (Dashboard ou Gerenciador), "Subir" só volta quando as vendas de DEPOIS da mudança somarem o orçamento atual, ou depois de um dia inteiro no valor novo; baixar e pausar não esperam. Linha "Todas" com "Aplicar Todas"/"Desfazer Todas" (em sequência, para na primeira recusa). `semPassagem`: `IN_PROCESS` da Meta não aparece mais como campanha desligada.

@@ -1548,7 +1548,7 @@ function setLoad(t, pct){ const el = $c('#crLoad'); if (el){ el.classList.remove
       : falta.length ? 'Ainda não veio: ' + falta.join(', ')
       : LEVE.status != null ? 'Status das campanhas: ' + (LEVE.status < 1 ? 'lido agora há pouco' : LEVE.status > 900 ? 'ainda não lido' : `de ${LEVE.status} min atrás`) : 'Meta e Leona em dia';
     window.NT.status('sync', hard ? 'Falha ao atualizar' : errs.length ? 'Atualizado em parte' : 'Dados atualizados', sub, {err:hard, progress:1, ...(errs.length && !hard ? {kind:'warn', hold:8000} : {})});
-    if (manualRef && !hard) try { window.NT.ding?.(); } catch(_) {}
+    if (manualRef && !hard) try { (window.NT.dingRef || window.NT.ding)?.(); } catch(_) {}
   } }
 function note(t){ warns.push(t); renderAlert(); }
 
