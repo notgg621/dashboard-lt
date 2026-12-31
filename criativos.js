@@ -304,7 +304,7 @@ async function loadLinks(acc, act, token, tudo){
   else if (!tudo) p.effective_status = JSON.stringify(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES']);
   for (const o of await gall(G(act + '/ads', p, token), acc.label)){
     const A = ADS[o.id]; if (!A) continue;
-    A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; if (o.creative?.actor_id) A.pg = String(o.creative.actor_id);
+    A.th = o.creative?.image_url || o.creative?.thumbnail_url || A.th || ''; A.thg = o.creative?.object_story_spec?.video_data?.image_url || o.creative?.image_url || ''; /* foto grande, só na ficha do criativo */ if (o.creative?.actor_id) A.pg = String(o.creative.actor_id);
     const L = adLinks(o.creative).filter(x => x.host && !SOCIAL.test(x.host));
     A.lkc = 1; A.site = L[0]?.host || ''; A.hasId = L.length > 0 && L.every(x => x.id);
     for (const x of L) if (x.cont && !x.cont.includes('{{')){ const k = lkKey(x.camp, x.cont); if (!(A.lks ||= []).includes(k)) A.lks.push(k); } /* histórico: venda antiga continua ligada se o link mudar */
@@ -2406,7 +2406,7 @@ function somaBal(ids, a, b){ const t = zero(); for (const id of ids){ const D = 
 function linhaBal(el){
   const art = el.closest('[data-cdet]')?.dataset.cdet || (el.closest('.d-pil,.cr-kpis') && detailKey), c = el.closest('#crTable') ? null : art && VIEW.list.find(x => x.key === art);
   if (c) return {nm:c.label, m:c.m, c, ids:Object.keys(c.ads), dias:(a, b) => met(sumDays(c, a, b))};
-  if (el.closest('.cg-sum')) return {nm:`${LCRE.length} criativos`, m:met(LCRE.reduce((t, r) => addT(t, r.c.t), zero())), tot:1, dias:(a, b) => met(LCRE.reduce((t, r) => addT(t, sumDays(r.c, a, b)), zero()))};
+  if (el.closest('.cg-tot')) return {nm:`${LCRE.length} criativos`, m:met(LCRE.reduce((t, r) => addT(t, r.c.t), zero())), tot:1, dias:(a, b) => met(LCRE.reduce((t, r) => addT(t, sumDays(r.c, a, b)), zero()))};
   const tr = el.closest('tr'), L = tr?.classList.contains('tot') ? LASTL : [LASTL.find(r => r.key === tr?.querySelector('[data-sel]')?.dataset.sel)].filter(Boolean); if (!L.length) return null;
   const um = !tr.classList.contains('tot'), ids = [...new Set(L.flatMap(r => r.ids || Object.keys(r.c?.ads || {})))], t = L.reduce((q, r) => addT(q, r.kind === 'cre' ? r.c.t : r.t), zero());
   return {nm:um ? L[0].name : tr.textContent.match(/\d+ (?:campanhas?|conjuntos?|anúncios?|criativos?)/i)?.[0] || 'Total', m:met(t), r:um ? L[0] : null, tot:!um, ids, bud:L.reduce((a, r) => a + (r.bud?.v || 0), 0), dias:(a, b) => somaBal(ids, a, b)};
@@ -2963,7 +2963,6 @@ const CN_IC = Object.fromEntries(Object.entries({
   provavel:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.6M12 16.8v.01"/>',
   filtro:'<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>'
 }).map(([k, p]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`]));
-const CRE_SORTS = [['lu','Lucro'],['roi','ROI'],['sp','Gasto'],['sn','Vendas'],['cpv','CPA'],['hook','Hook'],['hold','Hold'],['ctr','CTR']];
 function diagCreative(c){
   const m = c.m, L = C.limits;
   const a = c.l3 || {}, b = c.p3 || {};
@@ -2993,56 +2992,66 @@ function retBal(L, i, m){
   const [lb, v] = L[i], a = i ? L[i - 1][1] : null; if (!ok(v)) return DC.card({t:lb, n:'Sem dado de vídeo neste período.'});
   return DC.card({t:i ? `Chegaram a ${lb} do vídeo` : 'Passaram dos 3 segundos', r:[['% das Vezes', P(v)], ['Vezes', m.im ? I(v * m.im) : ''], i && ok(a) && a > 0 ? ['Saíram Desde ' + (i > 1 ? L[i - 1][0] : '3s'), P(1 - v / a, 0)] : null, ok(m.avgT) ? ['Tempo Médio Assistido', SECS(m.avgT)] : null]});
 }
-function creSummaryBar(L){
-  LCRE = L; const T = zero(); L.forEach(r => addT(T, r.c.t));
-  const m = met(T, VIEW.fs, VIEW.fv);
-  const K = {Gasto:'sp', Faturamento:'sv', Lucro:'lu', ROI:'roi', Vendas:'sn', 'Hook médio':'hook', 'CTR médio':'ctr'};
-  const st = (l, v, c='') => `<span ${K[l] ? `data-dc="cel:${K[l]}"` : ''}><small>${l}</small><b class="${c}">${v}</b></span>`;
-  return `<div class="cg-sum">
-    ${st('Criativos', I(L.length))}
-    ${st('Gasto', M(m.sp))}
-    ${st('Faturamento', M(m.sv))}
-    ${st('Lucro', M(m.lu), sgn(m.lu))}
-    ${st('ROI', X(m.roi), grade('roi', m.roi))}
-    ${st('Vendas', I(m.sn))}
-    ${st('Hook médio', P(m.hook), grade('hook', m.hook))}
-    ${st('CTR médio', P(m.ctr, 2), grade('ctr', m.ctr))}
-  </div>`;
+/* ---------- tela de Criativos: lista à esquerda, ficha do escolhido à direita (cria.css) ---------- */
+let xcK = '', xcS = 'todos';
+const XCS = [['todos','Todos',() => true], ['lucro','No Lucro',r => r.m.lu > 0], ['prej','No Prejuízo',r => r.m.lu < 0 && r.m.sn > 0], ['sem','Sem Venda',r => r.m.sp > 0 && !r.m.sn], ['cansa','Cansando',r => !!vidaDe(r.c)?.cansa]];
+const XCC = [['name','Criativo'], ['','Últimos 14 Dias'], ['hook','Abertura'], ['ctr','Clica'], ['sp','Gasto'], ['sn','Vendas'], ['cpv','CPA'], ['roi','ROI'], ['lu','Lucro']];
+/* quem não tem o número vai sempre para o fim, nas duas direções */
+function xcOrdem(L, k, dir){
+  if (k === 'name') return [...L].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', {numeric:true}) * dir);
+  return [...L].sort((a, b) => { const x = a.m[k], y = b.m[k]; return ok(x) && ok(y) ? (x - y) * dir : ok(x) ? -1 : ok(y) ? 1 : 0; });
 }
-function creGallery(L, allCre){
-  const sum = creSummaryBar(L);
-  if (!L.length) return sum + `<div class="empty">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div>`;
-  const f = (k, v) => { const c = COLS.find(x => x.k === k); return c?.f ? c.f(v) : (ok(v) ? v : NA); };
-  const cards = L.map(r => {
-    const m = r.m, c = r.c, ads = Object.values(c.ads);
-    const dg = diagCreative(c);
-    const actB = `<span class="cg-st ${r.active===true?'on':r.active===null?'unk':'off'}"><i></i>${r.active===true?'Ativo':r.active===null?'?':'Pausado'}</span>`;
-    const st = (k, l, extra = '') => `<div class="cg-m" data-dc="cel:${k}"><span>${l}</span><b class="${extra}">${f(k, m[k])}</b></div>`;
-    const retSteps = retCurve(m, ['3s', '25%', '50%', '75%', '100%']);
-    const hasVid = ok(m.hook) || ok(m.r25);
-    const retHTML = hasVid
-      ? `<div class="cg-ret"><div class="cg-reth"><span>Retenção do vídeo</span><small>${ok(m.avgT) ? 'Média ' + SECS(m.avgT) : ''}</small></div><div class="cg-retb">${retSteps.map(([lb, val], i) => `<div class="cg-rs" data-fp="${esc(retBal(retSteps, i, m))}"><div class="cg-rt"><i style="height:${ok(val)?Math.max(8, Math.min(100, val*100)):0}%"></i></div><span>${lb}</span><b>${ok(val)?P(val,0):'—'}</b></div>`).join('')}</div></div>`
-      : `<div class="cg-ret empty"><span>Imagem estática ou sem dados de vídeo</span></div>`;
-    const isCmp = CMP.has(r.key);
-    return `<article class="cg-c ${isCmp?'is-cmp':''}" data-cdet="${esc(r.key)}">
-      <div class="cg-t ${r.thumb?'has-th':''}">
-        ${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="cg-noth">Sem prévia</span>'}
-        <div class="cg-top">${actB}${tagsOf('cre', r.key).map(t => `<span class="tg t-${tagCls(t)}">${esc(t)}</span>`).join('')}</div>
-        <div class="cg-qa"><button type="button" class="cg-qab ${isCmp?'on':''}" data-cmp="${esc(r.key)}" title="Comparar criativo">${isCmp?'✓ Comparar':'+ Comparar'}</button><button type="button" class="cg-qab" data-tgadd="${esc(r.key)}" title="Marcar tag">#</button></div>
-      </div>
-      <div class="cg-b">
-        <div class="cg-h"><div class="cg-ht"><h4 data-dc="lin:">${esc(r.name)}</h4>${dg.trend ? `<span class="cg-tr ${dg.trend.cls}">${dg.trend.lbl}</span>` : ''}</div><small>${dg.vd ? `<span data-dc="lin:">${diasTx(dg.vd)}</span> · ` : ''}${ads.length} anúncio${ads.length > 1 ? 's' : ''}${r.accs ? ' · ' + esc(r.accs) : ''}${ok(m.freq) ? ' · Freq ' + D2(m.freq) : ''}</small></div>
-        <div class="cg-hero">
-          <div class="cg-hm" data-dc="cel:lu"><span>Lucro</span><b class="${sgn(m.lu)}">${f('lu', m.lu)}</b></div>
-          <div class="cg-hm" data-dc="cel:roi"><span>ROI</span><b class="${grade('roi', m.roi)}">${f('roi', m.roi)}</b></div>
-        </div>
-        <div class="cg-g">${st('sp', 'Gasto')}${st('sn', 'Vendas')}${st('cpv', 'CPA', grade('cpv', m.cpv))}${st('tk', 'Ticket')}</div>
-        <div class="cg-f">${st('hook', 'Hook 3s', grade('hook', m.hook))}${st('hold', 'Hold', grade('hold', m.hold))}${st('ctr', 'CTR', grade('ctr', m.ctr))}${st('cpc', 'Custo/Conv.', grade('cpc', m.cpc))}</div>
-        ${retHTML}
-        <p class="cg-v">${esc(dg.bottleneck)}</p>
-      </div></article>`;
-  }).join('');
-  return sum + `<div class="cg">${cards}</div>`;
+/* régua da ficha: soma dos OUTROS criativos no lucro com 3 vendas ou mais; sem nenhum, soma dos outros */
+function xcRegua(L, r){
+  const o = L.filter(x => x.key !== r.key && x.m.im >= 500), g = o.filter(x => x.m.lu > 0 && x.m.sn >= 3), u = g.length ? g : o; if (!u.length) return null;
+  return {m:met(u.reduce((t, x) => addT(t, x.c.t), zero()), VIEW.fs, VIEW.fv), bom:g.length > 0, n:u.length};
+}
+/* passos do anúncio até a venda. min = tamanho de amostra para poder apontar o passo fraco */
+function xcPassos(m){
+  const wa = m.cv > 0, c = (a, b) => b > 0 ? a / b : NaN;
+  return [['hook','Param para Ver', m.hook, P, 1, m.im >= 1000], ['hold','Assistem 15s', m.hold, P, 1, m.im >= 1000], ['ctr','Clicam', m.ctr, v => P(v, 2), 1, m.im >= 1000],
+    ...(wa ? [['','Clique Vira Conversa', c(m.cv, m.cl), v => P(v, 0), 1, m.cl >= 20], ['c2s','Conversa Vira Venda', c(m.sn, m.cv), P, 1, m.cv >= 15]]
+      : m.lpv > 0 ? [['','Clique Abre a Página', c(m.lpv, m.cl), v => P(v, 0), 1, m.cl >= 20], ['','Página Vira Venda', c(m.sn, m.lpv), P, 1, m.lpv >= 30]] : [])];
+}
+/* passo mais abaixo da régua, só com amostra e pelo menos 20% pior */
+function xcPior(A, B){ let p = -1, q = .8; A.forEach((a, i) => { const b = B?.[i]; if (a[5] && b && ok(a[2]) && ok(b[2]) && b[2] > 0 && a[2] / b[2] < q){ q = a[2] / b[2]; p = i; } }); return p; }
+function xcDias(c){
+  const v = vidaDe(c), D = v?.days || c.days, t = tToday(), L = []; for (let i = 13; i >= 0; i--){ const d = addDays(t, -i), x = D[d]; L.push([d, x ? x.sv - x.sp : 0, x]); }
+  const mx = Math.max(1, ...L.map(x => Math.abs(x[1])));
+  return L.map(([d, lu, x]) => `<i class="${!x || !(x.sp > 0 || x.sn > 0) ? '' : lu >= 0 ? 'p' : 'n'}" style="--h:${Math.max(2, Math.sqrt(Math.abs(lu) / mx) * 15).toFixed(1)}px" ${x ? `data-fp="${esc(DC.card({t:br(d), r:[['Lucro', M(lu), sgn(lu)], ['Gasto', M(x.sp)], ['Vendas', I(x.sn || 0)], x.sp > 0 ? ['ROI', X(x.sv / x.sp)] : null]}))}"` : ''}></i>`).join('');
+}
+const xcGan = c => { const of = activeOffer()?.id; return of && window.GAN?.ganchoDe ? GAN.ganchoDe(of, {k:baseK(c.key), ads:Object.keys(c.ads)}, C.gan) : ''; };
+const xcSn = m => m.sp > 0 ? (m.roi >= 1 ? 'pos' : 'neg') : 'mut';
+function xcFicha(r, all){
+  if (!r) return '<div class="xc-0">Escolha um criativo na lista.</div>';
+  const {c, m} = r, dg = diagCreative(c), v = dg.vd, G = xcRegua(all, r), A = xcPassos(m), B = G && xcPassos({...G.m, cv:m.cv > 0 ? G.m.cv : 0}), pi = G ? xcPior(A, B) : -1, gan = xcGan(c), can = v?.cansa;
+  const big = Object.keys(c.ads).map(id => ADS[id]?.thg).find(Boolean) || '', img = big || r.thumb;
+  const lei = !m.im ? 'Ainda não rodou neste período.' : can ? `Está cansando: o ROI era ${X(can.de)} na 1ª semana e está em ${X(can.para)} nos últimos 7 dias. Hora de um vídeo novo.`
+    : pi >= 0 ? `O ponto fraco é “${A[pi][1].toLowerCase()}”: ${A[pi][3](A[pi][2])}, contra ${A[pi][3](B[pi][2])} ${G.bom ? 'dos que dão lucro' : 'dos outros'}.`
+    : m.im < 1000 ? 'Apareceu pouco ainda para dizer onde perde.' : m.lu > 0 ? 'Está no lucro e nenhum passo fica bem abaixo dos outros.' : 'Nenhum passo fica bem abaixo dos outros.';
+  const R = retCurve(m, ['3s','25%','50%','75%','Fim']), R2 = G ? retCurve(G.m, ['','','','','']) : [], vid = R.filter(x => ok(x[1])).length > 1, mx = Math.max(.01, ...R.map(x => ok(x[1]) ? x[1] : 0), ...R2.map(x => ok(x[1]) ? x[1] : 0));
+  const pt = Q => Q.map((x, i) => `${i * 50},${(90 - (ok(x[1]) ? x[1] : 0) / mx * 84).toFixed(1)}`).join(' ');
+  const W = v ? v.sem.slice(-6) : [], wm = Math.max(1, ...W.map(w => ok(w.roi) ? w.roi : 0));
+  return `<div class="xc-c">${img ? `<img class="ft ${big ? '' : 'pq'}" src="${esc(img)}" data-mini="${esc(r.thumb || '')}" alt="">` : ''}<div><h3>${esc(r.name)}</h3><p>${r.active === true ? 'Ativo' : r.active === null ? 'Situação não lida' : 'Pausado'}${v ? `, ${diasTx(v)}` : ''}${gan ? `<br>${esc(gan)}` : ''}</p></div></div>
+    <p class="xc-v">${esc(lei)}</p>
+    <div class="xc-s"><div class="xc-p cb"><span>Do Anúncio até a Venda</span><span>Este</span><span>${!G ? '' : G.bom ? 'No Lucro' : 'Outros'}</span></div>
+      ${A.map((a, i) => `<div class="xc-p ${i === pi ? 'pior' : ''}" ${a[0] ? `data-dc="cel:${a[0]}"` : ''}><span>${a[1]}${i === pi ? '<i>Mais fraco</i>' : ''}</span><b>${a[3](a[2])}</b><span>${B?.[i] ? B[i][3](B[i][2]) : '—'}</span></div>`).join('')}</div>
+    ${vid ? `<div class="xc-s"><h4>Quem Continua Assistindo<span>${ok(m.avgT) ? `Média de ${SECS(m.avgT)}` : ''}</span></h4><svg class="xc-g" viewBox="0 0 200 92" preserveAspectRatio="none"><polygon class="a" points="0,92 ${pt(R)} 200,92"/>${G && R2.filter(x => ok(x[1])).length > 1 ? `<polyline class="r" points="${pt(R2)}"/>` : ''}<polyline class="l" points="${pt(R)}"/></svg><div class="xc-x">${R.map((x, i) => `<span data-fp="${esc(retBal(R, i, m))}"><b>${P(x[1], 0)}</b>${x[0]}</span>`).join('')}</div></div>` : ''}
+    ${W.length ? `<div class="xc-s"><h4>ROI por Semana de Vida<span>${v.sem.length > 6 ? `${v.sem.length} semanas` : ''}</span></h4><div class="xc-w">${W.map(w => `<div data-fp="${esc(DC.card({t:`${w.n}ª Semana`, r:[['Lucro', M(w.lu), sgn(w.lu)], ['Gasto', M(w.sp)], ['Vendas', I(w.sn)], ['Dias Rodando', I(w.dias)]]}))}"><b class="${w.roi >= 1 ? 'pos' : 'neg'}">${ok(w.roi) ? w.roi.toFixed(2).replace('.', ',') : '—'}</b><i class="${w.roi >= 1 ? 'p' : ''}" style="height:${Math.max(3, (w.roi || 0) / wm * 46).toFixed(0)}px"></i>${w.n}ª</div>`).join('')}</div></div>` : ''}
+    <div class="xc-b"><button type="button" class="pr" data-xcver="${esc(r.key)}">Ver Tudo</button><button type="button" data-cmp="${esc(r.key)}" class="${CMP.has(r.key) ? 'on' : ''}">${CMP.has(r.key) ? 'Comparando' : 'Comparar'}</button><button type="button" data-tgadd="${esc(r.key)}">Etiqueta</button></div>`;
+}
+let XCL = [], XCA = [];
+function xcEscolhe(k){
+  const h = $c('#vAnalise'), r = XCL.find(x => x.key === k); if (!h || !r) return; xcK = k;
+  h.querySelectorAll('.xc-r.it').forEach(e => e.classList.toggle('on', e.dataset.xc === k));
+  const f = h.querySelector('.xc-f'); if (f){ f.dataset.cdet = k; f.innerHTML = xcFicha(r, XCA); }
+}
+function creGallery(L, allCre, nota){
+  XCL = LCRE = L; XCA = allCre;
+  if (!L.length) return `<div class="xc-l"><div class="xc-0">${DATA.rows.length ? 'Nenhum criativo nesse filtro.' : 'Sem dados da Meta no período.'}</div></div>`;
+  const s = C.creSort || {k:'lu', dir:-1}, sel = L.find(r => r.key === xcK) || L[0], t = met(L.reduce((a, r) => addT(a, r.c.t), zero()), VIEW.fs, VIEW.fv); xcK = sel.key;
+  const cel = (m, tot) => `<span data-dc="cel:hook">${P(m.hook)}</span><span data-dc="cel:ctr">${P(m.ctr, 2)}</span><span data-dc="cel:sp">${M(m.sp)}</span><span data-dc="cel:sn">${I(m.sn)}</span><span data-dc="cel:cpv">${M(m.cpv)}</span><span data-dc="cel:roi" class="${xcSn(m)}">${X(m.roi)}</span><span data-dc="cel:lu" class="${sgn(m.lu)}">${M(m.lu)}</span>`;
+  return `<div class="xc"><div class="xc-l"><div class="xc-r xc-h">${XCC.map(([k, l]) => k ? `<button type="button" data-xso="${k}" class="${s.k === k ? 'on' : ''}">${l}${s.k === k ? (s.dir < 0 ? ' ↓' : ' ↑') : ''}</button>` : `<span>${l}</span>`).join('')}</div>${L.map(r => { const v = vidaDe(r.c), tg = [nota[r.key], ...tagsOf('cre', r.key)].filter(Boolean); return `<div class="xc-r it ${r.key === sel.key ? 'on' : ''} ${r.active === false ? 'off' : ''}" data-xc="${esc(r.key)}" data-cdet="${esc(r.key)}" tabindex="0"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b data-dc="lin:">${esc(r.name)}</b><small>${tg.length ? `<em>${esc(tg.join(', '))}</em>` : `${r.active === false ? 'Pausado, ' : ''}${v ? diasTx(v) : esc(r.accs || '')}`}</small></div></div><div class="xc-d">${xcDias(r.c)}</div>${cel(r.m)}</div>`; }).join('')}<div class="xc-r xc-t cg-tot"><span>${L.length} criativo${L.length === 1 ? '' : 's'}</span><span></span>${cel(t, 1)}</div></div><aside class="xc-f" data-cdet="${esc(sel.key)}">${xcFicha(sel, allCre)}</aside></div>`;
 }
 /* Melhor ROI: 3 vendas ou mais e gasto de pelo menos a média dos criativos que venderam no período. Antes bastava 1 venda e ganhava sempre quem quase não gastou (31/12) */
 function melhorRoi(L){
@@ -3058,45 +3067,26 @@ function renderAnalise(){
   const dotc = ['#e4e4e7','#4ade80','#d4d4d8','#f472b6','#a78bfa'];
   const accs = `<button class="chip ${accSel()==='all'?'on':''}" data-a="all">Todas as contas</button>` +
     C.accounts.filter(a => accInOffer(a.id)).map((a,i) => `<button class="chip ${accChipOn(a.id)?'on':''}" data-a="${esc(a.id)}"><span class="dot" style="background:${dotc[i%dotc.length]}"></span>${esc(a.label)}</button>`).join('');
-  const allCre = levelRows('cre');
-  const curSort = C.creSort || {k:'lu', dir:-1};
-  let L = [...allCre];
-  const k = curSort.k, dir = curSort.dir;
-  const val = r => k==='name' ? r.name.toLowerCase() : k==='cpcl' ? (r.m.cl ? r.m.sp/r.m.cl : -Infinity) : (ok(r.m[k]) ? r.m[k] : -Infinity);
-  L.sort((a,b) => { const A = val(a), B = val(b); return (A<B?-1:A>B?1:0) * dir; });
-
-  // Spotlight: 4 destaques clicáveis
-  const bestLu = [...allCre].sort((a,b)=>b.m.lu - a.m.lu)[0];
-  const bestRoi = melhorRoi(allCre);
-  const bestHook = [...allCre].filter(r=>r.m.im >= 200 && ok(r.m.hook)).sort((a,b)=>b.m.hook - a.m.hook)[0];
-  const spCard = (lbl, r, valTxt, subTxt, cls='', vazio='Sem dados suficientes') => r
-    ? `<button type="button" class="an-sp ${cls}" data-cdet="${esc(r.key)}" data-dc="lin:${lbl}"><small>${lbl}</small><b>${esc(r.name)}</b><span class="an-spv">${valTxt}</span><em>${subTxt}</em></button>`
-    : `<div class="an-sp empty"><small>${lbl}</small><b>—</b><em>${vazio}</em></div>`;
-  const spot = `<div class="an-spot">
-    ${spCard(bestLu && bestLu.m.lu < 0 ? 'Menor Prejuízo' : 'Maior Lucro', bestLu, `<span class="${sgn(bestLu?.m.lu)}">${M(bestLu?.m.lu)}</span>`, bestLu ? `${nv(bestLu.m.sn)} · ROI ${X(bestLu.m.roi)}` : '')}
-    ${spCard('Melhor ROI', bestRoi, `<span class="${bestRoi?.m.roi < 1 ? 'neg' : 'pos'}">${X(bestRoi?.m.roi)}</span>`, bestRoi ? `${nv(bestRoi.m.sn)} · ${M(bestRoi.m.lu)}` : '', '', 'Nenhum com 3 vendas e gasto na média')}
-    ${spCard('Melhor Hook 3s', bestHook, P(bestHook?.m.hook), bestHook ? `Hold ${P(bestHook.m.hold)} · CTR ${P(bestHook.m.ctr,2)}` : '')}
-  </div>`;
-
-  const cans = cansados(activeOffer()?.id), canHTML = cans.length ? `<div class="an-can"><b title="Já vendeu bem, rodou 7 dias ou mais e o ROI dos últimos 7 dias caiu abaixo de ${X(IDADE.R.teto)}.">Cansando</b>${cans.map(v => { const c = VIEW.list.find(c => vidaDe(c) === v); return `<button type="button" ${c ? `data-cdet="${esc(c.key)}"` : 'disabled'}>${esc(v.l)}${activeOffer() ? '' : ` · ${esc(S.offers.find(o => o.id === v.of)?.name || '')}`}<small>ROI ${X(v.cansa.de)} na 1ª semana, ${X(v.cansa.para)} agora · ${diasTx(v)}</small></button>`; }).join('')}</div>` : '';
+  const allCre = levelRows('cre'), curSort = C.creSort || {k:'lu', dir:-1};
+  const cont = XCS.map(([k, l, f]) => [k, l, allCre.filter(f)]); if (!cont.find(x => x[0] === xcS)?.[2].length) xcS = 'todos';
+  const L = xcOrdem(cont.find(x => x[0] === xcS)[2], curSort.k, curSort.dir);
+  /* os 3 destaques viraram uma palavra na linha do criativo */
+  const nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ', ' + t : t; };
+  poe(allCre.filter(r => r.m.lu > 0).sort((a, b) => b.m.lu - a.m.lu)[0], 'Maior lucro'); poe(melhorRoi(allCre), 'Melhor ROI'); poe(allCre.filter(r => r.m.im >= 1000 && ok(r.m.hook)).sort((a, b) => b.m.hook - a.m.hook)[0], 'Melhor abertura');
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const qVal = esc(C.q || '');
-  const filterRow = `<div class="ut-tool an-tool">
-    <div class="chips" id="anAccChips">${accs}</div>
-    <div class="cx-sp"></div>
-    <label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Filtrar por nome" autocomplete="off"></label>
+  const filtros = `<label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Nome" autocomplete="off"></label>
     <label class="ut-f in"><span>Status</span><select id="anStaSel">${optHTML([['all','Qualquer'],['active','Ativo'],['paused','Pausado']], C.status)}</select></label>
-    <label class="ut-f in an-pr"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>
-    <label class="ut-f in"><span>Ordenar</span><select id="crCreSort">${optHTML(CRE_SORTS, curSort.k)}</select></label><button type="button" class="an-dir" id="crCreDir" title="Inverter ordem" aria-label="Inverter ordem">${curSort.dir < 0 ? '↓' : '↑'}</button>
-  </div>`;
+    ${prods.length > 1 || C.product ? `<label class="ut-f in an-pr"><span>Produto</span><select id="anProdSel">${optHTML([['','Qualquer'], ...prods.map(p=>[p,p])], C.product || '')}</select></label>` : ''}`;
+  const sit = `<div class="xc-sit">${cont.filter(x => x[0] === 'todos' || x[2].length).map(([k, l, q]) => `<button type="button" data-xsi="${k}" class="${k === xcS ? 'on' : ''}">${l}<i>${q.length}</i></button>`).join('')}</div>`;
   const activeEl = document.activeElement?.id === 'anQ';
   const curPos = activeEl ? document.activeElement.selectionStart : null;
   const bar = document.getElementById('perBar');
   if (bar && host.contains(bar)) document.getElementById('tabs')?.prepend(bar);
   const gan = anV === 'gan' && window.GAN, seg = `<div class="vd-seg an-seg"><button type="button" data-anv="cre" class="${gan ? '' : 'on'}">Criativos</button><button type="button" data-anv="gan" class="${gan ? 'on' : ''}">Ganchos</button></div>`;
-  host.innerHTML = `<div class="top"></div>${seg}` + (gan
-    ? `<div class="chips an-gacc">${accs}</div>${C.product ? `<p class="gn-nt">Só vendas de ${esc(C.product)} (filtro de Produto ligado em Criativos).</p>` : ''}${GAN.html(activeOffer()?.id, ganLista(), C.gan, VIEW.un.length)}`
-    : `${spot}${canHTML}<div class="ut-box is-cre">${filterRow}${creGallery(L, allCre)}</div>`);
+  host.innerHTML = '<div class="top"></div>' + (gan
+    ? `${seg}<div class="chips an-gacc">${accs}</div>${C.product ? `<p class="gn-nt">Só vendas de ${esc(C.product)} (filtro de Produto ligado em Criativos).</p>` : ''}${GAN.html(activeOffer()?.id, ganLista(), C.gan, VIEW.un.length)}`
+    : `<div class="xc-top">${seg}<div class="chips" id="anAccChips">${accs}</div><span class="xc-esp"></span>${filtros}</div>${sit}${creGallery(L, allCre, nota)}`);
   if (activeEl){ const inp = $c('#anQ'); if (inp){ inp.focus(); if (curPos != null) inp.setSelectionRange(curPos, curPos); } }
   if (document.body.dataset.screen === 'sec-analise'){
     const top = host.querySelector('.top');
@@ -3829,14 +3819,19 @@ function wire(){
       const a = e.target.closest('[data-a]'); if (a){ toggleAcc(a.dataset.a); saveC(); return renderAnalise(); }
       const av = e.target.closest('[data-anv]'); if (av){ anV = av.dataset.anv; return renderAnalise(); }
       if (window.GAN?.clique(e, renderAnalise)) return;
-      if (e.target.closest('#crCreDir')){ C.creSort = {...(C.creSort||{k:'lu',dir:-1}), dir:-(C.creSort?.dir||-1)}; saveC(); return renderAnalise(); }
       const cm = e.target.closest('[data-cmp]'); if (cm){ e.stopPropagation(); if (CMP.has(cm.dataset.cmp)) CMP.delete(cm.dataset.cmp); else if (CMP.size >= 3) toast('Máximo 3 criativos na comparação'); else CMP.add(cm.dataset.cmp); return renderAnalise(); }
-      const dt = e.target.closest('[data-cdet]'); if (dt){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
+      const ver = e.target.closest('[data-xcver]'); if (ver) return openDetail(ver.dataset.xcver);
+      const so = e.target.closest('[data-xso]'); if (so){ const k = so.dataset.xso, a = C.creSort || {k:'lu', dir:-1}; C.creSort = {k, dir:a.k === k ? -a.dir : k === 'cpv' || k === 'name' ? 1 : -1}; saveC(); return renderAnalise(); }
+      const si = e.target.closest('[data-xsi]'); if (si){ xcS = si.dataset.xsi; return renderAnalise(); }
+      const xl = e.target.closest('[data-xc]'); if (xl) return xcEscolhe(xl.dataset.xc);
+      const dt = e.target.closest('[data-cdet]'); if (dt && !dt.classList.contains('xc-f')){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }
     });
+    va.addEventListener('dblclick', e => { const x = e.target.closest('[data-xc]'); if (x) openDetail(x.dataset.xc); });
+    va.addEventListener('keydown', e => { const x = e.target.closest?.('[data-xc]'); if (!x) return; const n = e.key === 'ArrowDown' ? x.nextElementSibling : e.key === 'ArrowUp' ? x.previousElementSibling : null; if (n?.dataset.xc){ e.preventDefault(); n.focus(); xcEscolhe(n.dataset.xc); } else if (e.key === 'Enter') openDetail(x.dataset.xc); });
+    va.addEventListener('error', e => { const i = e.target; if (i.dataset?.mini && i.src !== i.dataset.mini){ i.src = i.dataset.mini; i.classList.add('pq'); i.dataset.mini = ''; } }, true); /* foto grande vencida: volta para a pequena */
     va.addEventListener('input', e => { if (e.target.id === 'anQ'){ C.q = e.target.value; clearTimeout(aqt); aqt = setTimeout(() => { renderAnalise(); }, 150); } });
     va.addEventListener('change', e => {
       const t = e.target;
-      if (t.id === 'crCreSort'){ C.creSort = {k:t.value, dir:t.value==='cpv'?1:-1}; saveC(); return renderAnalise(); }
       if (window.GAN?.troca(e)) return;
       if (t.id === 'anStaSel'){ C.status = t.value; saveC(); return render(); }
       if (t.id === 'anProdSel'){ C.product = t.value; saveC(); return render(); }
