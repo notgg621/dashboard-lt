@@ -91,3 +91,4 @@ html.th-graf body #vAnalise .xc-top .chip{white-space:nowrap;flex:none}
 #vAnalise .xc-se .c,#vAnalise .xc-se .n{display:flex;align-items:center;gap:10px}#vAnalise .xc-se span i{display:block;height:9px;border-radius:99px;flex:0 1 auto}
 #vAnalise .xc-se .c i{background:#ececef}#vAnalise .xc-se .n i{background:rgba(255,255,255,.26)}
 #vAnalise .xc-se b{font-weight:500;color:var(--tx);font-variant-numeric:tabular-nums;flex:none;width:52px}#vAnalise .xc-se .n b{color:var(--tx2)}
+#vAnalise .xc-h .e{text-align:left}
