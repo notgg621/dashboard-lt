@@ -4189,19 +4189,20 @@ async function olhaNumeros(){
    Cada conversa só é aberta de novo quando tem mensagem nova */
 const COMPK = 'painel-comp-v1', COMPCX = '69236', fim8 = t => String(t || '').replace(/\D/g, '').slice(-8);
 let compP = null;
-const semVenda = (c, vs) => (c.f || []).find(f => !f.ok && !vs.some(s => fim8(s.ln) === fim8(c.p) && s.d >= tzParts(new Date(f.at)).date)) || null;
+/* foto de ontem ou hoje; figurinha e imagem de bom dia só contam se ela falou em pagamento */
+const semVenda = (c, vs) => (c.f || []).find(f => !f.ok && tzParts(new Date(f.at)).date >= addDays(tToday(), -1) && (f.pg || !(c.e || []).includes('Respondeu figurinha')) && !vs.some(s => fim8(s.ln) === fim8(c.p) && s.d >= tzParts(new Date(f.at)).date)) || null;
 const leComp = (from, max = 60) => compP ||= (async () => {
-  const m = jget(COMPK) || {}, c = {}, l = [], vs = Object.values(SALES).filter(s => s.d >= from); let n = 0;
+  const m = jget(COMPK) || {}, c = {}, l = [], er = [], vs = Object.values(SALES).filter(s => s.d >= from); let n = 0;
   for (let page = 1; page <= 5; page++){
     const r = await leona({op:'conversas', cx:COMPCX, from, page}); l.push(...r.l);
     if (!r.has_more || r.l.every(x => m[x.id]?.at === x.at)) break;
   }
   for (const x of l) c[x.id] = m[x.id]?.at === x.at ? m[x.id] : {nm:x.nm, p:x.p, e:x.e, at:x.at, f:null};
   for (const k in m) if (!c[k] && tzParts(new Date(m[k].at)).date >= from) c[k] = m[k];
-  const abre = Object.keys(c).filter(k => !c[k].f && !vs.some(s => fim8(s.ln) === fim8(c[k].p))).slice(0, max);
-  try { for (let i = 0; i < abre.length; i += 6){ const r = await leona({op:'fotos', ids:abre.slice(i, i + 6).join(',')}); r.l.forEach(x => { c[x.id].f = x.f; n++; }); await sleep(600); } }
+  const abre = Object.keys(c).filter(k => !c[k].f && !vs.some(s => fim8(s.ln) === fim8(c[k].p))).sort((a, b) => c[a].at < c[b].at ? 1 : -1), tot = abre.length; abre.splice(max);
+  try { for (let i = 0; i < abre.length; i += 4){ const r = await leona({op:'fotos', ids:abre.slice(i, i + 4).join(',')}); r.l.forEach(x => { if (x.er) er.push(x.er); else { c[x.id].f = x.f; n++; } }); if (er.length > 5) break; await sleep(600); } }
   finally { for (const k in c) if (!c[k].f) delete c[k]; jset(COMPK, c); }
-  return {conversas:l.length, abertas:n, faltam:abre.length - n};
+  return {conversas:l.length, abertas:n, faltam:tot - n, er};
 })().finally(() => { compP = null; });
 const listaComp = () => { const vs = Object.values(SALES); return Object.entries(jget(COMPK) || {}).map(([id, c]) => { const f = semVenda(c, vs); return f && {id, nm:c.nm, p:c.p, at:f.at, pg:f.pg, doc:f.doc, e:c.e}; }).filter(Boolean).sort((a, b) => a.at < b.at ? 1 : -1); };
 const faixaNum = () => Object.values(numLe().n).filter(n => n.av).map(n => { const p = tzParts(new Date(n.off)), dia = p.date === tToday() ? '' : p.date.slice(8) + '/' + p.date.slice(5, 7) + ' '; return {k:'num|' + n.nm + '|' + n.off, h:`<b>WhatsApp de ${esc(n.nm)} desconectado.</b> Visto ${dia}às ${p.hour}:${String(p.min).padStart(2, '0')}. Ninguém está sendo atendido. <a href="https://app.leonasolutions.io/connections" target="_blank" rel="noopener">Abrir a Leona</a>`}; });

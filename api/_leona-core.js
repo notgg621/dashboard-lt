@@ -146,9 +146,10 @@ async function handle(q, token) {
     const ids = String(q.ids || '').split(',').filter(x => /^\d{3,12}$/.test(x)).slice(0, 6);
     if (!ids.length) throw httpErr(400, 'conversa inválida');
     const l = await Promise.all(ids.map(async id => {
-      const r = await callTool(token, 'get_chat', { chat_id: +id, limit: 40 });
-      if (!Array.isArray(r.messages)) throw httpErr(502, 'A Leona respondeu sem as mensagens.');
-      return { id: +id, ...fotosPix(r.messages) };
+      /* uma conversa que falha não derruba as outras: volta com er e é lida de novo depois */
+      try { const r = await callTool(token, 'get_chat', { chat_id: +id, limit: 40 });
+        return Array.isArray(r.messages) ? { id: +id, ...fotosPix(r.messages) } : { id: +id, er: String(r.code || r.error || 'sem mensagens').slice(0, 60) };
+      } catch (e) { if (e.status === 401) throw e; return { id: +id, er: String(e.message).slice(0, 60) }; }
     }));
     return { l };
   }
