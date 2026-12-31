@@ -13,6 +13,6 @@ assert.equal(F.xcPior(F.xcPassos(m(5000, .44, .013, 70, 40, 6)), bom), -1, 'pert
 assert.equal(F.xcPassos({im:1, lpv:50, cl:60, sn:2}).length, 5); 
 const k = (sp, sn, lu, ini, dias) => ({m:{sp, sn, lu}, x:{ini, dias}}), O = [k(900, 60, 700, '2026-12-21', 40), k(100, 5, 50, '2026-12-27', 9), k(80, 0, -80, '2026-12-22', 5), k(40, 2, -10, '2026-12-28', 4), k(1.3, 1, 28, '2026-12-28', 1), k(10, 0, -10, '2026-12-29', 1)];
 assert.deepEqual(O.map(r => F.xcTipo(r.m)), ['certo', 'certo', 'nao', 'nao', 'pouco', 'pouco'], '1 venda com R$ 1 gasto não conta como acerto');
-const p = F.xcPlacar(O); assert.equal(p.n, 4); assert.equal(p.taxa, .5); assert.equal(p.ganho, 750); assert.equal(p.perda, 90); assert.equal(p.achar, 45); assert.equal(p.dura, 40);
+const p = F.xcPlacar(O); assert.equal(p.n, 4); assert.equal(p.taxa, .5); assert.equal(p.ganho, 750); assert.equal(p.perda, 100); assert.equal(p.achar, 50); assert.equal(p.dura, 40);
 const G = F.xcSafras(O); assert.deepEqual(G.map(g => [g.k, g.L.length, g.certo, g.nao, g.pouco]), [['2026-12-21', 3, 2, 1, 0], ['2026-12-28', 3, 0, 1, 2]], 'semana de segunda a domingo');
-assert.deepEqual(F.xcOrdem(O, 'ini', -1).map(r => r.x.ini)[0], '2026-12-29'); assert.equal(F.xcPlacar([]).taxa, null); console.log('ok cria');
+assert.deepEqual(F.xcOrdem(O, 'ini', -1).map(r => r.x.ini)[0], '2026-12-29'); assert.equal(F.xcPlacar([]).taxa, null); assert.equal(F.xcTipo({sp:21, sn:0, lu:-21}), 'nao', 'cortado com R$ 21 não deu certo'); assert(/if \(LVM\) return LVM;/.test(s)); console.log('ok cria');

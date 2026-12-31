@@ -1461,7 +1461,9 @@ async function loadHis(key){
   } finally { if (hisBusy === key) hisBusy = ''; }
   if (VIEW && document.body.dataset.screen === 'sec-analise') renderAnalise(); else if (VIEW && document.body.dataset.screen === 'sec-resumo') pintaResumo(); /* a parte Testes de Criativos espera o histórico */
 }
+let LVM = null; /* dentro da tela de Criativos os dados estão trocados: a vida já vem pronta (senão relia o histórico com outra data e apagava o que tinha) */
 function vidas(){
+  if (LVM) return LVM;
   if (!VIEW || !DATA?.fr || !window.IDADE) return {};
   const t = tToday(), key = [DATA.fr.start, t, ...C.accounts.filter(a => actId(a) && SEC.tokens[a.id]).map(a => a.id)].join('|');
   if (HIS.key !== key){ loadHis(key).catch(e => console.warn('vida', e.message)); return {}; }
@@ -3009,18 +3011,18 @@ function vidaView(){
   if (LV && LV.m === m && LV.of === of) return LV;
   const A = [DATA, VIEW, CIDR], r = {start:inicio(), end:DATA.fr.end};
   try {
-    const D = {...DATA, rows:[...HIS.rows, ...DATA.rows], reach:{}, r, fr:r}; DATA = D; const V = comFiltro(XCF, compute);
+    const D = {...DATA, rows:[...HIS.rows, ...DATA.rows], reach:{}, r, fr:r}; DATA = D; LVM = m; const V = comFiltro(XCF, compute);
     LV = {m, of, D, V, I:CIDR};
-  } finally { [DATA, VIEW, CIDR] = A; }
+  } finally { [DATA, VIEW, CIDR] = A; LVM = null; }
   return LV;
 }
 function comVida(f){
   const L = vidaView(); if (!L) return null; if (VIEW === L.V) return f();
-  const A = [DATA, VIEW, CIDR]; [DATA, VIEW, CIDR] = [L.D, L.V, L.I];
-  try { return comFiltro(XCF, f); } finally { [DATA, VIEW, CIDR] = A; }
+  const A = [DATA, VIEW, CIDR]; [DATA, VIEW, CIDR] = [L.D, L.V, L.I]; LVM = L.m;
+  try { return comFiltro(XCF, f); } finally { [DATA, VIEW, CIDR] = A; LVM = null; }
 }
-/* certo = lucro com 3 vendas ou mais; pouco = gastou menos de R$ 25 ou lucrou com 1 ou 2 vendas (sorte ainda não é prova); nao = o resto */
-const xcTipo = m => m.lu > 0 && m.sn >= 3 ? 'certo' : m.lu > 0 || m.sp < 25 ? 'pouco' : 'nao';
+/* certo = lucro com 3 vendas ou mais; pouco = gastou menos de R$ 15 (a mesma linha dos Ganchos) ou lucrou com 1 ou 2 vendas (sorte ainda não é prova); nao = o resto */
+const xcTipo = m => m.lu > 0 && m.sn >= 3 ? 'certo' : m.lu > 0 || m.sp < 15 ? 'pouco' : 'nao';
 const XCS = [['todos','Todos',() => true], ['certo','Deram Certo',r => xcTipo(r.m) === 'certo'], ['nao','Não Deram',r => xcTipo(r.m) === 'nao'], ['pouco','Pouco Teste',r => xcTipo(r.m) === 'pouco'], ['ar','No Ar',r => r.active === true], ['cansa','Cansando',r => r.active === true && !!vidaDe(r.c)?.cansa]];
 const XCC = [['name','Criativo'], ['','Lucro por Semana'], ['ini','Estreia'], ['dias','Dias'], ['hook','Abertura'], ['sp','Gasto'], ['sn','Vendas'], ['cpv','CPA'], ['roi','ROI'], ['lu','Lucro']];
 /* quem não tem o número vai sempre para o fim, nas duas direções */
@@ -3032,7 +3034,7 @@ function xcOrdem(L, k, dir){
 /* números da operação: acerto só conta quem foi testado de verdade */
 function xcPlacar(L){
   const g = {certo:[], nao:[], pouco:[]}; L.forEach(r => g[xcTipo(r.m)].push(r));
-  const lu = l => l.reduce((a, r) => a + r.m.lu, 0), n = g.certo.length + g.nao.length, d = g.certo.map(r => r.x?.dias || 0).sort((a, b) => a - b), perda = -lu(g.nao);
+  const lu = l => l.reduce((a, r) => a + r.m.lu, 0), n = g.certo.length + g.nao.length, d = g.certo.map(r => r.x?.dias || 0).sort((a, b) => a - b), perda = -lu(L.filter(r => r.m.lu < 0)); /* tudo que ficou no prejuízo, até o que mal rodou: é o preço de testar */
   return {...g, n, taxa:n ? g.certo.length / n : null, ganho:lu(g.certo), perda, achar:g.certo.length ? perda / g.certo.length : null, dura:d.length ? d[d.length >> 1] : null};
 }
 const xcSeg = d => addDays(d, -((parseISO(d).getDay() + 6) % 7));
@@ -3129,9 +3131,9 @@ function renderAnalise(){
     for (const k in nota) if (nota[k].split(' e ').length === 3) nota[k] = 'Melhor em tudo';
     const q = xcQ.trim().toLowerCase(), base = all.filter(r => (!q || r.name.toLowerCase().includes(q) || xcGan(r.c).toLowerCase().includes(q)) && (!xcW || r.x.ini && xcSeg(r.x.ini) === xcW)), cont = XCS.map(([k, l, f]) => [k, l, base.filter(f)]);
     if (!cont.find(x => x[0] === xcS)?.[2].length) xcS = 'todos';
-    const s = C.creSort || {k:'lu', dir:-1}, L = xcOrdem(cont.find(x => x[0] === xcS)[2], s.k, s.dir), n1 = p.taxa ? Math.round(1 / p.taxa) : 0;
+    const s = C.creSort || {k:'lu', dir:-1}, L = xcOrdem(cont.find(x => x[0] === xcS)[2], s.k, s.dir);
     const num = (l, v, sub, c = '') => `<div><small>${l}</small><b class="${c}">${v}</b><small>${sub}</small></div>`;
-    return `<div class="xc-pl">${num('Criativos Testados', I(p.n), p.pouco.length ? `mais ${p.pouco.length} com pouco teste` : 'todos com gasto de verdade')}${num('Deram Certo', I(p.certo.length), p.taxa ? n1 > 1 ? `1 a cada ${n1}` : 'quase todos' : 'nenhum ainda')}${num('Lucro dos que Deram Certo', M(p.ganho), p.certo.length ? `${M(p.ganho / p.certo.length)} cada` : '', 'pos')}${num('Perdido nos que Não Deram', M(p.perda), p.nao.length ? `${M(p.perda / p.nao.length)} cada` : '', p.perda > 0 ? 'neg' : '')}${num('Custo para Achar um Bom', M(p.achar), 'perda dividida pelos que deram certo')}${num('Quanto Dura um Bom', p.dura ? `${p.dura} dias` : '—', 'metade roda mais que isso')}</div>
+    return `<div class="xc-pl">${num('Criativos Testados', I(p.n), p.pouco.length ? `mais ${p.pouco.length} com pouco teste` : 'todos com gasto de verdade')}${num('Deram Certo', I(p.certo.length), p.taxa ? `${Math.round(p.taxa * 100)}% dos testados` : 'nenhum ainda')}${num('Lucro dos que Deram Certo', M(p.ganho), p.certo.length ? `${M(p.ganho / p.certo.length)} cada` : '', 'pos')}${num('Perdido em Testes', M(p.perda), 'todos que ficaram no prejuízo', p.perda > 0 ? 'neg' : '')}${num('Custo para Achar um Bom', M(p.achar), 'perda dividida pelos que deram certo')}${num('Quanto Dura um Bom', p.dura ? `${p.dura} dias` : '—', 'metade roda mais que isso')}</div>
       <div class="xc-2">${xcSafraHTML(all)}${xcSeparaHTML(p)}</div>
       <div class="xc-top"><div class="xc-sit">${cont.filter(x => x[0] === 'todos' || x[2].length).map(([k, l, z]) => `<button type="button" data-xsi="${k}" class="${k === xcS ? 'on' : ''}">${l}<i>${z.length}</i></button>`).join('')}</div>${xcW ? `<button type="button" class="chip" data-xsw="${xcW}">Leva de ${brShort(xcW)} ×</button>` : ''}<span class="xc-esp"></span><label class="ut-f in"><span>Buscar</span><input id="anQ" value="${esc(xcQ)}" placeholder="Nome ou gancho" autocomplete="off"></label></div>
       ${creGallery(L, all, nota)}`;
