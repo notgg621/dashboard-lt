@@ -3074,6 +3074,7 @@ function renderAnalise(){
   /* os 3 destaques viraram uma palavra na linha do criativo */
   const nota = {}, poe = (r, t) => { if (r) nota[r.key] = nota[r.key] ? nota[r.key] + ' e ' + t.replace('Melhor ', '') : t; };
   poe(allCre.filter(r => r.m.lu > 0).sort((a, b) => b.m.lu - a.m.lu)[0], 'Maior lucro'); poe(melhorRoi(allCre), 'Melhor ROI'); poe(allCre.filter(r => r.m.im >= 1000 && ok(r.m.hook)).sort((a, b) => b.m.hook - a.m.hook)[0], 'Melhor abertura');
+  for (const k in nota) if (nota[k].split(' e ').length === 3) nota[k] = 'Melhor em tudo';
   const prods = [...new Set(Object.values(SALES).map(s=>s.pr).filter(Boolean))].sort();
   const qVal = esc(C.q || '');
   const filtros = `<label class="ut-f in"><span>Buscar</span><input id="anQ" value="${qVal}" placeholder="Nome" autocomplete="off"></label>
