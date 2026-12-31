@@ -238,14 +238,13 @@
   const linha = (dc, n, larg, a, b = '', c = '') => `<div class="pk-l" data-dc="${dc}"><span>${n}</span><em><i class="${c}" style="width:${Math.max(1.5, larg * 100).toFixed(1)}%"></i></em><b>${a}</b>${b !== '' ? `<small>${b}</small>` : ''}</div>`;
   const lado = (el, sz, c, v, k = '') => { el.innerHTML = `<div class="pk ${sz?.w >= 6 ? 'pk-w' : ''} ${k}">${c}<div class="pk-v ${(q => q ? 'v-' + q[1] : '')(/data-dc="(tc|vt):/.exec(v))}">${v}</div></div>`; }, eixo = '<div class="pk-x"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>';
 
-  /* ritmo: vendido hoje somado hora a hora, contra a média dos 7 dias antes na mesma hora */
-  const ritmo = () => { const t = today(), L = window.CR?.salesList?.(addDays(t, -7), t, S.ui.offer); if (!L) return null; const ag = agoraMin(), h0 = Math.floor(ag / 60), dias = new Set(L.filter(q => q.d !== t).map(q => q.d)).size, min = q => q.h * 60 + (q.m || 0);
-    const ate = (f, m) => soma(L.filter(q => f(q) && min(q) < m), q => q.v), H = Array.from({length:25}, (_, h) => ({h, n:dias ? ate(q => q.d !== t, h * 60) / dias : null, x:h * 60 <= ag ? ate(q => q.d === t, h * 60) : null}));
-    return {H, ag, h0, dias, hoje:ate(q => q.d === t, 1441), normal:dias ? ate(q => q.d !== t, ag + 1) / dias : null}; };
-  W.ritmo = (el, D, sz) => { const Q = ritmo(); if (!Q || !D.ck) return vz(el, 'Carregando…'); if (Q.dias < 3) return vz(el, 'Aparece Depois de 3 Dias com Venda'); const dif = Q.hoje - Q.normal, mx = Math.max(1, Q.H[24].n, Q.hoje) * 1.04, X = m => (m / 14.4).toFixed(2), Y = v => (100 - v / mx * 100).toFixed(2);
+  /* ritmo: lucro de hoje somado hora a hora, contra a média dos 7 dias antes no mesmo horário */
+  const ritmo = () => window.CR?.ritmo?.(S.ui.offer);
+  W.ritmo = (el, D, sz) => { const Q = ritmo(); if (Q?.erro) return vz(el, 'Gasto por Hora Indisponível Agora'); if (!Q || Q.loading || !D.ck) return vz(el, 'Carregando…'); if (Q.dias < 3) return vz(el, 'Aparece Depois de 3 Dias Rodando');
+    const dif = Q.hoje - Q.normal, T = Q.H.flatMap(q => [q.n, q.x]).filter(v => v != null).concat(Q.hoje, 0), a = Math.max(...T), b = Math.min(...T), fx = Math.max(1, a - b) * 1.04, X = m => (m / 14.4).toFixed(2), Y = v => (100 - (v - b) / fx * 100).toFixed(2);
     const nor = Q.H.map((q, i) => (i ? 'L' : 'M') + X(q.h * 60) + ' ' + Y(q.n)).join(''), hj = Q.H.filter(q => q.x != null).map((q, i) => (i ? 'L' : 'M') + X(q.h * 60) + ' ' + Y(q.x)).join('') + `L${X(Q.ag)} ${Y(Q.hoje)}`;
-    lado(el, sz, cap('Ritmo de Hoje', (dif > 0 ? '+' : '') + reais(Math.round(dif)), `${dif < 0 ? 'abaixo' : 'acima'} do normal até agora`, sg(dif)), `<div class="pk-g"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="n" d="${nor}"/><path class="h" d="${hj}"/></svg><u style="left:${X(Q.ag)}%;top:${Y(Q.hoje)}%"></u>${Q.H.slice(0, 24).map(q => `<s data-dc="rt:${q.h}" style="left:${X(q.h * 60)}%"></s>`).join('')}</div>${eixo}`); };
-  DC.on('rt', h => { const Q = ritmo(), q = Q?.H[+h + 1]; if (!q) return ''; const p = q.x ?? (+h === Q.h0 ? Q.hoje : null); return DC.card({t:`Até ${+h + 1}h`, s:'Vendido Somado', r:[['Hoje', p == null ? '' : fM(p)], ['Média dos 7 Dias Antes', fM(q.n)], p != null && ['Diferença', fM(p - q.n), sg(p - q.n)]], n:p == null ? 'Ainda não chegou.' : +h === Q.h0 ? 'Hora em andamento.' : ''}); });
+    lado(el, sz, cap('Ritmo de Hoje', (dif > 0 ? '+' : '') + reais(Math.round(dif)), `de lucro ${dif < 0 ? 'abaixo' : 'acima'} do normal até agora`, sg(dif)), `<div class="pk-g"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${b < 0 ? `<path class="z" d="M0 ${Y(0)}H100"/>` : ''}<path class="n" d="${nor}"/><path class="h" d="${hj}"/></svg><u style="left:${X(Q.ag)}%;top:${Y(Q.hoje)}%"></u>${Q.H.slice(0, 24).map(q => `<s data-dc="rt:${q.h}" style="left:${X(q.h * 60)}%"></s>`).join('')}</div>${eixo}`); };
+  DC.on('rt', h => { const Q = ritmo(), q = Q?.H?.[+h + 1]; if (!q) return ''; const p = +h === Q.h0 ? Q.hoje : q.x, n = +h === Q.h0 ? Q.normal : q.n; return DC.card({t:+h === Q.h0 ? 'Até Agora' : `Até ${+h + 1}h`, s:'Lucro Somado', r:[p != null && ['Hoje', fM(p), sg(p)], ['Média dos 7 Dias Antes', fM(n), sg(n)], p != null && ['Diferença', fM(p - n), sg(p - n)]], n:p == null ? 'Ainda não chegou.' : ''}); });
 
   /* últimas vendas: quem, de qual criativo, e quanto tempo levou para decidir */
   W.vendas = (el, D) => { const f = D.ck?.feed; if (!f) return vz(el, 'Carregando…'); if (!f.length) return vz(el, 'Nenhuma Venda no Período'); const um = D.r.start === D.r.end;
@@ -357,7 +356,7 @@
   DC.on('ca', k => { const Q = calor(), [i, h] = k.split('-').map(Number), c = Q?.G[i]?.[h]; return c ? DC.card({t:`${DIAS[SD[i]]}, ${h}h às ${(h + 1) % 24}h`, s:'8 Semanas Fechadas', r:[['Vendas', fN(c.n)], c.n && ['Faturamento', fM(c.v)], c.n && ['Do Total', fP(c.n / Q.n, 1)]], n:c.n ? '' : 'Nenhuma venda neste horário.'}) : ''; });
 
   const CAT = {
-    ritmo:{n:'Ritmo de Hoje', q:'Hoje está vendendo mais ou menos que o normal?', sizes:[[6, 3], [6, 4], [6, 2], [3, 4], [3, 3]], render:W.ritmo},
+    ritmo:{n:'Ritmo de Hoje', q:'Hoje está lucrando mais ou menos que o normal?', sizes:[[6, 3], [6, 4], [6, 2], [3, 4], [3, 3]], render:W.ritmo},
     limite:{n:'Sobra por Venda', q:'Até quanto dá para pagar sem perder dinheiro?', sizes:[[3, 4], [3, 5], [6, 3], [6, 4]], render:W.limite},
     saude:{n:'Contra o Seu Normal', q:'O que mudou nos anúncios?', sizes:[[3, 4], [3, 5], [6, 3], [6, 4]], render:W.saude},
     funil:{n:'Caminho até a Venda', q:'Em que passo as pessoas param?', sizes:[[6, 4], [6, 5], [3, 5], [3, 6]], render:W.funil, so:'x1'},

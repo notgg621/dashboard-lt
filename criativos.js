@@ -3996,6 +3996,46 @@ async function hourly(date, offerId){
   return {inv, fat, n, im, cl, cv, ok, nowH: date === t ? tzParts(new Date()).hour : 23};
 }
 
+/* ---------- Ritmo de Hoje: lucro somado hora a hora, hoje contra a média dos 7 dias antes ----------
+   O gasto por hora de dia fechado é lido uma vez e fica no banco local (chave hr|conta|dia). Falhou: usa os dias que vieram e tenta de novo em 10 min. */
+const RTH = {}, RTI = new Map(); let rtP = null, rtErr = 0;
+const rtKey = (a, d) => `hr|${actId(a)}|${d}`;
+async function rtLe(accs, dias){
+  const t = tToday(); let mudou = 0, falhou = 0;
+  await Promise.all(accs.map(async a => {
+    const ks = dias.filter(d => !RTH[rtKey(a, d)]), have = await IDB.getMany(ks.map(d => rtKey(a, d))).catch(() => ({}));
+    for (const d of ks.reverse()){
+      const k = rtKey(a, d); let r = have[k]?.rows;
+      if (!r){ const m = MEM[hrKey(a, d)]; let rows = m?.at > fimDia(d) ? m.rows : null;
+        if (!rows) try { rows = (await gall(urlHora(actId(a), d, SEC.tokens[a.id]), a.label)).map(x => ({h:parseInt(String(x.hourly_stats_aggregated_by_advertiser_time_zone || '0').slice(0, 2), 10) || 0, cid:x.campaign_id || '', camp:x.campaign_name || '', sp:+x.spend || 0, cur:x.account_currency || 'USD'})); } catch(_){ falhou = 1; break; }
+        r = rows.filter(x => x.sp > 0).map(({h, cid, camp, sp, cur}) => ({h, cid, camp, sp, cur}));
+        if (Date.now() > fimDia(d)) await IDB.putMany({[k]:{at:Date.now(), rows:r}}).catch(() => {}); }
+      RTH[k] = r; mudou = 1;
+    }
+    if (!MEM[hrKey(a, t)]){ if ((await hourRows(a, t)).ok) mudou = 1; else falhou = 1; }
+  }));
+  if (falhou) rtErr = Date.now();
+  return mudou;
+}
+function ritmoLucro(offerId){
+  const all = !offerId || offerId === 'all', off = all ? null : S.offers.find(o => o.id === offerId); if (!all && !off) return null;
+  const t = tToday(), dias = dayList(addDays(t, -7), addDays(t, -1)), accs = (all ? C.accounts : accsForOffer(off)).filter(a => actId(a) && SEC.tokens[a.id]), ids = all ? null : accSetOf(off), pn = all || isMain(off);
+  const falta = accs.some(a => !MEM[hrKey(a, t)] || dias.some(d => !RTH[rtKey(a, d)])), espera = Date.now() - rtErr < 10 * 60e3;
+  if (falta && !rtP && !espera) rtP = rtLe(accs, dias).catch(() => { rtErr = Date.now(); }).then(() => { rtP = null; window.WG?.renderAll?.(); });
+  if (falta && !espera) return {loading:true};
+  if (accs.some(a => !MEM[hrKey(a, t)])) return {erro:true};
+  const gasto = (d, linhas) => { const inv = Array(24).fill(0), rt = rateFor(d) * iofF(); for (const a of accs) for (const x of linhas(a)) if (all || rowMine({...x, acc:a.id}, off, ids)) inv[x.h] += x.cur === 'BRL' ? x.sp : x.sp * rt; return inv; };
+  const V = {}, bons = dias.filter(d => accs.every(a => RTH[rtKey(a, d)])), usa = new Set([...bons, t]);
+  for (const s of Object.values(SALES)) if (usa.has(s.d) && !C.excludedProducts.includes(s.pr) && (all || saleMine(s, off, ids, pn))) (V[s.d] ||= []).push([s.h * 60 + (s.m || 0), s.v]);
+  for (const d of usa) for (const m of medDe(d, d, off?.id)) (V[d] ||= []).push([m.h * 60 + (m.m || 0), -m.v]);
+  const I = {}; for (const d of bons){ const k = [offerId || 'all', d, off?.ids?.length || 0, rateFor(d) * iofF()].join('|'); if (!RTI.has(k)) RTI.set(k, gasto(d, a => RTH[rtKey(a, d)])); I[d] = RTI.get(k); }
+  I[t] = gasto(t, a => MEM[hrKey(a, t)].rows);
+  const n = tzParts(new Date()), ag = n.hour * 60 + n.min, vale = bons.filter(d => V[d] || I[d].some(v => v > 0));
+  const ate = (d, m) => (V[d] || []).reduce((a, x) => a + (x[0] < m ? x[1] : 0), 0) - I[d].reduce((a, v, h) => a + v * Math.max(0, Math.min(1, (m - h * 60) / 60)), 0);
+  const med = m => vale.length ? vale.reduce((a, d) => a + ate(d, m), 0) / vale.length : null, hoje = ate(t, 1440);
+  return {H:Array.from({length:25}, (_, h) => ({h, n:med(h * 60), x:h * 60 <= ag ? ate(t, h * 60) : null})), ag, h0:n.hour, dias:vale.length, hoje, normal:med(ag + 1)};
+}
+
 /* ---------- Saúde dos dados: a Dashboard confere sozinha com as fontes ----------
    Roda no fim de cada Atualizar. Meta: pede o total de cada conta por dia (45 dias) e compara com a soma dos anúncios guardados;
    dia diferente é baixado de novo na hora. Vendas, contatos, ofertas e dólar: mostra o que falta e o motivo. Nada some calado. */
@@ -4692,6 +4732,7 @@ window.CR = {
   openCfg(){ openCfg(); },
   autoFor(d, o){ return autoFor(d, o); },
   hourly(d, o){ return hourly(d, o); },
+  ritmo(o){ return ritmoLucro(o); },
   isPartial(e){ return isPartial(e); },
   liveDay(offerId, d){ return liveDay(offerId, d); },
   liveToday(offerId){ return liveDay(offerId, tToday()); },

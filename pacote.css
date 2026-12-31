@@ -30,7 +30,7 @@ html.th-graf body .wgi .wg-body.wg-body{flex:1;min-height:0;display:flex;flex-di
 
 /* ritmo e horas */
 .pk-g{position:relative;flex:1;min-height:0}.pk-g svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.pk-g path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.pk-g .n{stroke:rgba(255,255,255,.3);stroke-width:1.5;stroke-dasharray:3 5}.pk-g .h{stroke:#f4f4f5}
+.pk-g path{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.pk-g .n{stroke:rgba(255,255,255,.3);stroke-width:1.5;stroke-dasharray:3 5}.pk-g .h{stroke:#f4f4f5}.pk-g .z{stroke:rgba(255,255,255,.12);stroke-width:1}
 .pk-g u{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.16)}
 .pk-g s{position:absolute;top:0;bottom:0;width:4.166%;border-radius:4px}.pk-g s:hover{background:rgba(255,255,255,.06)}
 .pk-x{flex:none;display:flex;justify-content:space-between;margin-top:8px;font-size:11px;line-height:14px;color:var(--tx2)}
