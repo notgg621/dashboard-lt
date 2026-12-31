@@ -489,6 +489,26 @@ const accLabel = id => accById(id)?.label || '—';
 const actId = a => { const s = String(a.act||'').trim(); return s ? (s.startsWith('act_') ? s : 'act_' + s.replace(/\D/g,'')) : ''; };
 
 /* ---------- período ---------- */
+/* "Tudo" começa no primeiro dia com gasto de anúncio (ou lançado à mão), em qualquer conta ligada. Antes começava no 1º Lançamento da planilha
+   e dava menos que 90 dias (31/12). Venda de antes do 1º gasto fica fora: sem o custo dela, o lucro sairia inflado. Nunca menor que 90 dias. */
+let iniP = null, iniErr = 0;
+function inicio(){
+  const t = tToday(), menor = l => l.reduce((a, d) => d && d < a ? d : a, t), lanc = menor(S.entries.map(e => e.date)), piso = addDays(t, -89), min = addDays(t, -36*30);
+  let base = menor([lanc, ...Object.values(SALES).map(s => s.d)]); if (base < min) base = min;
+  const k = [base, ...C.accounts.filter(a => actId(a) && SEC.tokens[a.id]).map(a => a.id)].join('|'), v = C._ini;
+  if (v?.k !== k && !iniP && Date.now() - iniErr > 10 * 60e3) iniP = leInicio(base, k).catch(e => { iniErr = Date.now(); console.warn('inicio', e.message); }).then(() => { iniP = null; });
+  return [v?.d || base, lanc, piso].sort()[0];
+}
+async function leInicio(base, k){
+  const t = tToday(), days = dayList(base, t); let d = t;
+  for (const a of C.accounts.filter(a => actId(a) && SEC.tokens[a.id])){
+    const act = actId(a); let have = await IDB.getMany(days.map(x => act + '|' + x));
+    const gastou = () => days.find(x => have[act + '|' + x]?.rows.some(r => r.sp > 0)) || t, falta = days.filter(x => x < gastou() && !have[act + '|' + x]);
+    if (falta.length){ for (const c of chunks(falta)) await loadAccount(a, c, {start:t, end:t}); have = await IDB.getMany(days.map(x => act + '|' + x)); }
+    if (gastou() < d) d = gastou();
+  }
+  const era = C._ini?.d; C._ini = {k, d}; saveC(); if (C.period === 'all' && era !== d) quickPeriod();
+}
 function crRange(){
   const t = tToday(), p = C.period, pk = window.perPick?.(p);
   if (pk) return pk; /* dia ou período do calendário */
@@ -499,10 +519,7 @@ function crRange(){
     const [a,b] = [C.custom.start, C.custom.end].sort(); return {start:a, end:b>t?t:b};
   }
   if (p==='all'){
-    const off = panelOffer();
-    const ds = S.entries.filter(e=>!off || e.offerId===off.id).map(e=>e.date).sort();
-    let s = ds[0] || addDays(t,-89); const min = addDays(t,-36*30); if (s<min) s = min;
-    return {start:s, end:t};
+    return {start:inicio(), end:t};
   }
   const n = +p || 7; return {start:addDays(t,-(n-1)), end:t};
 }
@@ -1509,7 +1526,7 @@ const reachOf = r => Object.assign({}, ...C.accounts.map(a => MEM[`reach|${actId
    continuam mudando só no botão Atualizar. */
 let fillN = 0;
 async function fillDays(){
-  const my = ++fillN, live = () => my === fillN && !!window.perPick?.(C.period), r = crRange(), from = prevStart(r), last = addDays(tToday(), -RECENT_DAYS), to = r.end < last ? r.end : last;
+  const my = ++fillN, tudo = C.period === 'all', live = () => my === fillN && (tudo ? C.period === 'all' : !!window.perPick?.(C.period)), r = crRange(), from = tudo ? r.start : prevStart(r), last = addDays(tToday(), -RECENT_DAYS), to = r.end < last ? r.end : last;
   if (from > to) return;
   for (let i = 0; busy && activeRefresh && i < 5; i++) await activeRefresh.catch(() => {});
   if (!live()) return;
@@ -4727,7 +4744,8 @@ window.CR = {
   },
   setPeriod(p){ if (C.period === p) return; C.period = p; saveC('periodo');
     /* instantâneo: se o período novo cabe no que já foi baixado, recalcula na hora; a busca roda por trás */
-    quickPeriod(); },
+    quickPeriod(); if (p === 'all') fillDays().catch(e => console.warn('tudo', e.message)); },
+  inicio(){ return inicio(); },
   cov(){ return {leads:NL.from || '9999', meta:DATA?.fr?.start || '9999', metaEnd:DATA?.fr?.end || ''}; },
   openCfg(){ openCfg(); },
   autoFor(d, o){ return autoFor(d, o); },

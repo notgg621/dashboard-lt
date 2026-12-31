@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797971000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797972000)
+- 31/12 (v=1797972000): "Tudo" começa no 1º dia com gasto de anúncio nas contas ligadas (CR.inicio, guardado em C._ini), não mais no 1º Lançamento da planilha; nunca menor que 90 dias. Vendas de antes do 1º gasto (200, ago e set) ficam fora: não há custo delas.
 - 31/12 (v=1797971000): widget Ritmo de Hoje mostra LUCRO (era faturamento): CR.ritmo(oferta), vendas − MED − gasto por hora, contra a média dos 7 dias antes no mesmo horário. Gasto por hora de dia fechado fica no IndexedDB (hr|conta|dia), lido da Meta uma vez.
 - 31/12 (v=1797970000): Configurar sons enxuto: volume e ouvir de Vendas e Avisos; "Trocar sons" abre as três listas. Saíram "Som ativado" (já tem o botão no topo) e "Colocar todos de uma vez".
 - 31/12 (v=1797969000): três sons separados: venda, avisos e Atualizar (st.sRef, NT.dingRef; vazio = igual aos avisos). "Colocar todos os sons de uma vez" aceita vários arquivos e distribui pelo nome.
