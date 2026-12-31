@@ -62,3 +62,5 @@ html.th-graf body #vAnalise .xc-top .ut-f.in{display:inline-flex!important;flex-
 html.th-graf body #vAnalise .xc-top .ut-f.in>span{padding-right:8px}
 html.th-graf body #vAnalise .xc-top .ut-f.in :is(input,select){height:32px!important;width:auto!important;min-width:0!important;background:none!important;border:0!important;padding:0 4px 0 0!important}
 html.th-graf body #vAnalise .xc-top .ut-f.in input{width:110px!important}
+html.th-graf body #vAnalise .xc-top .chip{white-space:nowrap;flex:none}
+html.th-graf body #vAnalise .xc-top .ut-f.in.an-pr select{width:130px!important;text-overflow:ellipsis}

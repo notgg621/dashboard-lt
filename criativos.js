@@ -298,7 +298,8 @@ const SOCIAL = /(^|\.)(whatsapp\.com|wa\.me|facebook\.com|fb\.com|fb\.me|instagr
 async function loadLinks(acc, act, token, tudo){
   C._lkAt ||= {}; const last = C._lkAt[acc.id] || 0;
   const novos = [...new Set(Object.values(ADS).filter(A => A && A.a === acc.id && !A.miss && A.cid && A.st && A.st !== 'DELETED' && !A.lkc).map(A => A.cid))];
-  if (!tudo && !novos.length && Date.now() - last < 30 * 60e3) return;
+  const semFoto = Object.values(ADS).some(A => A && A.a === acc.id && !A.miss && A.lkc && A.thg === undefined && isOn(A)); /* uma vez só: a foto grande entrou em 31/12 */
+  if (!tudo && !novos.length && !semFoto && Date.now() - last < 30 * 60e3) return;
   const p = {fields:'id,creative{url_tags,link_url,object_story_spec,asset_feed_spec,thumbnail_url,image_url,actor_id}', limit:50};
   if (!tudo && novos.length) p.filtering = soDe(novos.slice(0, 40));
   else if (!tudo) p.effective_status = JSON.stringify(['ACTIVE', 'PENDING_REVIEW', 'IN_PROCESS', 'WITH_ISSUES']);
@@ -3053,10 +3054,10 @@ function creGallery(L, allCre, nota){
   const cel = (m, tot) => `<span data-dc="cel:hook">${P(m.hook)}</span><span data-dc="cel:ctr">${P(m.ctr, 2)}</span><span data-dc="cel:sp">${M(m.sp)}</span><span data-dc="cel:sn">${I(m.sn)}</span><span data-dc="cel:cpv">${M(m.cpv)}</span><span data-dc="cel:roi" class="${xcSn(m)}">${X(m.roi)}</span><span data-dc="cel:lu" class="${sgn(m.lu)}">${M(m.lu)}</span>`;
   return `<div class="xc"><div class="xc-l"><div class="xc-r xc-h">${XCC.map(([k, l]) => k ? `<button type="button" data-xso="${k}" class="${s.k === k ? 'on' : ''}">${l}${s.k === k ? (s.dir < 0 ? ' ↓' : ' ↑') : ''}</button>` : `<span>${l}</span>`).join('')}</div>${L.map(r => { const v = vidaDe(r.c), tg = [nota[r.key], ...tagsOf('cre', r.key)].filter(Boolean); return `<div class="xc-r it ${r.key === sel.key ? 'on' : ''} ${r.active === false ? 'off' : ''}" data-xc="${esc(r.key)}" data-cdet="${esc(r.key)}" tabindex="0"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b data-dc="lin:">${esc(r.name)}</b><small>${tg.length ? `<em>${esc(tg.join(', '))}</em>` : `${r.active === false ? 'Pausado, ' : ''}${v ? diasTx(v) : esc(r.accs || '')}`}</small></div></div><div class="xc-d">${xcDias(r.c)}</div>${cel(r.m)}</div>`; }).join('')}<div class="xc-r xc-t cg-tot"><span>${L.length} criativo${L.length === 1 ? '' : 's'}</span><span></span>${cel(t, 1)}</div></div><aside class="xc-f" data-cdet="${esc(sel.key)}">${xcFicha(sel, allCre)}</aside></div>`;
 }
-/* Melhor ROI: 3 vendas ou mais e gasto de pelo menos a média dos criativos que venderam no período. Antes bastava 1 venda e ganhava sempre quem quase não gastou (31/12) */
+/* Melhor ROI: 3 vendas ou mais e gasto de pelo menos metade da média dos criativos que venderam no período. Antes bastava 1 venda e ganhava sempre quem quase não gastou (31/12) */
 function melhorRoi(L){
   const v = L.filter(r => r.m.sn >= 1 && r.m.sp > 0 && ok(r.m.roi)), med = v.reduce((a, r) => a + r.m.sp, 0) / (v.length || 1);
-  return v.filter(r => r.m.sn >= 3 && r.m.sp >= med - .005).sort((a, b) => b.m.roi - a.m.roi)[0];
+  return v.filter(r => r.m.sn >= 3 && r.m.sp >= med / 2).sort((a, b) => b.m.roi - a.m.roi)[0];
 }
 let anV = 'cre'; /* Análise: Criativos ou Ganchos; abre sempre em Criativos */
 /* mesma lista da tabela (conta e produto valem), com os pausados: o placar precisa de tudo que já rodou */
