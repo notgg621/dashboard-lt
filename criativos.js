@@ -5028,17 +5028,18 @@ window.CR = {
     if (now - (DATA.at || 0) > H3 || DATA.stale) return {L:[], velho:[], tela:true};
     for (const id in ADS){ const A = ADS[id]; if (!isOn(A) || A.miss || !A.cid || !A.cb || (adOffer(id) || (main && accs.has(A.a) ? off : null))?.id !== of) continue; (G[A.cid] ||= {cid:String(A.cid), a:A.a, cb:A.cb, ks:new Set()}).ks.add(ckey(A.n).k); }
     const cs = Object.values(G), vezes = {}; for (const g of cs) for (const k of g.ks) vezes[k] = (vezes[k] || 0) + 1;
-    const log = (jget(WLOG) || []).filter(x => x.ok), L = []; let tot = 0, lido = now;
+    const log = (jget(WLOG) || []).filter(x => x.ok), L = [], fica = []; let tot = 0, lido = now;
     for (const g of cs){ const orc = toBRL(g.cb), li = Math.max(C._catAt?.[g.a] || 0, C._campAt?.[g.a] || 0), fo = C._orcAt?.[g.cid] /* mudou no Gerenciador */; tot += orc; lido = Math.min(lido, li); if (now - li > H3){ velho.set(g.a, li); continue; }
       const fd = fo && tzParts(new Date(fo.at)).date;
       const k = [...g.ks][0], v = m[of + '|' + k];
       if (g.ks.size !== 1 || vezes[k] !== 1 || !v) continue; /* mais de um criativo na campanha, ou o mesmo em duas: a conta não é só dela */
       const lg = log.filter(x => String(x.id) === g.cid), de = lg.find(x => x.op === 'budget' && x.a < x.b), ds = [de && tzParts(new Date(de.at)).date, fo?.de > fo?.para && fd].filter(Boolean).sort().pop(); /* 30/12: ter mexido hoje não esconde nada, pedido do Rhuan. Só a descida zera a conta do gasto sem venda */
       const ult = Math.max(0, fo ? +new Date(fo.at) : 0, ...lg.filter(x => x.op === 'budget' && x.a !== x.b).map(x => +new Date(x.at))), z = ult && tzParts(new Date(ult)), zm = z && z.hour * 60 + z.min;
+      const um = lg.filter(x => x.op === 'budget' && x.a !== x.b).sort((a, b) => +new Date(b.at) - +new Date(a.at))[0], subiu = fo && !(um && +new Date(um.at) >= +new Date(fo.at)) ? !(fo.de > fo.para) : !um || um.a > um.b; /* a = valor novo, b = o de antes */
       const novo = z ? (v.vs || []).reduce((a, [d, h, r]) => a + (d > z.date || (d === z.date && h >= zm) ? r : 0), 0) : 0;
-      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds, mudou:z ? z.date : '', novo}, t);
-      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); }
-    return {L, tot, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
+      const r = VERBA.sugere({orc, days:v.days, inteira:v.inteira, desceu:ds, mudou:z ? z.date : '', subiu, novo}, t);
+      if (r) L.push({cid:g.cid, k, l:curtoNm(v.l), orc, hj:v.days[t] ? {sp:v.days[t].sp || 0, sv:v.days[t].sv || 0} : null, ...r}); else fica.push(curtoNm(v.l)); }
+    return {L, fica, tot, lido, n:cs.length, velho:[...velho].map(([a, at]) => ({c:accLabel(a), at}))};
   },
   /* chamado só pelo clique dele no feed; vai pelo mesmo caminho da tabela de Campanhas (servidor valida, avisa e registra) */
   async aplicaVerba(cid, a, reais, mudo){

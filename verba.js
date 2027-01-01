@@ -18,7 +18,8 @@
     const p = acima(x.orc), q = x.orc < 17 ? [R.v1, R.roi1] : [R.v2, R.roi2];
     if (!p || t3.sn < q[0] || roi < q[1]) return null;
     /* 30/12, "já apareceu pra eu subir de novo": mexeu, só volta a pedir subida quando o que vendeu DEPOIS pagar um dia do valor novo, ou quando já fechou um dia inteiro nele */
-    if (x.mudou && x.mudou >= mais(hoje, -1) && (x.novo || 0) < x.orc) return null;
+    /* 01/01: só vale para quem SUBIU. Quem ele baixou e continua vendendo bem aparece de novo (o ctv 228 sumia) */
+    if (x.mudou && x.subiu !== false && x.mudou >= mais(hoje, -1) && (x.novo || 0) < x.orc) return {a:'esperar', por:'novo', falta:x.orc - (x.novo || 0), sn:t3.sn, roi};
     /* 30/12: vende bem, mas ontem deu prejuízo ou hoje já gastou e ainda não se pagou: espera. Medido: subir depois de dia no prejuízo devolve metade */
     const on = x.days[mais(hoje, -1)], hj = x.days[hoje], mal = d => d && d.sp > 0 && (d.sv || 0) < d.sp;
     if (!on?.sp || mal(on)) return {a:'esperar', por:'ontem', sn:t3.sn, roi}; if (mal(hj) && hj.sp >= R.abre) return {a:'esperar', por:'hoje', sn:t3.sn, roi};

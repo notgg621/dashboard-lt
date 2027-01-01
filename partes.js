@@ -136,7 +136,7 @@
     const nota = (t, v) => v ? `<div><span>${t}</span><span>${v}</span></div>` : '';
     poe(el, 0, fT(n, `${pl(q.n, 'campanha ligada', 'campanhas ligadas')}, ${v0(q.tot)} por dia. Lido às ${hh(q.lido)}`)
       + (T.length ? `<div class="ol">${todas}${T.map(li).join('')}</div>` : vz('Nada para mudar agora. Quem subiu volta aqui quando as vendas pagarem o valor novo.'))
-      + `<div class="oe">${nota('Vendem bem, mas hoje ainda não se pagaram', nm('hoje'))}${nota('Vendem bem, mas ontem não deu lucro', nm('ontem'))}${q.velho.map(x => nota(esc(x.c), 'a Meta não respondeu ' + (x.at ? 'desde ' + hh(x.at) : 'ainda'))).join('')}</div>`); };
+      + `<div class="oe">${nota('Vendem bem, mas hoje ainda não se pagaram', nm('hoje'))}${nota('Vendem bem, mas ontem não deu lucro', nm('ontem'))}${nota('Já subiram, faltam vendas para subir mais', W.filter(x => x.por === 'novo').sort((a, b) => b.orc - a.orc || b.roi - a.roi).map(x => `${esc(x.l)} (${v0(Math.max(1, x.falta))})`).join(', '))}${nota('Ficam como estão', (q.fica || []).map(esc).join(', '))}${q.velho.map(x => nota(esc(x.c), 'a Meta não respondeu ' + (x.at ? 'desde ' + hh(x.at) : 'ainda'))).join('')}</div>`); };
   FE.verba = () => { const a = alvo('verba'); if (a && !VE.vai) D1.verba(a); }; /* as campanhas mudaram: só esta parte se redesenha */
   /* uma por vez, na ordem da tela, e para na primeira que a Meta não confirmar: o resto continua na lista. '*' = todas de uma vez */
   document.addEventListener('click', async e => { const b = e.target.closest?.('[data-vb]'); if (!b || !e.isTrusted || VE.vai || Date.now() - VE.at < 900) return; const id = b.dataset.vb, des = () => { const a = alvo('verba'); if (a) D1.verba(a); }, desf = b.dataset.vd === '1';
