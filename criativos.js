@@ -4303,11 +4303,14 @@ const doNumero = (id, d) => { const o = NL.cx?.[id]; return !!o && (offerOf(o)?.
    Só avisa na 2ª leitura seguida, para uma queda de segundos não incomodar; repete a cada 30 min enquanto durar */
 const NUMK = 'painel-numeros-v2', numLe = () => { const x = jget(NUMK) || {}; return {at:x.at || 0, n:x.n || {}}; }; /* sempre do navegador: vale igual para todas as abas abertas */
 const donoNum = id => S.offers.find(o => (o.cx || []).some(x => String(x.id) === String(id))) || panelOffer();
-function vereNumeros(l, NUM, now = Date.now()){
+/* 01/01, "enchendo o saco, e inútil agora": número de oferta sem campanha ligada fica calado, no aviso e na faixa. Ligou campanha, volta a avisar. A principal avisa sempre */
+const numRoda = o => !o || isMain(o) || Object.keys(ADS).some(id => ADS[id] && isOn(ADS[id]) && !ADS[id].miss && adOffer(id)?.id === o.id);
+function vereNumeros(l, NUM, now = Date.now(), roda = () => true){
   const av = [];
   for (const x of l){
     const n = NUM[x.id] ||= {}, o = donoNum(x.id); n.nm = (o?.name || x.n) + ' (final ' + x.f + ')';
-    if (x.on){ if (n.av) av.push({k:'ok', title:'WhatsApp de ' + n.nm + ' voltou', body:'O número está conectado na Leona de novo.'}); delete n.off; delete n.av; continue; }
+    if (x.on){ if (n.av) av.push({k:'ok', title:'WhatsApp de ' + n.nm + ' voltou', body:'O número está conectado na Leona de novo.'}); delete n.off; delete n.av; delete n.mudo; continue; }
+    if (!roda(o)){ n.off ||= now; n.mudo = 1; delete n.av; continue; } delete n.mudo;
     if (!n.off){ n.off = now; continue; }
     if (n.av && now - n.av < 30 * 60e3) continue; n.av = now;
     av.push({k:'warn', title:'WhatsApp de ' + n.nm + ' desconectado', body:'Ninguém está sendo atendido e comprovante não chega. Reconecte na Leona, em <b>Conexões</b>.', plain:'Reconecte na Leona, em Conexões'});
@@ -4316,10 +4319,10 @@ function vereNumeros(l, NUM, now = Date.now()){
 }
 async function olhaNumeros(){
   if (!(SEC.leona || SEC.panelKey)) return;
-  const a = numLe(); if (Date.now() - a.at < (Object.values(a.n).some(n => n.off && !n.av) ? 45e3 : 3 * 60e3)) return;
+  const a = numLe(); if (Date.now() - a.at < (Object.values(a.n).some(n => n.off && !n.av && !n.mudo) ? 45e3 : 3 * 60e3)) return;
   jset(NUMK, {...a, at:Date.now()}); /* reserva a vez: outra aba não lê junto */
   const r = await leona({op:'conexoes'}); if (!r.cx?.length) return;
-  const b = numLe(), av = vereNumeros(r.cx, b.n); for (const id in b.n) if (!r.cx.some(x => x.id === id)) delete b.n[id];
+  const b = numLe(), av = vereNumeros(r.cx, b.n, Date.now(), numRoda); for (const id in b.n) if (!r.cx.some(x => x.id === id)) delete b.n[id];
   jset(NUMK, {at:Date.now(), n:b.n}); av.forEach(n => window.NT?.push?.(n)); if (!busy) renderAlert();
 }
 /* comprovante sem venda (31/12): foto ou PDF depois da chave do Pix e nenhuma venda daquele telefone no dia. Só aponta: não lança venda, não escolhe criativo, não manda mensagem.

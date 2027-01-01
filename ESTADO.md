@@ -1,4 +1,5 @@
-## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797982000)
+## 2026-12-20 — Atualizar troca tudo de uma vez (v=1797983000)
+- 01/01 (v=1797983000): aviso de WhatsApp desconectado só para oferta com campanha ligada (a principal avisa sempre).
 - 01/01 (v=1797982000): Orçamento diz o motivo de toda campanha ligada que não está na lista; a espera depois de mexer vale só para quem subiu, não para quem baixou.
 - 01/01 (v=1797981000): Criativos ganhou Como Estão Agora: cada criativo no ar em Hoje, 2, 3 e 7 dias (contando hoje) e o ritmo (3 dias contra os 4 antes).
 - 31/12 (v=1797980000): Criativos virou a operação inteira (sem período e sem os filtros das outras telas): comVida(f) roda f com HIS + DATA desde o 1º gasto. Placar, levas por semana de estreia, bons contra ruins, ranking e ficha. Bom = lucro com 3 vendas ou mais; pouco teste = menos de R$ 15 ou lucro com 1 ou 2 vendas.
