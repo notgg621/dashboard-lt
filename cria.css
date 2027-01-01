@@ -92,3 +92,15 @@ html.th-graf body #vAnalise .xc-top .chip{white-space:nowrap;flex:none}
 #vAnalise .xc-se .c i{background:#ececef}#vAnalise .xc-se .n i{background:rgba(255,255,255,.26)}
 #vAnalise .xc-se b{font-weight:500;color:var(--tx);font-variant-numeric:tabular-nums;flex:none;width:52px}#vAnalise .xc-se .n b{color:var(--tx2)}
 #vAnalise .xc-h .e{text-align:left}
+/* Como Estão Agora */
+#vAnalise .xc-ag{margin:0 0 14px;padding:22px 20px 12px}
+#vAnalise .xc-ag h3{margin-bottom:12px}
+#vAnalise .xc-ag .ln{display:grid;grid-template-columns:minmax(200px,1.5fr) repeat(4,minmax(110px,1fr)) minmax(120px,.9fr);gap:0 8px;align-items:center;text-align:center;padding:7px 12px;border-radius:14px;font-variant-numeric:tabular-nums}
+#vAnalise .xc-ag .ln>:first-child{text-align:left}
+#vAnalise .xc-ag .it{cursor:pointer;transition:background var(--m1)}#vAnalise .xc-ag .it:hover{background:rgba(255,255,255,.04)}
+#vAnalise .xc-ag .cb{font-size:13px;color:var(--tx2);padding-bottom:6px}
+#vAnalise .xc-ag .cb button{appearance:none;border:0;background:none;padding:6px 0;font:inherit;color:inherit;cursor:pointer}#vAnalise .xc-ag .cb button:hover,#vAnalise .xc-ag .cb button.on{color:#fff}
+#vAnalise .xc-ag .w b{display:block;font-weight:500;font-size:15.5px}#vAnalise .xc-ag .w small{display:block;margin-top:2px;font-size:12.5px;color:var(--tx3)}
+#vAnalise .xc-ag .w b.pos{color:var(--pos)}#vAnalise .xc-ag .w b.neg{color:var(--neg)}#vAnalise .xc-ag .w b.mut{color:var(--tx3)}
+#vAnalise .xc-ag .rt{font-size:13.5px;color:var(--tx3)}#vAnalise .xc-ag .rt.sobe{color:var(--pos)}#vAnalise .xc-ag .rt.cai{color:var(--neg)}#vAnalise .xc-ag .rt.firme{color:var(--tx)}
+#vAnalise .xc-ag .tt{border-top:1px solid var(--fo-li);border-radius:0;margin-top:6px;padding-top:13px;font-size:14px;color:var(--tx)}

@@ -3096,6 +3096,28 @@ function creGallery(L, all, nota){
     return `<div class="xc-r it ${r.key === sel.key ? 'on' : ''}" data-xc="${esc(r.key)}" data-cdet="${esc(r.key)}" tabindex="0"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b data-dc="lin:">${esc(r.name)}${r.active === true ? '<u>No Ar</u>' : ''}</b><small>${tg.length ? `<em>${esc(tg.join(', '))}</em>` : esc(g || 'Sem gancho marcado')}</small></div></div><div class="xc-d">${xcDias(r.c)}</div><span>${r.x.ini ? brShort(r.x.ini) : '—'}</span><span>${r.x.dias || '—'}</span>${cel(r.m)}</div>`; };
   return `<div class="xc"><div class="xc-l"><div class="xc-r xc-h">${XCC.map(([k, l]) => k ? `<button type="button" data-xso="${k}" class="${s.k === k ? 'on' : ''}">${l}${s.k === k ? (s.dir < 0 ? ' ↓' : ' ↑') : ''}</button>` : `<span class="e">${l}</span>`).join('')}</div>${P0.map(linha).join('')}${L.length > P0.length ? `<button type="button" class="xc-m" data-xmais>Mostrar Mais ${Math.min(60, L.length - P0.length)} de ${L.length - P0.length}</button>` : ''}<div class="xc-r xc-t cg-tot"><span>${L.length} criativo${L.length === 1 ? '' : 's'}</span><span></span><span></span><span></span>${cel(t)}</div></div><aside class="xc-f" data-cdet="${esc(sel.key)}">${xcFicha(sel, all)}</aside></div>`;
 }
+/* ---------- Como Estão Agora: cada criativo no ar em Hoje, 2, 3 e 7 dias (contando hoje, igual aos botões de período) ---------- */
+const XCJ = [[1,'Hoje'], [2,'2 Dias'], [3,'3 Dias'], [7,'7 Dias']];
+let xcA = 7, xcAT = false;
+/* ritmo: lucro de cada R$ 1 nos últimos 3 dias contra os 4 dias antes deles. Sem gasto ou venda suficiente, não opina */
+function xcRitmo(a, b){
+  if (!(b.sp >= 15)) return ['novo', 'Estreou Há Pouco']; if (a.sn + b.sn < 3 || !(a.sp >= 10)) return ['pouco', 'Poucas Vendas'];
+  const q = a.roi / b.roi; return !(b.roi > 0) || q >= 1.15 ? ['sobe', 'Melhorando'] : q <= .85 ? ['cai', 'Piorando'] : ['firme', 'Igual'];
+}
+function xcAgoraHTML(all){
+  const t = tToday(), no = all.filter(r => r.active === true); if (!no.length) return '';
+  const so = (L, a, b) => met(L.reduce((z, r) => addT(z, sumDays(r.c, a, b)), zero()));
+  const R = no.map(r => ({r, w:XCJ.map(([n]) => so([r], addDays(t, 1 - n), t)), rt:xcRitmo(so([r], addDays(t, -2), t), so([r], addDays(t, -6), addDays(t, -3)))}));
+  const i = XCJ.findIndex(x => x[0] === xcA); R.sort((a, b) => b.w[i].lu - a.w[i].lu);
+  const T = XCJ.map(([n]) => so(no, addDays(t, 1 - n), t)), rt = k => R.filter(x => x.rt[0] === k).length, bons = R.filter(x => x.w[i].lu > 0).length;
+  const cel = (m, n, l) => `<span class="w ${xcA === n ? 'on' : ''}" data-fp="${esc(DC.card({t:n === 1 ? 'Hoje' : `Últimos ${n} Dias`, r:[['Lucro', M(m.lu), sgn(m.lu)], ['Gasto', M(m.sp)], ['Faturamento', M(m.sv)], ['Vendas', I(m.sn)], ['ROI', m.sp ? X(m.roi) : ''], ['Custo por Venda', m.sn && m.sp ? M(m.cpv) : '']]}))}"><b class="${m.sp || m.sn ? sgn(m.lu) : 'mut'}">${m.sp || m.sn ? M(m.lu) : '—'}</b><small>${m.sn ? `${nv(m.sn)}, ${X(m.roi)}` : m.sp ? 'sem venda' : 'não rodou'}</small></span>`;
+  const V = xcAT ? R : R.slice(0, 8), fr = [rt('sobe') && `${rt('sobe')} melhorando`, rt('cai') && `${rt('cai')} piorando`].filter(Boolean).join(' e ');
+  return `<section class="xc-p1 xc-ag"><h3>Como estão agora: ${bons} de ${no.length} no lucro ${xcA === 1 ? 'hoje' : `nos últimos ${xcA} dias`}${fr ? `, ${fr}` : ''}</h3>
+    <div class="ln cb"><span>No Ar</span>${XCJ.map(([n, l]) => `<button type="button" data-xag="${n}" class="${xcA === n ? 'on' : ''}" title="Ordenar por ${l}">${l}${xcA === n ? ' ↓' : ''}</button>`).join('')}<span title="Retorno dos últimos 3 dias contra os 4 dias antes">Ritmo</span></div>
+    ${V.map(({r, w, rt}) => `<div class="ln it" data-xcver="${esc(r.key)}"><div class="xc-n">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" loading="lazy">` : '<span class="sf"></span>'}<div><b>${esc(r.name)}</b><small>${r.x.dias ? `${r.x.dias} dia${r.x.dias === 1 ? '' : 's'} rodando` : 'acabou de subir'}</small></div></div>${w.map((m, j) => cel(m, XCJ[j][0])).join('')}<span class="rt ${rt[0]}">${rt[1]}</span></div>`).join('')}
+    ${R.length > 8 ? `<button type="button" class="xc-m" data-xagt>${xcAT ? 'Mostrar Menos' : `Mostrar os Outros ${R.length - 8}`}</button>` : ''}
+    <div class="ln tt"><span>Todos no ar</span>${T.map((m, j) => cel(m, XCJ[j][0])).join('')}<span></span></div></section>`;
+}
 /* semanas de lançamento: quantos estrearam e quantos deram certo. Clicar mostra só os daquela semana */
 function xcSafraHTML(L){
   const G = xcSafras(L).slice(-14), mx = Math.max(1, ...G.map(g => g.certo + g.nao)); if (!G.length) return '';
@@ -3134,6 +3156,7 @@ function renderAnalise(){
     const s = C.creSort || {k:'lu', dir:-1}, L = xcOrdem(cont.find(x => x[0] === xcS)[2], s.k, s.dir);
     const num = (l, v, sub, c = '') => `<div><small>${l}</small><b class="${c}">${v}</b><small>${sub}</small></div>`;
     return `<div class="xc-pl">${num('Criativos Testados', I(p.n), p.pouco.length ? `mais ${p.pouco.length} com pouco teste` : 'todos com gasto de verdade')}${num('Deram Certo', I(p.certo.length), p.taxa ? `${Math.round(p.taxa * 100)}% dos testados` : 'nenhum ainda')}${num('Lucro dos que Deram Certo', M(p.ganho), p.certo.length ? `${M(p.ganho / p.certo.length)} cada` : '', 'pos')}${num('Perdido em Testes', M(p.perda), 'todos que ficaram no prejuízo', p.perda > 0 ? 'neg' : '')}${num('Custo para Achar um Bom', M(p.achar), 'perda dividida pelos que deram certo')}${num('Quanto Dura um Bom', p.dura ? `${p.dura} dias` : '—', 'metade roda mais que isso')}</div>
+      ${xcAgoraHTML(all)}
       <div class="xc-2">${xcSafraHTML(all)}${xcSeparaHTML(p)}</div>
       <div class="xc-top"><div class="xc-sit">${cont.filter(x => x[0] === 'todos' || x[2].length).map(([k, l, z]) => `<button type="button" data-xsi="${k}" class="${k === xcS ? 'on' : ''}">${l}<i>${z.length}</i></button>`).join('')}</div>${xcW ? `<button type="button" class="chip" data-xsw="${xcW}">Leva de ${brShort(xcW)} ×</button>` : ''}<span class="xc-esp"></span><label class="ut-f in"><span>Buscar</span><input id="anQ" value="${esc(xcQ)}" placeholder="Nome ou gancho" autocomplete="off"></label></div>
       ${creGallery(L, all, nota)}`;
@@ -3879,6 +3902,8 @@ function wire(){
       const so = e.target.closest('[data-xso]'); if (so){ const k = so.dataset.xso, a = C.creSort || {k:'lu', dir:-1}; C.creSort = {k, dir:a.k === k ? -a.dir : k === 'cpv' || k === 'name' ? 1 : -1}; saveC(); return renderAnalise(); }
       const si = e.target.closest('[data-xsi]'); if (si){ xcS = si.dataset.xsi; xcN = 30; return renderAnalise(); }
       const sw = e.target.closest('[data-xsw]'); if (sw){ xcW = xcW === sw.dataset.xsw ? '' : sw.dataset.xsw; xcN = 30; return renderAnalise(); }
+      const ag = e.target.closest('[data-xag]'); if (ag){ xcA = +ag.dataset.xag; return renderAnalise(); }
+      if (e.target.closest('[data-xagt]')){ xcAT = !xcAT; return renderAnalise(); }
       if (e.target.closest('[data-xmais]')){ xcN += 60; return renderAnalise(); }
       const xl = e.target.closest('[data-xc]'); if (xl) return xcEscolhe(xl.dataset.xc);
       const dt = e.target.closest('[data-cdet]'); if (dt && !dt.classList.contains('xc-f')){ if (e.target.closest('select,button:not([data-cdet])')) return; return openDetail(dt.dataset.cdet); }

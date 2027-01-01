@@ -1,7 +1,7 @@
 /* Tela de Criativos: ordem da lista e passo mais fraco */
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const s = fs.readFileSync(path.join(__dirname, '..', 'criativos.js'), 'utf8');
-const F = new Function('ok', 'P', 'const parseISO=d=>new Date(d+"T12:00"),addDays=(d,n)=>{const x=new Date(d+"T12:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};' + s.match(/const xcTipo.*/)[0] + s.match(/function xcPlacar[\s\S]*?\r?\n\}/)[0] + s.match(/const xcSeg .*/)[0] + s.match(/function xcSafras[\s\S]*?\r?\n\}/)[0] + s.match(/function xcOrdem[\s\S]*?\r?\n\}/)[0] + s.match(/function xcPassos[\s\S]*?\r?\n\}/)[0] + s.match(/function xcPior.*/)[0] + ';return {xcOrdem, xcPassos, xcPior, xcTipo, xcPlacar, xcSafras};')(Number.isFinite, String);
+const F = new Function('ok', 'P', 'const parseISO=d=>new Date(d+"T12:00"),addDays=(d,n)=>{const x=new Date(d+"T12:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};' + s.match(/function xcRitmo[\s\S]*?\r?\n\}/)[0] + s.match(/const xcTipo.*/)[0] + s.match(/function xcPlacar[\s\S]*?\r?\n\}/)[0] + s.match(/const xcSeg .*/)[0] + s.match(/function xcSafras[\s\S]*?\r?\n\}/)[0] + s.match(/function xcOrdem[\s\S]*?\r?\n\}/)[0] + s.match(/function xcPassos[\s\S]*?\r?\n\}/)[0] + s.match(/function xcPior.*/)[0] + ';return {xcOrdem, xcPassos, xcPior, xcRitmo, xcTipo, xcPlacar, xcSafras};')(Number.isFinite, String);
 const r = (name, cpv) => ({name, m:{cpv}}), L = [r('ctv 10', null), r('ctv 9', 8), r('ctv 41', 3)];
 assert.deepEqual(F.xcOrdem(L, 'cpv', 1).map(x => x.name), ['ctv 41', 'ctv 9', 'ctv 10']); assert.deepEqual(F.xcOrdem(L, 'cpv', -1).map(x => x.name), ['ctv 9', 'ctv 41', 'ctv 10'], 'sem número fica por último');
 assert.deepEqual(F.xcOrdem(L, 'name', 1).map(x => x.name), ['ctv 9', 'ctv 10', 'ctv 41']);
@@ -15,4 +15,7 @@ const k = (sp, sn, lu, ini, dias) => ({m:{sp, sn, lu}, x:{ini, dias}}), O = [k(9
 assert.deepEqual(O.map(r => F.xcTipo(r.m)), ['certo', 'certo', 'nao', 'nao', 'pouco', 'pouco'], '1 venda com R$ 1 gasto não conta como acerto');
 const p = F.xcPlacar(O); assert.equal(p.n, 4); assert.equal(p.taxa, .5); assert.equal(p.ganho, 750); assert.equal(p.perda, 100); assert.equal(p.achar, 50); assert.equal(p.dura, 40);
 const G = F.xcSafras(O); assert.deepEqual(G.map(g => [g.k, g.L.length, g.certo, g.nao, g.pouco]), [['2026-12-21', 3, 2, 1, 0], ['2026-12-28', 3, 0, 1, 2]], 'semana de segunda a domingo');
-assert.deepEqual(F.xcOrdem(O, 'ini', -1).map(r => r.x.ini)[0], '2026-12-29'); assert.equal(F.xcPlacar([]).taxa, null); assert.equal(F.xcTipo({sp:21, sn:0, lu:-21}), 'nao', 'cortado com R$ 21 não deu certo'); assert(/if \(LVM\) return LVM;/.test(s)); console.log('ok cria');
+assert.deepEqual(F.xcOrdem(O, 'ini', -1).map(r => r.x.ini)[0], '2026-12-29'); assert.equal(F.xcPlacar([]).taxa, null); assert.equal(F.xcTipo({sp:21, sn:0, lu:-21}), 'nao', 'cortado com R$ 21 não deu certo'); assert(/if \(LVM\) return LVM;/.test(s)); 
+const w = (sp, sn, sv) => ({sp, sn, sv, roi:sp ? sv / sp : null}), rt = (a, b) => F.xcRitmo(a, b)[0];
+assert.equal(rt(w(60, 6, 120), w(80, 6, 120)), 'sobe'); assert.equal(rt(w(60, 3, 60), w(80, 8, 160)), 'cai'); assert.equal(rt(w(60, 5, 100), w(80, 7, 140)), 'firme');
+assert.equal(rt(w(60, 5, 100), w(0, 0, 0)), 'novo'); assert.equal(rt(w(60, 1, 20), w(80, 1, 20)), 'pouco'); assert.equal(rt(w(60, 4, 90), w(50, 0, 0)), 'sobe'); assert.equal(rt(w(60, 0, 0), w(50, 4, 90)), 'cai'); console.log('ok cria');
